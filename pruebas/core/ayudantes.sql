@@ -7,8 +7,8 @@ begin
   perform set_config('request.jwt.claims', '', true); perform set_config('request.jwt.claim.sub', '', true);
   if p_user is not null then
     select id into uid from auth.users where email = p_user;
-    select id into sid from auth.sessions where user_id = uid and aal = p_aal and (not_after is null or not_after > now()) limit 1;
-    if sid is null then insert into auth.sessions (user_id, aal) values (uid, p_aal) returning id into sid; end if;
+    select id into sid from auth.sessions where user_id = uid and aal = p_aal::auth.aal_level and (not_after is null or not_after > now()) limit 1;
+    if sid is null then insert into auth.sessions (user_id, aal) values (uid, p_aal::auth.aal_level) returning id into sid; end if;
     perform set_config('request.jwt.claims', json_build_object('sub', uid, 'session_id', sid, 'aal', p_aal, 'modulo', p_modulo, 'role', p_rol)::text, true);
     perform set_config('request.jwt.claim.sub', uid::text, true);
   end if;

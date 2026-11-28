@@ -12,8 +12,8 @@ const claims = (o: unknown) => JSON.stringify(o);
 async function persona<T>(email: string, aal: string, fn: (t: any) => Promise<T>): Promise<T> {
   return await sql.begin(async (t: any) => {
     const [u] = await t`select id from auth.users where email = ${email}`;
-    let [s] = await t`select id from auth.sessions where user_id = ${u.id} and aal = ${aal} limit 1`;
-    if (!s) [s] = await t`insert into auth.sessions (user_id, aal) values (${u.id}, ${aal}) returning id`;
+    let [s] = await t`select id from auth.sessions where user_id = ${u.id} and aal = ${aal}::auth.aal_level limit 1`;
+    if (!s) [s] = await t`insert into auth.sessions (user_id, aal) values (${u.id}, ${aal}::auth.aal_level) returning id`;
     await t`select set_config('request.jwt.claims', ${claims({ sub: u.id, session_id: s.id, aal, role: "authenticated" })}, true), set_config('request.jwt.claim.sub', ${u.id}, true)`;
     await t`set local role authenticated`;
     return await fn(t);
