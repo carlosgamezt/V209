@@ -69,17 +69,17 @@ do $$ declare inv uuid; begin
 end $$;
 
 -- ===== 5. módulos del catálogo (manifiestos), planes y suscripción =====
-\set m_nexa `cat core/manifiestos/nexa.json`
+\set m_nexa `cat core/manifiestos/operaciones.json`
 \set m_fel `cat core/manifiestos/fel.json`
 \set m_pos `cat core/manifiestos/pos.json`
 \set m_hotel `cat core/manifiestos/hotel.json`
 \set m_col `cat core/manifiestos/colegios.json`
 begin;
 select t.como('admin@t.co', 'aal2');
-select api.pla_modulo_registrar(:'m_nexa'::jsonb), api.pla_modulo_registrar(:'m_fel'::jsonb), api.pla_modulo_registrar(:'m_pos'::jsonb), api.pla_modulo_registrar(:'m_hotel'::jsonb), api.pla_modulo_registrar(:'m_col'::jsonb);
+select api.pla_modulo_registrar(:'m_nexa'::jsonb), api.pla_modulo_registrar(:'m_fel'::jsonb), api.pla_modulo_registrar(:'m_pos'::jsonb || '{"hospedaje":"remoto"}'::jsonb), api.pla_modulo_registrar(:'m_hotel'::jsonb), api.pla_modulo_registrar(:'m_col'::jsonb);
 commit;
 do $$ begin
-  perform t.ok((select count(*) from core.modulos where codigo in ('nexa', 'fel', 'pos', 'hotel', 'colegios')) = 5 and (select count(*) from core.permisos where modulo = 'fel') = 6, 'cinco módulos registrados con manifiesto (permisos, roles y eventos)');
+  perform t.ok((select count(*) from core.modulos where codigo in ('operaciones', 'fel', 'pos', 'hotel', 'colegios')) = 5 and (select count(*) from core.permisos where modulo = 'fel') = 6, 'cinco módulos registrados con manifiesto (permisos, roles y eventos)');
   perform t.como('admin@t.co', 'aal2');
   perform api.pla_plan_definir('{"codigo":"basico","nombre":"Básico","periodo":"mensual","modulos":[{"modulo":"fel"}]}'::jsonb);
   perform api.pla_plan_definir('{"codigo":"completo","nombre":"Completo","periodo":"mensual","modulos":[{"modulo":"fel"},{"modulo":"pos"}]}'::jsonb);
@@ -187,7 +187,7 @@ do $$ declare s uuid; begin
   perform t.ok(not t.vigente(t.id('e1'), 'fel'), 'vencida hace 10 días: el módulo deja de estar vigente');
   perform api.pla_suscripcion_asignar(t.id('e1'), 'basico', 'activa', null, false);
   perform t.ok(t.vigente(t.id('e1'), 'fel'), 'renovada: vuelve a estar vigente');
-  perform api.pla_plan_definir('{"codigo":"minimo","nombre":"Mínimo","modulos":[{"modulo":"nexa"}]}'::jsonb);
+  perform api.pla_plan_definir('{"codigo":"minimo","nombre":"Mínimo","modulos":[{"modulo":"operaciones"}]}'::jsonb);
   perform api.pla_suscripcion_asignar(t.id('e1'), 'minimo', 'activa', null, false);
   perform t.ok(not t.vigente(t.id('e1'), 'fel') and t.q(format('select estado from core.empresa_modulos where empresa_id = %L and modulo = ''fel''', t.id('e1'))) = 'suspendido', 'cambio a un plan sin FEL: el módulo se suspende de inmediato');
   perform t.ok(t.q(format('select count(*) from core.aprovisionamientos where empresa_id = %L and modulo = ''fel'' and accion = ''desactivar'' and estado = ''pendiente''', t.id('e1'))) = '1', 'y queda pendiente la desactivación para el módulo');
@@ -210,8 +210,8 @@ do $$ declare v jsonb; begin
   v := core_sys.empresa_contexto('fel', t.id('e1'));
   perform t.ok(v -> 'configuracion' ->> 'ambiente' = 'pruebas' and (v -> 'modulo' ->> 'vigente')::boolean, 'el módulo recibe el contexto de su empresa y su configuración');
   perform t.ok(core_sys.empresa_contexto('fel', t.id('e2')) is not null, 'empresa 2 también tiene FEL');
-  perform t.como('b1@t.co', 'aal1', 'nexa', 'core_worker');
-  perform t.ok(core_sys.empresa_contexto('nexa', t.id('e2')) is null, 'un módulo no ve empresas que no lo tienen');
+  perform t.como('b1@t.co', 'aal1', 'operaciones', 'core_worker');
+  perform t.ok(core_sys.empresa_contexto('operaciones', t.id('e2')) is null, 'un módulo no ve empresas que no lo tienen');
   perform t.como('b1@t.co', 'aal1', 'fel', 'core_worker');
   perform t.ok((core_sys.verificar_acceso('fel', t.id('e1'), '00000000-0000-0000-0000-0000000000c1', 'documentos.ver') ->> 'permitido')::boolean, 'un módulo consulta si una persona puede hacer algo en su empresa');
   perform t.ok(not (core_sys.verificar_acceso('fel', t.id('e1'), '00000000-0000-0000-0000-0000000000d1', 'documentos.ver') ->> 'permitido')::boolean, 'persona sin membresía: denegado');
@@ -254,9 +254,9 @@ end $$;
 -- ===== 14. inventario de seguridad =====
 do $$ declare mal int; begin
   perform t.como(null); reset role;
-  select count(*) into mal from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('core', 'api', 'core_sys') and p.prokind = 'f'
+  select count(*) into mal from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('core', 'api', 'core_sys', 'core_rls') and p.prokind = 'f'
     and (not p.prosecdef or p.proconfig is null or not (p.proconfig::text like '%search_path=""%' or p.proconfig::text like '%search_path=%'));
-  perform t.ok(mal = 0, 'todas las funciones de CORE son SECURITY DEFINER con search_path fijo (' || (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('core', 'api', 'core_sys')) || ' funciones)');
+  perform t.ok(mal = 0, 'todas las funciones de CORE son SECURITY DEFINER con search_path fijo (' || (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('core', 'api', 'core_sys', 'core_rls')) || ' funciones)');
   select count(*) into mal from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('core', 'api', 'core_sys') and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('public', p.oid, 'execute'));
   perform t.ok(mal = 0, 'ninguna función de CORE es ejecutable por anon ni por público');
   select count(*) into mal from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'core' and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('core_worker', p.oid, 'execute'));

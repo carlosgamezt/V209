@@ -5,6 +5,13 @@ create table if not exists core.modulos (
   estado text not null default 'activo' check (estado in ('activo', 'beta', 'retirado')),
   version_api int not null default 1, aprovisionable boolean not null default true, creado_en timestamptz not null default now()
 );
+alter table core.modulos add column if not exists hospedaje text not null default 'local' check (hospedaje in ('local', 'remoto'));   -- local = mismo proyecto (identidad y RLS compartidas); remoto = otro proyecto (pase de módulo)
+alter table core.modulos add column if not exists esquema text;                       -- esquema propio del módulo en este proyecto
+alter table core.modulos add column if not exists provisionador text check (provisionador is null or provisionador ~ '^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$');   -- función esquema.nombre(uuid) que prepara los recursos de una empresa (módulos locales)
+alter table core.modulos add column if not exists recursos jsonb not null default '[]'::jsonb;                  -- recursos que el módulo prepara al activarse (p. ej. «bolson» en FEL)
+alter table core.modulos add column if not exists config_defecto jsonb not null default '{}'::jsonb;            -- configuración inicial de cada empresa
+alter table core.modulos add column if not exists config_solo_plataforma text[] not null default '{}';         -- claves que solo la plataforma puede cambiar (p. ej. emision_real_habilitada)
+alter table core.modulos add column if not exists url_base text;
 create table if not exists core.permisos (
   modulo text not null references core.modulos (codigo) on delete cascade, codigo text not null check (codigo ~ '^[a-z][a-z0-9_.]{1,59}$'),
   descripcion text not null, sensible boolean not null default false, solo_plataforma boolean not null default false,

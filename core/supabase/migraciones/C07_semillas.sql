@@ -24,6 +24,7 @@ select core.registrar_manifiesto($m$
   {"tipo":"suscripcion_cambiada","descripcion":"Cambió el plan o la suscripción"},
   {"tipo":"modulo_activacion_solicitada","descripcion":"Se pidió activar un módulo (el módulo debe aprovisionarlo)"},{"tipo":"modulo_desactivacion_solicitada","descripcion":"Se pidió desactivar un módulo"},
   {"tipo":"modulo_activado","descripcion":"El módulo confirmó su activación"},{"tipo":"modulo_desactivado","descripcion":"El módulo confirmó su desactivación"},{"tipo":"modulo_error_aprovisionamiento","descripcion":"El aprovisionamiento de un módulo falló tras los reintentos"},
-  {"tipo":"config_cambiada","descripcion":"Cambió la configuración"}]}
+  {"tipo":"config_cambiada","descripcion":"Cambió la configuración"},
+  {"tipo":"acceso_revocado","descripcion":"Se revocaron accesos a módulos (cambio de permisos, estado, suscripción o sesión)"},{"tipo":"pase_reutilizado","descripcion":"Se intentó reutilizar un pase de módulo"}]}
 $m$::jsonb);
 commit;

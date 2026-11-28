@@ -44,6 +44,8 @@ create table if not exists core.membresias (
   invitado_por uuid references auth.users (id), creado_en timestamptz not null default now(), actualizado_en timestamptz not null default now(),
   primary key (empresa_id, user_id)
 );
+alter table core.membresias add column if not exists alcance jsonb not null default '{}'::jsonb;   -- atributos por módulo, p. ej. {"operaciones":{"region":"1","branch":"X"}}
+alter table core.membresias add column if not exists origen text not null default 'core' check (origen in ('core', 'operaciones'));
 create index if not exists membresias_user_idx on core.membresias (user_id) where estado = 'activa';
 create table if not exists core.invitaciones (
   id uuid primary key default gen_random_uuid(),

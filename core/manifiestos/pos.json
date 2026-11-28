@@ -79,5 +79,7 @@
    "tipo": "pos_caja_cerrada",
    "descripcion": "Se cerró una caja"
   }
- ]
+ ],
+ "hospedaje": "local",
+ "esquema": "pos"
 }

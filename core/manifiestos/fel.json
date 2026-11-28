@@ -73,5 +73,16 @@
    "tipo": "fel_documento_anulado",
    "descripcion": "Un documento fue anulado"
   }
+ ],
+ "hospedaje": "remoto",
+ "recursos": [
+  "bolson"
+ ],
+ "config_defecto": {
+  "emision_real_habilitada": false,
+  "ambiente": "pruebas"
+ },
+ "config_solo_plataforma": [
+  "emision_real_habilitada"
  ]
 }

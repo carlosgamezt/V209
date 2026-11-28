@@ -68,5 +68,7 @@
    "tipo": "hotel_reserva_confirmada",
    "descripcion": "Se confirmó una reserva"
   }
- ]
+ ],
+ "hospedaje": "local",
+ "esquema": "hot"
 }

@@ -76,5 +76,7 @@
    "tipo": "col_cobro_registrado",
    "descripcion": "Se registró un cobro"
   }
- ]
+ ],
+ "hospedaje": "local",
+ "esquema": "col"
 }

@@ -94,9 +94,14 @@ create or replace function core.registrar_manifiesto(p_m jsonb) returns void lan
 declare m text := p_m ->> 'modulo'; x jsonb; rid uuid;
 begin
   if m is null or m !~ '^[a-z][a-z0-9_]{1,19}$' then raise exception 'CORE_MANIFIESTO_INVALIDO: modulo' using errcode = '22023'; end if;
-  insert into core.modulos (codigo, nombre, descripcion, estado, version_api, aprovisionable)
-  values (m, coalesce(p_m ->> 'nombre', m), p_m ->> 'descripcion', coalesce(p_m ->> 'estado', 'activo'), coalesce((p_m ->> 'version_api')::int, 1), coalesce((p_m ->> 'aprovisionable')::boolean, true))
-  on conflict (codigo) do update set nombre = excluded.nombre, descripcion = excluded.descripcion, estado = excluded.estado, version_api = excluded.version_api, aprovisionable = excluded.aprovisionable;
+  if coalesce(p_m ->> 'hospedaje', 'local') not in ('local', 'remoto') then raise exception 'CORE_MANIFIESTO_INVALIDO: hospedaje' using errcode = '22023'; end if;
+  insert into core.modulos (codigo, nombre, descripcion, estado, version_api, aprovisionable, hospedaje, esquema, provisionador, recursos, config_defecto, config_solo_plataforma, url_base)
+  values (m, coalesce(p_m ->> 'nombre', m), p_m ->> 'descripcion', coalesce(p_m ->> 'estado', 'activo'), coalesce((p_m ->> 'version_api')::int, 1), coalesce((p_m ->> 'aprovisionable')::boolean, true),
+          coalesce(p_m ->> 'hospedaje', 'local'), p_m ->> 'esquema', p_m ->> 'provisionador', coalesce(p_m -> 'recursos', '[]'::jsonb), coalesce(p_m -> 'config_defecto', '{}'::jsonb),
+          coalesce((select array_agg(t.v) from jsonb_array_elements_text(coalesce(p_m -> 'config_solo_plataforma', '[]'::jsonb)) as t(v)), '{}'), p_m ->> 'url_base')
+  on conflict (codigo) do update set nombre = excluded.nombre, descripcion = excluded.descripcion, estado = excluded.estado, version_api = excluded.version_api, aprovisionable = excluded.aprovisionable,
+    hospedaje = excluded.hospedaje, esquema = excluded.esquema, provisionador = excluded.provisionador, recursos = excluded.recursos, config_defecto = excluded.config_defecto,
+    config_solo_plataforma = excluded.config_solo_plataforma, url_base = excluded.url_base;
   for x in select * from jsonb_array_elements(coalesce(p_m -> 'permisos', '[]'::jsonb)) loop
     insert into core.permisos (modulo, codigo, descripcion, sensible, solo_plataforma)
     values (m, x ->> 'codigo', coalesce(x ->> 'descripcion', '-'), coalesce((x ->> 'sensible')::boolean, false), coalesce((x ->> 'solo_plataforma')::boolean, false))

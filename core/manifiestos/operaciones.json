@@ -1,0 +1,199 @@
+{
+ "modulo": "operaciones",
+ "nombre": "NEXA Operaciones",
+ "descripcion": "Planes de acción, evidencias, arqueos y supervisión (producto actual, integración progresiva; sus datos siguen en pa_docs/pa_profiles hasta la fase 3)",
+ "version_api": 1,
+ "estado": "beta",
+ "hospedaje": "local",
+ "esquema": "public",
+ "permisos": [
+  {
+   "codigo": "vista.dash",
+   "descripcion": "Acceso a la vista: Inicio"
+  },
+  {
+   "codigo": "vista.plans",
+   "descripcion": "Acceso a la vista: Planes"
+  },
+  {
+   "codigo": "vista.todo",
+   "descripcion": "Acceso a la vista: Planes por realizar"
+  },
+  {
+   "codigo": "vista.rev",
+   "descripcion": "Acceso a la vista: Planes en revisión"
+  },
+  {
+   "codigo": "vista.fin",
+   "descripcion": "Acceso a la vista: Planes finalizados"
+  },
+  {
+   "codigo": "vista.nuevo",
+   "descripcion": "Acceso a la vista: Nuevo plan"
+  },
+  {
+   "codigo": "vista.review",
+   "descripcion": "Acceso a la vista: Evidencias por revisar"
+  },
+  {
+   "codigo": "vista.hist",
+   "descripcion": "Acceso a la vista: Historial de evidencias"
+  },
+  {
+   "codigo": "vista.suc",
+   "descripcion": "Acceso a la vista: Sucursales"
+  },
+  {
+   "codigo": "vista.users",
+   "descripcion": "Acceso a la vista: Usuarios del módulo",
+   "sensible": true
+  },
+  {
+   "codigo": "vista.data",
+   "descripcion": "Acceso a la vista: Datos",
+   "sensible": true
+  },
+  {
+   "codigo": "vista.roles",
+   "descripcion": "Acceso a la vista: Roles",
+   "sensible": true
+  },
+  {
+   "codigo": "vista.arqueos",
+   "descripcion": "Acceso a la vista: Arqueos"
+  },
+  {
+   "codigo": "vista.sup",
+   "descripcion": "Acceso a la vista: Supervisión"
+  },
+  {
+   "codigo": "vista.datosmes",
+   "descripcion": "Acceso a la vista: Datos del mes"
+  },
+  {
+   "codigo": "evidencias.enviar",
+   "descripcion": "Enviar evidencias a revisión"
+  },
+  {
+   "codigo": "eficacia.asignar",
+   "descripcion": "Asignar eficacia al revisar"
+  },
+  {
+   "codigo": "planes.autorizar",
+   "descripcion": "Autorizar planes (sin autorización previa)",
+   "sensible": true
+  },
+  {
+   "codigo": "planes.operar",
+   "descripcion": "Operar las actividades asignadas"
+  }
+ ],
+ "roles": [
+  {
+   "codigo": "admin",
+   "nombre": "Administrador",
+   "permisos": [
+    "vista.dash",
+    "vista.plans",
+    "vista.nuevo",
+    "vista.review",
+    "vista.hist",
+    "vista.arqueos",
+    "vista.sup",
+    "vista.suc",
+    "vista.users",
+    "vista.data",
+    "vista.roles",
+    "evidencias.enviar",
+    "eficacia.asignar",
+    "planes.autorizar"
+   ]
+  },
+  {
+   "codigo": "supervisor",
+   "nombre": "Supervisor",
+   "permisos": [
+    "vista.dash",
+    "vista.plans",
+    "vista.nuevo",
+    "vista.review",
+    "vista.hist",
+    "vista.arqueos",
+    "vista.users",
+    "evidencias.enviar",
+    "eficacia.asignar",
+    "planes.autorizar"
+   ]
+  },
+  {
+   "codigo": "comodin",
+   "nombre": "Comodín",
+   "permisos": [
+    "vista.dash",
+    "vista.plans",
+    "vista.nuevo"
+   ]
+  },
+  {
+   "codigo": "inventarios",
+   "nombre": "Inventarios",
+   "permisos": [
+    "vista.dash",
+    "vista.plans",
+    "vista.nuevo",
+    "vista.hist"
+   ]
+  },
+  {
+   "codigo": "visualizador",
+   "nombre": "Visualizador",
+   "permisos": [
+    "vista.dash",
+    "vista.plans",
+    "vista.hist"
+   ]
+  },
+  {
+   "codigo": "analista",
+   "nombre": "Analista",
+   "permisos": [
+    "vista.dash",
+    "vista.plans",
+    "vista.review",
+    "vista.hist",
+    "eficacia.asignar"
+   ]
+  },
+  {
+   "codigo": "gerencia",
+   "nombre": "Gerencia",
+   "permisos": [
+    "vista.dash",
+    "vista.plans",
+    "vista.review",
+    "vista.hist",
+    "eficacia.asignar"
+   ]
+  },
+  {
+   "codigo": "sucursal",
+   "nombre": "Sucursal",
+   "permisos": [
+    "vista.dash",
+    "vista.todo",
+    "vista.rev",
+    "vista.plans",
+    "vista.datosmes",
+    "vista.arqueos",
+    "planes.operar",
+    "evidencias.enviar"
+   ]
+  }
+ ],
+ "eventos": [
+  {
+   "tipo": "operaciones_integrada",
+   "descripcion": "Se integró (o revirtió) NEXA Operaciones con CORE para una empresa"
+  }
+ ]
+}
