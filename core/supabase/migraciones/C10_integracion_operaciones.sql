@@ -54,7 +54,7 @@ end $$;
 
 -- Ensayo (p_aplicar = false: no escribe nada) o aplicación del espejo.
 create or replace function core.integrar_operaciones(p_aplicar boolean default false, p_empresa_nombre text default 'Empresa NEXA', p_propietario uuid default null) returns jsonb language plpgsql security definer set search_path = '' as $$
-declare eid uuid; resumen jsonb; ya core.integraciones%rowtype; rolmap jsonb; sin_map jsonb; total int; mapeables int; sin_auth int; rolp uuid;
+declare eid uuid; rs jsonb; ya core.integraciones%rowtype; rolmap jsonb; sin_map jsonb; total int; mapeables int; sin_auth int; rolp uuid;
 begin
   select count(*)::int, count(*) filter (where exists (select 1 from core.roles ro where ro.empresa_id is null and ro.modulo = 'operaciones' and ro.codigo = o.rol) and exists (select 1 from auth.users u where u.id = o.auth_id))::int,
          count(*) filter (where not exists (select 1 from auth.users u where u.id = o.auth_id))::int into total, mapeables, sin_auth
@@ -62,8 +62,8 @@ begin
   select coalesce(jsonb_object_agg(rol, n), '{}'::jsonb) into rolmap from (select o.rol, count(*) n from core.operaciones_origen() o where exists (select 1 from core.roles ro where ro.empresa_id is null and ro.modulo = 'operaciones' and ro.codigo = o.rol) group by o.rol) x;
   select coalesce(jsonb_object_agg(coalesce(rol, '(vacío)'), n), '{}'::jsonb) into sin_map from (select o.rol, count(*) n from core.operaciones_origen() o where not exists (select 1 from core.roles ro where ro.empresa_id is null and ro.modulo = 'operaciones' and ro.codigo = o.rol) group by o.rol) x;
   select * into ya from core.integraciones where modulo = 'operaciones';
-  resumen := jsonb_build_object('aplicar', p_aplicar, 'perfiles_en_nexa', total, 'integrables', mapeables, 'sin_usuario_auth', sin_auth, 'por_rol', rolmap, 'roles_sin_mapeo', sin_map, 'estado_actual', coalesce(ya.estado, 'sin_integrar'));
-  if not p_aplicar then return resumen; end if;
+  rs := jsonb_build_object('aplicar', p_aplicar, 'perfiles_en_nexa', total, 'integrables', mapeables, 'sin_usuario_auth', sin_auth, 'por_rol', rolmap, 'roles_sin_mapeo', sin_map, 'estado_actual', coalesce(ya.estado, 'sin_integrar'));
+  if not p_aplicar then return rs; end if;
 
   if p_propietario is null or not exists (select 1 from auth.users where id = p_propietario) then raise exception 'CORE_PROPIETARIO_REQUERIDO: indique un usuario existente como propietario de la empresa' using errcode = '22023'; end if;
   if not exists (select 1 from core.modulos where codigo = 'operaciones') then raise exception 'CORE_MODULO_OPERACIONES_NO_REGISTRADO' using errcode = '22023'; end if;
@@ -79,11 +79,11 @@ begin
   insert into core.membresias (empresa_id, user_id) values (eid, p_propietario) on conflict do nothing;
   select id into rolp from core.roles where empresa_id is null and modulo = 'core' and codigo = 'propietario';
   insert into core.membresia_roles (empresa_id, user_id, rol_id) values (eid, p_propietario, rolp) on conflict do nothing;
-  resumen := resumen || jsonb_build_object('empresa_id', eid) || jsonb_build_object('sincronizacion', core.operaciones_sync(eid));
-  update core.integraciones set resumen = resumen, actualizada_en = now() where modulo = 'operaciones';
-  perform core.auditar(eid, 'operaciones_integrada', 'integracion', 'operaciones', null, resumen - 'por_rol');
+  rs := rs || jsonb_build_object('empresa_id', eid) || jsonb_build_object('sincronizacion', core.operaciones_sync(eid));
+  update core.integraciones set resumen = rs, actualizada_en = now() where modulo = 'operaciones';
+  perform core.auditar(eid, 'operaciones_integrada', 'integracion', 'operaciones', null, rs - 'por_rol');
   perform core.evento('operaciones_integrada', eid, 'operaciones', jsonb_build_object('fase', 'espejo'));
-  return resumen;
+  return rs;
 end $$;
 
 create or replace function core.revertir_integracion_operaciones() returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -95,6 +95,7 @@ begin
   delete from core.membresias where empresa_id = i.empresa_id and origen = 'operaciones';
   get diagnostics n = row_count;
   delete from core.membresia_roles mr using core.roles ro where ro.id = mr.rol_id and ro.modulo = 'operaciones' and mr.empresa_id = i.empresa_id;
+  update core.membresias set alcance = alcance - 'operaciones' where empresa_id = i.empresa_id;
   update core.empresa_modulos set estado = 'desactivado', desactivado_en = now(), actualizado_en = now() where empresa_id = i.empresa_id and modulo = 'operaciones';
   update core.integraciones set estado = 'revertida', actualizada_en = now() where modulo = 'operaciones';
   perform core.auditar(i.empresa_id, 'operaciones_integracion_revertida', 'integracion', 'operaciones', null, jsonb_build_object('membresias_retiradas', n));

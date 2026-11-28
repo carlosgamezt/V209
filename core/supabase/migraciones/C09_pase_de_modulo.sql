@@ -102,6 +102,13 @@ begin
 end $$;
 
 -- ====== servidor del módulo (core_sys; solo a través de la pasarela firmada) ======
+-- Clave pública vigente del módulo (la pasarela la usa para verificar la firma ANTES de cualquier otra operación; no es secreta).
+create or replace function core_sys.clave_obtener(p_modulo text, p_kid text) returns text language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform core.exigir_modulo(p_modulo);
+  return (select c.clave_publica from core.modulo_claves c where c.modulo = p_modulo and c.kid = p_kid and c.estado = 'activa' and (c.vence_en is null or c.vence_en > now()));
+end $$;
+
 create or replace function core_sys.nonce_usar(p_modulo text, p_kid text, p_nonce text, p_ts timestamptz) returns boolean language plpgsql security definer set search_path = '' as $$
 declare n int;
 begin
