@@ -4,7 +4,7 @@ Decisión 1: CORE vive en el proyecto Supabase de NEXA principal, con separació
 ## Fases (cada una reversible; ninguna toca `pa_docs`/`pa_profiles`)
 | Fase | Qué se hace | Qué se demostró en local | Autorización |
 |---|---|---|---|
-| 0 | Aplicar `C00…C11` (esquemas nuevos + perfiles CORE de las personas existentes) | El esquema `public` queda **idéntico** (tablas, columnas, políticas, funciones, permisos, triggers, filas y versiones de fila); matriz de escritura RLS 144/144 sin diferencias | **Requerida** (publicar SQL a producción) |
+| 0 | Aplicar `C00…C11` mediante `supabase/auto/core_fase0.sql` (esquemas nuevos + perfiles CORE de las personas existentes; ver `FASE0.md`) | El esquema `public` queda **idéntico** (tablas, columnas, políticas, funciones, permisos, triggers, filas y versiones de fila); matriz de escritura RLS 144/144 sin diferencias | **Requerida** (publicar SQL a producción) |
 | 1 | `api.pla_integrar_operaciones(false)` (ensayo) | Solo informa: perfiles, integrables, roles propios sin mapeo, huérfanos | Lectura |
 | 2 | `api.pla_integrar_operaciones(true, nombre, propietario)` + `api.pla_sincronizar_operaciones()` | Espejo de identidad en CORE (empresa, membresías con `origen='operaciones'`, rol y alcance); NEXA idéntico; RLS de NEXA decide igual | **Requerida** |
 | 3 | CORE como fuente de verdad de identidad (NEXA lee de CORE) | **No implementada**: requiere diseño con el cliente y autorización | Futura |

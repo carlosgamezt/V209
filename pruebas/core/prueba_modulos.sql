@@ -2,6 +2,15 @@
 \set QUIET 1
 -- Se ejecuta DESPUÉS de prueba_core.sql en la misma base (reutiliza ayudantes, módulos y administradores de plataforma). Fixtures propios: personas m1..m5, empresas E3/E4.
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f1', 'm1@t.co'), ('00000000-0000-0000-0000-0000000000f2', 'm2@t.co'), ('00000000-0000-0000-0000-0000000000f3', 'm3@t.co'), ('00000000-0000-0000-0000-0000000000f4', 'm4@t.co'), ('00000000-0000-0000-0000-0000000000f5', 'm5@t.co');
+-- ===== 0. el disparador de perfiles NUNCA bloquea la creación de personas en Auth =====
+alter table core.perfiles add constraint zz_rompe check (user_id::text = 'x') not valid;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f9', 'zz@t.co');
+alter table core.perfiles drop constraint zz_rompe;
+do $$ begin
+  perform t.ok(t.q('select count(*) from auth.users where email = ''zz@t.co''') = '1' and t.q('select count(*) from core.perfiles where user_id = ''00000000-0000-0000-0000-0000000000f9''') = '0', 'si el disparador de perfiles falla, la persona se crea igual en Auth (solo avisa)');
+  perform t.ok(t.q('select count(*) from core.perfiles where user_id = ''00000000-0000-0000-0000-0000000000f1''') = '1', 'una persona normal sí recibe su perfil automáticamente');
+end $$;
+delete from auth.users where email = 'zz@t.co';
 \set m_hotel `cat core/manifiestos/hotel.json`
 \set m_fel `cat core/manifiestos/fel.json`
 

@@ -30,6 +30,8 @@ Q -At -f pruebas/core/prueba_plantilla.sql 2>$D/e6.txt >$D/o6.txt || { grep -E -
 { grep -E "NOTICE:  (OK|FALLO)" $D/e6.txt || true; } | sed "s/^.*NOTICE:  //"; ok "plantilla de módulo local: $(grep -c "NOTICE:  OK" $D/e6.txt) comprobaciones"
 PGSOCK=/tmp PGPORT=$PORT deno run -A pruebas/core/gateway_e2e_test.ts >$D/e5.txt 2>&1 || { grep -E "FALLO|rror" $D/e5.txt | head -8; fallo "pruebas de la pasarela (extremo a extremo)"; }
 ok "pasarela de módulos extremo a extremo: $(grep -c "^OK" $D/e5.txt) comprobaciones (HTTP + firma Ed25519 + PostgreSQL reales, módulo simulado)"
+V=$(Q -At -f supabase/consultas/core_verificar_fase0.sql); echo "$V" | grep -q '"ok": true' && ok "verificación de superficie de la fase 0 (privilegios, RLS, funciones, esquemas): ok" || { echo "$V" | head -30; fallo "verificación de superficie"; }
+Q -c "grant select on core.empresas to anon" >/dev/null; V=$(Q -At -f supabase/consultas/core_verificar_fase0.sql); echo "$V" | grep -q '"ok": false' && ok "la verificación detecta un permiso indebido (anon con acceso a una tabla interna)" || fallo "la verificación no detectó el permiso indebido"; Q -c "revoke all on core.empresas from anon" >/dev/null
 Q -f $M/reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión"; }
 [ "$(Q -At -c "select count(*) from pg_namespace where nspname in ('core','api','core_sys','core_rls')")" = 0 ] && ok "la reversión elimina por completo los esquemas de CORE (sin tocar auth)"
 [ "$(Q -At -c "select count(*) from auth.users")" -ge 5 ] && ok "y no borra a las personas de Auth"

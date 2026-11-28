@@ -123,7 +123,11 @@ end $$;
 -- Perfil automático al registrarse una persona en Supabase Auth.
 create or replace function core.perfil_nuevo() returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-  insert into core.perfiles (user_id, nombre) values (new.id, coalesce(new.raw_user_meta_data ->> 'nombre', split_part(new.email, '@', 1))) on conflict (user_id) do nothing;
+  -- NUNCA debe impedir que una persona se registre o sea creada en Auth (p. ej. por NEXA): ante cualquier error solo avisa y sigue.
+  begin
+    insert into core.perfiles (user_id, nombre) values (new.id, coalesce(new.raw_user_meta_data ->> 'nombre', split_part(new.email, '@', 1))) on conflict (user_id) do nothing;
+  exception when others then raise warning 'core.perfil_nuevo: % (la persona se creó igual en Auth)', sqlerrm;
+  end;
   return new;
 end $$;
 drop trigger if exists core_perfil_nuevo on auth.users;
