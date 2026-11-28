@@ -25,3 +25,13 @@ Autorización por recurso (permiso por empresa+módulo en cada función; sin acc
 | D5 | Puente NEXA v517 → módulo `nexa` | Migrar usuarios / sincronizar / mantener separado | Después de D1–D2 |
 | D6 | Panel maestro: diseño y hospedaje | Cloudflare Pages (proyecto propio) | La API ya cubre todas las pantallas; la interfaz se construye con el diseño de NEXA |
 | D7 | Credencial de los módulos hacia `core_sys` | JWT con `role=core_worker` + `modulo` emitido por función de CORE / un rol de Postgres por módulo | JWT por módulo con rotación |
+
+## 6. Estado de las decisiones (actualizado 28-nov-2026, tras la confirmación del usuario)
+| # | Resultado |
+|---|---|
+| D1 | **Resuelta:** sede en el proyecto de NEXA principal; sin proyecto nuevo ni costo. No se aplica en producción hasta autorizarlo (`INTEGRACION-NEXA-PA-CARLOS.md`). |
+| D2 | **Resuelta:** pase de módulo (opción b) con desafío PKCE, concesiones y pasarela firmada (`PASE-DE-MODULO.md`); módulos del mismo proyecto usan identidad directa (`core_rls`). |
+| D3, D4 | Siguen abiertas (cobro y precios): fuera de CORE. |
+| D5 | **Resuelta:** módulo `operaciones` con integración progresiva por fases. |
+| D6 | Abierta: interfaz del panel maestro (la API ya la cubre). |
+| D7 | **Resuelta:** claves Ed25519 por módulo (`core.modulo_claves`), rotables y revocables. |
