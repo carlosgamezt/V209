@@ -22,6 +22,12 @@ Q -At -f pruebas/core/prueba_pase.sql 2>$D/e3.txt >$D/o3.txt || { grep -E -A4 "E
 { grep -E "NOTICE:  (OK|FALLO)" $D/e3.txt || true; } | sed "s/^.*NOTICE:  //"; ok "pruebas del pase de módulo: $(grep -c "NOTICE:  OK" $D/e3.txt) comprobaciones"
 Q -At -f pruebas/core/prueba_operaciones.sql 2>$D/e4.txt >$D/o4.txt || { grep -E -A4 "ERROR" $D/e4.txt | head -8; fallo "pruebas de Operaciones"; }
 { grep -E "NOTICE:  (OK|FALLO)" $D/e4.txt || true; } | sed "s/^.*NOTICE:  //"; ok "pruebas de integración de Operaciones: $(grep -c "NOTICE:  OK" $D/e4.txt) comprobaciones"
+sed 's/__MOD__/demo/g; s/__ESQ__/dem/g' core/plantilla-modulo/modulo.sql | Q >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no carga la plantilla de módulo"; }
+sed 's/__MOD__/demo/g; s/__ESQ__/dem/g' core/plantilla-modulo/modulo.sql | Q >/dev/null 2>$D/err.txt || fallo "la plantilla de módulo no es idempotente"
+MP=$(sed 's/__MOD__/demo/g; s/__ESQ__/dem/g' core/plantilla-modulo/manifiesto.json | tr -d '\n')
+Q -c "begin; select t.como('admin@t.co', 'aal2'); select api.pla_modulo_registrar(\$j\$$MP\$j\$::jsonb); commit;" >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no registra el manifiesto de la plantilla"; }
+Q -At -f pruebas/core/prueba_plantilla.sql 2>$D/e6.txt >$D/o6.txt || { grep -E -A4 "ERROR" $D/e6.txt | head -8; fallo "pruebas de la plantilla de módulo"; }
+{ grep -E "NOTICE:  (OK|FALLO)" $D/e6.txt || true; } | sed "s/^.*NOTICE:  //"; ok "plantilla de módulo local: $(grep -c "NOTICE:  OK" $D/e6.txt) comprobaciones"
 PGSOCK=/tmp PGPORT=$PORT deno run -A pruebas/core/gateway_e2e_test.ts >$D/e5.txt 2>&1 || { grep -E "FALLO|rror" $D/e5.txt | head -8; fallo "pruebas de la pasarela (extremo a extremo)"; }
 ok "pasarela de módulos extremo a extremo: $(grep -c "^OK" $D/e5.txt) comprobaciones (HTTP + firma Ed25519 + PostgreSQL reales, módulo simulado)"
 Q -f $M/reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión"; }

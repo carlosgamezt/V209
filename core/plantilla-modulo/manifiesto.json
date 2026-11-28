@@ -1,0 +1,7 @@
+{
+ "modulo": "__MOD__", "nombre": "NEXA __MOD__", "descripcion": "Módulo local de ejemplo", "version_api": 1, "estado": "beta",
+ "hospedaje": "local", "esquema": "__ESQ__", "provisionador": "__ESQ__.provisionar_empresa",
+ "permisos": [{"codigo": "registros.ver", "descripcion": "Ver registros"}, {"codigo": "registros.gestionar", "descripcion": "Crear y editar registros"}],
+ "roles": [{"codigo": "administrador", "nombre": "Administrador", "permisos": ["registros.ver", "registros.gestionar"]}, {"codigo": "lector", "nombre": "Lector", "permisos": ["registros.ver"]}],
+ "eventos": [{"tipo": "__MOD___registro_creado", "descripcion": "Se creó un registro"}]
+}

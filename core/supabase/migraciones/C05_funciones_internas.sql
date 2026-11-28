@@ -128,4 +128,6 @@ begin
 end $$;
 drop trigger if exists core_perfil_nuevo on auth.users;
 create trigger core_perfil_nuevo after insert on auth.users for each row execute function core.perfil_nuevo();
+-- Personas que YA existían en Auth (p. ej. las de NEXA Operaciones) reciben su perfil de CORE (aditivo e idempotente; no modifica auth.users).
+insert into core.perfiles (user_id, nombre) select u.id, coalesce(u.raw_user_meta_data ->> 'nombre', split_part(u.email, '@', 1)) from auth.users u on conflict (user_id) do nothing;
 commit;
