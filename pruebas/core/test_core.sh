@@ -16,8 +16,10 @@ N1=$(Q -At -c "select (select count(*) from core.permisos)||'/'||(select count(*
 Q -At -f pruebas/core/prueba_core.sql 2>$D/e.txt > $D/o.txt || { cat $D/e.txt | grep -E "FALLO|ERROR" | head -5; fallo "pruebas de comportamiento de CORE"; }
 { grep -E "NOTICE:  (OK|FALLO)" $D/e.txt || true; } | sed 's/^.*NOTICE:  //'
 grep -q "PRUEBAS DE CORE OK" $D/o.txt && ok "pruebas de comportamiento de CORE: $(grep -c 'NOTICE:  OK' $D/e.txt) comprobaciones"
-Q -At -f pruebas/core/prueba_modulos.sql 2>$D/e2.txt >$D/o2.txt || { grep -E "FALLO|ERROR|CONTEXT|PL/pgSQL" $D/e2.txt | head -8; fallo "pruebas de módulos"; }
+Q -At -f pruebas/core/prueba_modulos.sql 2>$D/e2.txt >$D/o2.txt || { grep -E -A4 "ERROR" $D/e2.txt | head -8; fallo "pruebas de módulos"; }
 { grep -E "NOTICE:  (OK|FALLO)" $D/e2.txt || true; } | sed "s/^.*NOTICE:  //"; ok "pruebas de módulos: $(grep -c "NOTICE:  OK" $D/e2.txt) comprobaciones"
+Q -At -f pruebas/core/prueba_pase.sql 2>$D/e3.txt >$D/o3.txt || { grep -E -A4 "ERROR" $D/e3.txt | head -8; fallo "pruebas del pase"; }
+{ grep -E "NOTICE:  (OK|FALLO)" $D/e3.txt || true; } | sed "s/^.*NOTICE:  //"; ok "pruebas del pase de módulo: $(grep -c "NOTICE:  OK" $D/e3.txt) comprobaciones"
 Q -f $M/reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión"; }
 [ "$(Q -At -c "select count(*) from pg_namespace where nspname in ('core','api','core_sys','core_rls')")" = 0 ] && ok "la reversión elimina por completo los esquemas de CORE (sin tocar auth)"
 [ "$(Q -At -c "select count(*) from auth.users")" -ge 5 ] && ok "y no borra a las personas de Auth"
