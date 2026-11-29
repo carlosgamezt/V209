@@ -14,7 +14,7 @@ do $$
 declare r record; v_args text; v_call text; v_ret text; v_body text; v_nombre text; v_suf text; n int := 0; i int; v_sens boolean;
   v_aal2 text[] := array['certificacion_iniciar', 'certificacion_solicitar', 'anulacion_iniciar', 'anulacion_simulada_iniciar', 'miembro_actualizar', 'invitacion_registrar', 'invitacion_revocar', 'canal_configurar', 'agente_codigo_crear', 'agente_revocar',
     'empresa_datos_guardar', 'establecimiento_guardar', 'conciliacion_decidir', 'tipos_empresa_guardar', 'orden_confirmacion_autorizar', 'asignar', 'asignacion_revocar', 'supervisor', 'establecimiento_nombre', 'borrador_trasladar',
-    'emisor_guardar', 'emisor_aprobar', 'digifact_conectar', 'digifact_registrar_prueba', 'digifact_interruptores', 'digifact_suspender', 'acceso_solicitar', 'acceso_revocar', 'correo_destinatario_agregar', 'correo_destinatario_quitar', 'correo_config_guardar', 'correo_destinatarios_importar', 'logotipo_guardar', 'logotipo_quitar'];
+    'emisor_guardar', 'emisor_aprobar', 'digifact_conectar', 'digifact_registrar_prueba', 'digifact_interruptores', 'digifact_suspender', 'acceso_solicitar', 'acceso_revocar', 'correo_destinatario_agregar', 'correo_consentir', 'correo_destinatario_baja', 'correo_destinatario_quitar', 'correo_config_guardar', 'correo_destinatarios_importar', 'logotipo_guardar', 'logotipo_quitar'];
 begin
   for r in select p.oid, p.proname, p.proretset, p.proargnames, p.proargmodes, pg_get_function_arguments(p.oid) as args
              from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and pg_get_function_arguments(p.oid) like 'p\_sesion text%'

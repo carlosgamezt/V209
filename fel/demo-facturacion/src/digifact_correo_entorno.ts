@@ -6,10 +6,10 @@
 //   FEL_DIGIFACT_CORREO_DESTINATARIOS=a@x.com, @dominio.com   lista CERRADA de destinatarios de prueba: no sabemos si los certificados de TEST salen a la dirección real, así que solo se permiten buzones propios.
 // Falla cerrado: cualquier variable ausente o incoherente lo deja deshabilitado y lo explica SIN mostrar valores. Apagado por defecto.
 import { listaDestinatarios } from "./correo/entorno.ts";
-import { correoConFormatoNuc as _formato, type ReglaDestinatarios, type CtxDestinatario } from "./correo/destinatarios.ts";
+import { correoConFormatoNuc as _formato, type ReglaDestinatarios, type CtxDestinatario, type DatosConsentimiento, type ResultadoReserva } from "./correo/destinatarios.ts";
 
 export type Entorno = (k: string) => string | undefined;
-export type VeredictoCorreo = { ok: true } | { ok: false; codigo: "CORREO_INVALIDO" | "DESTINATARIO_NO_AUTORIZADO"; mensaje: string };
+export type VeredictoCorreo = { ok: true } | { ok: false; codigo: "CORREO_INVALIDO" | "DESTINATARIO_NO_AUTORIZADO" | "CONSENTIMIENTO_REQUERIDO"; mensaje: string; consentimiento?: DatosConsentimiento };
 /** Lo ÚNICO que el resto del sistema ve: para qué empresa rige y si un destinatario se puede usar. */
 export interface PoliticaCorreoDigifact {
   /** Empresa de la configuración ANTIGUA por entorno (vacía si no hay): compatibilidad. */
@@ -20,6 +20,9 @@ export interface PoliticaCorreoDigifact {
   habilitadaPara(empresa: string): Promise<boolean>;
   /** Regla ÚNICA de destinatarios (TEST: lista de pruebas de la empresa; PRODUCCION: cualquier formato válido). */
   autorizar(ctx: CtxDestinatario, correo: string): Promise<VeredictoCorreo & { ambiente?: string; status?: number }>;
+  /** TEST: reserva atómica de la solicitud (3/día por destinatario, 20/día por empresa); PRODUCCION: no consulta nada. */
+  reservar(ctx: CtxDestinatario, correo: string): Promise<ResultadoReserva>;
+  cerrar(ctx: CtxDestinatario, id: string | null, aceptado: boolean): Promise<void>;
   /** Ambiente de la empresa (TEST si no se sabe). */
   ambiente(empresa: string): Promise<string>;
   /** Mensaje cuando la empresa tiene elegido otro proveedor (o ninguno). */
@@ -52,6 +55,8 @@ export function crearPoliticaCorreoDigifactDesdeEntorno(env: Entorno, regla?: Re
       if (regla) return await regla.evaluar(ctx, correo, "digifact");
       const v = this.evaluar(correo); return v.ok ? { ...v, ambiente: "TEST" } : { ...v, ambiente: "TEST", status: v.codigo === "CORREO_INVALIDO" ? 400 : 403 };
     },
+    async reservar(ctx: CtxDestinatario, correo: string): Promise<ResultadoReserva> { return regla ? await regla.reservar(ctx, correo) : { ok: true, id: null }; },
+    async cerrar(ctx: CtxDestinatario, id: string | null, aceptado: boolean) { if (regla) await regla.cerrar(ctx, id, aceptado); },
     async ambiente(e: string) { return regla ? await regla.ambiente(e) : "TEST"; },
     async motivoNoHabilitada(e: string) {
       const cx = regla ? await regla.contexto(e) : null;

@@ -134,16 +134,27 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
     // La regla es la ÚNICA de ambos caminos (src/correo/destinatarios.ts): TEST = lista de pruebas de la empresa; PRODUCCION = cualquier formato válido. Proveedor por empresa: si eligió Resend/ninguno, Digifact no envía.
     // cada solicitud de envío (o su rechazo) queda auditada sin la dirección completa (enmascarada); ante una ráfaga se registra además una alerta
     const auditarCorreo = async (accion: string, datos: Obj) => { try { await bd.rpc("fel_auditar", { p_empresa: c.empresa, p_actor: c.a.id, p_accion: accion, p_entidad: "documento", p_entidad_id: docId, p_origen: "fel-correo", p_datos: datos }); } catch { /* la auditoría no debe ocultar el resultado */ } };
-    const rechazarCorreo = async (codigo: string, mensaje: string, status: number, x: string, rafaga = false) => { const [u, d] = x.split("@"); await auditarCorreo("correo.solicitud_rechazada", { proveedor: "digifact", codigo, ...(d ? { destinatario: `${(u ?? "").slice(0, 1)}***@${d.toLowerCase()}`.slice(0, 80) } : {}) }); if (rafaga) await auditarCorreo("correo.alerta_rafaga", { proveedor: "digifact", codigo }); return { rechazo: c.json({ codigo, mensaje }, status) }; };
+    const rechazarCorreo = async (codigo: string, mensaje: string, status: number, x: string, rafaga = false, extra: Obj = {}, auditoria: string = codigo) => { const [u, d] = x.split("@"); await auditarCorreo("correo.solicitud_rechazada", { proveedor: "digifact", codigo: auditoria, ...(d ? { destinatario: `${(u ?? "").slice(0, 1)}***@${d.toLowerCase()}`.slice(0, 80) } : {}) }); if (rafaga) await auditarCorreo("correo.alerta_rafaga", { proveedor: "digifact", codigo }); return { rechazo: c.json({ codigo, mensaje, ...extra }, status) }; };
     const pedirCorreo = async (): Promise<{ correo?: string; rechazo?: Response }> => {
       if (b.enviar_correo !== true) return {};
       if (!limitesCorreo.has(bd)) limitesCorreo.set(bd, { empresa: crearLimitador(120), persona: crearLimitador(30) });
       { const l = limitesCorreo.get(bd)!; if (!l.empresa(c.empresa) || !l.persona(c.a.id)) return await rechazarCorreo("demasiados_envios", "Demasiadas solicitudes de envío por correo seguidas. Intenta de nuevo en un minuto.", 429, typeof b.correo === "string" ? b.correo : "", true); }
       if (!politicaCorreo || !(await politicaCorreo.habilitadaPara(c.empresa))) return { rechazo: c.json({ codigo: "correo_no_habilitado", mensaje: politicaCorreo ? await politicaCorreo.motivoNoHabilitada(c.empresa) : "El envío de la factura por correo de Digifact no está habilitado para esta empresa." }, 403) };
       const x = typeof b.correo === "string" ? b.correo.trim() : ""; const v = await politicaCorreo.autorizar({ empresaId: c.empresa, permisos: ctx.permisos }, x);
-      if (!v.ok) return await rechazarCorreo(v.codigo.toLowerCase(), v.mensaje, v.codigo === "CORREO_INVALIDO" ? 400 : 403, v.codigo === "CORREO_INVALIDO" ? "" : x);
+      if (!v.ok) {
+        if (v.codigo === "CONSENTIMIENTO_REQUERIDO" && v.consentimiento) return await rechazarCorreo("consentimiento_requerido", v.mensaje, 409, x, false, { consentimiento: v.consentimiento }, v.consentimiento.motivo === "baja" ? "destinatario_dado_de_baja" : v.consentimiento.motivo === "vencido" ? "consentimiento_vencido" : "consentimiento_requerido");   // TEST: la pantalla pide la confirmación y continúa
+        return await rechazarCorreo(v.codigo.toLowerCase(), v.mensaje, v.codigo === "CORREO_INVALIDO" ? 400 : 403, v.codigo === "CORREO_INVALIDO" ? "" : x);
+      }
       return { correo: x };
     };
+    // Topes de TEST por día (3 por destinatario, 20 por empresa): se reservan justo antes de pedir el envío y se cierran según salió o no. En PRODUCCION no se consulta nada.
+    const reservarCorreo = async (correo: string | undefined): Promise<{ rechazo?: Response; reserva?: string | null }> => {
+      if (!correo || !politicaCorreo) return {};
+      const rs = await politicaCorreo.reservar({ empresaId: c.empresa, permisos: ctx.permisos }, correo);
+      return rs.ok ? { reserva: rs.id } : await rechazarCorreo(rs.codigo.toLowerCase(), rs.mensaje, 429, correo, true);
+    };
+    const cerrarReserva = async (reserva: string | null | undefined, aceptada: boolean) => { if (reserva && politicaCorreo) await politicaCorreo.cerrar({ empresaId: c.empresa, permisos: ctx.permisos }, reserva, aceptada); };
+    const salioCertificada = (res: unknown) => { const r = res as { reutilizada?: boolean; error?: unknown; operacion?: { estado?: string } }; return !r.reutilizada && !r.error && !["rechazada", "no_enviada"].includes(String(r.operacion?.estado)); };   // incierta («desconocida») cuenta: pudo salir
     const rechazarPost = async (...x: Parameters<typeof rechazarCorreo>) => (await rechazarCorreo(...x)).rechazo;
     if (accion === "correo-posterior") {   // ENVÍO POSTERIOR por Digifact (documento YA certificado; jamás recertifica): envío, reenvío (REENVIAR) y corrección del destinatario, por el puerto declarado por el proveedor
       const reenvio = b.reenvio === true, destino = typeof b.destinatario === "string" ? b.destinatario.trim() : "";
@@ -157,7 +168,10 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
       if (dc.estado_fiscal !== "certificado" || !/^[0-9A-Fa-f-]{36}$/.test(String(dc.autorizacion_sat ?? ""))) return await rechazarPost("no_certificada", "El documento no está certificado: el envío posterior solo aplica a facturas ya certificadas. No se recertifica para enviar.", 409, destino);
       if (!politicaCorreo || !(await politicaCorreo.habilitadaPara(c.empresa))) return await rechazarPost("correo_no_habilitado", politicaCorreo ? await politicaCorreo.motivoNoHabilitada(c.empresa) : "El envío de la factura por correo de Digifact no está habilitado para esta empresa.", 403, destino);
       const v = await politicaCorreo.autorizar({ empresaId: c.empresa, permisos: ctx.permisos }, destino);   // la MISMA regla: formato estricto, un solo destinatario; TEST = lista de pruebas de la empresa; producción = cualquier válido
-      if (!v.ok) return await rechazarPost(v.codigo.toLowerCase(), v.mensaje, v.codigo === "CORREO_INVALIDO" ? 400 : 403, v.codigo === "CORREO_INVALIDO" ? "" : destino);
+      if (!v.ok) {
+        if (v.codigo === "CONSENTIMIENTO_REQUERIDO" && v.consentimiento) return await rechazarPost("consentimiento_requerido", v.mensaje, 409, destino, false, { consentimiento: v.consentimiento }, v.consentimiento.motivo === "baja" ? "destinatario_dado_de_baja" : v.consentimiento.motivo === "vencido" ? "consentimiento_vencido" : "consentimiento_requerido");
+        return await rechazarPost(v.codigo.toLowerCase(), v.mensaje, v.codigo === "CORREO_INVALIDO" ? 400 : 403, v.codigo === "CORREO_INVALIDO" ? "" : destino);
+      }
       const huella = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${c.empresa}|${docId}|${destino.toLowerCase()}`)))].slice(0, 8).map((x) => x.toString(16).padStart(2, "0")).join(""), accionHuella = `digifact.correo_posterior.${huella}`;
       const previos = Number(await bd.rpc("fel_sys_auditoria_contar", { p_empresa: c.empresa, p_accion: accionHuella, p_entidad: "documento", p_entidad_id: docId }) ?? 0);
       const mascara = (x: string) => { const [u, d] = x.split("@"); return `${(u ?? "").slice(0, 1)}***@${(d ?? "").toLowerCase()}`; };
@@ -173,17 +187,19 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
       if (reenvio && Date.now() - (ultimoReenvio.get(llave) ?? 0) < COOLDOWN_REENVIO_MS) return await rechazarPost("enfriamiento", `Espera ${COOLDOWN_REENVIO_MS / 1000} s entre reenvíos a la misma dirección.`, 429, destino);
       if (enCursoPosterior.has(llave)) return c.json({ codigo: "en_curso", mensaje: "Ya hay una solicitud de envío en curso para esa dirección." }, 409);
       enCursoPosterior.add(llave);
+      let reservaId: string | null = null, aceptada = false;
       try {
+        const rv = await reservarCorreo(destino); if (rv.rechazo) return rv.rechazo; reservaId = rv.reserva ?? null;   // topes de TEST (por día)
         const correccion = !reenvio && (previos === 0) && (totalDoc > 0 || !!cert);   // otra dirección después de un envío ya pedido
         const r = await puerto.enviarDteCertificado({ autorizacion: String(dc.autorizacion_sat), destinatario: destino, clave: `${c.empresa}:${docId}:${huella}:${previos}` });   // la clave cambia solo con cada REENVIAR confirmado; un reintento tras fallo repite la misma
         if (r.estado === "solicitado") {
-          await auditarCorreo("digifact.correo_posterior_solicitado", { proveedor: "digifact", destinatario: mascara(destino), reenvio, correccion }); await auditarCorreo(accionHuella, { proveedor: "digifact" }); if (reenvio) ultimoReenvio.set(llave, Date.now());
+          aceptada = true; await auditarCorreo("digifact.correo_posterior_solicitado", { proveedor: "digifact", destinatario: mascara(destino), reenvio, correccion }); await auditarCorreo(accionHuella, { proveedor: "digifact" }); if (reenvio) ultimoReenvio.set(llave, Date.now());
           return c.json({ estado: "solicitado", entrega: "sin_confirmacion", reenvio, correccion, destinatario: mascara(destino) }, 201);
         }
         if (r.estado === "no_disponible") return await rechazarPost("envio_posterior_pendiente", MENSAJE_PENDIENTE_UI, 409, destino);
         await auditarCorreo(r.estado === "rechazado" ? "digifact.correo_posterior_rechazado" : "digifact.correo_posterior_fallido", { proveedor: "digifact", destinatario: mascara(destino), codigo: String(r.codigo).replace(/[^a-z0-9_]/gi, "_").slice(0, 50), reenvio });
         return c.json({ estado: r.estado, codigo: r.codigo, mensaje: r.estado === "rechazado" ? "Digifact rechazó la solicitud de envío (revisa la dirección)." : "No se pudo solicitar el envío a Digifact; puedes reintentar." }, r.estado === "rechazado" ? 422 : 502);
-      } finally { enCursoPosterior.delete(llave); }
+      } finally { await cerrarReserva(reservaId, aceptada); enCursoPosterior.delete(llave); }
     }
     if (accion === "certificar-todo") {
       // UNA sola petición para «Certificar en TEST»: revisar (si hace falta) → preparar → certificar. Son EXACTAMENTE los mismos pasos y controles de siempre (cada uno con su permiso, su validación y su idempotencia), pero se evitan
@@ -196,8 +212,13 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
         const v = Number(b.version); if (!Number.isInteger(v) || v < 1) throw new ErrorFelGt("ENTRADA", "Falta la versión del documento");
         await c.revisar(docId, v); d0 = await doc();
       }
-      const prep = await svc.preparar(ctx, d0, { correo: pc.correo });
-      const res = await svc.certificar(ctx, d0, { operacionId: prep.operacionId, confirmacion: b.confirmacion, referencia: prep.referencia, huellaEmisor: prep.huellaEmisor, correo: pc.correo, formatos: b.formatos });
+      const rv = await reservarCorreo(pc.correo); if (rv.rechazo) return rv.rechazo;   // topes de TEST (por día)
+      let prep: Awaited<ReturnType<typeof svc.preparar>>, res: Awaited<ReturnType<typeof svc.certificar>>;
+      try {
+        prep = await svc.preparar(ctx, d0, { correo: pc.correo });
+        res = await svc.certificar(ctx, d0, { operacionId: prep.operacionId, confirmacion: b.confirmacion, referencia: prep.referencia, huellaEmisor: prep.huellaEmisor, correo: pc.correo, formatos: b.formatos });
+      } catch (e) { await cerrarReserva(rv.reserva, false); throw e; }
+      await cerrarReserva(rv.reserva, salioCertificada(res));
       { const r = res as { prevueloMs?: number; tiempoDigifactMs?: number }; if (typeof r.prevueloMs === "number") marcar("prevuelo", r.prevueloMs); if (typeof r.tiempoDigifactMs === "number") marcar("dfx_total", r.tiempoDigifactMs); }   // tiempos de PARED (no sumas de llamadas en paralelo): chequeo previo y total de Digifact
       let actualizado: unknown; if (c.detalle) { try { actualizado = await c.detalle(docId); } catch { /* la pantalla lo pedirá como siempre */ } }
       return c.json({ ...res, preparacion: { operacionId: prep.operacionId, referencia: prep.referencia }, ...(actualizado ? { documento_actualizado: actualizado } : {}) });
@@ -214,7 +235,10 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
         if (!ref) return c.json({ codigo: "correo_sin_preparacion", mensaje: "Prepara de nuevo la certificación con este correo antes de certificar." }, 400);
         if (ref !== await refCorreo(String(b.operacionId ?? ""), pc.correo)) return c.json({ codigo: "correo_distinto", mensaje: "El correo no coincide con el de la preparación. Prepara de nuevo la certificación con el correo que quieres usar." }, 409);
       }
-      const res = await svc.certificar(ctx, await doc(), { operacionId: b.operacionId, confirmacion: b.confirmacion, referencia: b.referencia, huellaEmisor: b.huellaEmisor, correo: pc.correo, formatos: b.formatos });
+      const rv = await reservarCorreo(pc.correo); if (rv.rechazo) return rv.rechazo;   // topes de TEST (por día)
+      let res: Awaited<ReturnType<typeof svc.certificar>>;
+      try { res = await svc.certificar(ctx, await doc(), { operacionId: b.operacionId, confirmacion: b.confirmacion, referencia: b.referencia, huellaEmisor: b.huellaEmisor, correo: pc.correo, formatos: b.formatos }); } catch (e) { await cerrarReserva(rv.reserva, false); throw e; }
+      await cerrarReserva(rv.reserva, salioCertificada(res));
       let actualizado: unknown; if (c.detalle) { try { actualizado = await c.detalle(docId); } catch { /* la pantalla lo pedirá como siempre */ } }
       return c.json(actualizado ? { ...res, documento_actualizado: actualizado } : res);
     }

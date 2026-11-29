@@ -114,6 +114,8 @@ export const api = {
   digifactCertificarTodo: (id, c) => llamar("POST", `/api/documentos/${id}/digifact/certificar-todo`, c),
   digifactCertificar: (id, c, extra = {}) => llamar("POST", `/api/documentos/${id}/digifact/certificar`, { ...c, ...extra }),
   // envío POSTERIOR por Digifact (factura ya certificada): enviar, reenviar (REENVIAR) o corregir el destinatario; sin recertificar
+  // consentimiento declarado en TEST (quien certifica confirma que el titular del correo aceptó recibir un documento de PRUEBA); reactivar = levantar una baja con una confirmación explícita
+  consentirDestinatario: (destinatario, reactivar) => llamar("POST", "/api/correo/destinatarios-prueba/consentir", { destinatario, confirmo: true, ...(reactivar ? { reactivar: true } : {}) }),
   enviarCorreoPosterior: (id, cuerpo) => llamar("POST", `/api/documentos/${id}/digifact/correo-posterior`, cuerpo),
   correoDeDigifact: (id) => llamar("GET", `/api/documentos/${id}/digifact/correo`),
   // el correo REGISTRADO del cliente de este documento (solo de la empresa de la sesión): prellena la casilla «Enviar factura por correo»

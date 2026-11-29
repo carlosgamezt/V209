@@ -126,8 +126,8 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
       // modo por defecto (= FEL_CORREO=simulado del servidor Deno): cualquier dirección válida, sin lista
       { const r = await enviar(a0, `defecto.${w}@gmail.com`); assert.equal(r.status, 201, `${donde}: modo por defecto acepta cualquier dirección (${JSON.stringify(r.j)})`); }
       assert.equal(await p.evaluate(() => window.__felNav.ambienteCorreo("test")), "test"); assert.equal((await api(p, "GET", "/api/correo/estado")).j.ambiente, "TEST");
-      for (const [k, d] of Object.entries(DESTINOS)) { const r = await enviar(a1, d); assert.equal(r.status, 403, `${donde}: TEST sin lista rechaza ${k} (${JSON.stringify(r.j)})`); assert.match(r.j.mensaje, /Ambiente de pruebas/); }
-      ok(`${donde}: TEST sin lista → Gmail, Outlook, Yahoo y dominio empresarial rechazados (403, «Ambiente de pruebas…»)`);
+      for (const [k, d] of Object.entries(DESTINOS)) { const r = await enviar(a1, d); assert.equal(r.status, 409, `${donde}: TEST sin consentimiento pide confirmar ${k} (${JSON.stringify(r.j)})`); assert.equal(r.j.codigo, "consentimiento_requerido"); assert.match(r.j.mensaje, /Ambiente de pruebas/); assert.ok(!JSON.stringify(r.j).includes(d), "sin la dirección completa"); }
+      ok(`${donde}: TEST sin consentimiento → Gmail, Outlook, Yahoo y dominio empresarial piden confirmación (409 CONSENTIMIENTO_REQUERIDO, «Ambiente de pruebas…», dirección enmascarada)`);
       // por la pantalla: Configuracion → Correo → destinatarios de prueba (exactos y @dominio)
       await p.goto(`${BASE}/#/config`); await p.waitForSelector('[data-tab="correo"]'); await p.click('[data-tab="correo"]'); await p.waitForSelector('[data-panel="destinatarios-prueba"]');
       for (const d of [DESTINOS.gmail, DESTINOS.outlook, DESTINOS.yahoo, "@empresa-cliente.com"]) { await p.fill("#dest-prueba-nuevo", d); await p.click("#dest-prueba-agregar"); await p.waitForSelector(`[data-destinatario="${d.toLowerCase()}"]`); }
@@ -145,7 +145,7 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
       const NUEVOS = { gmail: `otra.${w}@gmail.com`, outlook: `otra.${w}@hotmail.com`, yahoo: `otra.${w}@yahoo.es`, empresa: `info.${w}@otra-empresa.com.gt` };
       for (const [id, k] of [[b1, "gmail"], [b2, "outlook"], [b3, "yahoo"], [b4, "empresa"]]) { const r = await enviar(id, NUEVOS[k]); assert.equal(r.status, 201, `${donde}: producción simulada acepta ${k} SIN lista (${JSON.stringify(r.j)})`); }
       assert.equal((await enviar(b1, "no-es-correo")).status, 400); assert.equal(await p.evaluate(() => window.__felNav.ambienteCorreo("test")), "test"); assert.equal((await api(p, "GET", "/api/correo/estado")).j.ambiente, "TEST");
-      assert.equal((await enviar(b2, `fuera.${w}@gmail.com`)).status, 403, "de vuelta en TEST se rechaza otra vez");
+      assert.equal((await enviar(b2, `fuera.${w}@gmail.com`)).status, 409, "de vuelta en TEST se pide confirmar otra vez");
       ok(`${donde}: producción simulada → Gmail, Outlook, Yahoo y empresarial SIN lista aceptados; formato inválido 400; de vuelta a TEST se rechaza`);
 
       // ===== 8. concurrencia: el contexto de peticion (AsyncLocalStorage) no se mezcla entre sesiones (cola + shim)
@@ -195,7 +195,7 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
       await p.locator("#correo-fac-chk").check(); assert.equal(await p.locator("#correo-fac-texto").isVisible(), true, "marcada: aparece el campo"); assert.equal(await p.locator("#correo-fac-texto").inputValue(), "contacto@lospinos.example", "se precarga el correo del cliente");
       await p.locator("#correo-fac-chk").uncheck(); assert.equal(await p.locator("#correo-fac-texto").isVisible(), false); await p.locator("#correo-fac-chk").check();
       // cualquier dirección válida sin autorización previa (Gmail con +subdirección) y SIN nota de autorización
-      await p.fill("#correo-fac-texto", "ana+facturas@gmail.com"); assert.doesNotMatch(await p.locator("#correo-fac-nota").innerText(), /autoriz|Ambiente de pruebas|lista/i, `${donde}: sin aviso de autorización previa`);
+      await p.fill("#correo-fac-texto", "ana+facturas@gmail.com"); assert.doesNotMatch(await p.locator("#correo-fac-nota").innerText(), /autoriz|Ambiente de pruebas|lista|confirm|PRUEBA|titular|consent/i, `${donde}: sin aviso de autorización ni de confirmación previa`);
       await p.fill("#correo-fac-texto", "no-es-correo"); assert.match(await p.locator("#correo-fac-nota").innerText(), /correo válido/); await p.fill("#correo-fac-texto", "ana+facturas@gmail.com");
       await p.locator("#correo-fac").scrollIntoViewIfNeeded(); await captura(p, `${w}-2-nueva-casilla-marcada-con-correo.png`);
       ok(`${donde}: «Enviar factura por correo» entre «Agregar observaciones» y ÍTEMS, marca/desmarca, acepta ana+facturas@gmail.com sin aviso de autorización, botón «Certificar en TEST»`);
@@ -204,6 +204,7 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
       for (const [i, [k, d]] of DEST.entries()) {
         if (i) { await nuevaCapturaCorreo(p); await p.locator("#correo-fac-chk").check(); await p.fill("#correo-fac-texto", d); }
         await p.click("#guardar-certificar"); await p.waitForSelector('[data-estado="certificado"]', { timeout: 60000 }); const idDoc = p.url().split("/").pop(); if (!idCert) idCert = idDoc;
+        assert.equal(await p.locator(".consentimiento").count(), 0, `${donde}: en comercial simulado nunca se pide confirmación del destinatario`); assert.ok(!(await p.locator("body").innerText()).includes("documento de PRUEBA de Digifact"), "sin el texto de confirmación");
         await p.locator("text=envío solicitado a Digifact").first().waitFor({ timeout: 20000 }); const t = await p.locator("body").innerText();
         assert.match(t, /envío solicitado a Digifact/); assert.match(t, new RegExp(`${d[0]}\\*\\*\\*@${d.split("@")[1].replace(/\./g, "\\.")}`), `${donde}: ${k}: el destinatario se muestra enmascarado`); assert.doesNotMatch(t, /Entregado|entregado al destinatario/, "nunca «entregado» para Digifact");
         assert.match(t, /TEST · sin valor fiscal/); assert.match(t, /SIMULADO - SIN VALOR FISCAL/); assert.match(t, /Certificado en PRUEBAS \(Digifact TEST\)/);
@@ -234,12 +235,26 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
       ok(`${donde}: anulación en TEST (simulada) del documento certificado → anulado`);
       assert.deepEqual(await p.evaluate(() => window.__felNav.estado().bloqueados), []); await c.close();
     }
-    // modo ?correo=test: ahí SÍ aparece la nota de autorización y la lista decide
+    // modo ?correo=test: ahí SÍ rige el consentimiento declarado (confirmación compacta en «Nueva factura», con Digifact simulado)
     {
       const { c, p } = await ctx(412, 915, { deviceScaleFactor: 2, userAgent: UA_ANDROID }); await entrar(p, "ana", "demo1234", `${BASE}/?correo=test`); await p.waitForSelector(".cab-demo");
-      await nuevaCapturaCorreo(p); await p.locator("#correo-fac-chk").check(); await p.fill("#correo-fac-texto", "ana+facturas@gmail.com");
-      assert.match(await p.locator("#correo-fac-nota").innerText(), /Ambiente de pruebas: solo a destinatarios de prueba autorizados/, "con ?correo=test sí aparece la nota"); await p.locator("#correo-fac").scrollIntoViewIfNeeded(); await captura(p, "412-7-modo-test-nota.png");
-      ok("Android 412×915 con ?correo=test: la nota «Ambiente de pruebas: solo a destinatarios autorizados» solo aparece en este modo"); await c.close();
+      await nuevaCapturaCorreo(p); await p.locator("#correo-fac-chk").check(); const DT = "ana+facturas@gmail.com"; await p.fill("#correo-fac-texto", DT);
+      assert.match(await p.locator("#correo-fac-nota").innerText(), /^Ambiente de pruebas: se te pedirá confirmar que el titular aceptó recibir un documento de PRUEBA\.$/, "con ?correo=test aparece la nota de confirmación"); await p.locator("#correo-fac").scrollIntoViewIfNeeded(); await captura(p, "412-7-modo-test-nota.png");
+      await p.click("#guardar-certificar"); await p.waitForSelector(".consentimiento", { state: "visible", timeout: 30000 });
+      { const t = await p.locator(".consentimiento").innerText(); assert.ok(t.includes("Este correo recibirá un documento de PRUEBA de Digifact, sin valor fiscal. Confirmo que su titular aceptó recibirlo."), `texto aprobado («${t}»)`); assert.ok(t.includes("a***@gmail.com") && !t.includes(DT), "dirección enmascarada"); }
+      assert.equal(await p.locator("#consentimiento-confirmar").isDisabled(), true); assert.equal(await p.locator('[data-estado="certificado"]').count(), 0, "sin confirmar no se certifica ni sale nada");
+      await sinDesborde(p, "412 confirmación"); await p.locator(".consentimiento").scrollIntoViewIfNeeded(); await captura(p, "412-8-modo-test-confirmacion.png");
+      await p.locator(".consentimiento .chk-correo").click(); await p.click("#consentimiento-confirmar"); await p.waitForSelector('[data-estado="certificado"]', { timeout: 60000 }); await p.locator("text=envío solicitado a Digifact").first().waitFor({ timeout: 20000 });
+      { const t = await p.locator("body").innerText(); assert.match(t, /a\*\*\*@gmail\.com/); assert.doesNotMatch(t, /Entregado/); } await p.locator("text=envío solicitado a Digifact").first().scrollIntoViewIfNeeded(); await captura(p, "412-9-modo-test-continua.png");
+      { const l = (await api(p, "GET", "/api/correo/destinatarios-prueba")).j.destinatarios.find((x) => x.destinatario === DT); assert.ok(l?.vence_en, "el consentimiento quedó registrado con su vigencia"); }
+      // topes por día (reloj real del navegador): 3 solicitudes por destinatario; la cuarta, 429 con mensaje claro; la baja bloquea y se reactiva solo con confirmación explícita
+      const enviar = (id, destinatario) => api(p, "POST", `/api/documentos/${id}/digifact/correo-posterior`, { destinatario });
+      const idx = []; for (let i = 0; i < 3; i++) idx.push(await certificadoDigifactApi(p, `t${i}-ct`));
+      for (const id of idx.slice(0, 2)) assert.equal((await enviar(id, DT)).status, 201, "2.ª y 3.ª solicitud permitidas"); const c4 = await enviar(idx[2], DT); assert.equal(c4.status, 429, JSON.stringify(c4.j)); assert.equal(c4.j.codigo, "tope_destinatario_dia"); assert.match(c4.j.mensaje, /máximo de 3 envíos de prueba por día a este correo/);
+      const fila = (await api(p, "GET", "/api/correo/destinatarios-prueba")).j.destinatarios.find((x) => x.destinatario === DT); assert.equal((await api(p, "POST", `/api/correo/destinatarios-prueba/${fila.id}/baja`, { motivo: "prueba" })).status, 200);
+      const bj = await enviar(idx[2], DT); assert.equal(bj.status, 409); assert.equal(bj.j.consentimiento.motivo, "baja", "dado de baja: bloqueado aunque haya tenido consentimiento");
+      assert.equal((await api(p, "POST", "/api/correo/destinatarios-prueba/consentir", { destinatario: DT, confirmo: true })).status, 409, "sin «reactivar» no se revive"); assert.equal((await api(p, "POST", "/api/correo/destinatarios-prueba/consentir", { destinatario: DT, confirmo: true, reactivar: true })).status, 201);
+      ok("Android 412×915 con ?correo=test: nota de confirmación, caja compacta con el texto aprobado, certifica tras confirmar (Digifact simulado), consentimiento de 30 días, tope de 3/día (429), baja y reactivación explícita"); await c.close();
     }
 
     // ===== 10. persistencia opcional (IndexedDB): ?persistir=1 conserva datos y sesion tras recargar; ?reiniciar=1 borra

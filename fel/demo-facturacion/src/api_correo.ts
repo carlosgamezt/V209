@@ -4,7 +4,7 @@ import type { CtxDigifact } from "./api_digifact.ts";
 import { ErrorCorreo, type ServicioCorreo } from "./correo/servicio.ts";
 import type { BdDemo } from "./bd.ts";
 import { crearLimitador } from "./receptor_nit.ts";
-import { entradaListaValida, formatoValido, PERMISO_CONFIGURAR, PERMISO_DESTINATARIOS, type ReglaDestinatarios } from "./correo/destinatarios.ts";
+import { entradaListaValida, formatoValido, PERMISO_CONFIGURAR, PERMISO_DESTINATARIOS, VERSION_TEXTO_CONSENTIMIENTO, type ReglaDestinatarios } from "./correo/destinatarios.ts";
 
 /** Lo que la administración de destinatarios de prueba necesita del servidor: la base (solo por funciones `fel_op_correo_*`, sin SQL directo) y la regla única. */
 export interface ExtrasCorreo { bd?: BdDemo; regla?: ReglaDestinatarios }
@@ -25,9 +25,22 @@ export async function rutasCorreo(c: CtxDigifact, svc: ServicioCorreo | undefine
   const esHistorial = m === "GET" && (r = /^\/api\/documentos\/([^/]+)\/correos$/.exec(ruta));
   const esEnvio = m === "POST" && (r = /^\/api\/documentos\/([^/]+)\/correo$/.exec(ruta));
   const esDest = /^\/api\/correo\/destinatarios-prueba(?:\/([^/]+?)(\/baja)?)?$/.exec(ruta), esConfig = ruta === "/api/correo/configuracion";
+  const esConsentir = m === "POST" && ruta === "/api/correo/destinatarios-prueba/consentir";   // CONSENTIMIENTO declarado en TEST (permiso de facturación, sin administrador)
   if (!esEstado && !esHistorial && !esEnvio && !esDest && !esConfig) return null;
   try {
     const permisos = await c.permisos();
+    if (esConsentir) {   // quien certifica (fiscal.certificar) confirma que el titular del correo aceptó recibir un documento de PRUEBA; empresa y persona SIEMPRE de la sesión; en PRODUCCION no existe tal confirmación
+      if (!permisos.includes("fiscal.certificar")) return c.json({ codigo: "no_autorizado", mensaje: "No tienes permiso para confirmar destinatarios de prueba." }, 403);
+      if (!x.bd || !x.regla) return c.json({ codigo: "correo_no_habilitado", mensaje: "La confirmación de destinatarios no está disponible en este servidor." }, 503);
+      if (!limAdmin.has(x.bd)) limAdmin.set(x.bd, crearLimitador(20)); if (!limAdmin.get(x.bd)!(`w:${c.a.id}`)) return c.json({ codigo: "demasiadas_solicitudes", mensaje: "Demasiadas solicitudes seguidas. Intenta de nuevo en un minuto." }, 429);
+      const b = await c.cuerpo(), dest = typeof b.destinatario === "string" ? b.destinatario.trim() : "";
+      if (b.confirmo !== true) return c.json({ codigo: "confirmacion_requerida", mensaje: "Marca la casilla para confirmar que el titular aceptó recibir el documento de prueba." }, 400);
+      if (!formatoValido(dest, "digifact")) return c.json({ codigo: "correo_invalido", mensaje: "El correo electrónico no es válido (hasta 50 caracteres)." }, 400);
+      if ((await x.regla.ambiente(c.empresa)) === "PRODUCCION") return c.json({ codigo: "consentimiento_no_aplica", mensaje: "En producción no se pide confirmación previa del destinatario." }, 409);
+      const r = await x.bd.rpc("fel_op_correo_consentir", { p_actor: c.a.id, p_empresa: c.empresa, p_destinatario: dest, p_ahora: x.regla.ahora().toISOString(), p_vigencia_dias: x.regla.config.vigenciaDias, p_texto_version: VERSION_TEXTO_CONSENTIMIENTO, p_reactivar: b.reactivar === true }) as { ok?: boolean; motivo?: string; estado?: string; vence_en?: string; reactivado?: boolean } | null;
+      if (!r?.ok) return c.json({ codigo: "destinatario_dado_de_baja", mensaje: "Este correo fue dado de baja. Para volver a enviarle confirma de nuevo, de forma explícita, que su titular aceptó recibirlo.", reactivar_posible: true }, 409);
+      return c.json({ estado: r.estado, vence_en: r.vence_en ?? null, reactivado: r.reactivado === true }, 201);
+    }
     if (esDest || esConfig) {   // administración de destinatarios de prueba y del proveedor por empresa: permiso exigido AQUÍ y otra vez en la base; empresa y persona SIEMPRE de la sesión; la lista solo la ve quien administra
       const permiso = esDest ? PERMISO_DESTINATARIOS : PERMISO_CONFIGURAR;
       if (esConfig && m === "GET" ? !(permisos.includes(PERMISO_CONFIGURAR) || permisos.includes(PERMISO_DESTINATARIOS)) : !permisos.includes(permiso)) return c.json({ codigo: "no_autorizado", mensaje: "No tienes permiso para administrar el correo de facturas de la empresa." }, 403);
@@ -63,7 +76,9 @@ export async function rutasCorreo(c: CtxDigifact, svc: ServicioCorreo | undefine
       }
       if (id && ((m === "DELETE" && !esDest![2]) || (m === "POST" && esDest![2]))) {   // POST …/baja es el equivalente de DELETE para el intermediario de la nube (solo deja pasar GET y POST)
         if (!UUID.test(id)) return c.json({ codigo: "entrada_invalida", mensaje: "Identificador no válido." }, 400);
-        return c.json(await x.bd.rpc("fel_op_correo_destinatario_quitar", { ...p, p_id: id }));
+        const mb = m === "POST" ? await c.cuerpo().catch(() => ({} as Record<string, unknown>)) : {}, motivo = typeof mb.motivo === "string" ? mb.motivo.trim() : "";   // BAJA con motivo opcional: la dirección queda bloqueada en TEST aunque haya tenido consentimiento
+        if (motivo.length > 200 || /[\u0000-\u001f\u007f]/.test(motivo)) return c.json({ codigo: "entrada_invalida", mensaje: "El motivo admite hasta 200 caracteres en una sola línea." }, 400);
+        return c.json(await x.bd.rpc("fel_op_correo_destinatario_baja", { ...p, p_id: id, p_motivo: motivo || null }));
       }
       return c.json({ codigo: "metodo_no_permitido", mensaje: "Método no permitido." }, 405);
     }

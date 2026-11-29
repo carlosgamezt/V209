@@ -60,11 +60,12 @@ const hasta = async (cond, msg) => { for (let i = 0; i < 60; i++) { if (await co
 
     // ---------- «Nueva factura»: texto de ayuda EXACTO según ambiente y permiso (Digifact TEST sustituido en el navegador)
     for (const [w, h] of [[390, 780], [1100, 800]]) {
+      const TXT_TEST = /^Ambiente de pruebas: se te pedirá confirmar que el titular aceptó recibir un documento de PRUEBA\.$/;   // sin lista que administrar: ya no hay enlace a Configuración, para nadie
       const casos = [
-        { nombre: "TEST con permiso de administrar", cd: { habilitado: true, ambiente: "TEST", puedeAdministrarDestinatarios: true }, texto: /^Ambiente de pruebas: solo a destinatarios de prueba autorizados de tu empresa/, enlace: true },
-        { nombre: "TEST sin permiso de administrar", cd: { habilitado: true, ambiente: "TEST", puedeAdministrarDestinatarios: false }, texto: /^Ambiente de pruebas: solo a destinatarios de prueba autorizados de tu empresa$/, enlace: false },
-        { nombre: "ambiente desconocido (falla cerrado = pruebas)", cd: { habilitado: true }, texto: /^Ambiente de pruebas: solo a destinatarios/, enlace: false },
-        { nombre: "PRODUCCION", cd: { habilitado: true, ambiente: "PRODUCCION", puedeAdministrarDestinatarios: true }, texto: /^$/, enlace: false },
+        { nombre: "TEST con permiso de administrar", cd: { habilitado: true, ambiente: "TEST", puedeAdministrarDestinatarios: true }, texto: TXT_TEST },
+        { nombre: "TEST sin permiso de administrar", cd: { habilitado: true, ambiente: "TEST", puedeAdministrarDestinatarios: false }, texto: TXT_TEST },
+        { nombre: "ambiente desconocido (falla cerrado = pruebas)", cd: { habilitado: true }, texto: TXT_TEST },
+        { nombre: "PRODUCCION", cd: { habilitado: true, ambiente: "PRODUCCION", puedeAdministrarDestinatarios: true }, texto: /^$/ },
       ];
       for (const caso of casos) {
         const { p } = await ctx(w, h); await entrar(p, "ana");
@@ -72,9 +73,9 @@ const hasta = async (cond, msg) => { for (let i = 0; i < 60; i++) { if (await co
         await p.reload(); await p.waitForSelector(".cab-demo"); await p.goto(srv.url + "/#/nueva"); await esperarNueva(p); await elegirReceptor(p);
         { const sel = p.locator(".sel-concepto"); await sel.selectOption(await sel.locator("option").nth(1).getAttribute("value")); await p.waitForSelector(".it"); }
         await p.waitForSelector("#correo-fac", { state: "visible" }); await p.locator(".chk-correo").click(); await p.fill("#correo-fac-texto", "yulisa5053@gmail.com");
-        const nota = p.locator("#correo-fac-nota"); await hasta(async () => caso.texto.test((await nota.innerText()).trim().replace(/ · Administrar destinatarios de prueba$/, "")), `${w}px ${caso.nombre}: texto de ayuda («${await nota.innerText()}»)`);
-        assert.equal(await p.locator("#correo-fac-config").count(), caso.enlace ? 1 : 0, `${w}px ${caso.nombre}: enlace a Configuración`);
-        if (caso.enlace) assert.equal(await p.locator("#correo-fac-config").getAttribute("href"), "#/config");
+        const nota = p.locator("#correo-fac-nota"); await hasta(async () => caso.texto.test((await nota.innerText()).trim()), `${w}px ${caso.nombre}: texto de ayuda («${await nota.innerText()}»)`);
+        assert.equal(await p.locator("#correo-fac-config").count(), 0, `${w}px ${caso.nombre}: ya no hay enlace a una lista de administración`);
+        if (caso.nombre === "PRODUCCION") { const t = await p.locator("#correo-fac").innerText(); assert.ok(!/PRUEBA|confirm|titular|prueba/i.test(t), `${w}px producción: ni texto ni confirmación de prueba («${t}»)`); assert.equal(await p.locator(".consentimiento").count(), 0); }
         assert.ok(!/comprobará/.test(await nota.innerText()), "ya no dice «El servidor comprobará…»");
         await p.fill("#correo-fac-texto", "no-es-correo"); assert.match(await nota.innerText(), /correo válido/, `${w}px ${caso.nombre}: un formato inválido siempre se avisa`);
         await sinDesborde(p, `Nueva factura ${w}px ${caso.nombre}`);

@@ -148,6 +148,8 @@ regresion_rol_app() { local c=$1
   prueba "parámetros por clase" "PRUEBAS DE PARÁMETROS POR CLASE OK" PSQL $c -f $D/prueba-parametros.sql || return 1
   prueba "lecturas de documentos" "PRUEBAS DE LECTURAS DE DOCUMENTOS OK" PSQL $c -f $D/prueba-api-documentos.sql || return 1
   prueba "cierre local de R3" "PRUEBAS DE CIERRE LOCAL DE R3 OK" PSQL $c -f $D/prueba-cierre-r3.sql || return 1
+  prueba "M-X: destinatarios de prueba, proveedor por empresa, estado de entrega" "PRUEBAS DE CORREO DESTINATARIOS OK" PSQL $c -f $D/prueba-correo-destinatarios.sql || return 1
+  prueba "M-X2: consentimiento declarado en TEST (vigencia, baja, topes por día, aislamiento, auditoría)" "PRUEBAS DE CORREO CONSENTIMIENTO OK" PSQL $c -f $D/prueba-correo-consentimiento.sql || return 1
 }
 cp_M_E() { con_copia cp_e regresion_rol_app; }
 # migración 32 (anulaciones de Digifact TEST) y plazo de anulación: DESPUÉS de M-E (los roles ya existen). La 32 se prueba sobre una copia con la fixture (privilegios por rol y recorrido como nexa_sys); el plazo, sobre la base de la cadena.

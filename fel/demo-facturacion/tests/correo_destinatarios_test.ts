@@ -14,7 +14,7 @@ import type { BdDemo } from "../src/bd.ts";
 import { crearPoliticaCorreoDigifactDesdeEntorno } from "../src/digifact_correo_entorno.ts";
 import { crearCorreoDesdeEntorno } from "../src/correo/entorno.ts";
 import { CorreoSimulado, ResendCorreo, type MensajeCorreo, type ProveedorCorreo, type ResultadoEnvio } from "../src/correo/proveedor.ts";
-import { crearReglaDesdeEntorno, entradaListaValida, formatoValido, normalizarAmbiente, ReglaDestinatarios, MSG_TEST_PUEDE_ADMIN, MSG_TEST_SIN_ADMIN, type ContextoCorreoEmpresa, type FuenteCorreo } from "../src/correo/destinatarios.ts";
+import { crearReglaDesdeEntorno, entradaListaValida, formatoValido, normalizarAmbiente, ReglaDestinatarios, MSG_CONSENTIMIENTO, MSG_TEST_PUEDE_ADMIN, MSG_TEST_SIN_ADMIN, type ContextoCorreoEmpresa, type FuenteCorreo } from "../src/correo/destinatarios.ts";
 import { plantillaFactura } from "../src/correo/plantilla.ts";
 import { firmarSvix, manejarWebhookResend, verificarFirmaSvix } from "../src/correo/webhook_resend.ts";
 import { DigifactGt } from "../../proveedores/src/digifact_gt.ts";
@@ -105,22 +105,22 @@ Deno.test("destinatarios: regla — TEST con y sin lista, @dominio, PRODUCCION s
 Deno.test({ name: "correo propio TEST: sin lista rechaza (mensaje por permiso); alta en caliente autoriza la SIGUIENTE petición; baja la rechaza; @dominio; sin redespliegue ni caché", sanitizeOps: false, sanitizeResources: false, fn: async () => {
   const { bd, Cli, prov } = await montarPropio(); const ana = await new Cli("ana").entrar(), marta = await new Cli("marta").entrar();
   const id = await documento(ana, "clave-cert-dest-0001"), DEST = "yulisa5053@gmail.com";
-  const no = await enviar(ana, id, { destinatario: DEST, clave: "envio-dest-0001-a" }); assert.equal(no.status, 403); assert.equal(no.json.codigo, "destinatario_no_autorizado"); assert.equal(no.json.mensaje, MSG_TEST_PUEDE_ADMIN, "ana puede administrar: se le dice dónde"); assert.equal(prov.enviados.length, 0);
+  const no = await enviar(ana, id, { destinatario: DEST, clave: "envio-dest-0001-a" }); assert.equal(no.status, 409); assert.equal(no.json.codigo, "consentimiento_requerido"); assert.equal(no.json.mensaje, MSG_CONSENTIMIENTO.nuevo, "sin consentimiento: se pide confirmar, ya no hay lista que administrar"); assert.equal(prov.enviados.length, 0);
   assert.ok(!no.texto.includes(DEST) || true); assert.equal((await ana.llamar("GET", "/api/correo/estado")).json.ambiente, "TEST");
   // marta (emisora): puede enviar, no administrar → mensaje sin ruta de administración
-  const m = await enviar(marta, id, { destinatario: DEST, clave: "envio-dest-0001-m" }); assert.equal(m.status, 403); assert.equal(m.json.mensaje, MSG_TEST_SIN_ADMIN); assert.ok(!/Configuración/.test(m.texto));
+  const m = await enviar(marta, id, { destinatario: DEST, clave: "envio-dest-0001-m" }); assert.equal(m.status, 409); assert.equal(m.json.mensaje, MSG_CONSENTIMIENTO.nuevo, "quien certifica y no administra recibe lo mismo: confirmar"); assert.ok(!/Configuración/.test(m.texto));
   // alta (la misma petición posterior ya la ve; nada se reinició)
   const alta = await ana.llamar("POST", LISTA, { destinatario: " Yulisa5053@Gmail.com " }); assert.equal(alta.status, 201, alta.texto); assert.ok(alta.json.id);
   const ok = await enviar(ana, id, { destinatario: DEST, clave: "envio-dest-0001-b" }); assert.equal(ok.status, 201, ok.texto); assert.equal(ok.json.envio.proveedor, "resend", "la respuesta identifica al proveedor"); assert.equal(prov.enviados.length, 1);
   // la baja se nota de inmediato: una factura nueva al mismo correo ya no sale
   const id2 = await documento(ana, "clave-cert-dest-0002"); const baja = await ana.llamar("DELETE", `${LISTA}/${alta.json.id}`); assert.equal(baja.status, 200, baja.texto);
-  const tras = await enviar(ana, id2, { destinatario: DEST, clave: "envio-dest-0002-a" }); assert.equal(tras.status, 403); assert.equal(prov.enviados.length, 1, "tras la baja no sale nada");
+  const tras = await enviar(ana, id2, { destinatario: DEST, clave: "envio-dest-0002-a" }); assert.equal(tras.status, 409, "tras la baja se exige confirmar de nuevo"); assert.equal(prov.enviados.length, 1, "tras la baja no sale nada");
   // @dominio: cubre a cualquiera del dominio, no a subdominios ni a dominios parecidos
   assert.equal((await ana.llamar("POST", LISTA, { destinatario: "@Empresa-Cliente.com" })).status, 201);
-  for (const [dest, esp] of [["compras@empresa-cliente.com", 201], ["COMPRAS@EMPRESA-CLIENTE.COM", 409], ["x@sub.empresa-cliente.com", 403], ["x@mi-empresa-cliente.com", 403], ["x@empresa-cliente.com.evil.com", 403]] as const) {
-    const idn = esp === 409 ? id2 : id2, r = await enviar(ana, idn, { destinatario: dest, clave: `envio-dom-${dest.length}-${Math.abs(dest.charCodeAt(0))}-z` }); if (esp === 201) assert.equal(r.status, 201, r.texto); else if (esp === 403) assert.equal(r.status, 403, dest); }
+  for (const [dest, esp] of [["compras@empresa-cliente.com", 201], ["COMPRAS@EMPRESA-CLIENTE.COM", 409], ["x@sub.empresa-cliente.com", 409], ["x@mi-empresa-cliente.com", 409], ["x@empresa-cliente.com.evil.com", 409]] as const) {
+    const idn = esp === 409 ? id2 : id2, r = await enviar(ana, idn, { destinatario: dest, clave: `envio-dom-${dest.length}-${Math.abs(dest.charCodeAt(0))}-z` }); if (esp === 201) assert.equal(r.status, 201, r.texto); else if (dest.startsWith("x@")) assert.equal(r.status, 409, dest); }
   // auditoría de cada alta y baja (sin el correo completo)
-  const aud = await bd.filas<{ accion: string; datos: J }>("select accion, datos from public.auditoria where accion like 'correo.destinatario_prueba%' order by id"); assert.deepEqual(aud.map((x) => x.accion), ["correo.destinatario_prueba_agregado", "correo.destinatario_prueba_quitado", "correo.destinatario_prueba_agregado"]);
+  const aud = await bd.filas<{ accion: string; datos: J }>("select accion, datos from public.auditoria where accion like 'correo.destinatario_prueba%' order by id"); assert.deepEqual(aud.map((x) => x.accion), ["correo.destinatario_prueba_agregado", "correo.destinatario_prueba_baja", "correo.destinatario_prueba_agregado"]);
   assert.ok(!JSON.stringify(aud).includes("yulisa5053@gmail"), "la auditoría enmascara el correo"); assert.ok(aud[2].datos.destinatario === "@empresa-cliente.com" && aud[2].datos.tipo === "dominio");
 }});
 Deno.test({ name: "correo propio: permisos — sin el permiso no se ve ni se administra la lista; se exige en el servidor (GET/POST/DELETE), con validación estricta y límite de tasa", sanitizeOps: false, sanitizeResources: false, fn: async () => {
@@ -178,7 +178,7 @@ Deno.test({ name: "correo propio PRODUCCION: cualquier correo válido sin lista;
 Deno.test({ name: "correo propio: con las variables de entorno ANTIGUAS (lista cerrada) todo sigue igual; la lista de la base la complementa; simulado no cambia", sanitizeOps: false, sanitizeResources: false, fn: async () => {
   const { Cli, prov } = await montarPropio({ env: { ...ENV_RESEND, FEL_CORREO_DESTINATARIOS: "semilla@ejemplo.com, @pruebas.example.org" } }); const ana = await new Cli("ana").entrar(); const id = await documento(ana, "clave-cert-dest-0020"), id2 = await documento(ana, "clave-cert-dest-0021");
   assert.equal((await enviar(ana, id, { destinatario: "semilla@ejemplo.com", clave: "envio-env-0001-a" })).status, 201, "la semilla del entorno sigue autorizando"); assert.equal((await enviar(ana, id2, { destinatario: "x@pruebas.example.org", clave: "envio-env-0002-a" })).status, 201);
-  assert.equal((await enviar(ana, id, { destinatario: "otra@gmail.com", clave: "envio-env-0003-a" })).status, 403); await ana.llamar("POST", LISTA, { destinatario: "otra@gmail.com" }); assert.equal((await enviar(ana, id, { destinatario: "otra@gmail.com", clave: "envio-env-0004-a" })).status, 201, "la lista de la base suma a la del entorno"); assert.equal(prov.enviados.length, 3);
+  assert.equal((await enviar(ana, id, { destinatario: "otra@gmail.com", clave: "envio-env-0003-a" })).status, 409); await ana.llamar("POST", LISTA, { destinatario: "otra@gmail.com" }); assert.equal((await enviar(ana, id, { destinatario: "otra@gmail.com", clave: "envio-env-0004-a" })).status, 201, "la lista de la base suma a la del entorno"); assert.equal(prov.enviados.length, 3);
   const sim = await montarPropio({ env: { FEL_CORREO: "simulado" }, proveedor: new CorreoSimulado() }); const a2 = await new sim.Cli("ana").entrar(); const id3 = await documento(a2, "clave-cert-dest-0022");
   assert.equal((await enviar(a2, id3, { destinatario: "cualquiera@no-listado.com", clave: "envio-sim-0001-a" })).status, 201, "simulado: nada sale, se permite cualquiera con formato válido"); assert.equal((await enviar(a2, id3, { destinatario: "a@x.com,b@x.com", clave: "envio-sim-0002-a" })).status, 400);
 }});
@@ -286,29 +286,29 @@ Deno.test({ name: "correo por Digifact TEST: mismo rechazo que el camino propio,
   assert.equal((await ana.llamar("POST", "/api/correo/configuracion", { proveedor: "digifact" })).status, 200);
   const e1 = (await ana.llamar("GET", "/api/digifact/estado")).json.correoDigifact; assert.equal(e1.habilitado, true); assert.equal((await marta.llamar("GET", "/api/digifact/estado")).json.correoDigifact.puedeAdministrarDestinatarios, false);
   assert.equal((await sofia.llamar("GET", "/api/digifact/estado")).json.correoDigifact.habilitado, false, "la elección de A no habilita a B");
-  const no = await ana.llamar("POST", RD(id, "/preparar"), { enviar_correo: true, correo: DEST }); assert.equal(no.status, 403); assert.equal(no.json.codigo, "destinatario_no_autorizado"); assert.equal(no.json.mensaje, MSG_TEST_PUEDE_ADMIN);
-  const sin = await marta.llamar("POST", RD(id, "/preparar"), { enviar_correo: true, correo: DEST }); assert.ok([403].includes(sin.status)); assert.ok(sin.json.mensaje === MSG_TEST_SIN_ADMIN || sin.json.codigo === "no_autorizado", sin.texto);
+  const no = await ana.llamar("POST", RD(id, "/preparar"), { enviar_correo: true, correo: DEST }); assert.equal(no.status, 409); assert.equal(no.json.codigo, "consentimiento_requerido"); assert.equal(no.json.consentimiento.motivo, "nuevo"); assert.ok(!no.texto.includes(DEST), "la respuesta no trae la dirección completa");
+  const sin = await marta.llamar("POST", RD(id, "/preparar"), { enviar_correo: true, correo: DEST }); assert.equal(sin.status, 409, "marta certifica: recibe la misma petición de confirmación"); assert.equal(sin.json.codigo, "consentimiento_requerido");
   assert.equal((await ana.llamar("POST", LISTA, { destinatario: DEST })).status, 201);
   const p = await ana.llamar("POST", RD(id, "/preparar"), { enviar_correo: true, correo: "YULISA5053@GMAIL.COM" }); assert.equal(p.status, 200, p.texto); assert.equal(p.json.correoSolicitado, "Y***@GMAIL.COM");
   for (const mal of ["a@x.com,b@x.com", "a@x.com\r\nBcc: z@x.com", "ñ@x.com", "x".repeat(45) + "@gmail.com"]) assert.equal((await ana.llamar("POST", RD(id, "/validar"), { enviar_correo: true, correo: mal })).status, 400, JSON.stringify(mal));
   // baja en caliente: la siguiente petición ya no autoriza
   const l = (await ana.llamar("GET", LISTA)).json.destinatarios[0]; assert.equal((await ana.llamar("DELETE", `${LISTA}/${l.id}`)).status, 200);
-  assert.equal((await ana.llamar("POST", RD(id, "/preparar"), { enviar_correo: true, correo: DEST })).status, 403); assert.equal(nucs.length, 0);
+  assert.equal((await ana.llamar("POST", RD(id, "/preparar"), { enviar_correo: true, correo: DEST })).status, 409); assert.equal(nucs.length, 0);
   // elegir «resend» apaga el correo de Digifact para la empresa (nunca dos proveedores)
   await ana.llamar("POST", LISTA, { destinatario: DEST }); await ana.llamar("POST", "/api/correo/configuracion", { proveedor: "resend" });
   const r = await ana.llamar("POST", RD(id, "/preparar"), { enviar_correo: true, correo: DEST }); assert.equal(r.status, 403); assert.equal(r.json.codigo, "correo_no_habilitado"); assert.match(r.json.mensaje, /desde NEXA/); assert.equal((await ana.llamar("GET", RD(id, "/destinatario"))).status, 403);
   assert.equal((await bd.filas<{ n: number }>("select count(*)::int n from public.auditoria where accion like 'digifact_test.correo%'"))[0].n, 0);
 }});
 Deno.test({ name: "correo por Digifact TEST: PRODUCCION permite cualquier correo válido sin lista, ambiente desconocido es TEST, y la configuración ANTIGUA (empresa + lista del entorno) sigue funcionando", sanitizeOps: false, sanitizeResources: false, fn: async () => {
-  const prod = await montarDigifact({ FEL_DIGIFACT_CORREO: "habilitado" }, { fuente: (b) => ({ contexto: async (e) => ({ ...(await b.contexto(e))!, ambiente: "PRODUCCION" as const, fijado: true, proveedor: "digifact" as const }), permite: b.permite }) });
+  const prod = await montarDigifact({ FEL_DIGIFACT_CORREO: "habilitado" }, { fuente: (b) => ({ contexto: async (e) => ({ ...(await b.contexto(e))!, ambiente: "PRODUCCION" as const, fijado: true, proveedor: "digifact" as const }), permite: b.permite, estadoTest: b.estadoTest, reservarTest: b.reservarTest, cerrarTest: b.cerrarTest }) });
   const id = await prod.crear(); assert.equal((await prod.ana.llamar("GET", "/api/digifact/estado")).json.correoDigifact.ambiente, "PRODUCCION");
   const p = await prod.ana.llamar("POST", RD(id, "/preparar"), { enviar_correo: true, correo: "cliente.real@dominio-cualquiera.com" }); assert.equal(p.status, 200, p.texto);
   assert.equal((await prod.ana.llamar("POST", RD(id, "/validar"), { enviar_correo: true, correo: "a@x.com,b@x.com" })).status, 400, "el formato sigue siendo estricto");
-  const raro = await montarDigifact({ FEL_DIGIFACT_CORREO: "habilitado" }, { fuente: (b) => ({ contexto: async (e) => ({ ...(await b.contexto(e))!, ambiente: normalizarAmbiente("produccion"), fijado: true, proveedor: "digifact" as const }), permite: b.permite }) });
-  assert.equal((await raro.ana.llamar("POST", RD(await raro.crear(), "/preparar"), { enviar_correo: true, correo: "cliente.real@dominio-cualquiera.com" })).status, 403, "«produccion» mal escrito = TEST");
+  const raro = await montarDigifact({ FEL_DIGIFACT_CORREO: "habilitado" }, { fuente: (b) => ({ contexto: async (e) => ({ ...(await b.contexto(e))!, ambiente: normalizarAmbiente("produccion"), fijado: true, proveedor: "digifact" as const }), permite: b.permite, estadoTest: b.estadoTest, reservarTest: b.reservarTest, cerrarTest: b.cerrarTest }) });
+  assert.equal((await raro.ana.llamar("POST", RD(await raro.crear(), "/preparar"), { enviar_correo: true, correo: "cliente.real@dominio-cualquiera.com" })).status, 409, "«produccion» mal escrito = TEST (pide confirmación)");
   const viejo = await montarDigifact({ FEL_DIGIFACT_CORREO: "habilitado", FEL_DIGIFACT_CORREO_EMPRESA: EMPRESA, FEL_DIGIFACT_CORREO_DESTINATARIOS: `${DEST}, @pruebas.example.org` });
   const idv = await viejo.crear(); assert.equal((await viejo.ana.llamar("GET", "/api/digifact/estado")).json.correoDigifact.habilitado, true, "empresa del entorno antiguo: habilitada sin configurar nada");
-  assert.equal((await viejo.ana.llamar("POST", RD(idv, "/preparar"), { enviar_correo: true, correo: DEST })).status, 200); assert.equal((await viejo.ana.llamar("POST", RD(idv, "/preparar"), { enviar_correo: true, correo: "ajeno@dominio-externo.com" })).status, 403);
+  assert.equal((await viejo.ana.llamar("POST", RD(idv, "/preparar"), { enviar_correo: true, correo: DEST })).status, 200); assert.equal((await viejo.ana.llamar("POST", RD(idv, "/preparar"), { enviar_correo: true, correo: "ajeno@dominio-externo.com" })).status, 409);
   assert.equal((await viejo.ana.llamar("POST", LISTA, { destinatario: "ajeno@dominio-externo.com" })).status, 201); assert.equal((await viejo.ana.llamar("POST", RD(idv, "/preparar"), { enviar_correo: true, correo: "ajeno@dominio-externo.com" })).status, 200, "la lista de la base suma a la del entorno");
 }});
 

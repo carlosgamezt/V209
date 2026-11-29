@@ -103,8 +103,8 @@ Deno.test({ name: "envío posterior (adaptador simulado): enviar, anti-duplicado
 Deno.test({ name: "envío posterior: solo facturas certificadas de la empresa de la sesión; permisos; formato estricto; TEST con lista y producción sin lista; límites; auditoría de rechazos", sanitizeOps: false, sanitizeResources: false, fn: async () => {
   const m = await montar(); const { ana } = m; const marta = await new m.Cli("marta").entrar(), pedro = await new m.Cli("pedro").entrar(), sofia = await new m.Cli("sofia").entrar(), luis = await new m.Cli("luis").entrar();
   const id = await m.certificar(); const borrador = await m.crear();
-  // TEST: sin lista rechaza (mensaje que dice dónde agregarlo), con lista sale
-  const t = await m.posterior(ana, id, { destinatario: DEST }); assert.equal(t.status, 403); assert.equal(t.json.codigo, "destinatario_no_autorizado"); assert.match(t.json.mensaje, /lista de destinatarios de prueba de tu empresa/); assert.equal(m.puerto.solicitudes.length, 0);
+  // TEST: sin consentimiento se pide confirmar (409); con la lista/consentimiento sale
+  const t = await m.posterior(ana, id, { destinatario: DEST }); assert.equal(t.status, 409); assert.equal(t.json.codigo, "consentimiento_requerido"); assert.equal(t.json.consentimiento.motivo, "nuevo"); assert.ok(!t.texto.includes(DEST), "sin la dirección completa"); assert.equal(m.puerto.solicitudes.length, 0);
   await m.lista(ana, "@gmail.com");
   // no certificado / otra empresa / sin permiso
   const nc = await m.posterior(ana, borrador.id, { destinatario: DEST }); assert.equal(nc.status, 409); assert.equal(nc.json.codigo, "no_certificada"); assert.equal(m.nucs.length, 1, "jamás se certifica para enviar");

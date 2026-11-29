@@ -16,13 +16,14 @@ P|08|M-F|docs/multiempresa/propuesta/M-F_establecimientos_usuario.sql|M-D,M-A,M-
 P|09|M-G|docs/multiempresa/propuesta/M-G_sesion_admin.sql|M-F,M-C|0|-|Funciones de administración con identidad de sesión (fel__sesion_empresa/maestro con token).
 P|10|M-H|docs/multiempresa/propuesta/M-H_admin_establecimientos.sql|M-F,M-G|0|-|Administración de establecimientos.
 P|11|M-X|docs/multiempresa/propuesta/M-X_correo_destinatarios_prueba.sql|correo,M-D,M-G|0|-|Destinatarios de prueba del correo y proveedor por empresa. DESPUÉS de M-D (y de M-G, para sus envoltorios de transición) y ANTES de M-I (M-I genera fel_ses_correo_* y M-N api.correo_*).
+P|11b|M-X2|docs/multiempresa/propuesta/M-X2_correo_consentimiento_test.sql|M-X|0|-|Consentimiento declarado en TEST (columnas de consentimiento/vencimiento/baja con motivo en la tabla de M-X, contadores de TEST por día, funciones fel_op_correo_consentir/baja y fel_sys_correo_test_*). ADITIVA; DESPUÉS de M-X y ANTES de M-I/M-K/M-N (generan fel_ses_*, fel_ses_sys_* y api.*). Redefine (misma firma) la lista y el alta de M-X.
 P|12|M-Z|docs/multiempresa/propuesta/M-Z_logotipo_empresa.sql|M-X|1|-|Logotipo por empresa [otro agente]. Por su cabecera: DESPUÉS de M-X y ANTES de M-I/M-K/M-N (estos generan fel_ses_logotipo_*, fel_ses_sys_logotipo_* y api.logotipo_*).
-P|13|M-I|docs/multiempresa/propuesta/M-I_envoltorios_sesion.sql|M-G,M-X,M-Z|0|-|Envoltorios fel_ses_* de todas las fel_op_* existentes.
+P|13|M-I|docs/multiempresa/propuesta/M-I_envoltorios_sesion.sql|M-G,M-X,M-X2,M-Z|0|-|Envoltorios fel_ses_* de todas las fel_op_* existentes.
 P|14|M-J|docs/multiempresa/propuesta/M-J_plataforma_y_auditoria.sql|M-G,M-I|0|-|Plataforma y auditoría acotada.
 P|15|M-K|docs/multiempresa/propuesta/M-K_sistema_nexa_sys.sql|M-G,M-I|0|-|Rol nexa_sys y envoltorios fel_ses_sys_*.
 P|16|M-L|docs/multiempresa/propuesta/M-L_rls_sesion_viva.sql|base|0|-|Sesión viva y MFA real (fel__sesion_viva, fel__aal2, política restrictiva en tablas de empresa).
 P|17|M-M|docs/multiempresa/propuesta/M-M_identidad_auth.sql|M-F,M-G,M-L|0|-|Identidad de Supabase Auth (fel__ctx).
-P|18|M-N|docs/multiempresa/propuesta/M-N_esquema_api.sql|M-I,M-J,M-M,M-X,M-Z|0|-|Esquema api (genera api.* de las fel_ses_*/fel_adm_*/fel_pla_*).
+P|18|M-N|docs/multiempresa/propuesta/M-N_esquema_api.sql|M-I,M-J,M-M,M-X,M-X2,M-Z|0|-|Esquema api (genera api.* de las fel_ses_*/fel_adm_*/fel_pla_*).
 P|19|M-O|docs/multiempresa/propuesta/M-O_lecturas_api.sql|M-N|0|-|Lecturas por la Data API.
 P|20|M-Q|docs/multiempresa/propuesta/M-Q_agente_endurecimiento.sql|M-K|0|-|Endurecimiento del protocolo del agente.
 P|21|M-R|docs/multiempresa/propuesta/M-R_parametros_clases.sql|M-M,M-N|0|-|Parámetros por clase.
@@ -60,6 +61,7 @@ R|M-L|docs/multiempresa/propuesta/reversion-M-L.sql|M-L|estricta|NUEVA (la caden
 R|M-A-J|docs/multiempresa/propuesta/reversion.sql|M-D,M-A,M-B,M-C,M-F,M-G,M-H,M-I,M-J|final|Reversión conjunta de M-D…M-J (también retira los envoltorios fel_ses_sys_* de M-K). Se NIEGA con datos de configuración.
 R|M-K|docs/multiempresa/propuesta/reversion-M-K.sql|M-K|final|Retira el rol nexa_sys (después de reversion.sql, que retira sus envoltorios).
 R|M-Z|docs/multiempresa/propuesta/reversion-M-Z.sql|M-Z|final|[otro agente]
+R|M-X2|docs/multiempresa/propuesta/reversion-M-X2.sql|M-X2|final|Se NIEGA con consentimientos o contadores guardados; devuelve a M-X su lista y su alta originales y retira lo agregado. Antes que la reversión de M-X.
 R|M-X|docs/multiempresa/propuesta/reversion-M-X.sql|M-X|final|-
 R|mig31|docs/migracion-31/reversion-31.sql|mig31|final|-
 R|correo|docs/migracion-correo/reversion-correo.sql|correo|final|-

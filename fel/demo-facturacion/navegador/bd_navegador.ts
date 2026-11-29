@@ -18,7 +18,7 @@ async function aplicarEsquema(db, aviso) {
   await db.exec(SQL.shim);
   for (const m of SQL.migraciones) await db.exec(m.sql);
   for (const m of SQL.correo) await db.exec(m.sql);          // FEL_CORREO=simulado (como en bd_memoria.ts)
-  for (const m of SQL.propuestas) await db.exec(m.sql);      // M-V1, M-X, M-Z (en ese orden)
+  for (const m of SQL.propuestas) await db.exec(m.sql);      // M-V1, M-X, M-X2, M-Z (en ese orden)
   await db.exec("create table if not exists public.nav_demo_meta (clave text primary key, valor text not null)");
   await db.query("insert into public.nav_demo_meta (clave, valor) values ('version_esquema', $1) on conflict (clave) do update set valor = excluded.valor", [VERSION_ESQUEMA]);
 }

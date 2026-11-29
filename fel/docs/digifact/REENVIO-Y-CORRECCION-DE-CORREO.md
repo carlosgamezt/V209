@@ -133,6 +133,9 @@ Destinatarios sugeridos: soporte de Digifact GT (+502 3357 7512; asunto recomend
 > **G. Si no hay servicio para integradores**
 > 23. Confirmen por escrito que, en ese caso, el camino soportado es descargar el DTE con `GetDocument` y enviarlo nosotros por un canal propio, y que hacerlo no infringe condiciones del servicio ni de SAT (el DTE no se altera; solo se transmiten el XML y el PDF originales).
 >
+> **H. Destinatarios externos en TEST, volumen y consentimiento (pregunta separada)**
+> 24. En TEST, ¿el correo del DTE se envía a cualquier dirección de `Buyer.Contact` (personas u organizaciones distintas del integrador) o solo a una lista autorizada? ¿Hay límites de volumen, reputación del remitente `eface@digifact.com.gt`, avisos de consentimiento o baja exigidos, dominios bloqueados, comportamiento ante rebotes y diferencias con producción? El detalle completo (16 preguntas) está en `CONSULTA-DESTINATARIOS-EXTERNOS-TEST.md`.
+>
 > Les agradeceremos respuesta por escrito y, de ser posible, una breve llamada. Gracias.
 > NEXA FEL
 

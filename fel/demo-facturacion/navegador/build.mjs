@@ -21,7 +21,7 @@ const SQL = {
   shim: leer(path.join(FEL, "tools/shim_supabase.sql")),
   migraciones: sqlDir(path.join(FEL, "supabase/migrations"), /\.sql$/),
   correo: sqlDir(path.join(FEL, "docs/migracion-correo"), /^\d{14}_.+\.sql$/),
-  propuestas: [...["M-V1_lecturas_de_sistema.sql", "M-X_correo_destinatarios_prueba.sql", "M-Z_logotipo_empresa.sql"].map((n) => ({ nombre: n, sql: leer(path.join(FEL, "docs/multiempresa/propuesta", n)) })),
+  propuestas: [...["M-V1_lecturas_de_sistema.sql", "M-X_correo_destinatarios_prueba.sql", "M-X2_correo_consentimiento_test.sql", "M-Z_logotipo_empresa.sql"].map((n) => ({ nombre: n, sql: leer(path.join(FEL, "docs/multiempresa/propuesta", n)) })),
     // propuesta 32 (almacen de anulaciones de Digifact TEST): solo para la anulacion SIMULADA de esta demostracion (en bd_memoria.ts solo con FEL_PROPUESTA_32); nunca se aplica a una base real desde aqui
     { nombre: "20261126000100_fel_digifact_anulaciones.sql", sql: leer(path.join(FEL, "docs/migracion-32/20261126000100_fel_digifact_anulaciones.sql")) },
     // solo de esta demostracion: el correo propio reconoce los documentos certificados por el servicio Digifact TEST simulado (ver el encabezado del archivo)

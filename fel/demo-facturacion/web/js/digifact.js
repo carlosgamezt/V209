@@ -4,6 +4,7 @@ import { h, boton, insignia, campo, mensajeError, poner, modal, toast } from "/a
 import { icono } from "/app/js/icons.js";
 import { api } from "./api.js";
 import { descargarArchivo } from "./descarga.js";
+import { cajaConsentimiento } from "./consentimiento.js";
 import { bloquePlazo, confirmarAnulacion, plazoBloquea } from "./anular.js";
 
 const MOTIVO_POST = { http_503: "Digifact no respondió a tiempo.", tiempo_agotado: "Digifact no respondió a tiempo.", red: "No hubo conexión con Digifact.", direccion_invalida: "Digifact no aceptó la dirección." };
@@ -42,15 +43,23 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
     const chk = h("input", { type: "checkbox", id: "digifact-correo-chk", checked: correo.activo, onchange: (e) => { correo.activo = e.target.checked; bloque.hidden = !correo.activo; chkCaja.classList.toggle("on", correo.activo); pintarNota(); refrescarReglas(); } });
     const chkCaja = h("label", { class: `chk-correo${correo.activo ? " on" : ""}` }, chk, h("span", {}, h("b", {}, "Enviar factura por correo"), h("small", {}, "Digifact envía el correo al certificar, con su plantilla (PDF y XML). En pruebas solo a correos autorizados.")));
     pintarNota();
-    return h("div", { class: "correo-dg" }, chkCaja, bloque);
+    return h("div", { class: "correo-dg" }, chkCaja, bloque, pendConsent ? cajaConsentimiento({ datos: pendConsent.datos, destinatario: pendConsent.destinatario, alConfirmar: pendConsent.seguir }) : null);
   };
 
+  let pendConsent = null;   // confirmación de consentimiento (TEST) a mostrar dentro del bloque de correo: { datos, destinatario, seguir }
   const correr = (f) => async () => {
-    if (ocupado) return; ocupado = true; mostrarError(""); aviso = ""; info = "";
-    try { await f(); } catch (e) { mostrarError(e); aviso = mensajeError(e); if (e?.detalle?.errores) resultadoValidar = { ok: false, errores: e.detalle.errores }; }
+    if (ocupado) return; ocupado = true; mostrarError(""); aviso = ""; info = ""; pendConsent = null;
+    try { await f(); } catch (e) { if (e?.codigo === "consentimiento_requerido") { pendConsent = { datos: e.detalle?.consentimiento, destinatario: correo.texto.trim(), seguir: () => correr(f)() }; aviso = ""; } else { mostrarError(e); aviso = mensajeError(e); } if (e?.detalle?.errores) resultadoValidar = { ok: false, errores: e.detalle.errores }; }
     finally { ocupado = false; await pintar(); }
   };
 
+  let pendPost = null;   // confirmación de consentimiento (TEST) del envío posterior: { datos, destinatario, extra }
+  async function enviarPosterior(destinatario, extra = {}) {
+    if (ocupado) return; ocupado = true; mostrarError(""); pendPost = null;
+    try { const r = await api.enviarCorreoPosterior(doc.id, { destinatario, ...extra }); toast(r.reenvio ? "Reenvío solicitado a Digifact" : r.correccion ? "Envío a otro destinatario solicitado a Digifact" : "Envío solicitado a Digifact"); }
+    catch (e) { if (e?.codigo === "consentimiento_requerido") pendPost = { datos: e.detalle?.consentimiento, destinatario, extra }; else { mostrarError(e); aviso = mensajeError(e); } }
+    finally { ocupado = false; await pintar(); }
+  }
   // ENVÍO POSTERIOR por Digifact (factura ya certificada). Las acciones existen solo si el proveedor declara la capacidad `envioPosterior`; si no, una línea: «Envío posterior pendiente de habilitar con Digifact».
   // Nunca recertifica; el servidor valida permiso, formato, lista de pruebas (solo TEST), anti-duplicados (documento + destinatario; REENVIAR), límites y auditoría. Digifact no confirma entrega: nunca «entregado».
   const ESTADO_POST = { solicitado: ["Envío posterior solicitado a Digifact", "azul"], fallido: ["Envío posterior · falló (reintenta)", "ambar"], rechazado: ["Envío posterior · rechazado por Digifact", "rojo"] };
@@ -67,11 +76,9 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
       const entrada = h("input", { type: "email", inputmode: "email", autocomplete: "off", autocapitalize: "none", spellcheck: "false", maxlength: 50, id: "correo-posterior-destinatario", "aria-label": "Correo del destinatario", placeholder: "correo@ejemplo.com" });
       const nota = h("small", { class: "campo-ayuda", id: "correo-posterior-nota", role: "status" });
       const valido = () => entrada.value.trim().length <= 50 && RE_CORREO.test(entrada.value.trim());
-      const pedir = async (extra = {}) => {
+      const pedir = (extra = {}) => {
         if (ocupado) return; if (!valido()) { nota.className = "err"; nota.textContent = "Escribe un correo válido (hasta 50 caracteres)."; entrada.focus(); return; }
-        ocupado = true; mostrarError(""); nota.className = "campo-ayuda"; nota.textContent = "Solicitando el envío a Digifact…";
-        try { const r = await api.enviarCorreoPosterior(doc.id, { destinatario: entrada.value.trim(), ...extra }); toast(r.reenvio ? "Reenvío solicitado a Digifact" : r.correccion ? "Envío a otro destinatario solicitado a Digifact" : "Envío solicitado a Digifact"); }
-        catch (e) { mostrarError(e); aviso = mensajeError(e); } finally { ocupado = false; await pintar(); }
+        nota.className = "campo-ayuda"; nota.textContent = "Solicitando el envío a Digifact…"; return enviarPosterior(entrada.value.trim(), extra);
       };
       const reenviar = () => {
         if (!valido()) { nota.className = "err"; nota.textContent = "Escribe el correo al que se reenviará."; entrada.focus(); return; }
@@ -87,6 +94,7 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
           yaPedido && puedeEnviar ? boton("Corregir destinatario", { tipo: "sec", id: "correo-posterior-corregir", disabled: ocupado, onclick: () => pedir() }) : null,
           yaPedido && puedeReenviar ? boton("Reenviar", { tipo: "sec", id: "correo-posterior-reenviar", disabled: ocupado, onclick: reenviar }) : null)));
     }
+    if (pendPost) hijos.push(cajaConsentimiento({ datos: pendPost.datos, destinatario: pendPost.destinatario, alConfirmar: () => { const x = pendPost; pendPost = null; return enviarPosterior(x.destinatario, x.extra); } }));
     return h("div", { class: "bloqueo bloqueo-azul", id: "digifact-correo-posterior", "data-posterior": p?.estado ?? "ninguno", "data-disponible": String(disp) }, h("strong", {}, "Correo de la factura"), ...hijos);
   }
 

@@ -173,6 +173,7 @@ jobs:
           node fel/demo-facturacion/tests/e2e_correo_destinatarios.cjs
           node fel/demo-facturacion/tests/e2e_correo_marca.cjs
           node fel/demo-facturacion/tests/e2e_correo_posterior.cjs
+          node fel/demo-facturacion/tests/e2e_correo_consentimiento.cjs
           node fel/demo-facturacion/tests/e2e_establecimiento_bloqueado.cjs
           node fel/demo-facturacion/tests/e2e_establecimientos_admin.cjs
       - name: Simulador FEL del agente local (núcleo, servidor 127.0.0.1 y formulario en Chromium; confirmación solo humana, interrupciones, duplicados; sin SAT ni credenciales)

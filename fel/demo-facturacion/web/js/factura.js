@@ -7,6 +7,7 @@ import { PREPARACION, FISCAL, codigoBorrador } from "/app/js/formato.js";
 import { api } from "./api.js";
 import { vistaPrevia } from "./vista_previa.js";
 import { tarjetaEmitido } from "./emitido.js";
+import { cajaConsentimiento } from "./consentimiento.js";
 import { ivaIncluido } from "./iva.js";
 import { panelProceso } from "./proceso.js";
 import { instalarLector, buscarPorCodigo } from "./lector_barras.js";
@@ -361,11 +362,12 @@ export function pantallaFactura(ctx, id) {
     const correoFacNotaEl = h("small", { class: "campo-ayuda", id: "correo-fac-nota", role: "status" });
     const correoFacCampo = h("div", { class: "form", hidden: true }, campo("Correo del destinatario", correoFacEntrada), correoFacNotaEl);
     const correoFacChk = h("input", { type: "checkbox", id: "correo-fac-chk", onchange: (e) => { correoFac.activo = e.target.checked; correoFacCampo.hidden = !correoFac.activo; correoFacNota(); } });
-    const correoCaja = h("div", { class: "correo-fac", id: "correo-fac", hidden: true }, h("label", { class: "chk-correo" }, correoFacChk, h("span", {}, h("b", {}, "Enviar factura por correo"), h("small", {}, "Digifact envía el correo al certificar, con su plantilla (PDF y XML). Solo se puede pedir ahora: para otro destinatario después, consulta con soporte."))), correoFacCampo);
+    const correoConsent = h("div", { id: "correo-fac-consentimiento" });   // confirmación del consentimiento (solo TEST), en el mismo lugar del correo
+    const correoCaja = h("div", { class: "correo-fac", id: "correo-fac", hidden: true }, h("label", { class: "chk-correo" }, correoFacChk, h("span", {}, h("b", {}, "Enviar factura por correo"), h("small", {}, "Digifact envía el correo al certificar, con su plantilla (PDF y XML)."))), correoFacCampo, correoConsent);
     function correoFacNota() {
       const t = correoFac.texto.trim(); correoFacNotaEl.className = !correoFac.activo || correoFacOk() ? "campo-ayuda" : "err";
       const cd = dg.correoDigifact ?? {}, enTest = cd.ambiente !== "PRODUCCION";   // el ambiente lo informa el servidor (falla cerrado: sin dato = pruebas)
-      if (correoFac.activo && t && correoFacOk() && enTest) { correoFacNotaEl.textContent = "Ambiente de pruebas: solo a destinatarios de prueba autorizados de tu empresa"; if (cd.puedeAdministrarDestinatarios) correoFacNotaEl.append(" · ", h("a", { href: "#/config", id: "correo-fac-config" }, "Administrar destinatarios de prueba")); return; }
+      if (correoFac.activo && t && correoFacOk() && enTest) { correoFacNotaEl.textContent = "Ambiente de pruebas: se te pedirá confirmar que el titular aceptó recibir un documento de PRUEBA."; return; }   // el servidor pide la confirmación si hace falta (consentimiento declarado); no hay lista que administrar
       correoFacNotaEl.textContent = !correoFac.activo ? "" : !t ? "Escribe el correo del destinatario (el cliente no tiene uno registrado)." : correoFacOk() ? "" : "Escribe un correo válido (hasta 50 caracteres).";   // en producción no hay advertencia de lista
     }
     function pintarCorreoFac() {
@@ -401,7 +403,14 @@ export function pantallaFactura(ctx, id) {
         else if (op === "certificada") { if (r.reutilizada) toast("Este documento ya estaba certificado en TEST."); }   // la confirmación se muestra dentro de la pantalla (tarjeta «Documento emitido»), sin avisos ni ventanas
         else if (op === "rechazada") err.textContent = `Digifact TEST rechazó el documento: ${r.operacion?.resultado?.mensaje ?? ""} El documento quedó guardado.`;
         else err.textContent = "No se sabe si Digifact TEST lo certificó. El documento quedó guardado y BLOQUEADO para no duplicarlo: usa «Consultar a Digifact» en el panel de abajo.";
-      } catch (e) { try { await recargar(undefined, { sinEstado: true }); } catch { /* se queda la pantalla */ } err.textContent = `${mensajeError(e)} El documento quedó guardado.`; }   // primero se recarga (limpia los mensajes)
+      } catch (e) {
+        try { await recargar(undefined, { sinEstado: true }); } catch { /* se queda la pantalla */ }   // primero se recarga (limpia los mensajes)
+        if (e?.codigo === "consentimiento_requerido") {   // TEST: confirmación compacta en el mismo lugar del correo; al confirmar, la certificación continúa sola
+          err.textContent = ""; correoConsent.replaceChildren(cajaConsentimiento({ datos: e.detalle?.consentimiento, destinatario: correoFac.texto.trim(), alConfirmar: async () => { correoConsent.replaceChildren(); await certificarEnTest(); } }));
+          correoConsent.scrollIntoView?.({ block: "center" }); return;
+        }
+        err.textContent = `${mensajeError(e)} El documento quedó guardado.`; err.scrollIntoView?.({ block: "center" });   // el aviso (p. ej. tope por día) queda a la vista, no escondido bajo el botón fijo
+      }
       finally { certificando = false; const b2 = document.getElementById("guardar-certificar") ?? document.getElementById("certificar-test"); if (b2) b2.disabled = false; }
     }
     async function guardarYCertificar() {
