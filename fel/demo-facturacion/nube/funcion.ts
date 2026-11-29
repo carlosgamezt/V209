@@ -16,6 +16,7 @@ import { lectorDeAlcanceBd } from "../src/alcance_establecimientos.ts";
 import { adminDeBd } from "../src/admin_establecimientos.ts";
 import { crearVerificadorJwt } from "../src/verificador_jwt.ts";
 import { conIdentidadDeSesion } from "../src/identidad_sesion.ts";
+import { crearClienteDelegacion } from "../src/delegacion_cliente.ts";
 import { crearDigifactParaBd } from "../src/digifact_entorno.ts";
 import { crearConsultorNitDesdeEntorno } from "../src/digifact_nit_entorno.ts";
 import { crearConsultorCuiDesdeEntorno } from "../src/digifact_cui_entorno.ts";
@@ -35,7 +36,10 @@ export function crearManejador(env: EntornoFuncion, bdExterna?: BdDemo): (req: R
     const t0Inicio = performance.now();
     const bd = envolverBd(bdExterna ?? bdDeEntorno((k) => env.get(k)));   // cuenta y cronometra las consultas (solo números)
     const identidadSesion = env.get("FEL_IDENTIDAD_SESION") === "1", IDENTIDAD_SESION = identidadSesion;   // APAGADO por defecto: exige M-I y M-J aplicadas (R2 · F1-F3)
-    const bdApp = identidadSesion ? conIdentidadDeSesion(bd) : bd;   // los servicios (Digifact, correo) usan la MISMA capa de identidad: sus auditorías las firma la sesión de la petición
+    // W5 (APAGADO por defecto): delega los pasos fiscales del sistema a nexa-sys con el JWT de la persona (sin credencial de base para ellos). Exige FEL_DATOS=dataapi (de ahí sale el JWT) y la URL de nexa-sys.
+    const urlSistema = env.get("FEL_SISTEMA_URL"); if (urlSistema && env.get("FEL_DATOS") !== "dataapi") throw new Error("FEL_SISTEMA_URL exige FEL_DATOS=dataapi");
+    const delegar = urlSistema ? crearClienteDelegacion({ url: urlSistema, apikey: env.get("FEL_DATA_API_KEY") }) : undefined;
+    const bdApp = identidadSesion ? conIdentidadDeSesion(bd, undefined, { delegar }) : bd;   // los servicios (Digifact, correo) usan la MISMA capa de identidad: sus auditorías las firma la sesión de la petición
     const mundo = await prepararBase(bd, { sembrar: false });
     const sesiones = new Sesiones(undefined, new AlmacenPg(bd)); sesiones.claveDemoPublica = null; sesiones.forzarSeguro = true;
     sesiones.auditar = async (evento, usuario, detalle = {}) => { try { const c = await sesiones.almacen.cuenta(usuario); if (IDENTIDAD_SESION) await bd.rpc("fel_aud_acceso", { p_evento: evento, p_usuario: usuario, p_datos: JSON.stringify(detalle) }); else await bd.filas("select public.fel_auditar($1, $2, $3, $4, $5, $6)", [c?.persona.empresa ?? null, c?.persona.id ?? null, `demo.${evento}`, "sesion", usuario, { ...detalle, existe: !!c }]); } catch { /* la auditoría no debe tumbar la petición */ } };
@@ -56,7 +60,7 @@ export function crearManejador(env: EntornoFuncion, bdExterna?: BdDemo): (req: R
       const verificarJwt = crearVerificadorJwt({ jwks: async () => await (await fetch(jwks)).json(), emisor: env.get("FEL_JWT_EMISOR") || undefined, audiencia: "authenticated" });
       return { datosApi: { url, apikey }, verificarJwt, jwtDe: (r: Request) => /^Bearer (\S+)$/.exec(r.headers.get("x-usuario-jwt") ?? "")?.[1] ?? null };   // el JWT de la persona viaja en x-usuario-jwt (Authorization lo usa la pasarela de la función)
     })() : {};
-    const api = crearApi(bd, mundo, { ...datosApi, identidadSesion, ...(estabPorUsuario ? { alcance: lectorDeAlcanceBd(bd, Sesiones.idDeCookie), adminEst: adminDeBd(bd) } : {}), sesiones, practico: true, mfa: new Map(Object.entries(cfg.semillas)), digifact: digifact.servicio, digifactNit: nit.consultor, digifactCui: cui.consultor, digifactCorreo: correoDg.politica, correo: correo.servicio });
+    const api = crearApi(bd, mundo, { ...datosApi, identidadSesion, delegar, ...(estabPorUsuario ? { alcance: lectorDeAlcanceBd(bd, Sesiones.idDeCookie), adminEst: adminDeBd(bd) } : {}), sesiones, practico: true, mfa: new Map(Object.entries(cfg.semillas)), digifact: digifact.servicio, digifactNit: nit.consultor, digifactCui: cui.consultor, digifactCorreo: correoDg.politica, correo: correo.servicio });
     const endurecer = crearEndurecimiento({ publicado: true, hosts: cfg.hosts, hostDe: (r) => (r.headers.get("x-nexa-host") ?? "").toLowerCase(), ipDe: (r) => r.headers.get("x-nexa-ip") ?? "?",
       limiteLogin: new LimiteTasaPg(bd, Number(env.get("FEL_DEMO_LIMITE_LOGIN") ?? "10"), 60_000),   // compartido entre instancias (PostgreSQL); el general por IP queda por instancia y Cloudflare añade el suyo
       limiteApi: new LimiteTasa(Number(env.get("FEL_DEMO_LIMITE_API") ?? "400"), 60_000) });

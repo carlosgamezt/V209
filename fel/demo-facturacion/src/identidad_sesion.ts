@@ -4,6 +4,7 @@
 // F5 (Supabase Auth): lo único que cambia es qué es el «token» (hoy el identificador opaco de la cookie; luego el JWT) y cómo lo valida `fel__sesion_empresa` en la base; este archivo no cambia.
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { BdDemo } from "./bd.ts";
+import type { DelegarSistema } from "./delegacion_cliente.ts";
 
 /** Funciones `fel_op_*` (y `fel_tipos_empresa`) con envoltorio `fel_ses_*` (M-I). Se verifica contra el catálogo de la base en `tests/identidad_sesion_test.ts`: si M-I genera uno más o uno menos, la prueba falla. */
 export const CON_ENVOLTORIO: ReadonlySet<string> = new Set(["agente_codigo_crear", "agente_metricas", "agente_revocar", "agentes_listar", "alerta_resolver", "anulacion_iniciar", "anulacion_simulada_iniciar", "canal_configurar", "certificacion_iniciar",
@@ -25,12 +26,17 @@ export const contextoActual = (): ContextoPeticion | undefined => peticion.getSt
 
 
 /** Devuelve una base cuyo `rpc` envía las funciones con envoltorio por la ruta de sesión. `contexto()` entrega la petición en curso (token de la cookie y, para comprobar, la persona y la empresa que el servidor ya resolvió). */
-export function conIdentidadDeSesion(bd: BdDemo, contexto: () => ContextoPeticion | undefined = contextoActual): BdDemo {
+export function conIdentidadDeSesion(bd: BdDemo, contexto: () => ContextoPeticion | undefined = contextoActual, opc: { /** W5 · si se entrega, los pasos fiscales del sistema se DELEGAN a nexa-sys con el JWT de la persona y NO salen por `fel_ses_sys_*` */ delegar?: DelegarSistema } = {}): BdDemo {
   return { ...bd, rpc: async (fn: string, args: Record<string, unknown> = {}) => {
     if (PLATAFORMA.has(fn)) {   // F2: el actor es el de la sesión de PLATAFORMA; la empresa objetivo (si la hay) se conserva
       const c = contexto(); if (!c?.token) throw new ErrorIdentidad("Sesión no válida");
       const { p_actor, ...resto } = args; if (c.actor && p_actor !== undefined && p_actor !== c.actor) throw new ErrorIdentidad("La persona de la llamada no es la de la sesión", "identidad_distinta");
       return bd.rpc(destinoPlataforma(fn), { p_sesion: c.token, ...resto });
+    }
+    if (opc.delegar && (SYS_CON_SESION.has(fn) || fn === "fel_sys_bolson_cuenta_simulada")) {   // W5: delegación a nexa-sys; la empresa la fija nexa-sys desde el JWT (aquí solo se comprueba que el código no pida otra)
+      const c = contexto(); if (!c?.jwt) throw new ErrorIdentidad("Sesión no válida");
+      const { p_empresa, p_sesion: _s, p_actor: _a, ...resto } = args; if (c.empresa && p_empresa !== undefined && p_empresa !== c.empresa) throw new ErrorIdentidad("La empresa de la llamada no es la de la sesión", "identidad_distinta");
+      return opc.delegar(fn.slice(8), resto, c.jwt);
     }
     if (SYS_CON_SESION.has(fn)) {   // F4: la empresa de la llamada DEBE ser la de la sesión (y se envía solo la sesión)
       const c = contexto(); if (!c?.token) throw new ErrorIdentidad("Sesión no válida");
