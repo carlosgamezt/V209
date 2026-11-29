@@ -161,6 +161,8 @@ jobs:
           node fel/demo-facturacion/tests/e2e_practico.cjs
       - name: Servidor de la demostración con el plano de control del agente (firma Ed25519 por HTTP, supervisor periódico y cierre ordenado; simulado y local)
         run: deno test -A fel/demo-facturacion/tests/agente_servidor_test.ts
+      - name: "NEXA CORE · FEL como módulo remoto (pasarela REAL de CORE en proceso sobre un CORE SIMULADO; PGlite + propuesta M-CORE; pase de un solo uso, suplantación, nonce, permisos, vínculo, revocación, aprovisionamiento idempotente, aislamiento, apagado por defecto y servidor real con FEL_CORE=1; sin red ni CORE real)"
+        run: deno test -A fel/demo-facturacion/tests/core_modulo_test.ts fel/demo-facturacion/tests/core_aprovisionar_test.ts fel/demo-facturacion/tests/core_servidor_test.ts
       - name: Simulador FEL del agente local (núcleo, servidor 127.0.0.1 y formulario en Chromium; confirmación solo humana, interrupciones, duplicados; sin SAT ni credenciales)
         run: node --test "fel/agente-local/pruebas/nucleo.test.mjs" "fel/agente-local/pruebas/servidor.test.mjs" "fel/agente-local/pruebas/concesion.test.mjs" "fel/agente-local/pruebas/navegador.test.mjs" "fel/agente-local/pruebas/ejecutor_carrera.test.mjs"
       - name: Protección de la clave del agente (contrato de DPAPI; DPAPI real solo en el trabajo de Windows)

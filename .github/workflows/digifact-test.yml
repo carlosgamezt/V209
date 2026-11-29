@@ -16,6 +16,9 @@ name: NEXA FEL · Digifact TEST (manual)
 #                        CORREO DE LA FACTURA ENVIADO POR DIGIFACT (opcional, apagado por defecto): con_correo = si + confirmar_correo = ENVIAR-CORREO-TEST. El destinatario NUNCA se escribe aquí: viene del secreto
 #                        DEMO_DIGIFACT_CORREO_PRUEBA y debe estar en la lista cerrada DEMO_DIGIFACT_CORREO_DESTINATARIOS. Se verifica que Buyer.Contact.EmailList.Email lleve EXACTAMENTE ese correo y nada más cambie, y se
 #                        bloquea si la referencia ya está certificada. La salida solo lleva el correo enmascarado; «solicitado» no es «entregado» (Digifact no confirma la entrega: se revisa el buzón).
+#  · anular-test         UNA anulación en TEST de un DTE certificado en TEST. Exige ANULAR-TEST en «confirmar», la «autorizacion» (UUID del DTE) y un «motivo» (3 a 200 caracteres; texto NO sensible: queda visible en las entradas de la ejecución).
+#                        Receptor y fecha de emisión salen de la consulta a Digifact (tal cual los certificó); consulta previa de solo lectura (si ya está anulado, no se envía nada; si no se puede comprobar, tampoco); UNA sola llamada, sin reintentos.
+#                        La salida solo dice el resultado (anulado / ya_anulado / rechazado / desconocido / no se envió nada), códigos y mensajes del certificador con los dígitos largos ocultos: NUNCA credenciales, NIT, nombres ni el motivo.
 #  · consulta-posterior  Prueba 5: consulta el DTE certificado por su autorización (UUID).
 #  · descargar           Descarga XML/PDF de un DTE de TEST por su autorización.
 # Secretos de ENTORNO (prefijo DEMO_, solo en este entorno): DEMO_DIGIFACT_TEST_USERNAME, DEMO_DIGIFACT_TEST_PASSWORD, DEMO_DIGIFACT_TEST_NIT; y, solo para consultar-cui-privado, DEMO_DIGIFACT_CUI_PRUEBA (el CUI de prueba autorizado).
@@ -29,10 +32,10 @@ on:
       paso:
         description: "Prueba a ejecutar"
         type: choice
-        options: [autenticar, credenciales-presentes, consultar-nit-privado, consultar-cui-privado, validar-nuc, listar-establecimientos, diagnostico-reporte, datos-emisor, certificar-test, consulta-posterior, descargar]
+        options: [autenticar, credenciales-presentes, consultar-nit-privado, consultar-cui-privado, validar-nuc, listar-establecimientos, diagnostico-reporte, datos-emisor, certificar-test, anular-test, consulta-posterior, descargar]
         default: autenticar
       confirmar:
-        description: "Para «certificar-test», escribe CERTIFICAR-TEST; para «consultar-nit-privado», escribe CONSULTAR-NIT-TEST; para «consultar-cui-privado», escribe CONSULTAR-CUI-TEST"
+        description: "Para «certificar-test», escribe CERTIFICAR-TEST; para «anular-test», escribe ANULAR-TEST; para «consultar-nit-privado», escribe CONSULTAR-NIT-TEST; para «consultar-cui-privado», escribe CONSULTAR-CUI-TEST"
         type: string
         default: ""
       nit_consulta:
@@ -40,7 +43,11 @@ on:
         type: string
         default: ""
       autorizacion:
-        description: "UUID del DTE para «consulta-posterior» y «descargar»"
+        description: "UUID del DTE para «consulta-posterior», «descargar» y «anular-test»"
+        type: string
+        default: ""
+      motivo:
+        description: "Solo «anular-test»: motivo de la anulación (3 a 200 caracteres). Texto NO sensible: sin NIT, nombres ni datos personales"
         type: string
         default: ""
       referencia:
@@ -76,6 +83,9 @@ jobs:
       - name: Confirmación explícita
         if: inputs.paso == 'certificar-test' && inputs.confirmar != 'CERTIFICAR-TEST'
         run: echo "Para certificar en TEST hay que escribir CERTIFICAR-TEST en «confirmar»."; exit 1
+      - name: Confirmación explícita (anulación en TEST)
+        if: inputs.paso == 'anular-test' && inputs.confirmar != 'ANULAR-TEST'
+        run: echo "Para anular en TEST hay que escribir ANULAR-TEST en «confirmar» (más la «autorizacion» del DTE y un «motivo»)."; exit 1
       - name: Confirmación explícita (correo de la factura por Digifact)
         if: inputs.con_correo == 'si' && inputs.paso == 'certificar-test' && inputs.confirmar_correo != 'ENVIAR-CORREO-TEST'
         run: echo "Para pedir el correo hay que escribir ENVIAR-CORREO-TEST en «confirmar_correo» (con_correo = si)."; exit 1
@@ -101,6 +111,7 @@ jobs:
           DIGIFACT_NIT_CONSULTA: ${{ inputs.nit_consulta }}
           DIGIFACT_AUTORIZACION: ${{ inputs.autorizacion }}
           DIGIFACT_REFERENCIA: ${{ inputs.referencia }}
+          DIGIFACT_MOTIVO: ${{ inputs.paso == 'anular-test' && inputs.motivo || '' }}
           DIGIFACT_HUELLA_EMISOR: ${{ inputs.huella_emisor }}
           DIGIFACT_CON_CORREO: ${{ inputs.con_correo }}
           DIGIFACT_CONFIRMAR_CORREO: ${{ inputs.confirmar_correo }}
@@ -108,9 +119,9 @@ jobs:
           DIGIFACT_CORREO_PRUEBA: ${{ (inputs.paso == 'credenciales-presentes' || (inputs.con_correo == 'si' && (inputs.paso == 'datos-emisor' || inputs.paso == 'certificar-test'))) && secrets.DEMO_DIGIFACT_CORREO_PRUEBA || '' }}
           DIGIFACT_CORREO_DESTINATARIOS: ${{ (inputs.paso == 'credenciales-presentes' || (inputs.con_correo == 'si' && (inputs.paso == 'datos-emisor' || inputs.paso == 'certificar-test'))) && secrets.DEMO_DIGIFACT_CORREO_DESTINATARIOS || '' }}
         run: |
-          case "$PASO" in autenticar|credenciales-presentes|consultar-nit-privado|consultar-cui-privado|validar-nuc|datos-emisor|listar-establecimientos|diagnostico-reporte|certificar-test|consulta-posterior|descargar) ;; *) echo "Paso no válido"; exit 2;; esac
+          case "$PASO" in autenticar|credenciales-presentes|consultar-nit-privado|consultar-cui-privado|validar-nuc|datos-emisor|listar-establecimientos|diagnostico-reporte|certificar-test|anular-test|consulta-posterior|descargar) ;; *) echo "Paso no válido"; exit 2;; esac
           cd fel/proveedores
-          deno run --allow-net=testnucgt.digifact.com --allow-env=DIGIFACT_TEST_USERNAME,DIGIFACT_TEST_PASSWORD,DIGIFACT_TEST_NIT,DIGIFACT_CUI_PRUEBA,DIGIFACT_CONFIRMAR,DIGIFACT_NIT_CONSULTA,DIGIFACT_AUTORIZACION,DIGIFACT_ESQUEMA,DIGIFACT_SALIDA,DIGIFACT_REFERENCIA,DIGIFACT_HUELLA_EMISOR,DIGIFACT_CON_CORREO,DIGIFACT_CONFIRMAR_CORREO,DIGIFACT_CORREO_PRUEBA,DIGIFACT_CORREO_DESTINATARIOS --allow-read --allow-write=./salida digifact_prueba.ts "$PASO"
+          deno run --allow-net=testnucgt.digifact.com --allow-env=DIGIFACT_TEST_USERNAME,DIGIFACT_TEST_PASSWORD,DIGIFACT_TEST_NIT,DIGIFACT_CUI_PRUEBA,DIGIFACT_CONFIRMAR,DIGIFACT_NIT_CONSULTA,DIGIFACT_AUTORIZACION,DIGIFACT_ESQUEMA,DIGIFACT_SALIDA,DIGIFACT_REFERENCIA,DIGIFACT_MOTIVO,DIGIFACT_HUELLA_EMISOR,DIGIFACT_CON_CORREO,DIGIFACT_CONFIRMAR_CORREO,DIGIFACT_CORREO_PRUEBA,DIGIFACT_CORREO_DESTINATARIOS --allow-read --allow-write=./salida digifact_prueba.ts "$PASO"
       # solo los documentos de TEST de una certificación; se borran al día siguiente
       - name: Documentos de la certificación de prueba
         if: inputs.paso == 'certificar-test' && always()

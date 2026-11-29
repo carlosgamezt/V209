@@ -59,7 +59,8 @@ export type ResultadoConsultaNit = { encontrado: true; nit: string; nombre: stri
 /** `campos`: SOLO los NOMBRES de las propiedades que trajo la fila de respuesta (nunca valores): sirve para reconocer la forma de la respuesta sin exponer datos personales. */
 export type ResultadoConsultaCui = { encontrado: true; cui: string; nombre: string; coincide: boolean | null; campos: string[] } | { encontrado: false; campos: string[] };
 // coincide: true si la respuesta traía un campo CUI/DPI y es el consultado; null si la respuesta no traía ninguno.
-export type ResultadoConsultaDte = { encontrado: true; tipoDte: string; autorizacion: string; serie: string; numero: string; fechaEmision: string; nitComprador: string; total: string; xmlB64?: string } | { encontrado: false };
+/** `anulado`: true/false solo si la fila trae un campo de estatus reconocible (ESTATUS: «ANULADO» o vacío); null si la respuesta no dice nada del estatus (la conciliación NO lo adivina). */
+export type ResultadoConsultaDte = { encontrado: true; tipoDte: string; autorizacion: string; serie: string; numero: string; fechaEmision: string; nitComprador: string; total: string; xmlB64?: string; anulado: boolean | null } | { encontrado: false };
 export type ResultadoDescarga = { encontrado: true; artefactos: ArtefactosB64 } | { encontrado: false };
 export type ResultadoAnulacionGt =
   | { tipo: "anulado"; autorizacion: string; crudoSaneado: Record<string, unknown> }
@@ -67,7 +68,7 @@ export type ResultadoAnulacionGt =
   | { tipo: "desconocido"; motivo: MotivoDesconocido };
 export type EstadoAcuse = "ACEPTADO_SAT" | "PENDIENTE_SAT" | "RECHAZADO_SAT";
 export interface DocumentoReporte { autorizacion: string; serie: string; numero: string; tipoDte: string; fechaCertificacion: string; referenciaInterna: string; estadoAcuse: string; anulado: boolean; total: string }
-export interface FilaAcuse { autorizacion: string; serie: string; numero: string; tipoDte: string; establecimiento: string; nombreEstablecimiento: string; estadoAcuse: string; fechaCertificacion: string; referenciaInterna: string }
+export interface FilaAcuse { autorizacion: string; serie: string; numero: string; tipoDte: string; establecimiento: string; nombreEstablecimiento: string; estadoAcuse: string; fechaCertificacion: string; referenciaInterna: string; /** ESTATUS «ANULADO» del reporte (solo lectura) */ anulado?: boolean }
 export type ResultadoConciliacionGt = { tipo: "encontrado"; documento: DocumentoReporte } | { tipo: "no_encontrado" } | { tipo: "indeterminado"; motivo: string };
 
 function base64Url(s: string): string { return atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")); }
@@ -201,7 +202,7 @@ export class DigifactGt {
   #leerCertificacion(r: RespuestaHttp): ResultadoCertificacionGt {
     if (r.estado === 401 || r.estado === 403) throw this.#porEstado(r, "Certificación");   // rechazada antes de procesar
     if (r.estado >= 500) return { tipo: "desconocido", motivo: "limite_o_caida" };
-    if (r.estado === 429) return { tipo: "desconocido", motivo: "limite_o_caida" };
+    if (r.estado === 429 || r.estado === 408) return { tipo: "desconocido", motivo: "limite_o_caida" };   // 408: la petición pudo haberse procesado; nunca «rechazo confirmado»
     let j: Record<string, unknown> | null = null; try { j = JSON.parse(r.cuerpo); } catch { /* ilegible */ }
     if (!j || typeof j !== "object") {
       if (r.estado >= 400) return { tipo: "rechazado_confirmado", codigo: String(r.estado), mensaje: this.#limpio(r.cuerpo) || "Digifact rechazó la solicitud", crudoSaneado: { estadoHttp: r.estado } };
@@ -271,7 +272,8 @@ export class DigifactGt {
     const { j } = await this.#shared("SHARED_GETDTEINFO", `AUTHNUMBER|${autorizacion.toUpperCase()}`);
     const f = DigifactGt.#filas(j!)[0];
     if (!f || !num(f.GUID)) return { encontrado: false };
-    return { encontrado: true, tipoDte: num(f.TIPO_DTE), autorizacion: num(f.GUID).toUpperCase(), serie: num(f.SERIE), numero: num(f.NUMERO), fechaEmision: num(f.FECHA_DE_EMISION), nitComprador: num(f.NIT_COMPRADOR), total: num(f.TOTAL), xmlB64: typeof f.DTE === "string" && f.DTE ? f.DTE : undefined };
+    return { encontrado: true, tipoDte: num(f.TIPO_DTE), autorizacion: num(f.GUID).toUpperCase(), serie: num(f.SERIE), numero: num(f.NUMERO), fechaEmision: num(f.FECHA_DE_EMISION), nitComprador: num(f.NIT_COMPRADOR), total: num(f.TOTAL), xmlB64: typeof f.DTE === "string" && f.DTE ? f.DTE : undefined,
+      anulado: !("ESTATUS" in f) ? null : num(f.ESTATUS).trim() === "" ? false : num(f.ESTATUS).trim().toUpperCase() === "ANULADO" ? true : null };
   }
   /**
    * CONCILIACIÓN por referencia interna con el reporte diario de acuses (SHARED_GETREPORTDAILYACUSES; la guía oficial dice que por ahora solo existe en TEST).
@@ -304,7 +306,7 @@ export class DigifactGt {
     if (o.estadoAcuse !== undefined) f += `|ESTADOACUSE|${o.estadoAcuse}`;
     if (o.limite !== undefined) f += `|LIMITE|${Math.max(1, Math.trunc(o.limite))}`;
     const { j } = await this.#shared("SHARED_GETREPORTDAILYACUSES", f);
-    return DigifactGt.#filas(j!).map((h) => ({ autorizacion: num(h.GUID).toUpperCase(), serie: num(h.SERIE), numero: num(h.NUMERO), tipoDte: num(h.TIPO_DTE), establecimiento: num(h.NE), nombreEstablecimiento: this.#limpio(num(h.NOMBRE)), estadoAcuse: num(h.ACUSE_RECEPCION_ESTADO), fechaCertificacion: num(h.FECHA_DE_CERTIFICACION), referenciaInterna: num(h.REFERENCIA_INTERNA) }));
+    return DigifactGt.#filas(j!).map((h) => ({ autorizacion: num(h.GUID).toUpperCase(), serie: num(h.SERIE), numero: num(h.NUMERO), tipoDte: num(h.TIPO_DTE), establecimiento: num(h.NE), nombreEstablecimiento: this.#limpio(num(h.NOMBRE)), estadoAcuse: num(h.ACUSE_RECEPCION_ESTADO), fechaCertificacion: num(h.FECHA_DE_CERTIFICACION), referenciaInterna: num(h.REFERENCIA_INTERNA), anulado: num(h.ESTATUS).toUpperCase() === "ANULADO" }));
   }
 
   /**
@@ -351,13 +353,16 @@ export class DigifactGt {
     let r: RespuestaHttp;
     try { r = await this.#llamar({ metodo: "POST", ruta: "/CancelFelGT", cuerpo: JSON.stringify({ Taxid: String(Number(this.c.nit)), Autorizacion: a.autorizacion.toUpperCase(), IdReceptor: a.nitReceptor.toUpperCase(), FechaEmisionDocumentoAnular: a.fechaEmision, MotivoAnulacion: a.motivo.trim(), Username: this.c.usuario }) }, true); }
     catch (e) { if (e instanceof ErrorDigifact) throw e; return { tipo: "desconocido", motivo: e instanceof Error && e.name === "TiempoAgotado" ? "timeout" : "corte" }; }
-    if (r.estado >= 500 || r.estado === 429) return { tipo: "desconocido", motivo: "limite_o_caida" };
+    if (r.estado >= 500 || r.estado === 429 || r.estado === 408) return { tipo: "desconocido", motivo: "limite_o_caida" };   // 408 = la petición pudo haberse procesado
     if (r.estado === 401 || r.estado === 403) throw this.#porEstado(r, "Anulación");
     let j: Record<string, unknown> | null = null; try { j = JSON.parse(r.cuerpo); } catch { /* ilegible */ }
     if (!j) return r.estado >= 400 ? { tipo: "rechazado_confirmado", codigo: String(r.estado), mensaje: "Digifact rechazó la solicitud" } : { tipo: "desconocido", motivo: "respuesta_ilegible" };
     const codigo = num(j.Codigo ?? j.code);
     if (codigo === "1" && r.estado === 200) return { tipo: "anulado", autorizacion: num(j.Autorizacion).toUpperCase() || a.autorizacion.toUpperCase(), crudoSaneado: { Codigo: codigo, Mensaje: this.#limpio(num(j.Mensaje)) } };
     if (codigo === "") return { tipo: "desconocido", motivo: "codigo_no_mapeado" };
+    if (codigo === "401") throw new ErrorDigifact("no_autorizado", "Anulación: Digifact respondió código 401", 401);   // igual que al certificar: no se procesó
+    if (codigo === "500") return { tipo: "desconocido", motivo: "limite_o_caida" };   // error interno de Digifact: no sabemos si anuló (igual que al certificar)
+    if (r.estado !== 200 && r.estado < 400) return { tipo: "desconocido", motivo: "codigo_no_mapeado" };   // 3xx u otros no definidos con un código de rechazo: ni éxito ni rechazo confirmado
     return { tipo: "rechazado_confirmado", codigo, mensaje: this.#limpio(num(j.Mensaje ?? j.message)) || "Digifact rechazó la anulación" };
   }
   /** POST /cert/ncredtotal (nota de crédito TOTAL). Cerrada salvo habilitación explícita Y confirmación literal «NOTA-CREDITO-TOTAL». */

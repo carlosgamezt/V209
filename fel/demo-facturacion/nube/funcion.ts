@@ -15,12 +15,14 @@ import { crearApi } from "../src/api.ts";
 import { lectorDeAlcanceBd } from "../src/alcance_establecimientos.ts";
 import { adminDeBd } from "../src/admin_establecimientos.ts";
 import { crearVerificadorJwt } from "../src/verificador_jwt.ts";
+import { crearAuthSupabase } from "../src/auth_supabase.ts";
 import { conIdentidadDeSesion } from "../src/identidad_sesion.ts";
 import { crearClienteDelegacion } from "../src/delegacion_cliente.ts";
 import { crearDigifactParaBd } from "../src/digifact_entorno.ts";
 import { crearConsultorNitDesdeEntorno } from "../src/digifact_nit_entorno.ts";
 import { crearConsultorCuiDesdeEntorno } from "../src/digifact_cui_entorno.ts";
 import { crearCorreoDesdeEntorno } from "../src/correo/entorno.ts";
+import { crearReglaDesdeEntorno } from "../src/correo/destinatarios.ts";
 import { crearPoliticaCorreoDigifactDesdeEntorno } from "../src/digifact_correo_entorno.ts";
 import { conMedicion, envolverBd, fetchMedido, marcar } from "../src/medicion.ts";
 
@@ -32,7 +34,10 @@ export function crearManejador(env: EntornoFuncion, bdExterna?: BdDemo): (req: R
   const secreto = env.get("FEL_PROXY_SECRETO") ?? "", url = env.get("FEL_DEMO_BD_URL");
   let listo: Promise<{ api: (r: Request) => Promise<Response>; endurecer: ReturnType<typeof crearEndurecimiento>; bd: BdDemo }> | null = null;
   const iniciar = () => listo ??= (async () => {
-    const cfg = leerConfigPublicada((k) => env.get(k), Object.keys(PERSONAS), { exigirClaves: false });
+    // W6 (APAGADO por defecto): inicio de sesión por Supabase Auth con cookies del servidor (BFF). Exige la Data API con el JWT de la persona y la identidad de sesión; con él NO existe el inicio de sesión propio.
+    const authSb = env.get("FEL_AUTH") === "supabase"; if (env.get("FEL_AUTH") && !authSb) throw new Error("FEL_AUTH solo admite el valor «supabase»");
+    if (authSb && (env.get("FEL_DATOS") !== "dataapi" || env.get("FEL_IDENTIDAD_SESION") !== "1")) throw new Error("FEL_AUTH=supabase exige FEL_DATOS=dataapi y FEL_IDENTIDAD_SESION=1");
+    const cfg = leerConfigPublicada((k) => env.get(k), Object.keys(PERSONAS), { exigirClaves: false, exigirSemillas: !authSb });
     const t0Inicio = performance.now();
     const bd = envolverBd(bdExterna ?? bdDeEntorno((k) => env.get(k)));   // cuenta y cronometra las consultas (solo números)
     const identidadSesion = env.get("FEL_IDENTIDAD_SESION") === "1", IDENTIDAD_SESION = identidadSesion;   // APAGADO por defecto: exige M-I y M-J aplicadas (R2 · F1-F3)
@@ -41,17 +46,18 @@ export function crearManejador(env: EntornoFuncion, bdExterna?: BdDemo): (req: R
     const delegar = urlSistema ? crearClienteDelegacion({ url: urlSistema, apikey: env.get("FEL_DATA_API_KEY") }) : undefined;
     const bdApp = identidadSesion ? conIdentidadDeSesion(bd, undefined, { delegar }) : bd;   // los servicios (Digifact, correo) usan la MISMA capa de identidad: sus auditorías las firma la sesión de la petición
     const mundo = await prepararBase(bd, { sembrar: false });
-    const sesiones = new Sesiones(undefined, new AlmacenPg(bd)); sesiones.claveDemoPublica = null; sesiones.forzarSeguro = true;
-    sesiones.auditar = async (evento, usuario, detalle = {}) => { try { const c = await sesiones.almacen.cuenta(usuario); if (IDENTIDAD_SESION) await bd.rpc("fel_aud_acceso", { p_evento: evento, p_usuario: usuario, p_datos: JSON.stringify(detalle) }); else await bd.filas("select public.fel_auditar($1, $2, $3, $4, $5, $6)", [c?.persona.empresa ?? null, c?.persona.id ?? null, `demo.${evento}`, "sesion", usuario, { ...detalle, existe: !!c }]); } catch { /* la auditoría no debe tumbar la petición */ } };
+    const sesiones = authSb ? undefined : new Sesiones(undefined, new AlmacenPg(bd)); if (sesiones) { sesiones.claveDemoPublica = null; sesiones.forzarSeguro = true; }   // con Supabase Auth no existe el almacén de sesiones propio
+    if (sesiones) sesiones.auditar = async (evento, usuario, detalle = {}) => { try { const c = await sesiones.almacen.cuenta(usuario); if (IDENTIDAD_SESION) await bd.rpc("fel_aud_acceso", { p_evento: evento, p_usuario: usuario, p_datos: JSON.stringify(detalle) }); else await bd.filas("select public.fel_auditar($1, $2, $3, $4, $5, $6)", [c?.persona.empresa ?? null, c?.persona.id ?? null, `demo.${evento}`, "sesion", usuario, { ...detalle, existe: !!c }]); } catch { /* la auditoría no debe tumbar la petición */ } };
     const digifact = await crearDigifactParaBd((k) => env.get(k), bdApp, fetchMedido());   // sin FEL_DIGIFACT_* no existe; sin la tabla de la migración 29 prepara y valida pero NO envía nada real
     console.log(`Digifact TEST: ${digifact.motivo}${digifact.servicio ? (digifact.almacenPersistente ? " · almacén persistente" : " · sin almacén persistente: no envía") : ""}`);   // nunca valores
     const nit = crearConsultorNitDesdeEntorno((k) => env.get(k));   // independiente de la certificación: solo sabe consultar NIT y solo para UNA empresa; sin FEL_DIGIFACT_NIT no existe
     const cui = crearConsultorCuiDesdeEntorno((k) => env.get(k));   // independiente de NIT y de la certificación; sin FEL_DIGIFACT_CUI no existe
     console.log(`Consulta de CUI: ${cui.consultor ? "Digifact TEST habilitado para una empresa" : "simulador"}`);   // nunca valores, CUI ni nombres
     console.log(`Consulta de NIT: ${nit.consultor ? "Digifact TEST habilitado para una empresa" : "simulador"}`);   // nunca valores, NIT ni nombres
-    const correoDg = crearPoliticaCorreoDigifactDesdeEntorno((k) => env.get(k));   // correo de la factura por DIGIFACT al certificar: independiente de la certificación, NIT y CUI; sin FEL_DIGIFACT_CORREO no existe
+    const reglaDest = crearReglaDesdeEntorno((k) => env.get(k), bdApp);   // REGLA ÚNICA de destinatarios para ambos caminos (lista de pruebas por empresa en la base; el entorno solo es semilla)
+    const correoDg = crearPoliticaCorreoDigifactDesdeEntorno((k) => env.get(k), reglaDest);   // correo de la factura por DIGIFACT al certificar: independiente de la certificación, NIT y CUI; sin FEL_DIGIFACT_CORREO no existe
     console.log(`Correo por Digifact: ${correoDg.politica ? "habilitado para una empresa y destinatarios de prueba" : "apagado"}`);   // nunca valores
-    const correo = crearCorreoDesdeEntorno((k) => env.get(k), bdApp);   // sin FEL_CORREO no existe; con «habilitado» exige remitente, lista de destinatarios de prueba y RESEND_API_KEY
+    const correo = crearCorreoDesdeEntorno((k) => env.get(k), bdApp, { regla: reglaDest });   // sin FEL_CORREO no existe; con «habilitado» exige remitente, lista de destinatarios de prueba y RESEND_API_KEY
     console.log(`Correo: ${correo.motivo}`);   // nunca valores
     const estabPorUsuario = env.get("FEL_ESTABLECIMIENTO_POR_USUARIO") === "1";   // APAGADO por defecto: exige M-F, M-G y M-H aplicadas (propuestas, NO están en supabase/migrations)
     // W5 (APAGADO por defecto): la Data API con el JWT de la persona. Exige FEL_IDENTIDAD_SESION=1 (transición), la URL pública del proyecto, su llave PÚBLICA y el JWKS (ES256/RS256) para VERIFICAR la firma en cada petición.
@@ -60,7 +66,9 @@ export function crearManejador(env: EntornoFuncion, bdExterna?: BdDemo): (req: R
       const verificarJwt = crearVerificadorJwt({ jwks: async () => await (await fetch(jwks)).json(), emisor: env.get("FEL_JWT_EMISOR") || undefined, audiencia: "authenticated" });
       return { datosApi: { url, apikey }, verificarJwt, jwtDe: (r: Request) => /^Bearer (\S+)$/.exec(r.headers.get("x-usuario-jwt") ?? "")?.[1] ?? null };   // el JWT de la persona viaja en x-usuario-jwt (Authorization lo usa la pasarela de la función)
     })() : {};
-    const api = crearApi(bd, mundo, { ...datosApi, identidadSesion, delegar, ...(estabPorUsuario ? { alcance: lectorDeAlcanceBd(bd, Sesiones.idDeCookie), adminEst: adminDeBd(bd) } : {}), sesiones, practico: true, mfa: new Map(Object.entries(cfg.semillas)), digifact: digifact.servicio, digifactNit: nit.consultor, digifactCui: cui.consultor, digifactCorreo: correoDg.politica, correo: correo.servicio });
+    const auth = authSb ? crearAuthSupabase({ urlAuth: env.get("FEL_AUTH_URL") || `${env.get("FEL_DATA_API_URL")!.replace(/\/$/, "")}/auth/v1`, urlDatos: env.get("FEL_DATA_API_URL")!, apikey: env.get("FEL_DATA_API_KEY")!, verificarJwt: (datosApi as { verificarJwt: (j: string) => Promise<never> }).verificarJwt, fetch: fetchMedido(),
+      hostDe: (r) => (r.headers.get("x-nexa-host") ?? "").toLowerCase(), ipDe: (r) => r.headers.get("x-nexa-ip") ?? "?" }) : undefined;   // el access token y el refresh token solo viajan en cookies HttpOnly+Secure+SameSite=Strict
+    const api = crearApi(bd, mundo, { ...datosApi, ...(auth ? { auth, jwtDe: auth.jwtDe } : {}), identidadSesion, delegar, ...(estabPorUsuario ? { alcance: lectorDeAlcanceBd(bd, auth ? auth.tokenDe : Sesiones.idDeCookie), adminEst: adminDeBd(bd) } : {}), sesiones, practico: true, mfa: new Map(Object.entries(cfg.semillas)), digifact: digifact.servicio, digifactNit: nit.consultor, digifactCui: cui.consultor, digifactCorreo: correoDg.politica, correo: correo.servicio, reglaDestinatarios: reglaDest });
     const endurecer = crearEndurecimiento({ publicado: true, hosts: cfg.hosts, hostDe: (r) => (r.headers.get("x-nexa-host") ?? "").toLowerCase(), ipDe: (r) => r.headers.get("x-nexa-ip") ?? "?",
       limiteLogin: new LimiteTasaPg(bd, Number(env.get("FEL_DEMO_LIMITE_LOGIN") ?? "10"), 60_000),   // compartido entre instancias (PostgreSQL); el general por IP queda por instancia y Cloudflare añade el suyo
       limiteApi: new LimiteTasa(Number(env.get("FEL_DEMO_LIMITE_API") ?? "400"), 60_000) });

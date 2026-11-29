@@ -51,6 +51,17 @@ Todo lo demás está prohibido por un trigger de la base (no solo por la API). `
 - Una operación confirmada no se reabre ni se modifica; no se borra.
 - Una anulación de resultado desconocido deja el documento en `anulacion_solicitada` (no se asume éxito ni fallo).
 
+## Anulación en Digifact TEST (almacén propio; propuesta 32, no aplicada)
+Los documentos certificados en **Digifact TEST** (tabla `digifact_operaciones`, no `operaciones_fiscales`) se anulan con su propio almacén `digifact_anulaciones` (ver `anulacion-digifact-test.md`). Usa **la misma máquina de estados del documento** (`certificado → anulacion_solicitada → anulado | certificado`) a través de `fel__fiscal_cambiar`; no hay atajos.
+
+| Anulación (`digifact_anulaciones.estado`) | Documento | Cuándo |
+|---|---|---|
+| `anulando` | `anulacion_solicitada` | Escritura previa, ANTES de llamar a Digifact (y única por documento) |
+| `anulada` | `anulado` | Digifact confirma (respuesta, consulta previa o conciliación) |
+| `rechazada` | `certificado` (motivo del rechazo en el historial) | Rechazo confirmado, o conciliación que muestra el DTE vigente |
+| `no_enviada` | `certificado` | Rechazada antes de procesar (credenciales, permisos, datos): nada salió |
+| `desconocida` | `anulacion_solicitada` (BLOQUEADO) | Timeout, 5xx, 429, 408, ilegible, caída de red, proceso caído: sin reintento automático; conciliación manual por consulta |
+
 ## Anulación y reglas versionadas (`reglas_normativas`)
 - Las reglas (código `anulacion_dte`) son versionadas e inmutables una vez verificadas. Se siembra la versión 1 **vacía y sin verificar**: mientras no haya una regla verificada y vigente, **no se puede anular nada**.
 - Estructura soportada hoy: `plazo_tipo` = `sin_plazo` | `dias_calendario` (+ `dias`) y `requiere_confirmacion_receptor` (booleano). Cualquier otro tipo de plazo se rechaza al verificar: requiere validación y desarrollo manual.

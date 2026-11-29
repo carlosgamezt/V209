@@ -27,6 +27,7 @@ import type { BdDemo } from "./bd.ts";
 import { Sesiones } from "./sesiones.ts";
 import { PERSONAS, esMaestro } from "./mundo_practico.ts";
 import type { Persona } from "./almacen.ts";
+import type { AuthSupabase } from "./auth_supabase.ts";
 import { crearPractico, ErrorPr } from "./api_practico.ts";
 import type { ServicioFelGt } from "../../proveedores/src/felgt_servicio.ts";
 import type { ConsultorNit } from "./digifact_nit_entorno.ts";
@@ -35,6 +36,7 @@ import { normalizarCui, RE_CUI } from "./receptor_cui.ts";
 import { PersistenciaSimuladores } from "./simuladores.ts";
 import { EMPRESA, type Sembrado } from "./mundo_demo.ts";
 import { ErrorCorreo, type ServicioCorreo } from "./correo/servicio.ts";
+import type { ReglaDestinatarios } from "./correo/destinatarios.ts";
 import { hoyGt, validarFechaEmision, ventanaEmision } from "../../proveedores/src/fecha_emision.ts";
 import type { PoliticaCorreoDigifact } from "./digifact_correo_entorno.ts";
 
@@ -61,7 +63,7 @@ const texto = (x: unknown, min: number, max: number, campo: string): string => {
 const RE_MONTO = /^\d{1,12}(\.\d{1,6})?$/;
 type Obj = Record<string, unknown>;
 
-export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSesion?: boolean; /** W5 · delegación de los pasos fiscales del sistema a nexa-sys (con el JWT de la persona) */ delegar?: DelegarSistema; /** W3 · Data API: opciones del cliente de PostgREST (con el JWT de la petición); nada de credenciales de base */ datosApi?: OpcionesDataApi; /** Solo pruebas: recibe la conexión efectiva de las rutas (para comprobar que el cerrojo está cableado). */ alObtenerBd?: (bd: BdDemo) => void; /** Verifica la FIRMA, la expiración y el `sub` de un JWT (ver verificador_jwt.ts). OBLIGATORIO con `datosApi`: sin él la aplicación arranca fallando (nunca se acepta un JWT sin verificar). */ verificarJwt?: (jwt: string) => Promise<{ sub: string } | null>; /** W3 · extrae el access token de la persona de la petición (cabecera o cookie); sin él, las funciones de `api` se rechazan antes de salir */ jwtDe?: (req: Request) => string | null;  ahora?: () => Date; supervisor?: { salud(): unknown }; autorizador?: Autorizador; proveedor?: EmissionProvider; metricas?: { vaciar(): Promise<number> }; sesiones?: Sesiones; practico?: boolean; mfa?: Map<string, string>; digifact?: ServicioFelGt; digifactNit?: ConsultorNit; digifactCui?: ConsultorCui; digifactCorreo?: PoliticaCorreoDigifact; correo?: ServicioCorreo; /** Establecimiento asignado y bloqueado por usuario (apagado por omisión). */ alcance?: LectorAlcance; adminEst?: AdminEst } = {}) {
+export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSesion?: boolean; /** W5 · delegación de los pasos fiscales del sistema a nexa-sys (con el JWT de la persona) */ delegar?: DelegarSistema; /** W3 · Data API: opciones del cliente de PostgREST (con el JWT de la petición); nada de credenciales de base */ datosApi?: OpcionesDataApi; /** Solo pruebas: recibe la conexión efectiva de las rutas (para comprobar que el cerrojo está cableado). */ alObtenerBd?: (bd: BdDemo) => void; /** Verifica la FIRMA, la expiración y el `sub` de un JWT (ver verificador_jwt.ts). OBLIGATORIO con `datosApi`: sin él la aplicación arranca fallando (nunca se acepta un JWT sin verificar). */ verificarJwt?: (jwt: string) => Promise<{ sub: string } | null>; /** W3 · extrae el access token de la persona de la petición (cabecera o cookie); sin él, las funciones de `api` se rechazan antes de salir */ jwtDe?: (req: Request) => string | null;  ahora?: () => Date; supervisor?: { salud(): unknown }; autorizador?: Autorizador; proveedor?: EmissionProvider; metricas?: { vaciar(): Promise<number> }; sesiones?: Sesiones; practico?: boolean; mfa?: Map<string, string>; digifact?: ServicioFelGt; digifactNit?: ConsultorNit; digifactCui?: ConsultorCui; digifactCorreo?: PoliticaCorreoDigifact; correo?: ServicioCorreo; /** Regla única de destinatarios del correo (TEST/PRODUCCION) y administración de la lista de pruebas */ reglaDestinatarios?: ReglaDestinatarios; /** Establecimiento asignado y bloqueado por usuario (apagado por omisión). */ alcance?: LectorAlcance; adminEst?: AdminEst; /** W6 · inicio de sesión por Supabase Auth (BFF; apagado por omisión; FEL_AUTH=supabase): la identidad es la persona del JWT verificado por la base, no la cookie propia; ver auth_supabase.ts */ auth?: AuthSupabase; /** NEXA CORE (apagado por omisión; FEL_CORE=1): pase de módulo y comprobación inmediata de la concesión; ver core_modulo.ts */ core?: { alPeticion(req: Request, url: URL): Promise<Response | null> } } = {}) {
   const mock = new MockProvider({ idempotenciaNativa: false });   // el «servidor» del proveedor simulado NO deduplica: la protección está en nuestro lado
   const alcance = new AsyncLocalStorage<{ empresa: string; alc: Alcance | null }>();   // la empresa de CADA petición (una persona pertenece a una sola empresa; el maestro opera desde «Plataforma»)
   // IDENTIDAD DE SESIÓN (R2 · F1): con el interruptor, las funciones con envoltorio `fel_ses_*` se llaman con el token de la sesión y SIN actor ni empresa (la base los deduce); ver identidad_sesion.ts
@@ -71,7 +73,7 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
   extras.alObtenerBd?.(bd);
   const emp = () => alcance.getStore()?.empresa ?? EMPRESA;
   const alc = () => alcance.getStore()?.alc ?? null;   // alcance de establecimientos de la persona de ESTA petición (null = sin restricción)
-  const pr = extras.practico ? crearPractico(bd, { mock, emp, identidadSesion: extras.identidadSesion, sesiones: extras.sesiones, mfa: extras.mfa, digifact: extras.digifact, digifactNit: extras.digifactNit, digifactCui: extras.digifactCui, digifactCorreo: extras.digifactCorreo, correo: extras.correo }) : null;
+  const pr = extras.practico ? crearPractico(bd, { persona: extras.auth ? () => extras.auth!.persona() : undefined, mock, emp, identidadSesion: extras.identidadSesion, sesiones: extras.sesiones, mfa: extras.mfa, digifact: extras.digifact, digifactNit: extras.digifactNit, digifactCui: extras.digifactCui, digifactCorreo: extras.digifactCorreo, correo: extras.correo, reglaDestinatarios: extras.reglaDestinatarios }) : null;
   // estado de los simuladores en la base real (solo modo PostgreSQL con versión práctica): sobrevive a reinicios y es común a todas las instancias
   const simPersist = pr ? new PersistenciaSimuladores(bd, { mock, ...Object.fromEntries(pr.registro.listar().filter((x) => x.persistible).map((x) => [x.id, x.persistible!])) }) : null;
   const base = extras.proveedor ?? mock;   // «proveedor»: solo las pruebas del agente lo sustituyen (canal asistido); la demostración usa el simulado
@@ -87,12 +89,13 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
   };
   const canalBase = async () => (pr ? await canalDe("mock") : mundo.canal);   // sin la versión práctica (pruebas del agente) el canal es el sembrado; con ella, el de la empresa de la petición
   /** Persona de una cuenta: con inicio de sesión sale del almacén (memoria o base de datos); en el modo de pruebas, del mundo sembrado. */
-  const personaDe = async (clave: string): Promise<Persona | undefined> => extras.sesiones ? await extras.sesiones.persona(clave) : PERSONAS[clave];
-  const todasPersonasLeer = async (): Promise<Record<string, Persona>> => extras.sesiones ? Object.fromEntries((await extras.sesiones.almacen.cuentas()).map((c) => [c.usuario, c.persona])) : personas();
+  const personaDe = async (clave: string): Promise<Persona | undefined> => extras.auth ? await extras.auth.persona() : extras.sesiones ? await extras.sesiones.persona(clave) : PERSONAS[clave];
+  const todasPersonasLeer = async (): Promise<Record<string, Persona>> => extras.auth ? await extras.auth.persona().then((p) => ({ [p.id]: p })) : extras.sesiones ? Object.fromEntries((await extras.sesiones.almacen.cuentas()).map((c) => [c.usuario, c.persona])) : personas();
   // Los nombres de las personas (para «Registrado por…») casi no cambian: se reutilizan 30 s en lugar de leer todas las cuentas en cada detalle de documento.
   let todasCache: { hasta: number; p: Promise<Record<string, Persona>> } | null = null;
-  const todasPersonas = (): Promise<Record<string, Persona>> => { const t = Date.now(); if (todasCache && todasCache.hasta > t) return todasCache.p; const p = todasPersonasLeer(); todasCache = { hasta: t + 30_000, p }; p.catch(() => { todasCache = null; }); return p; };
+  const todasPersonas = (): Promise<Record<string, Persona>> => { if (extras.auth) return todasPersonasLeer(); /* con Auth no hay memoria compartida entre personas ni empresas */ const t = Date.now(); if (todasCache && todasCache.hasta > t) return todasCache.p; const p = todasPersonasLeer(); todasCache = { hasta: t + 30_000, p }; p.catch(() => { todasCache = null; }); return p; };
   const actor = async (req: Request): Promise<{ clave: string; id: string }> => {
+    if (extras.auth) return await extras.auth.actor();   // W6: la persona del JWT verificado (la base ya confirmó sesión viva, empresa y MFA); ninguna cookie ni cabecera de persona cuenta
     if (extras.sesiones) {
       const s = await extras.sesiones.validar(Sesiones.idDeCookie(req)); if (!s) throw new ErrorHttp(401, "Inicia sesión para continuar", "no_sesion");
       const p = await personaDe(s.usuario); if (!p) throw new ErrorHttp(401, "Inicia sesión para continuar", "no_sesion");
@@ -277,7 +280,7 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       const alcE = alc(), restr = restringido(alcE);   // persona con establecimiento asignado: SOLO ve el suyo (o los suyos) y el servidor lo fija; la pantalla solo lo muestra bloqueado
       const estPermitidos = restr ? (establecimientos as Array<{ id: string }>).filter((x) => alcE!.ids.includes(x.id)) : establecimientos;
       const alcancePublico = restr ? { restringido: true, multiples: alcE!.multiples, activo: alcE!.activo ?? (alcE!.ids[0] ?? null), ids: alcE!.ids } : { restringido: false };
-      return json({ empresa: await empresaDatos(), usuario: { clave: a.clave, ...(await personaDe(a.clave)) }, login: !!extras.sesiones, persistente: bd.tipo === "pg", practico: !!pr, ...(pr ? await pr.estadoExtra() : {}), usuarios: extras.sesiones ? [] : Object.entries(personas()).map(([k, u]) => ({ clave: k, nombre: u.nombre, rol: u.rol, descripcion: u.descripcion })),
+      return json({ empresa: await empresaDatos(), usuario: { clave: a.clave, ...(await personaDe(a.clave)) }, login: !!extras.sesiones || !!extras.auth, authSupabase: !!extras.auth, persistente: bd.tipo === "pg", practico: !!pr, ...(pr ? await pr.estadoExtra() : {}), usuarios: extras.sesiones || extras.auth ? [] : Object.entries(personas()).map(([k, u]) => ({ clave: k, nombre: u.nombre, rol: u.rol, descripcion: u.descripcion })),
         permisos, establecimientos: estPermitidos, alcance: alcancePublico, adminEstablecimientos: !!extras.adminEst, clientes, conceptos, clientes_total: (totales as Obj).clientes_total, conceptos_total: (totales as Obj).conceptos_total, canal: await canalBase(), escenarios: ESCENARIOS, parametros, aviso: "SIMULADO - SIN VALOR FISCAL" });
     }
     if (m === "GET" && ruta === "/api/clientes" && url.searchParams.has("pagina")) {   // paginado en el servidor (se usa cuando hay más clientes que el conjunto de trabajo de /api/estado)
@@ -428,7 +431,7 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       await exigirFechaVigente(docId, true);   // revalidación justo antes de certificar (reloj del servidor); no cambia la fecha
       // Envío AUTOMÁTICO del correo tras certificar: solo si el servidor lo habilita (FEL_CORREO_AUTOMATICO) Y la petición lo pide Y quedó certificada. Un fallo del correo NUNCA afecta a la certificación.
       const correoAuto = async (): Promise<Obj | null> => {
-        const svc = extras.correo; if (!svc || b.enviar_correo !== true || !svc.automatico) return null;
+        const svc = extras.correo; if (!svc || b.enviar_correo !== true || !(await svc.automaticoPara(emp()))) return null;   // interruptor por empresa (o, sin configuración, el del entorno)
         try {
           const opId = await referencia("operacion_certificada", docId); const op = opId ? { id: opId } : undefined;
           if (!op) return null;   // no quedó certificada: no hay nada que enviar
@@ -496,6 +499,7 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
     try {
       const url = new URL(req.url);
       if (pr) { const s = await pr.rutasSesion(req, url); if (s) return s; }   // inicio y cierre de sesión (no requieren sesión previa)
+      if (extras.core) { const c = await extras.core.alPeticion(req, url); if (c) return c; }   // NEXA CORE: /api/core/pase y rutas sensibles (solo con FEL_CORE=1; sin él esta línea no hace nada)
       const a = await actor(req);
       if (extras.datosApi) {   // con la Data API activa, la cookie propia NO basta: toda ruta autenticada exige el JWT de la persona, con FIRMA válida, sin vencer y de LA MISMA persona de la sesión (nada llega a la base sin él)
         const jwt = extras.jwtDe?.(req); const claims = jwt ? await extras.verificarJwt!(jwt) : null;
@@ -504,9 +508,9 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       const negocio = req.method === "POST" && NEGOCIO_POST.some((r) => r.test(url.pathname));
       if (req.method === "POST" && !negocio) permisosCache.clear();   // puede cambiar roles o membresías: los permisos reutilizados no sobreviven
       const atender = async () => {
-        if (pr && esMaestro(a.clave)) return await peticion.run({ token: Sesiones.idDeCookie(req), actor: a.id, empresa: null, jwt: extras.jwtDe?.(req) ?? null }, () => pr.rutasMaestro(req, url, a));   // el administrador de la plataforma opera desde «Plataforma», no dentro de una empresa
+        if (pr && esMaestro(a.clave)) return await peticion.run({ token: extras.auth ? extras.auth.tokenDe(req) : Sesiones.idDeCookie(req), actor: a.id, empresa: null, jwt: extras.jwtDe?.(req) ?? null }, () => pr.rutasMaestro(req, url, a));   // el administrador de la plataforma opera desde «Plataforma», no dentro de una empresa
         const empresaP = (await personaDe(a.clave))?.empresa ?? EMPRESA, alcP = extras.alcance ? await extras.alcance(req, a, empresaP) : null;   // la identidad y el alcance salen de la sesión validada, no de la petición
-        return await alcance.run({ empresa: empresaP, alc: alcP }, () => peticion.run({ token: Sesiones.idDeCookie(req), actor: a.id, empresa: empresaP, jwt: extras.jwtDe?.(req) ?? null }, async () => {
+        return await alcance.run({ empresa: empresaP, alc: alcP }, () => peticion.run({ token: extras.auth ? extras.auth.tokenDe(req) : Sesiones.idDeCookie(req), actor: a.id, empresa: empresaP, jwt: extras.jwtDe?.(req) ?? null }, async () => {
           if (extras.datosApi && RUTAS_DE_SISTEMA.test(url.pathname)) await bd.lecturaApi!("empresa_contexto");   // estas rutas ejecutan pasos del sistema que no pasan por la Data API: la base comprueba AHORA que la sesión siga viva (cerrar sesión surte efecto de inmediato)
           if (restringido(alcP)) {   // un documento fuera del alcance de establecimientos de la persona NO EXISTE para ella (lectura, modificación, certificación, descargas, correo…)
             const mDoc = /^\/api\/documentos\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/|$)/i.exec(url.pathname);
@@ -537,5 +541,5 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       return new Response(JSON.stringify({ codigo: "interno", mensaje: "Error interno de la demostración", detalle }), { status: 500, headers: cab });
     }
   };
-  return (req: Request): Promise<Response> => Sesiones.enPeticion(() => atenderPeticion(req));   // sesión y persona se consultan una sola vez por petición
+  return (req: Request): Promise<Response> => Sesiones.enPeticion(() => extras.auth ? extras.auth.envolver(req, atenderPeticion) : atenderPeticion(req));   // sesión y persona se consultan una sola vez por petición
 }

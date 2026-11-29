@@ -13,6 +13,7 @@ import { acotarBd } from "../acceso_bd.ts";
 import { TABLAS_SERVICIO } from "../../../proveedores/src/acceso_directo.ts";
 import { plantillaFactura } from "./plantilla.ts";
 import type { MensajeCorreo, ProveedorCorreo, ResultadoEnvio } from "./proveedor.ts";
+import type { ReglaDestinatarios } from "./destinatarios.ts";
 
 type Obj = Record<string, unknown>;
 export class ErrorCorreo extends Error { constructor(public status: number, public codigo: string, mensaje: string) { super(mensaje); } }
@@ -33,6 +34,10 @@ export interface ConfigCorreo {
   limites?: { empresa: number; persona: number };
   /** Tope de envíos por empresa y por día (ventana fija de 24 h) que SÍ llegan al proveedor: freno de seguridad de la etapa de pruebas reales. Sin valor = sin tope (proveedor simulado). */
   topeDiario?: number;
+  /** REGLA ÚNICA de destinatarios (src/correo/destinatarios.ts): en TEST, lista de pruebas de la empresa; en PRODUCCION, cualquier formato válido. Sin ella (modo antiguo) rige `destinatarioPermitido`. */
+  regla?: ReglaDestinatarios;
+  /** Proveedor simulado: no sale nada a la red, se permite cualquier destinatario con formato válido (compatibilidad con el ensayo de la pantalla). */
+  simulado?: boolean;
 }
 export interface CtxCorreo { empresaId: string; actorId: string; permisos: string[] }
 export interface PeticionEnvio {
@@ -76,6 +81,11 @@ export class ServicioCorreo {
   }
   get proveedorNombre() { return this.proveedor.nombre; }
   get automatico() { return this.cfg.automatico; }
+  /** ¿Envío automático para ESTA empresa? Con configuración guardada manda la empresa (y solo si su proveedor es Resend/ambos); sin ella, el interruptor del entorno. */
+  async automaticoPara(empresa: string): Promise<boolean> {
+    const cx = this.cfg.regla ? await this.cfg.regla.contexto(empresa) : null;
+    return cx?.fijado ? cx.automatico && (cx.proveedor === "resend" || cx.proveedor === "ambos") : this.cfg.automatico;
+  }
   /** ¿Existe la tabla del historial? En un Supabase con solo las 28 migraciones no existe: el módulo queda no disponible, sin errores. */
   async disponible(): Promise<boolean> { const [r] = await this.bd.filas<{ t: string | null }>("select to_regclass('public.envios_correo')::text as t"); return !!r?.t; }
 
@@ -94,6 +104,9 @@ export class ServicioCorreo {
       if (reenvio && p.confirmacion !== PALABRA_REENVIO) throw new ErrorCorreo(400, "confirmacion_requerida", `Para reenviar escribe ${PALABRA_REENVIO}.`);
     }
     if (typeof p.clave !== "string" || p.clave.length < 8 || p.clave.length > 120 || !/^[A-Za-z0-9_.:-]+$/.test(p.clave)) throw new ErrorCorreo(400, "entrada_invalida", "Falta la clave de la solicitud.");
+    // 1b) proveedor de correo de la EMPRESA (interruptor por empresa): si eligió Digifact o ninguno, NEXA no envía (nunca dos proveedores para la misma factura salvo «ambos», confirmado y registrado)
+    const cx = this.cfg.regla ? await this.cfg.regla.contexto(ctx.empresaId) : null;
+    if (cx?.fijado && cx.proveedor !== "resend" && cx.proveedor !== "ambos") throw new ErrorCorreo(409, "proveedor_no_habilitado", cx.proveedor === "digifact" ? "Esta empresa envía el correo de la factura con Digifact al certificar: no se envía desde NEXA." : "Esta empresa no tiene activado el envío de facturas por correo.");
     // 2) límites de frecuencia (empresa y persona)
     const le = await this.#limEmpresa.permitir(`correo:e:${ctx.empresaId}`), lp = await this.#limPersona.permitir(`correo:p:${ctx.actorId}`);
     if (!le.ok || !lp.ok) throw new ErrorCorreo(429, "demasiados_envios", `Demasiados envíos seguidos. Intenta de nuevo en ${Math.max(le.reintentarEnS, lp.reintentarEnS)} s.`);
@@ -105,12 +118,16 @@ export class ServicioCorreo {
     if (!op) throw new ErrorCorreo(409, "sin_certificacion", "La factura no tiene una certificación confirmada.");
     // 3b) si Digifact ya recibió la orden de enviar el correo de esta factura al certificar, NEXA NO envía otro (evita el duplicado entre los dos caminos)
     const nDg = Number(await this.bd.rpc("fel_sys_auditoria_contar", { p_empresa: ctx.empresaId, p_accion: "digifact_test.correo_solicitado", p_entidad: "documento", p_entidad_id: p.documentoId }) ?? 0);
-    if (nDg) throw new ErrorCorreo(409, "lo_envia_digifact", "Digifact ya recibió la orden de enviar esta factura por correo al certificarla: no se envía otra vez desde NEXA.");
+    const sobreDigifact = nDg > 0 && cx?.proveedor === "ambos";   // configuración expresa «ambos»: se admite, pero solo como REENVÍO confirmado
+    if (nDg && !sobreDigifact) throw new ErrorCorreo(409, "lo_envia_digifact", "Digifact ya recibió la orden de enviar esta factura por correo al certificarla: no se envía otra vez desde NEXA.");
+    if (sobreDigifact && !reenvio) throw new ErrorCorreo(409, "confirmacion_ambos", "Digifact ya envió esta factura. Para enviarla también desde NEXA usa «Reenviar» y confirma escribiendo REENVIAR.");
     // 4) destinatario
     const destinatario = String(p.destinatario ?? d.cliente_email ?? "").trim();
     if (!destinatario) throw new ErrorCorreo(400, "sin_correo", "El receptor no tiene correo electrónico: escribe uno para enviar la factura.");
     if (!RE_CORREO.test(destinatario) || destinatario.length > 254) throw new ErrorCorreo(400, "correo_invalido", "El correo electrónico no es válido.");
-    if (!this.cfg.destinatarioPermitido(destinatario.toLowerCase())) throw new ErrorCorreo(403, "destinatario_no_autorizado", "En el ambiente de pruebas solo se puede enviar a los correos autorizados.");
+    if (this.cfg.regla && !this.cfg.simulado) {   // regla única TEST/PRODUCCION (empresa y permisos de la SESIÓN)
+      const v = await this.cfg.regla.evaluar({ empresaId: ctx.empresaId, permisos: ctx.permisos }, destinatario, "propio"); if (!v.ok) throw new ErrorCorreo(v.status, v.codigo.toLowerCase(), v.mensaje);
+    } else if (!this.cfg.destinatarioPermitido(destinatario.toLowerCase())) throw new ErrorCorreo(403, "destinatario_no_autorizado", "En el ambiente de pruebas solo se puede enviar a los correos autorizados.");
     // 5) solicitud repetida (misma clave): no se envía otra vez
     let [previa] = await this.bd.filas<Obj>("select id, destinatario, origen, estado, proveedor, error_codigo, creado_en, resuelto_en, documento_id, clave_idempotencia from public.envios_correo where empresa_id = $1 and clave_idempotencia = $2", [ctx.empresaId, p.clave]);
     if (previa && (previa.documento_id !== p.documentoId || String(previa.destinatario).toLowerCase() !== destinatario.toLowerCase())) throw new ErrorCorreo(409, "clave_en_uso", "Esa clave ya se usó para otro envío.");
@@ -118,7 +135,7 @@ export class ServicioCorreo {
     // un envío FALLIDO (resultado incierto: pudo haber salido) al mismo destinatario se RETOMA con su propia clave aunque la pantalla genere otra (p. ej. tras recargar): el proveedor deduplica por esa clave
     if (!previa) { [previa] = await this.bd.filas<Obj>("select id, destinatario, origen, estado, proveedor, error_codigo, creado_en, resuelto_en, documento_id, clave_idempotencia from public.envios_correo where empresa_id = $1 and documento_id = $2 and lower(destinatario) = lower($3) and estado = 'fallido' and (origen = 'reenvio') = $4 order by creado_en desc limit 1", [ctx.empresaId, p.documentoId, destinatario, reenvio]); }
     // 6) reenvío: exige un envío previo aceptado y tiene tope diario por factura
-    if (reenvio) {
+    if (reenvio && !sobreDigifact) {
       const [{ n: ok }] = await this.bd.filas<{ n: number }>("select count(*)::int as n from public.envios_correo where empresa_id = $1 and documento_id = $2 and estado in ('aceptado','entregado')", [ctx.empresaId, p.documentoId]);
       if (!ok) throw new ErrorCorreo(409, "sin_envio_previo", "Esta factura todavía no se ha enviado: usa «Enviar por correo».");
       const [{ n: hoy }] = await this.bd.filas<{ n: number }>("select count(*)::int as n from public.envios_correo where empresa_id = $1 and documento_id = $2 and origen = 'reenvio' and creado_en > now() - interval '24 hours'", [ctx.empresaId, p.documentoId]);
@@ -152,14 +169,14 @@ export class ServicioCorreo {
     }
     // 9) el correo
     const datos = { emisor: String(d.nombre_comercial || d.razon_social || ""), receptor: String(d.cliente_nombre ?? ""), serie: String(d.serie ?? ""), numero: String(d.numero_fiscal ?? ""), fecha: fechaCorta(d.fecha_emision_prevista),
-      total: formatoQuetzales(d.total, String(d.moneda ?? "GTQ")), autorizacion: d.autorizacion_sat ? String(d.autorizacion_sat) : undefined, prueba: true, adjuntos: adjuntos.map((a) => a.nombre) };
+      total: formatoQuetzales(d.total, String(d.moneda ?? "GTQ")), autorizacion: d.autorizacion_sat ? String(d.autorizacion_sat) : undefined, prueba: (cx?.ambiente ?? "TEST") !== "PRODUCCION", adjuntos: adjuntos.map((a) => a.nombre) };
     const r = plantillaFactura(datos);
-    const msg: MensajeCorreo = { de: this.cfg.remitente, para: destinatario, asunto: r.asunto, html: r.html, texto: r.texto, adjuntos, clave: `${ctx.empresaId}:${String(previa?.clave_idempotencia ?? p.clave)}`, etiquetas: { app: "nexa-fel", origen: reenvio ? "reenvio" : origen } };
+    const msg: MensajeCorreo = { de: this.cfg.remitente, para: destinatario, asunto: r.asunto, html: r.html, texto: r.texto, adjuntos, clave: `${ctx.empresaId}:${String(previa?.clave_idempotencia ?? p.clave)}`, etiquetas: { app: "nexa-fel", origen: reenvio ? "reenvio" : origen }, ...(cx?.replyTo ? { responderA: cx.replyTo } : {}) };
     let res: ResultadoEnvio; try { res = await this.proveedor.enviar(msg); } catch { res = { estado: "fallido", codigo: "error_interno" }; }
     // 10) resultado y auditoría (sin contenido ni claves)
     await this.bd.ejecutar("update public.envios_correo set estado = $3, proveedor_mensaje_id = $4, error_codigo = $5, resuelto_en = now() where id = $1 and empresa_id = $2",
       [envioId, ctx.empresaId, res.estado, res.estado === "aceptado" ? res.mensajeId : null, res.estado === "aceptado" ? null : res.codigo]);
-    try { await this.bd.rpc("fel_auditar", { p_empresa: ctx.empresaId, p_actor: ctx.actorId, p_accion: `correo.${res.estado}`, p_entidad: "documento", p_entidad_id: p.documentoId, p_origen: "fel-correo", p_datos: JSON.stringify({ envio: envioId, origen: reenvio ? "reenvio" : origen, proveedor: this.proveedor.nombre, destinatario: enmascarar(destinatario), ...(res.estado === "aceptado" ? {} : { codigo: res.codigo }) }) }); } catch { /* la auditoría no debe ocultar el resultado del envío */ }
+    try { await this.bd.rpc("fel_auditar", { p_empresa: ctx.empresaId, p_actor: ctx.actorId, p_accion: `correo.${res.estado}`, p_entidad: "documento", p_entidad_id: p.documentoId, p_origen: "fel-correo", p_datos: JSON.stringify({ envio: envioId, origen: reenvio ? "reenvio" : origen, proveedor: this.proveedor.nombre, destinatario: enmascarar(destinatario), ...(sobreDigifact ? { ambos: true } : {}), ...(res.estado === "aceptado" ? {} : { codigo: res.codigo }) }) }); } catch { /* la auditoría no debe ocultar el resultado del envío */ }
     const [fin] = await this.bd.filas<Obj>("select id, destinatario, origen, estado, proveedor, error_codigo, creado_en, resuelto_en from public.envios_correo where id = $1 and empresa_id = $2", [envioId, ctx.empresaId]);
     return { envio: this.#publico(fin), repetido: false };
   }

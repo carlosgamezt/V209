@@ -2,7 +2,7 @@
 // Rutas: #/ (facturas), #/nueva, #/f/<id>, #/clientes, #/conceptos, #/config
 import { h, poner, toast, mensajeError } from "/app/js/ui.js";
 import { icono } from "/app/js/icons.js";
-import { api, cambiarUsuario, usuarioActual, escrituras } from "./api.js";
+import { api, cambiarUsuario, usuarioActual, escrituras, fijarModoAuth } from "./api.js";
 import { pantallaLista } from "./lista.js";
 import { pantallaLogin } from "./login.js";
 
@@ -97,7 +97,7 @@ async function iniciar(estadoInicial) {
     try { const pre = globalThis.__felPrecarga; const r = (pre && Date.now() - pre.t < 10000 && pre.pendientes && !pre.pendUsado ? (pre.pendUsado = true, await pre.pendientes) : null) ?? await api.documentosPagina("pagina=1&tam=25&categoria=pendientes"); pendientes = r.items; pendientes.total = r.total; } catch { pendientes = []; }   // solo la primera página de pendientes (no todos los documentos)
   }
   function pintarMenu() {
-    const r = rutaActual(), items = maestro ? NAV_MAESTRO : NAV.filter((n) => ctx.tiene(n.permiso) && (!n.practico || estado.practico) && (!n.login || conLogin) && (!n.bandera || estado[n.bandera]));
+    const r = rutaActual(), items = maestro ? NAV_MAESTRO : NAV.filter((n) => ctx.tiene(n.permiso) && (!n.practico || estado.practico) && (!n.login || conLogin) && !(estado.authSupabase && n.ruta === "/cuenta") && (!n.bandera || estado[n.bandera]));
     const enlaces = (clase) => items.map((n) => h("a", { href: `#${n.ruta}`, class: `nv${activa(n, r) ? " act" : ""}`, "aria-current": activa(n, r) ? "page" : null }, icono(n.icon), h("span", {}, n.titulo)));
     const enlacesMovil = () => items.map((n) => h("a", { href: `#${n.ruta}`, class: `nv${activa(n, r) ? " act" : ""}`, "aria-current": activa(n, r) ? "page" : null, "aria-label": n.titulo }, icono(n.icon), h("span", {}, n.corto ?? n.titulo)));
     const todos = enlaces(), movilTodos = enlacesMovil(), principales = movilTodos.slice(0, 4), resto = todos.slice(4), restoActivo = items.slice(4).some((n) => activa(n, r));
@@ -182,6 +182,7 @@ async function arrancar() {
 arrancar().catch(mostrar); }); }
   let sesion = null;
   try { sesion = await api.sesion(); } catch (e) { if (e.status !== 404) throw e; }   // 404: modo de pruebas (selector de personas, sin contraseña)
+  fijarModoAuth(sesion?.modo === "supabase");   // con Supabase Auth no hay selector de personas ni cabecera de persona
   if (sesion && !sesion.autenticado) return pantallaLogin(raiz, sesion, () => iniciar().catch(mostrar));   // al entrar no se vuelve a pedir la sesión: ya se sabe que está autenticada
   await iniciar();
 }

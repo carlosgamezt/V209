@@ -11,6 +11,8 @@ export interface MensajeCorreo {
   clave: string;
   /** Etiquetas internas (sin datos personales) para localizar el envío en el panel del proveedor. */
   etiquetas?: Record<string, string>;
+  /** Dirección de respuesta (reply-to) de la empresa, ya validada; el proveedor la envía como cabecera Reply-To. */
+  responderA?: string;
 }
 /** aceptado: el proveedor devolvió un identificador (NO es prueba de entrega) · rechazado: el proveedor rechazó la solicitud (no se reintenta igual) · fallido: error de red, de tiempo o del proveedor (resultado incierto). */
 export type ResultadoEnvio =
@@ -43,6 +45,7 @@ export class ResendCorreo implements ProveedorCorreo {
     if (total > TAMANO_MAXIMO_ADJUNTOS) return { estado: "rechazado", codigo: "adjuntos_demasiado_grandes" };
     const cuerpo = {
       from: m.de, to: [m.para], subject: m.asunto, html: m.html, text: m.texto,
+      ...(m.responderA && /^[^\s@<>,;'"()\[\]\\\r\n]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/.test(m.responderA) ? { reply_to: [m.responderA] } : {}),
       attachments: m.adjuntos.map((x) => ({ filename: x.nombre, content: aBase64(x.contenido) })),
       ...(m.etiquetas ? { tags: Object.entries(m.etiquetas).filter(([k, v]) => /^[A-Za-z0-9_-]{1,256}$/.test(k) && /^[A-Za-z0-9_-]{1,256}$/.test(v)).map(([name, value]) => ({ name, value })) } : {}),
     };
@@ -57,6 +60,10 @@ export class ResendCorreo implements ProveedorCorreo {
       }
       // 4xx de validación/dirección/permisos: el proveedor rechazó ESTA solicitud. 409 (misma clave en curso) y 429/5xx: incierto o transitorio → fallido.
       if (r.status === 429 || r.status === 409 || r.status >= 500) return { estado: "fallido", codigo: `http_${r.status}` };
+      // Dominio remitente no verificado / remitente de pruebas (onboarding@resend.dev solo entrega al titular de la cuenta): Resend responde 403 «validation_error» con un mensaje; solo se compara, nunca se reenvía ni se guarda.
+      const msg = String(j.message ?? "");
+      if (r.status === 403 && /domain.*(not|isn't).*verified|verify (your|a) domain|only send testing emails to your own/i.test(msg)) return { estado: "rechazado", codigo: "dominio_no_verificado" };
+      if (r.status === 401 || r.status === 403 && /api key/i.test(msg)) return { estado: "rechazado", codigo: "clave_no_valida" };
       return { estado: "rechazado", codigo: codigoSeguro(j.name, `http_${r.status}`) };
     } catch (e) {
       return { estado: "fallido", codigo: (e as Error)?.name === "AbortError" ? "tiempo_agotado" : "red" };

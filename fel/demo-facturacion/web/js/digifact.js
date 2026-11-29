@@ -4,6 +4,7 @@ import { h, boton, insignia, campo, mensajeError, poner } from "/app/js/ui.js";
 import { icono } from "/app/js/icons.js";
 import { api } from "./api.js";
 import { descargarArchivo } from "./descarga.js";
+import { confirmarAnulacion } from "./anular.js";
 
 const TONO = { preparada: "azul", enviando: "ambar", certificada: "verde", rechazada: "rojo", desconocida: "ambar", no_enviada: "gris" };
 const NOMBRE = { preparada: "Preparada (nada enviado)", enviando: "Enviando", certificada: "Certificada en TEST", rechazada: "Rechazada (confirmado)", desconocida: "Por verificar", no_enviada: "No enviada" };
@@ -50,8 +51,8 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
   };
 
   async function pintar() {
-    let est, ops = [];
-    try { est = await api.digifactEstado(); if (est.habilitado && puedeVer) ops = (await api.digifactDocumento(doc.id)).operaciones; }
+    let est, ops = [], anuls = [];
+    try { est = await api.digifactEstado(); if (est.habilitado && puedeVer) { const dd = await api.digifactDocumento(doc.id); ops = dd.operaciones; anuls = dd.anulaciones ?? []; } }
     catch (e) { poner(cuerpo, h("p", { class: "err", role: "alert" }, mensajeError(e))); return; }
     if (!est.habilitado) { poner(cuerpo, h("p", { class: "mut", id: "digifact-no-habilitado" }, "Digifact TEST no está habilitado en este servidor. Las llamadas a Digifact solo ocurren en el servidor y requieren habilitarlo y autorizar cada prueba.")); return; }
     const activa = ops.find((o) => ["enviando", "certificada", "desconocida"].includes(o.estado));
@@ -69,7 +70,7 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
     reglas.length = 0; textos.length = 0;
     const prep = preparacion ?? ops.find((o) => o.estado === "preparada" && o.documentoId === doc.id) ?? null;
     const persistente = est.almacenamiento === "persistente";
-    const partes = [h("p", { class: "mut", id: "digifact-estado-real" }, `Ambiente de PRUEBAS de Digifact. Certificación: ${est.certificacion ? "habilitada" : "apagada"}. Almacenamiento: ${persistente ? "persistente (la base guarda el resultado)" : "TEMPORAL (no se certifica)"}. Producción, anulación y nota de crédito están cerradas.`)];
+    const partes = [h("p", { class: "mut", id: "digifact-estado-real" }, `Ambiente de PRUEBAS de Digifact. Certificación: ${est.certificacion ? "habilitada" : "apagada"}. Almacenamiento: ${persistente ? "persistente (la base guarda el resultado)" : "TEMPORAL (no se certifica)"}. Producción y nota de crédito están cerradas. Anulación en TEST: ${est.anulacion === "test" ? "habilitada" : "cerrada"}.`)];
     if (!persistente) partes.push(h("p", { class: "err", role: "alert", id: "digifact-sin-almacen" }, "El almacén de Digifact no es persistente: sin la migración 29 no se envía nada real a Digifact. Es una protección, no un fallo."));
     if (aviso) partes.push(h("p", { class: "err", role: "alert", id: "digifact-aviso" }, aviso));
     if (info) partes.push(h("p", { class: "aviso aviso-azul", role: "status", id: "digifact-info" }, icono("info"), h("span", {}, info)));
@@ -94,6 +95,26 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
           o.estado === "desconocida" && !o.resultado?.motivoDesconocido?.match(/^(resultado_no_registrable|ya_existia_en_digifact)$/) ? h("small", { id: "digifact-bloqueo" }, "No se sabe si Digifact lo certificó. Mientras tanto el documento queda BLOQUEADO: no se prepara ni se envía otro. NO se reenvía: consulta por la referencia.") : null,
           o.estado === "enviando" ? h("small", { id: "digifact-bloqueo" }, "Hay un envío en curso (o se interrumpió). El documento queda BLOQUEADO y NO se reenvía: consulta a Digifact por la referencia.") : null),
         o.estado === "desconocida" || o.estado === "enviando" ? boton("Consultar a Digifact", { tipo: "sec", id: "digifact-conciliar", disabled: ocupado || !puedeVer, onclick: correr(async () => { const r = await api.digifactConciliar(doc.id, o.id); info = r.aviso ?? (r.resultado === "certificada" ? "Digifact certificó el documento: se registró su UUID, serie, número, XML y PDF." : r.resultado === "sin_cambios" ? "Sin cambios: Digifact aún no informa este documento." : ""); }) }) : null));
+    }
+    // ANULACIÓN en TEST (solo si el servidor la habilita, o si ya hay una): PRUEBA, sin valor fiscal. El servidor exige permiso, la palabra ANULAR, motivo y que el documento esté certificado en TEST; aquí solo se pide y se muestra el resultado.
+    const certTest = ops.find((o) => o.estado === "certificada");
+    if (certTest && (est.anulacion === "test" || anuls.length)) {
+      const NOM_AN = { anulando: "Anulando…", anulada: "Anulado en TEST", rechazada: "Anulación rechazada", desconocida: "Anulación por verificar", no_enviada: "Anulación no enviada" }, TONO_AN = { anulando: "ambar", anulada: "rojo", rechazada: "gris", desconocida: "ambar", no_enviada: "gris" };
+      for (const a of anuls) partes.push(h("div", { class: "bloqueo bloqueo-azul", "data-digifact-anulacion": a.estado },
+        h("div", { class: "celda-tags" }, insignia(NOM_AN[a.estado] ?? a.estado, TONO_AN[a.estado] ?? "gris"), insignia("PRUEBA (TEST) · SIN VALOR FISCAL", "azul")),
+        a.estado === "anulada" ? h("small", { id: "digifact-anulada" }, "Anulado en el ambiente de PRUEBAS de Digifact. Es definitivo: ya no se puede editar ni volver a emitir.") : null,
+        a.estado === "rechazada" ? h("small", {}, `Digifact no anuló el documento${a.resultado?.mensaje ? `: ${a.resultado.mensaje}` : ""}. Sigue certificado.`) : null,
+        a.estado === "no_enviada" ? h("small", {}, "No se envió nada a Digifact: el documento sigue certificado.") : null,
+        a.estado === "desconocida" || a.estado === "anulando" ? h("small", { id: "digifact-anulacion-bloqueo" }, "No se sabe si Digifact anuló el documento. Queda BLOQUEADO y NO se reintenta sola: consulta a Digifact.") : null));
+      const abierta = anuls.find((a) => a.estado === "desconocida" || a.estado === "anulando"), hecha = anuls.find((a) => a.estado === "anulada");
+      if (abierta) partes.push(h("div", { class: "acciones-fila" }, boton("Consultar a Digifact (anulación)", { tipo: "sec", id: "digifact-conciliar-anulacion", disabled: ocupado || !ctx.tiene("fiscal.conciliar"), onclick: correr(async () => { const r = await api.digifactConciliarAnulacion(doc.id, abierta.id);
+        info = r.aviso ?? (r.resultado === "anulada" ? "Digifact muestra el documento anulado: se registró." : r.resultado === "certificado" ? "Digifact muestra el documento vigente: sigue certificado." : "Sin cambios."); await recargar?.(); }) })));
+      else if (!hecha && est.anulacion === "test" && doc.estado_fiscal === "certificado") partes.push(h("div", { class: "acciones-fila" }, boton("Anular en TEST", { tipo: "peligro", icon: "trash", id: "digifact-anular", disabled: ocupado || !ctx.tiene("fiscal.anular"), title: ctx.tiene("fiscal.anular") ? null : "Tu rol no puede anular",
+        onclick: correr(async () => {
+          const c = await confirmarAnulacion({ prueba: true, nombreCert: "Digifact TEST", resumen: { codigo: "", receptor: doc.cliente_nombre, total: "", autorizacion: certTest.resultado?.autorizacion } });
+          if (!c) return; const r = await api.digifactAnular(doc.id, c.motivo, "ANULAR");
+          if (r.reutilizada) info = "Ya había una anulación: no se envió nada nuevo."; else if (r.error) aviso = `No se envió: ${r.error.mensaje}`; else if (r.anulacion?.estado === "rechazada") aviso = `Digifact rechazó la anulación${r.anulacion.resultado?.mensaje ? `: ${r.anulacion.resultado.mensaje}` : ""}. El documento sigue certificado.`; else if (r.aviso) info = r.aviso; else info = "Anulado en Digifact TEST (PRUEBA · sin valor fiscal).";
+          await recargar?.(); }) })));
     }
     // qué sabe NEXA del correo: «envío solicitado a Digifact», nunca «entregado» (Digifact no da confirmación de entrega)
     if (cs?.solicitado) {

@@ -2,22 +2,60 @@
 // La empresa, la persona y los permisos salen de la SESIÓN; nunca de lo que mande el navegador. Ni claves ni adjuntos viajan por aquí.
 import type { CtxDigifact } from "./api_digifact.ts";
 import { ErrorCorreo, type ServicioCorreo } from "./correo/servicio.ts";
+import type { BdDemo } from "./bd.ts";
+import { crearLimitador } from "./receptor_nit.ts";
+import { entradaListaValida, formatoValido, PERMISO_CONFIGURAR, PERMISO_DESTINATARIOS, type ReglaDestinatarios } from "./correo/destinatarios.ts";
+
+/** Lo que la administración de destinatarios de prueba necesita del servidor: la base (solo por funciones `fel_op_correo_*`, sin SQL directo) y la regla única. */
+export interface ExtrasCorreo { bd?: BdDemo; regla?: ReglaDestinatarios }
+const limAdmin = new WeakMap<object, (k: string) => boolean>();   // tope de cambios por minuto y por persona (por base)
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const NO_HABILITADO = { codigo: "correo_no_habilitado", mensaje: "El envío por correo no está habilitado en este servidor." };
 
 /** Atiende las rutas de correo. Devuelve null si la ruta no es de este módulo. */
-export async function rutasCorreo(c: CtxDigifact, svc: ServicioCorreo | undefined): Promise<Response | null> {
+export async function rutasCorreo(c: CtxDigifact, svc: ServicioCorreo | undefined, x: ExtrasCorreo = {}): Promise<Response | null> {
   const { m, ruta } = c; let r: RegExpExecArray | null;
   const esEstado = m === "GET" && ruta === "/api/correo/estado";
   const esHistorial = m === "GET" && (r = /^\/api\/documentos\/([^/]+)\/correos$/.exec(ruta));
   const esEnvio = m === "POST" && (r = /^\/api\/documentos\/([^/]+)\/correo$/.exec(ruta));
-  if (!esEstado && !esHistorial && !esEnvio) return null;
+  const esDest = /^\/api\/correo\/destinatarios-prueba(?:\/([^/]+?)(\/baja)?)?$/.exec(ruta), esConfig = ruta === "/api/correo/configuracion";
+  if (!esEstado && !esHistorial && !esEnvio && !esDest && !esConfig) return null;
   try {
     const permisos = await c.permisos();
+    if (esDest || esConfig) {   // administración de destinatarios de prueba y del proveedor por empresa: permiso exigido AQUÍ y otra vez en la base; empresa y persona SIEMPRE de la sesión; la lista solo la ve quien administra
+      const permiso = esDest ? PERMISO_DESTINATARIOS : PERMISO_CONFIGURAR;
+      if (esConfig && m === "GET" ? !(permisos.includes(PERMISO_CONFIGURAR) || permisos.includes(PERMISO_DESTINATARIOS)) : !permisos.includes(permiso)) return c.json({ codigo: "no_autorizado", mensaje: "No tienes permiso para administrar el correo de facturas de la empresa." }, 403);
+      if (!x.bd) return c.json({ codigo: "correo_no_habilitado", mensaje: "La administración de destinatarios no está disponible en este servidor." }, 503);
+      if (!limAdmin.has(x.bd)) limAdmin.set(x.bd, crearLimitador(m === "GET" ? 60 : 20));
+      const lim = limAdmin.get(x.bd)!; if (!lim(`${m === "GET" ? "g" : "w"}:${c.a.id}`)) return c.json({ codigo: "demasiadas_solicitudes", mensaje: "Demasiadas solicitudes seguidas. Intenta de nuevo en un minuto." }, 429);
+      const p = { p_actor: c.a.id, p_empresa: c.empresa };
+      if (esConfig) {
+        if (m === "GET") return c.json(await x.bd.rpc("fel_op_correo_config_leer", p));
+        if (m !== "POST") return c.json({ codigo: "metodo_no_permitido", mensaje: "Método no permitido." }, 405);
+        const b = await c.cuerpo(), prov = String(b.proveedor ?? ""), rt = typeof b.reply_to === "string" ? b.reply_to.trim() : "";
+        if (!["ninguno", "digifact", "resend", "ambos"].includes(prov)) return c.json({ codigo: "entrada_invalida", mensaje: "Proveedor de correo no válido." }, 400);
+        if (rt && !formatoValido(rt, "propio")) return c.json({ codigo: "entrada_invalida", mensaje: "La dirección de respuesta no es válida." }, 400);
+        return c.json(await x.bd.rpc("fel_op_correo_config_guardar", { ...p, p_proveedor: prov, p_reply_to: rt || null, p_automatico: b.automatico === true, p_confirma_ambos: b.confirma_ambos === true }));
+      }
+      const id = esDest![1];
+      if (!id && m === "GET") return c.json(await x.bd.rpc("fel_op_correo_destinatarios_listar", p));
+      if (!id && m === "POST") {
+        const b = await c.cuerpo(), d = entradaListaValida(b.destinatario);   // formato estricto, un solo destinatario o un solo @dominio, sin saltos de línea
+        if (!d) return c.json({ codigo: "entrada_invalida", mensaje: "Escribe un correo válido o un dominio con @ (por ejemplo @empresa.com)." }, 400);
+        return c.json(await x.bd.rpc("fel_op_correo_destinatario_agregar", { ...p, p_destinatario: d }), 201);
+      }
+      if (id && ((m === "DELETE" && !esDest![2]) || (m === "POST" && esDest![2]))) {   // POST …/baja es el equivalente de DELETE para el intermediario de la nube (solo deja pasar GET y POST)
+        if (!UUID.test(id)) return c.json({ codigo: "entrada_invalida", mensaje: "Identificador no válido." }, 400);
+        return c.json(await x.bd.rpc("fel_op_correo_destinatario_quitar", { ...p, p_id: id }));
+      }
+      return c.json({ codigo: "metodo_no_permitido", mensaje: "Método no permitido." }, 405);
+    }
     if (esEstado) {
-      const disponible = !!svc && await svc.disponible();
-      return c.json({ habilitado: disponible, proveedor: svc?.proveedorNombre ?? null, automatico: !!svc?.automatico && disponible, ambiente: "TEST",
-        puedeVer: permisos.includes("correos.ver"), puedeEnviar: permisos.includes("correos.enviar"), puedeReenviar: permisos.includes("correos.reenviar") });
+      const disponible = !!svc && await svc.disponible(), cx = x.regla ? await x.regla.contexto(c.empresa) : null, auto = svc ? await svc.automaticoPara(c.empresa) : false;
+      return c.json({ habilitado: disponible, proveedor: svc?.proveedorNombre ?? null, automatico: auto && disponible, ambiente: cx?.ambiente ?? "TEST",
+        puedeVer: permisos.includes("correos.ver"), puedeEnviar: permisos.includes("correos.enviar"), puedeReenviar: permisos.includes("correos.reenviar"), puedeAdministrarDestinatarios: permisos.includes(PERMISO_DESTINATARIOS), puedeConfigurar: permisos.includes(PERMISO_CONFIGURAR),
+        proveedorEmpresa: cx?.fijado ? cx.proveedor : null });
     }
     if (!svc || !(await svc.disponible())) return c.json(NO_HABILITADO, 503);
     const ctx = { empresaId: c.empresa, actorId: c.a.id, permisos };

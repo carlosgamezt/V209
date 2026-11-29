@@ -364,7 +364,9 @@ export function pantallaFactura(ctx, id) {
     const correoCaja = h("div", { class: "correo-fac", id: "correo-fac", hidden: true }, h("label", { class: "chk-correo" }, correoFacChk, h("span", {}, h("b", {}, "Enviar factura por correo"), h("small", {}, "Digifact envía el correo al certificar, con su plantilla (PDF y XML) y solo se puede pedir ahora. Después puedes enviarla tú desde el documento."))), correoFacCampo);
     function correoFacNota() {
       const t = correoFac.texto.trim(); correoFacNotaEl.className = !correoFac.activo || correoFacOk() ? "campo-ayuda" : "err";
-      correoFacNotaEl.textContent = !correoFac.activo ? "" : !t ? "Escribe el correo del destinatario (el cliente no tiene uno registrado)." : correoFacOk() ? "El servidor comprobará que el destinatario esté autorizado." : "Escribe un correo válido (hasta 50 caracteres).";
+      const cd = dg.correoDigifact ?? {}, enTest = cd.ambiente !== "PRODUCCION";   // el ambiente lo informa el servidor (falla cerrado: sin dato = pruebas)
+      if (correoFac.activo && t && correoFacOk() && enTest) { correoFacNotaEl.textContent = "Ambiente de pruebas: solo a destinatarios de prueba autorizados de tu empresa"; if (cd.puedeAdministrarDestinatarios) correoFacNotaEl.append(" · ", h("a", { href: "#/config", id: "correo-fac-config" }, "Administrar destinatarios de prueba")); return; }
+      correoFacNotaEl.textContent = !correoFac.activo ? "" : !t ? "Escribe el correo del destinatario (el cliente no tiene uno registrado)." : correoFacOk() ? "" : "Escribe un correo válido (hasta 50 caracteres).";   // en producción no hay advertencia de lista
     }
     function pintarCorreoFac() {
       const aplica = aplicaCorreoFac(); correoCaja.hidden = !aplica;

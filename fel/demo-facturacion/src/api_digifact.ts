@@ -52,7 +52,7 @@ export async function leerDocumentoFel(bd: BdDemo, empresa: string, docId: strin
 export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFelGt | undefined, consultor?: ConsultorNit, consultorCui?: ConsultorCui, politicaCorreo?: PoliticaCorreoDigifact): Promise<Response | null> {
   const { m, ruta } = c; let r: RegExpExecArray | null;
   const esNit = m === "POST" && ruta === "/api/digifact/nit", esEstado = m === "GET" && ruta === "/api/digifact/estado", esReceptor = m === "POST" && ruta === "/api/receptores/nit", esReceptorCui = m === "POST" && ruta === "/api/receptores/cui";
-  const rd = (m === "POST" || m === "GET") && (r = /^\/api\/documentos\/([^/]+)\/digifact(?:\/(validar|preparar|certificar|certificar-todo|conciliar|xml|pdf|correo|destinatario))?$/.exec(ruta));
+  const rd = (m === "POST" || m === "GET") && (r = /^\/api\/documentos\/([^/]+)\/digifact(?:\/(validar|preparar|certificar|certificar-todo|conciliar|anular|conciliar-anulacion|consultar|xml|pdf|correo|destinatario))?$/.exec(ruta));
   const esCalentar = m === "POST" && ruta === "/api/digifact/calentar";
   if (esCalentar) {   // pide por adelantado el TOKEN de Digifact TEST (solo inicio de sesión: no envía ni consulta ningún documento) para que la primera certificación no espere ese paso
     const ctxK: ContextoFel = { empresaId: c.empresa, actorId: c.a.id, permisos: await c.permisos() };
@@ -77,7 +77,7 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
       return c.json(await consultarReceptorCui(ctxC, b.cui, { consultor: consultorCui, limitador: lc.sim, limitadorReal: lc.empresa, limitadorGlobal: lc.global, auditar: async (evento, empresa, actor, datos) => { await bd.rpc("fel_auditar", { p_empresa: empresa, p_actor: actor, p_accion: evento, p_entidad: "receptor", p_entidad_id: "", p_datos: JSON.stringify(datos) }); } }));
     } catch (e) { if (e instanceof ErrorReceptorNit) return c.json({ codigo: e.codigo, mensaje: e.message }, e.status); throw e; }
   }
-  if (esEstado) return c.json({ habilitado: !!svc, certificacion: !!svc, consultaNit: !!consultor && c.empresa.toLowerCase() === consultor.empresaId, consultaCui: !!consultorCui && c.empresa.toLowerCase() === consultorCui.empresaId, correoDigifact: { habilitado: !!politicaCorreo && c.empresa.toLowerCase() === politicaCorreo.empresaId }, ambiente: "TEST", produccion: "bloqueada", anulacion: "cerrada", notaCredito: "cerrada", confirmacion: "CERTIFICAR-TEST", almacenamiento: svc ? (svc.almacenPersistente ? "persistente" : "temporal") : null, ...(svc ? { empresaConCanal: svc.estadoCanal(c.empresa).canal, ciclo: svc.estadoCanal(c.empresa).ciclo } : {}) });   // «certificacion» y «consultaNit» son interruptores distintos
+  if (esEstado) return c.json({ habilitado: !!svc, certificacion: !!svc, consultaNit: !!consultor && c.empresa.toLowerCase() === consultor.empresaId, consultaCui: !!consultorCui && c.empresa.toLowerCase() === consultorCui.empresaId, correoDigifact: { habilitado: !!politicaCorreo && await politicaCorreo.habilitadaPara(c.empresa), ambiente: politicaCorreo ? await politicaCorreo.ambiente(c.empresa) : "TEST", puedeAdministrarDestinatarios: (await c.permisos()).includes("correos.destinatarios_prueba") }, ambiente: "TEST", produccion: "bloqueada", anulacion: svc?.anulacionHabilitada(c.empresa) ? "test" : "cerrada", confirmacionAnulacion: "ANULAR", notaCredito: "cerrada", confirmacion: "CERTIFICAR-TEST", almacenamiento: svc ? (svc.almacenPersistente ? "persistente" : "temporal") : null, ...(svc ? { empresaConCanal: svc.estadoCanal(c.empresa).canal, ciclo: svc.estadoCanal(c.empresa).ciclo } : {}) });   // «certificacion» y «consultaNit» son interruptores distintos
   if (!svc) return c.json(NO_HABILITADO, 503);
   const ctx: ContextoFel = { empresaId: c.empresa, actorId: c.a.id, permisos: await c.permisos() };
   try {
@@ -96,31 +96,33 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
         return c.json({ solicitado: !!x, destinatario: x ? String(datosCorreo.destinatario ?? "") : null, cuando: x ? (x.ocurrido_en instanceof Date ? x.ocurrido_en.toISOString() : String(x.ocurrido_en)) : null, entrega: "sin_confirmacion" });
       }
       if (accion === "destinatario") {   // el correo REGISTRADO del cliente de ESTE documento, para prellenar la casilla. Solo de la empresa de la sesión (el cliente se busca con la empresa del documento, nunca con lo que mande el navegador) y solo para quien puede certificar.
-        if (!politicaCorreo || c.empresa.toLowerCase() !== politicaCorreo.empresaId) return c.json({ codigo: "correo_no_habilitado", mensaje: "El envío de la factura por correo de Digifact no está habilitado para esta empresa." }, 403);
+        if (!politicaCorreo || !(await politicaCorreo.habilitadaPara(c.empresa))) return c.json({ codigo: "correo_no_habilitado", mensaje: politicaCorreo ? await politicaCorreo.motivoNoHabilitada(c.empresa) : "El envío de la factura por correo de Digifact no está habilitado para esta empresa." }, 403);
         if (!ctx.permisos.includes("fiscal.certificar")) throw new ErrorFelGt("NO_AUTORIZADO", "No tienes permiso para elegir el envío por correo");
         const x = await bd.rpc("fel_sys_doc_cliente", { p_empresa: c.empresa, p_doc: docId }) as Obj | null;
         if (!x) throw new ErrorFelGt("NO_ENCONTRADO", "Documento no encontrado");
         const reg = typeof x.email === "string" ? x.email.trim() : "", valido = reg !== "" && correoConFormatoNuc(reg);
         return c.json({ clienteId: x.cliente_id ? String(x.cliente_id) : null, consumidorFinal: !x.cliente_id || x.tipo_identificacion === "CF", correo: valido ? reg : null, registradoNoValido: reg !== "" && !valido });
       }
-      if (accion) return null; return c.json({ operaciones: await svc.estadoDocumento(ctx, docId) });
+      if (accion === "consultar") return c.json(await svc.consultarDocumento(ctx, docId));   // solo lectura: ¿existe en Digifact, coincide con lo guardado y está anulado?
+      if (accion) return null; return c.json({ operaciones: await svc.estadoDocumento(ctx, docId), anulaciones: await svc.estadoAnulaciones(ctx, docId) });
     }
     // Tipos que la base permite certificar en TEST (migración 31, si está aplicada; si no, la lista queda vacía y solo FACT certifica).
     svc.fijarTiposTest(await tiposCertificablesTest(bd));
     const b = await c.cuerpo();
     const doc = async () => { const x = await leerDocumentoFel(bd, c.empresa, docId); if (!x || !enAlcance(c.alcance, x.establecimientoId)) throw new ErrorFelGt("NO_ENCONTRADO", "Documento no encontrado"); return x; };   // fuera del alcance de establecimientos = no existe para esa persona
     // «Enviar factura por correo»: solo si la petición lo pide Y el servidor lo habilita para esta empresa Y el destinatario está autorizado. Digifact lo envía al certificar; aquí solo se valida y se pasa el destinatario.
-    const pedirCorreo = (): { correo?: string; rechazo?: Response } => {
+    // La regla es la ÚNICA de ambos caminos (src/correo/destinatarios.ts): TEST = lista de pruebas de la empresa; PRODUCCION = cualquier formato válido. Proveedor por empresa: si eligió Resend/ninguno, Digifact no envía.
+    const pedirCorreo = async (): Promise<{ correo?: string; rechazo?: Response }> => {
       if (b.enviar_correo !== true) return {};
-      if (!politicaCorreo || c.empresa.toLowerCase() !== politicaCorreo.empresaId) return { rechazo: c.json({ codigo: "correo_no_habilitado", mensaje: "El envío de la factura por correo de Digifact no está habilitado para esta empresa." }, 403) };
-      const x = typeof b.correo === "string" ? b.correo.trim() : ""; const v = politicaCorreo.evaluar(x);
+      if (!politicaCorreo || !(await politicaCorreo.habilitadaPara(c.empresa))) return { rechazo: c.json({ codigo: "correo_no_habilitado", mensaje: politicaCorreo ? await politicaCorreo.motivoNoHabilitada(c.empresa) : "El envío de la factura por correo de Digifact no está habilitado para esta empresa." }, 403) };
+      const x = typeof b.correo === "string" ? b.correo.trim() : ""; const v = await politicaCorreo.autorizar({ empresaId: c.empresa, permisos: ctx.permisos }, x);
       if (!v.ok) return { rechazo: c.json({ codigo: v.codigo.toLowerCase(), mensaje: v.mensaje }, v.codigo === "CORREO_INVALIDO" ? 400 : 403) };
       return { correo: x };
     };
     if (accion === "certificar-todo") {
       // UNA sola petición para «Certificar en TEST»: revisar (si hace falta) → preparar → certificar. Son EXACTAMENTE los mismos pasos y controles de siempre (cada uno con su permiso, su validación y su idempotencia), pero se evitan
       // dos viajes del navegador y las lecturas repetidas. La confirmación explícita sigue siendo obligatoria; la referencia y la huella del emisor las toma el servidor de la preparación que acaba de hacer.
-      const pc = pedirCorreo(); if (pc.rechazo) return pc.rechazo;
+      const pc = await pedirCorreo(); if (pc.rechazo) return pc.rechazo;
       if (typeof c.revisar !== "function") return null;
       let d0 = await doc();
       if (d0.estadoPreparacion === "borrador") {
@@ -135,7 +137,7 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
       return c.json({ ...res, preparacion: { operacionId: prep.operacionId, referencia: prep.referencia }, ...(actualizado ? { documento_actualizado: actualizado } : {}) });
     }
     if (accion === "validar" || accion === "preparar" || accion === "certificar") {
-      const pc = pedirCorreo(); if (pc.rechazo) return pc.rechazo;
+      const pc = await pedirCorreo(); if (pc.rechazo) return pc.rechazo;
       if (accion === "validar") return c.json(await svc.validar(ctx, await doc(), { correo: pc.correo }));
       // El destinatario queda ATADO a la preparación: «correo_ref» es una huella de (empresa, documento, operación, correo). Al certificar se exige la misma, así que lo que se revisó y lo que se envía no pueden diferir,
       // y cambiar después el correo del cliente (o escribir otro en el navegador) no altera el destinatario de la operación. Es solo una huella: el correo completo no se guarda ni se devuelve.
@@ -151,6 +153,18 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
       return c.json(actualizado ? { ...res, documento_actualizado: actualizado } : res);
     }
     if (accion === "conciliar") return c.json(await svc.conciliar(ctx, b.operacionId));
+    // ANULACIÓN en TEST: apagada por omisión (el servicio responde «anulacion_no_habilitada»); permiso, ANULAR, motivo, empresa, documento certificado en TEST y una sola llamada los exige el SERVIDOR
+    if (accion === "anular") {
+      const res = await svc.anular(ctx, await doc(), { motivo: b.motivo, confirmacion: b.confirmacion });
+      let actualizado: unknown; if (c.detalle) { try { actualizado = await c.detalle(docId); } catch { /* la pantalla lo pedirá como siempre */ } }
+      return c.json(actualizado ? { ...res, documento_actualizado: actualizado } : res);
+    }
+    if (accion === "conciliar-anulacion") {
+      await doc();   // el documento debe existir y estar en el alcance de la persona
+      const res = await svc.conciliarAnulacion(ctx, b.anulacionId);
+      let actualizado: unknown; if (c.detalle) { try { actualizado = await c.detalle(docId); } catch { /* la pantalla lo pedirá como siempre */ } }
+      return c.json(actualizado ? { ...res, documento_actualizado: actualizado } : res);
+    }
     return null;
   } catch (e) {
     if (e instanceof ErrorFelGt) return c.json({ codigo: e.codigo.toLowerCase(), mensaje: e.message, ...(e.errores ? { errores: e.errores } : {}) }, e.status);

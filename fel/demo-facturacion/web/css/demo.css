@@ -533,3 +533,6 @@ input[readonly]{background:var(--soft);color:var(--mut)}
 /* Campo discreto «Escanear código» (lector de códigos de barras): mismo aspecto que el selector de conceptos */
 .inp-escaner{flex:1 1 120px;max-width:180px;min-height:36px;font-size:13px;border-radius:14px}
 @media(max-width:900px){.inp-escaner{min-height:44px;font-size:16px;max-width:none}}
+/* Configuración → Correo de facturas: destinatarios de prueba */
+.cdp-lista{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}.cdp-fila{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--linea,#e7e8f3);border-radius:12px}.cdp-dest{font-weight:600;word-break:break-all;flex:1 1 220px}.cdp-quitar{min-height:44px}
+@media (max-width:640px){.cdp-fila{align-items:flex-start}.cdp-quitar{width:100%}}

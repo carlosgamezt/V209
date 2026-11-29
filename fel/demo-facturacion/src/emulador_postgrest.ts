@@ -24,7 +24,7 @@ export async function verificar(jwt: string, secreto: string): Promise<Record<st
 const json = (st: number, o: unknown) => new Response(o === undefined ? null : JSON.stringify(o), { status: st, headers: { "content-type": "application/json" } });
 const literal = (v: unknown): unknown => v === null || v === undefined ? null : Array.isArray(v) && v.every((x) => x === null || typeof x !== "object") ? `{${v.map((x) => x === null ? "NULL" : `"${String(x).replace(/(["\\])/g, "\\$1")}"`).join(",")}}` : typeof v === "object" ? JSON.stringify(v) : v;
 
-export function emularPostgrest(db: PGlite, o: { secreto: string; apikey: string }): { fetch: typeof fetch; llamadas: { fn: string; rol: string; sub: string | null }[] } {
+export function emularPostgrest(db: PGlite, o: { secreto: string; apikey: string; /** Verificador alterno (p. ej. ES256 por JWKS, como la Data API real con llaves asimétricas); sin él, HS256 con `secreto` */ verificarJwt?: (jwt: string) => Promise<Record<string, unknown> | null> }): { fetch: typeof fetch; llamadas: { fn: string; rol: string; sub: string | null }[] } {
   const llamadas: { fn: string; rol: string; sub: string | null }[] = [];
   const f = async (entrada: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const req = new Request(entrada, init); const url = new URL(req.url); const m = /^\/rest\/v1\/rpc\/([a-z_0-9]+)$/.exec(url.pathname);
@@ -32,7 +32,7 @@ export function emularPostgrest(db: PGlite, o: { secreto: string; apikey: string
     if (req.headers.get("apikey") !== o.apikey) return json(401, { message: "No API key found in request" });
     const perfil = req.headers.get("content-profile") ?? req.headers.get("accept-profile") ?? "api"; if (perfil !== "api") return json(406, { code: "PGRST106", message: `The schema must be one of the following: api` });
     let claims: Record<string, unknown> = { role: "anon" }; const au = req.headers.get("authorization");
-    if (au && /^Bearer /.test(au)) { const c = await verificar(au.slice(7), o.secreto); if (!c) return json(401, { code: "PGRST301", message: "JWT invalid" }); claims = c; }
+    if (au && /^Bearer /.test(au)) { const c = await (o.verificarJwt ? o.verificarJwt(au.slice(7)) : verificar(au.slice(7), o.secreto)); if (!c) return json(401, { code: "PGRST301", message: "JWT invalid" }); claims = c; }
     const rol = claims.role === "authenticated" ? "authenticated" : "anon";
     let args: Record<string, unknown>; try { args = JSON.parse(await req.text() || "{}"); } catch { return json(400, { code: "PGRST102", message: "Empty or invalid json" }); }
     const claves = Object.keys(args); if (!claves.every((k) => /^[a-z_0-9]+$/.test(k))) return json(400, { code: "PGRST102", message: "bad argument name" });

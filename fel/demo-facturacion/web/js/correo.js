@@ -7,6 +7,9 @@ import { preferencia, archivosParaEnviar, puedeCompartirTodos } from "./adjuntos
 
 // Lo que sabemos de verdad: «aceptado» = el proveedor de correo recibió la solicitud (NO prueba que llegó). «Entregado» solo si un webhook lo confirmara (no implementado).
 const ESTADO = { solicitado: ["Solicitado", "gris"], aceptado: ["Aceptado por el proveedor", "verde"], entregado: ["Entregado", "verde"], rechazado: ["Rechazado por el proveedor", "rojo"], fallido: ["Falló el envío (resultado incierto)", "ambar"] };
+const ESTADO_EXTRA = { rebotado: ["Rebotado (el proveedor no pudo entregar)", "rojo"] };
+const PROVEEDOR = { resend: "Resend", simulado: "Simulado (no sale nada)" };
+const MOTIVO = { dominio_no_verificado: "El dominio remitente no está verificado en el proveedor de correo.", clave_no_valida: "La clave del proveedor de correo no es válida.", validation_error: "El proveedor rechazó el mensaje (datos no válidos).", rebotado: "El correo rebotó." };
 const ORIGEN = { manual: "Manual", reenvio: "Reenvío", automatico: "Automático" };
 const RE_CORREO = /^[^\s@<>,;]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 const clave = (p) => `${p}-${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
@@ -54,6 +57,12 @@ export function panelCorreo({ ctx, doc, mostrarError, avisar }) {
   const yaEnviado = () => envios.some((e) => e.estado === "aceptado" || e.estado === "entregado");
 
   const xmlFilaServidor = () => h("label", { class: "chk-correo", for: "adjuntar-xml-srv" }, h("input", { type: "checkbox", id: "adjuntar-xml-srv", checked: preferencia.xml, onchange: (e) => { preferencia.xml = e.target.checked; } }), h("span", {}, h("b", {}, "Adjuntar también XML"), h("small", {}, "Por defecto se envía solo el PDF. El XML fiscal se conserva siempre en NEXA.")));
+  // texto exacto según el ambiente que informa el servidor (sin dato = pruebas) y el permiso de administrar la lista
+  function notaAmbiente() {
+    if (estado?.ambiente === "PRODUCCION") return h("p", { class: "mut correo-nota" }, "Lleva el PDF y el XML certificados, sin modificar.");
+    return h("p", { class: "mut correo-nota" }, "Ambiente de pruebas: solo a destinatarios de prueba autorizados de tu empresa. El correo sale con el rótulo «DOCUMENTO DE PRUEBA — SIN VALIDEZ FISCAL» y lleva el PDF y el XML certificados, sin modificar.",
+      estado?.puedeAdministrarDestinatarios ? [" ", h("a", { href: "#/config", id: "correo-config-enlace" }, "Administrar destinatarios de prueba")] : null);
+  }
   function pintar() {
     const entrada = h("input", { type: "email", inputmode: "email", autocomplete: "off", autocapitalize: "none", spellcheck: "false", maxlength: 254, id: "correo-destinatario", "aria-label": "Correo del destinatario", placeholder: "correo@ejemplo.com", value: doc.cliente_email ?? "" });
     const aviso = h("p", { class: "correo-aviso", role: "status", "aria-live": "polite" });
@@ -81,10 +90,10 @@ export function panelCorreo({ ctx, doc, mostrarError, avisar }) {
     if (certificado && !reenvio && estado.puedeEnviar) btn = boton(ocupado ? "Enviando…" : "Enviar por correo", { tipo: "pri", id: "correo-enviar", onclick: () => accion() });
     else if (certificado && reenvio && estado.puedeReenviar) btn = boton("Reenviar", { tipo: "sec", id: "correo-reenviar", onclick: reenviar });
     if (btn) btn.disabled = ocupado || !valido();
-    const filas = envios.map((e) => { const [t, tono] = ESTADO[e.estado] ?? [e.estado, "gris"];
-      return h("li", { class: "correo-fila", "data-estado": e.estado }, h("span", { class: "correo-dest" }, e.destinatario), insignia(t, tono), h("small", { class: "mut" }, `${ORIGEN[e.origen] ?? e.origen} · ${fechaHora(e.creado_en)}`)); });
+    const filas = envios.map((e) => { const [t, tono] = ESTADO[e.estado] ?? ESTADO_EXTRA[e.estado] ?? [e.estado, "gris"];
+      return h("li", { class: "correo-fila", "data-estado": e.estado }, h("span", { class: "correo-dest" }, e.destinatario), insignia(t, tono), h("small", { class: "mut" }, `${ORIGEN[e.origen] ?? e.origen} · ${PROVEEDOR[e.proveedor] ?? e.proveedor} · ${fechaHora(e.creado_en)}${e.error_codigo && MOTIVO[e.error_codigo] ? " · " + MOTIVO[e.error_codigo] : ""}`)); });
     cuerpo.replaceChildren(
-      h("p", { class: "mut correo-nota" }, "Ambiente de pruebas: el correo sale con el rótulo «DOCUMENTO DE PRUEBA — SIN VALIDEZ FISCAL» y solo a destinatarios autorizados. Lleva el PDF y el XML certificados, sin modificar."),
+      notaAmbiente(),
       certificado ? (btn ? h("div", { class: "form" }, campo("Correo del destinatario", entrada), xmlFilaServidor(), h("div", { class: "acciones-fila" }, btn), aviso) : h("p", { class: "mut" }, "Tu rol no puede enviar facturas por correo.")) : h("p", { class: "aviso" }, "La factura está anulada o con anulación solicitada: no se envía por correo."),
       filas.length ? h("div", { class: "correo-hist" }, h("h3", { class: "correo-sub" }, "Historial de envíos"), h("ul", { class: "correo-lista", "aria-label": "Historial de envíos por correo" }, ...filas)) : h("p", { class: "mut" }, "Todavía no se ha enviado por correo."));
   }

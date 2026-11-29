@@ -1,8 +1,9 @@
 // Pruebas REALES contra Digifact TEST (solo TEST; producción está bloqueada en el cliente). Se ejecutan a mano desde el workflow «NEXA FEL · Digifact TEST» o en un servidor con las variables definidas.
 //   deno run --allow-net=testnucgt.digifact.com --allow-env=DIGIFACT_TEST_USERNAME,DIGIFACT_TEST_PASSWORD,DIGIFACT_TEST_NIT,DIGIFACT_CONFIRMAR,DIGIFACT_NIT_CONSULTA,DIGIFACT_AUTORIZACION,DIGIFACT_ESQUEMA,DIGIFACT_SALIDA,DIGIFACT_REFERENCIA,DIGIFACT_HUELLA_EMISOR --allow-read --allow-write=./salida digifact_prueba.ts <paso>
-// Pasos:  autenticar · credenciales-presentes · consultar-nit-privado · consultar-cui-privado · (consultar-nit: retirado) · validar-nuc · datos-emisor · certificar-test · consulta-posterior · descargar
+// Pasos:  autenticar · credenciales-presentes · consultar-nit-privado · consultar-cui-privado · (consultar-nit: retirado) · validar-nuc · datos-emisor · certificar-test · anular-test · consulta-posterior · descargar
 // NUNCA imprime la contraseña ni el token; solo «sí/no», códigos, UUID, serie, número, fechas y datos fiscales NO sensibles del emisor de prueba.
 import { crearDigifactGt, DigifactGt, ErrorDigifact, nit12, soloUsuario } from "./src/digifact_gt.ts";
+import { anularEnTest, validarEntradaAnulacion } from "./src/anulacion_prueba.ts";
 import { consultaNitPrivada, presenciaCredenciales } from "./src/consulta_nit_privada.ts";
 import { consultaCuiPrivada, presenciaCuiPrueba } from "./src/consulta_cui_privada.ts";
 import { construirNuc, NucInvalido, type FacturaGt } from "./src/nuc_gt.ts";
@@ -17,10 +18,10 @@ const out = (o: Record<string, unknown>) => console.log(JSON.stringify(o, null, 
 const paso = Deno.args[0] ?? "";
 const fechaGt = (msDesplazados = 0) => new Date(Date.now() - 6 * 3600_000 + msDesplazados).toISOString().slice(0, 10);
 
-function cliente(esquema: "raw" | "bearer"): DigifactGt {
+function cliente(esquema: "raw" | "bearer", o: { anulacion?: boolean } = {}): DigifactGt {
   const faltan = NECESARIAS.filter((n) => !Deno.env.get(n));
   if (faltan.length) salir(`Faltan variables de entorno (solo se indican los NOMBRES): ${faltan.join(", ")}`, 2);
-  return crearDigifactGt({ ambiente: "test", nit: Deno.env.get("DIGIFACT_TEST_NIT")!, usuario: Deno.env.get("DIGIFACT_TEST_USERNAME")!, obtenerClave: () => Deno.env.get("DIGIFACT_TEST_PASSWORD")!, esquemaAutorizacion: esquema, tiempoMaximoMs: 30_000 });
+  return crearDigifactGt({ ambiente: "test", nit: Deno.env.get("DIGIFACT_TEST_NIT")!, usuario: Deno.env.get("DIGIFACT_TEST_USERNAME")!, obtenerClave: () => Deno.env.get("DIGIFACT_TEST_PASSWORD")!, esquemaAutorizacion: esquema, tiempoMaximoMs: 30_000, ...(o.anulacion ? { permitirAnulacion: true } : {}) });
 }
 const errorLegible = (e: unknown) => e instanceof ErrorDigifact ? { tipo: e.tipo, estadoHttp: e.estadoHttp ?? null, mensaje: e.message, ...(e.detalle ? { respuestaDeDigifact: e.detalle } : {}) } : { tipo: "inesperado", mensaje: e instanceof Error ? e.name : "error" };
 /** Solo la FORMA de los datos (sí/no), nunca valores ni longitudes: ayuda a descubrir un secreto mal pegado sin exponerlo. */
@@ -196,6 +197,12 @@ async function main() {
       }
       return;
     }
+    case "anular-test": {   // UNA anulación en TEST de un DTE certificado en TEST: confirmación ANULAR-TEST, autorización (UUID) y motivo; receptor y fecha salen de la consulta a Digifact; solo imprime el resultado (ver src/anulacion_prueba.ts)
+      const confirmar = Deno.env.get("DIGIFACT_CONFIRMAR"), autorizacion = Deno.env.get("DIGIFACT_AUTORIZACION"), motivo = Deno.env.get("DIGIFACT_MOTIVO");
+      const inval = validarEntradaAnulacion({ confirmar, autorizacion, motivo: motivo ?? "" }); if (inval) { out(inval.salida); Deno.exit(inval.codigoSalida); }   // SIN red y antes de pedir credenciales
+      const r = await anularEnTest(cliente(Deno.env.get("DIGIFACT_ESQUEMA") === "bearer" ? "bearer" : "raw", { anulacion: true }), { confirmar, autorizacion, motivo: motivo ?? "" }); out(r.salida); if (r.codigoSalida) Deno.exit(r.codigoSalida);
+      return;
+    }
     case "consulta-posterior": {   // PRUEBA 5
       const aut = Deno.env.get("DIGIFACT_AUTORIZACION"); if (!aut) salir("Falta DIGIFACT_AUTORIZACION (UUID del DTE certificado)", 2);
       const c = cliente(Deno.env.get("DIGIFACT_ESQUEMA") === "bearer" ? "bearer" : "raw");
@@ -210,7 +217,7 @@ async function main() {
       catch (e) { out({ prueba: "descargar", ok: false, error: errorLegible(e) }); Deno.exit(1); }
       return;
     }
-    default: salir("Uso: digifact_prueba.ts <autenticar|credenciales-presentes|consultar-nit-privado|consultar-cui-privado|validar-nuc|datos-emisor|certificar-test|consulta-posterior|descargar>", 2);
+    default: salir("Uso: digifact_prueba.ts <autenticar|credenciales-presentes|consultar-nit-privado|consultar-cui-privado|validar-nuc|datos-emisor|certificar-test|anular-test|consulta-posterior|descargar>", 2);
   }
 }
 if (import.meta.main) await main();

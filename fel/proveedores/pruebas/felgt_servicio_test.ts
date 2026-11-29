@@ -224,8 +224,8 @@ Deno.test("aislamiento multiempresa: una empresa nunca ve, concilia ni toca oper
   const sinCanal = mundo({ sinCanalB: true }); await rechaza(sinCanal.s.preparar(ctx(EMPRESA_B), doc(EMPRESA_B)), "SIN_CANAL"); assert.equal(sinCanal.llamadas.length, 0);
 });
 
-Deno.test("anulación y nota de crédito siguen cerradas: el servicio ni las expone y el cliente las rechaza", async () => {
-  const m = mundo(); assert.equal((m.s as unknown as Record<string, unknown>).anular, undefined); assert.equal((m.s as unknown as Record<string, unknown>).notaCredito, undefined);
+Deno.test("anulación y nota de crédito siguen cerradas por omisión: la nota de crédito no se expone; la anulación existe pero APAGADA (ver pruebas/anulacion_servicio_test.ts) y el cliente la rechaza", async () => {
+  const m = mundo(); assert.equal(m.s.anulacionHabilitada(EMPRESA_A), false, "sin interruptor del despliegue, la anulación está apagada"); assert.equal((m.s as unknown as Record<string, unknown>).notaCredito, undefined);
   await assert.rejects(() => m.cliente.constructor.prototype.anular.call(m.cliente, { autorizacion: AUT, nitReceptor: "CF", fechaEmision: "2026-11-16T10:00:00", motivo: "prueba", confirmacion: "ANULAR" }), /no está habilitada/);
 });
 

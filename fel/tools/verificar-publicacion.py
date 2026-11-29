@@ -50,6 +50,8 @@ if "inputs.paso == 'consultar-nit-privado' && inputs.confirmar != 'CONSULTAR-NIT
 else: mal("[digifact-test] «consultar-nit-privado» debe exigir CONSULTAR-NIT-TEST")
 if "consultar-cui-privado" in _op and "inputs.paso == 'consultar-cui-privado' && inputs.confirmar != 'CONSULTAR-CUI-TEST'" in txt_df: ok("[digifact-test] «consultar-cui-privado» exige escribir CONSULTAR-CUI-TEST")
 else: mal("[digifact-test] «consultar-cui-privado» debe existir y exigir CONSULTAR-CUI-TEST")
+if "anular-test" in _op and "inputs.paso == 'anular-test' && inputs.confirmar != 'ANULAR-TEST'" in txt_df and "DIGIFACT_MOTIVO" in txt_df: ok("[digifact-test] «anular-test» exige escribir ANULAR-TEST (más autorización y motivo) y no recibe más secretos que los demás pasos")
+else: mal("[digifact-test] «anular-test» debe existir y exigir ANULAR-TEST")
 _inp = _wf[True]["workflow_dispatch"]["inputs"]
 if not any("cui" in k.lower() for k in _inp if k != "paso") and "DEMO_DIGIFACT_CUI_PRUEBA" in txt_df and "inputs.paso == 'consultar-cui-privado'" in txt_df: ok("[digifact-test] el CUI de prueba viene de un secreto del entorno (nunca una entrada de la ejecución) y solo se carga en los pasos que lo necesitan")
 else: mal("[digifact-test] el CUI de prueba debe venir solo del secreto DEMO_DIGIFACT_CUI_PRUEBA")

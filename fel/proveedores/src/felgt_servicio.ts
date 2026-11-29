@@ -16,8 +16,8 @@ import { ErrorDigifact, type ArtefactosB64, type DigifactGt } from "./digifact_g
 import { puedeCertificar, tipoDte } from "./catalogo_dte.ts";
 import { construirNuc, aMicro, deMicro, validarFactura, totalFactura, type EmisorGt, type FacturaGt, type ItemGt, type ReceptorGt } from "./nuc_gt.ts";
 
-export type CodigoFelGt = "TIPO_NO_HABILITADO" | "FECHA_EMISION" | "NO_AUTORIZADO" | "SIN_CANAL" | "VALIDACION" | "ESTADO" | "CONFIRMACION" | "PRUEBA_NO_AUTORIZADA" | "ALMACEN_NO_PERSISTENTE" | "DOCUMENTO_CAMBIO" | "NO_ENCONTRADO" | "LIMITE" | "EMISOR" | "ENTRADA" | "ARTEFACTO_INVALIDO" | "PREVUELO";
-const STATUS: Record<CodigoFelGt, number> = { TIPO_NO_HABILITADO: 422, FECHA_EMISION: 422, NO_AUTORIZADO: 403, SIN_CANAL: 422, VALIDACION: 422, ESTADO: 409, CONFIRMACION: 400, PRUEBA_NO_AUTORIZADA: 403, ALMACEN_NO_PERSISTENTE: 503, DOCUMENTO_CAMBIO: 409, NO_ENCONTRADO: 404, LIMITE: 429, EMISOR: 422, ENTRADA: 400, ARTEFACTO_INVALIDO: 502, PREVUELO: 503 };
+export type CodigoFelGt = "TIPO_NO_HABILITADO" | "FECHA_EMISION" | "NO_AUTORIZADO" | "SIN_CANAL" | "VALIDACION" | "ESTADO" | "CONFIRMACION" | "PRUEBA_NO_AUTORIZADA" | "ALMACEN_NO_PERSISTENTE" | "DOCUMENTO_CAMBIO" | "NO_ENCONTRADO" | "LIMITE" | "EMISOR" | "ENTRADA" | "ARTEFACTO_INVALIDO" | "PREVUELO" | "ANULACION_NO_HABILITADA";
+const STATUS: Record<CodigoFelGt, number> = { TIPO_NO_HABILITADO: 422, FECHA_EMISION: 422, NO_AUTORIZADO: 403, SIN_CANAL: 422, VALIDACION: 422, ESTADO: 409, CONFIRMACION: 400, PRUEBA_NO_AUTORIZADA: 403, ALMACEN_NO_PERSISTENTE: 503, DOCUMENTO_CAMBIO: 409, NO_ENCONTRADO: 404, LIMITE: 429, EMISOR: 422, ENTRADA: 400, ARTEFACTO_INVALIDO: 502, PREVUELO: 503, ANULACION_NO_HABILITADA: 422 };
 export class ErrorFelGt extends Error {
   constructor(public codigo: CodigoFelGt, mensaje: string, public errores?: { campo: string; mensaje: string }[]) { super(mensaje); this.name = "ErrorFelGt"; }
   get status(): number { return STATUS[this.codigo]; }
@@ -63,6 +63,54 @@ export interface AlmacenGt {
   /** Lee un artefacto del documento (solo de esa empresa). */
   artefacto?(empresaId: string, documentoId: string, tipo: "xml" | "pdf"): Promise<(ArtefactoGt & { operacionId: string }) | null>;
 }
+/* ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ * ANULACIÓN en Digifact TEST. Misma filosofía que la certificación: escritura previa («anulando») ANTES de llamar, una sola operación por documento, resultado incierto ⇒ «desconocida» (documento BLOQUEADO, sin reintento
+ * automático) y conciliación por consulta de solo lectura. Apagada por defecto (`anulacionHabilitada`); el cliente DigifactGt exige además su propio interruptor y la palabra ANULAR.
+ * ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
+export type EstadoAnulGt = "anulando" | "anulada" | "rechazada" | "desconocida" | "no_enviada";
+export interface AnulacionGt {
+  id: string; empresaId: string; documentoId: string;
+  /** Operación de certificación (digifact_operaciones) cuyo DTE se anula, y su autorización (número del certificador). */
+  operacionCertId: string; autorizacion: string;
+  /** Receptor y fecha de emisión TAL COMO se certificaron (AAAA-MM-DDThh:mm:ss): los exige POST /CancelFelGT. */
+  nitReceptor: string; fechaEmision: string; motivo: string;
+  estado: EstadoAnulGt; creada: number; actualizada: number; actorId: string; intentosConciliacion: number;
+  resultado?: { codigo?: string; mensaje?: string; motivoDesconocido?: string; fuente?: string; fechaAnulacion?: string };
+}
+export interface AlmacenAnulacionGt {
+  readonly persistente: boolean;
+  /** Atómico. Si el documento ya tiene una anulación que bloquea (anulando, desconocida o anulada) devuelve ESA (creada=false); si no, crea la nueva «anulando» y marca el documento «anulación solicitada». */
+  iniciar(a: AnulacionGt): Promise<{ anulacion: AnulacionGt; creada: boolean }>;
+  obtener(empresaId: string, id: string): Promise<AnulacionGt | null>;
+  deDocumento(empresaId: string, documentoId: string): Promise<AnulacionGt[]>;
+  /** Compare-and-set. Al pasar a «anulada» el documento queda ANULADO; a «rechazada» o «no_enviada», vuelve a CERTIFICADO; «desconocida» lo deja bloqueado (anulación solicitada). Todo en el mismo paso. */
+  transicion(empresaId: string, id: string, desde: EstadoAnulGt[], cambios: Partial<AnulacionGt>): Promise<AnulacionGt | null>;
+}
+const BLOQUEAN_ANUL: EstadoAnulGt[] = ["anulando", "desconocida", "anulada"];
+/** Almacén de anulaciones en memoria (pruebas y demostración sin base). `estadoDocumento` refleja el eje fiscal del documento como lo haría la base. */
+export class AlmacenAnulacionMemoria implements AlmacenAnulacionGt {
+  readonly persistente: boolean = false;
+  #a = new Map<string, AnulacionGt>();
+  /** Solo para pruebas: estado fiscal que la base le daría al documento (certificado → anulacion_solicitada → anulado / certificado). */
+  readonly estadoDocumento = new Map<string, string>();
+  async iniciar(a: AnulacionGt) {
+    const previas = [...this.#a.values()].filter((o) => o.empresaId === a.empresaId && o.documentoId === a.documentoId);
+    const b = previas.find((o) => BLOQUEAN_ANUL.includes(o.estado)); if (b) return { anulacion: { ...b }, creada: false };
+    if (a.estado !== "anulando") throw new Error("FEL_DIGIFACT: una anulación nueva solo nace «anulando»");
+    this.#a.set(a.id, { ...a }); this.estadoDocumento.set(a.documentoId, "anulacion_solicitada"); return { anulacion: { ...a }, creada: true };
+  }
+  async obtener(empresaId: string, id: string) { const o = this.#a.get(id); return o && o.empresaId === empresaId ? { ...o } : null; }
+  async deDocumento(empresaId: string, documentoId: string) { return [...this.#a.values()].filter((o) => o.empresaId === empresaId && o.documentoId === documentoId).sort((x, y) => x.creada - y.creada).map((o) => ({ ...o })); }
+  async transicion(empresaId: string, id: string, desde: EstadoAnulGt[], cambios: Partial<AnulacionGt>) {
+    const o = this.#a.get(id); if (!o || o.empresaId !== empresaId || !desde.includes(o.estado)) return null;
+    const n = { ...o, ...cambios, id: o.id, empresaId: o.empresaId, documentoId: o.documentoId, autorizacion: o.autorizacion, operacionCertId: o.operacionCertId, motivo: o.motivo, nitReceptor: o.nitReceptor, fechaEmision: o.fechaEmision }; this.#a.set(id, n);
+    if (n.estado === "anulada") this.estadoDocumento.set(o.documentoId, "anulado"); else if (n.estado === "rechazada" || n.estado === "no_enviada") this.estadoDocumento.set(o.documentoId, "certificado");
+    return { ...n };
+  }
+  static persistenteSimulado(): AlmacenAnulacionMemoria { const a = new AlmacenAnulacionMemoria(); (a as { persistente: boolean }).persistente = true; return a; }
+}
+export const CONFIRMACION_ANULAR = "ANULAR";
+
 export interface ArtefactoGt { tipo: "xml" | "pdf"; nombre: string; mime: "application/xml" | "application/pdf"; sha256: string; contenido: Uint8Array }
 export const MAX_ARTEFACTO = 5 * 1024 * 1024;
 const BLOQUEAN: EstadoOpGt[] = ["enviando", "certificada", "desconocida"];
@@ -105,6 +153,8 @@ export class AlmacenGtMemoria implements AlmacenGt {
 
 /** Lo único que el servicio necesita del cliente de Digifact (así las pruebas usan el cliente REAL con un transporte falso). */
 export type ClienteGt = Pick<DigifactGt, "consultarNit" | "certificar" | "conciliarPorReferencia" | "obtenerDocumento">;
+/** Lo que además necesita la anulación (opcional: un cliente que no lo traiga simplemente no puede anular). */
+export type ClienteAnulacionGt = ClienteGt & Pick<DigifactGt, "anular" | "consultarDte">;
 
 export interface DatosEmisorEmpresa { emisor: EmisorGt; huella: string }
 export interface DepsFelGt {
@@ -130,6 +180,11 @@ export interface DepsFelGt {
   enviandoCaducaMs?: number; preparadaCaducaMs?: number;
   /** Días hacia atrás (además del de la emisión) en los que, ANTES de enviar, se busca la referencia en el reporte de acuses de Digifact (solo lectura). 7 por defecto; 0 lo desactiva (solo pruebas). */ prevueloDias?: number;
   limiteNitPorMinuto?: number;
+  /** ANULACIÓN en TEST (apagada por omisión). Sin `anulacionHabilitada` que devuelva true para la empresa, ni siquiera se consulta a Digifact: «anulacion_no_habilitada». */
+  anulacionHabilitada?: (empresaId: string) => boolean;
+  almacenAnulacion?: AlmacenAnulacionGt;
+  /** Espera mínima (ms) desde que se pidió la anulación antes de concluir «Digifact lo muestra vigente ⇒ no se anuló» (la solicitud podría seguir en proceso). 120 000 por omisión. */
+  esperaAnulacionMs?: number;
 }
 
 export const CONFIRMACION_TEST = "CERTIFICAR-TEST";
@@ -484,6 +539,159 @@ export class ServicioFelGt {
     if (hex(await sha256Bytes(a.contenido)) !== a.sha256) throw new ErrorFelGt("ARTEFACTO_INVALIDO", "El archivo guardado no coincide con su huella: no se entrega");
     await this.#aud("digifact_test.artefacto_descargado", ctx, { operacion: op.id, tipo });
     return a;
+  }
+
+  /* ---------------------------------------------------------------- 7. consultas de solo lectura sobre un documento ya certificado */
+  /** Consulta a Digifact (solo lectura) el DTE certificado de un documento por su autorización: ¿existe?, ¿coincide con lo guardado?, ¿está anulado? No devuelve nombres, NIT ni importes. */
+  async consultarDocumento(ctx: ContextoFel, documentoId: unknown) {
+    this.#exigir(ctx, "fiscal.ver");
+    if (typeof documentoId !== "string" || !documentoId) throw new ErrorFelGt("ENTRADA", "Falta el documento");
+    const op = (await this.d.almacen.deDocumento(ctx.empresaId, documentoId)).find((o) => o.estado === "certificada" && o.resultado?.autorizacion);
+    if (!op) throw new ErrorFelGt("NO_ENCONTRADO", "Este documento no tiene una certificación de Digifact");
+    const { cliente } = this.#canalAnul(ctx);
+    let r; try { r = await cliente.consultarDte(op.resultado!.autorizacion!); } catch (e) { throw this.#traducir(e); }
+    await this.#aud("digifact_test.documento_consultado", ctx, { operacion: op.id, encontrado: r.encontrado });
+    if (!r.encontrado) return { encontrado: false as const };
+    return { encontrado: true as const, coincideAutorizacion: r.autorizacion.toUpperCase() === op.resultado!.autorizacion!.toUpperCase(), coincideSerieNumero: r.serie === op.resultado!.serie && r.numero === op.resultado!.numero, anulado: r.anulado };
+  }
+
+  /** INTEGRIDAD del documento fiscal: compara la huella SHA-256 del XML/PDF guardado con la del que Digifact entrega hoy por la misma autorización (solo lectura; NUNCA reemplaza lo guardado). */
+  async verificarIntegridad(ctx: ContextoFel, documentoId: unknown, tipo: unknown): Promise<{ resultado: "coincide" | "difiere" | "sin_copia_local" | "no_disponible"; sha256Local?: string; sha256Digifact?: string }> {
+    this.#exigir(ctx, "fiscal.ver");
+    if (typeof documentoId !== "string" || !documentoId) throw new ErrorFelGt("ENTRADA", "Falta el documento");
+    if (tipo !== "xml" && tipo !== "pdf") throw new ErrorFelGt("ENTRADA", "El tipo debe ser xml o pdf");
+    if (!this.d.almacen.artefacto) throw new ErrorFelGt("ALMACEN_NO_PERSISTENTE", "No hay almacén persistente de artefactos");
+    const op = (await this.d.almacen.deDocumento(ctx.empresaId, documentoId)).find((o) => o.estado === "certificada" && o.resultado?.autorizacion);
+    if (!op) throw new ErrorFelGt("NO_ENCONTRADO", "Este documento no tiene una certificación de Digifact");
+    const local = await this.d.almacen.artefacto(ctx.empresaId, documentoId, tipo); if (!local) return { resultado: "sin_copia_local" };
+    const { cliente } = this.#canal(ctx);
+    let r; try { r = await cliente.obtenerDocumento(op.resultado!.autorizacion!, [tipo === "xml" ? "XML" : "PDF"]); } catch (e) { throw this.#traducir(e); }
+    const b64 = r.encontrado ? r.artefactos[tipo] : undefined; const bytes = b64 ? aBytes(b64) : null;
+    if (!bytes || !bytes.length) { await this.#aud("digifact_test.integridad_no_disponible", ctx, { operacion: op.id, tipo }); return { resultado: "no_disponible", sha256Local: local.sha256 }; }
+    const remoto = hex(await sha256Bytes(bytes)), ok = remoto === local.sha256;
+    await this.#aud(ok ? "digifact_test.integridad_ok" : "digifact_test.integridad_difiere", ctx, { operacion: op.id, tipo });
+    return { resultado: ok ? "coincide" : "difiere", sha256Local: local.sha256, sha256Digifact: remoto };
+  }
+
+  /* ---------------------------------------------------------------- 8. ANULACIÓN en TEST (apagada por omisión) */
+  /** ¿Está habilitada la anulación para esta empresa (interruptor del despliegue Y almacén de anulaciones)? Es lo único que la interfaz necesita saber. */
+  anulacionHabilitada(empresaId: string): boolean { return this.d.anulacionHabilitada?.(empresaId) === true && !!this.d.almacenAnulacion; }
+  #canalAnul(ctx: ContextoFel, doc?: DocumentoFel): { cliente: ClienteAnulacionGt } {
+    const { cliente } = this.#canal(ctx, doc); const c = cliente as Partial<ClienteAnulacionGt>;
+    if (typeof c.anular !== "function" || typeof c.consultarDte !== "function") throw new ErrorFelGt("SIN_CANAL", "El canal Digifact de esta empresa no admite esta consulta (anulación/consulta de DTE)");
+    return { cliente: cliente as ClienteAnulacionGt };
+  }
+  #publicaAnul(a: AnulacionGt) {
+    return { id: a.id, documentoId: a.documentoId, operacionCertId: a.operacionCertId, autorizacion: a.autorizacion, estado: a.estado, creada: a.creada, actualizada: a.actualizada, intentosConciliacion: a.intentosConciliacion, resultado: a.resultado ?? null };
+  }
+  /** Estado REAL del DTE en Digifact, solo lectura: primero la consulta del DTE por autorización (si trae estatus); si no lo trae, el reporte de acuses por referencia. Ante cualquier duda: «indeterminado» (nunca se adivina). */
+  async #estadoRemoto(cliente: ClienteAnulacionGt, op: OperacionGt): Promise<"anulado" | "vigente" | "indeterminado"> {
+    const aut = op.resultado!.autorizacion!.toUpperCase();
+    try {
+      const r = await cliente.consultarDte(aut);
+      if (r.encontrado) { if (r.autorizacion.toUpperCase() !== aut) return "indeterminado"; if (r.anulado === true) return "anulado"; if (r.anulado === false) return "vigente"; }
+    } catch { return "indeterminado"; }
+    const dia = (f: Date) => f.toISOString().slice(0, 10), cert = /^\d{4}-\d{2}-\d{2}/.exec(op.resultado?.fechaCertificacion ?? "")?.[0];
+    const base = new Date((cert ?? op.fechaEmision.slice(0, 10)) + "T12:00:00Z"), hoy = new Date(dia(this.#ahora()) + "T12:00:00Z"), fechas: string[] = [];
+    for (let t = base.getTime(); t <= Math.max(base.getTime() + (cert ? 2 * 86_400_000 : 0), cert ? 0 : hoy.getTime()) && fechas.length <= 7; t += 86_400_000) fechas.push(dia(new Date(t)));
+    const rangos: [string, string][] = []; for (let k = 0; k < fechas.length; k += 3) rangos.push([fechas[k], fechas[Math.min(k + 2, fechas.length - 1)]]);
+    const rs = await Promise.all(rangos.map(async ([d, h]) => { try { return await cliente.conciliarPorReferencia(d, op.referencia, op.establecimiento, h); } catch { return null; } }));
+    const h = rs.find((x) => x?.tipo === "encontrado");
+    if (h && h.tipo === "encontrado" && h.documento.referenciaInterna.toUpperCase() === op.referencia.toUpperCase() && h.documento.autorizacion.toUpperCase() === aut) return h.documento.anulado ? "anulado" : "vigente";
+    return "indeterminado";
+  }
+
+  /** Estado de las anulaciones de UN documento de la empresa del contexto. */
+  async estadoAnulaciones(ctx: ContextoFel, documentoId: string) {
+    this.#exigir(ctx, "fiscal.ver");
+    if (!this.d.almacenAnulacion) return [];
+    return (await this.d.almacenAnulacion.deDocumento(ctx.empresaId, documentoId)).map((a) => this.#publicaAnul(a));
+  }
+
+  /** Anula en Digifact TEST un documento certificado en TEST. Garantías (cada una con prueba): permiso `fiscal.anular`, palabra ANULAR y motivo de 3 a 200 caracteres en el SERVIDOR; documento de la empresa, certificado en TEST;
+   *  consulta previa de solo lectura (si Digifact ya lo muestra anulado, NO se envía nada; si no se puede comprobar, tampoco); escritura previa «anulando» ANTES de llamar; una sola operación por documento (doble clic = la misma);
+   *  resultado incierto ⇒ «desconocida», documento BLOQUEADO y sin reintento automático; rechazo confirmado ⇒ vuelve a certificado; jamás se anula dos veces. */
+  async anular(ctx: ContextoFel, doc: DocumentoFel, a: { motivo: unknown; confirmacion: unknown }) {
+    this.#exigir(ctx, "fiscal.anular"); this.#mismaEmpresa(ctx, doc);
+    if (!this.anulacionHabilitada(ctx.empresaId)) throw new ErrorFelGt("ANULACION_NO_HABILITADA", "La anulación contra Digifact TEST no está habilitada en este servidor");
+    const motivo = typeof a.motivo === "string" ? a.motivo.trim() : ""; if (motivo.length < 3 || motivo.length > 200) throw new ErrorFelGt("ENTRADA", "El motivo debe tener de 3 a 200 caracteres");
+    if (a.confirmacion !== CONFIRMACION_ANULAR) throw new ErrorFelGt("CONFIRMACION", `Falta la confirmación explícita: escribe ${CONFIRMACION_ANULAR}`);
+    const alm = this.d.almacenAnulacion!;
+    if (!alm.persistente) throw new ErrorFelGt("ALMACEN_NO_PERSISTENTE", "No hay almacén persistente de anulaciones: no se envía nada (si el proceso se reiniciara, se perdería la memoria de lo enviado)");
+    const { cliente } = this.#canalAnul(ctx, doc);
+    // reutilización: una anulación en curso, desconocida o ya hecha NO se repite nunca (doble clic, dos pestañas, reintento del navegador)
+    const bloquea = (await alm.deDocumento(ctx.empresaId, doc.id)).find((x) => BLOQUEAN_ANUL.includes(x.estado));
+    if (bloquea) { await this.#aud("digifact_test.anulacion_reutilizada", ctx, { operacion: bloquea.id, estado: bloquea.estado }); return { reutilizada: true as const, anulacion: this.#publicaAnul(bloquea) }; }
+    if (doc.estadoFiscal !== "certificado") throw new ErrorFelGt("ESTADO", `Solo se anula un documento certificado (este está en estado fiscal «${doc.estadoFiscal}»)`);
+    const opCert = (await this.d.almacen.deDocumento(ctx.empresaId, doc.id)).find((o) => o.estado === "certificada"), aut = opCert?.resultado?.autorizacion;
+    if (!opCert || !aut || aut.toUpperCase().startsWith("SIM-")) throw new ErrorFelGt("ESTADO", "Solo se anula en Digifact TEST un documento certificado en Digifact TEST");
+    { const au = this.#autoriza(ctx.empresaId); if (au !== opCert.referencia && au !== AUTORIZACION_CICLO) throw new ErrorFelGt("PRUEBA_NO_AUTORIZADA", "Esta prueba no fue autorizada expresamente por la persona responsable: no se envió nada"); }
+    const nitReceptor = doc.receptor.id.toUpperCase(), fechaEmision = opCert.fechaEmision.slice(0, 19);
+    if (!/^(CF|\d{1,13}|\d{1,11}K)$/.test(nitReceptor)) throw new ErrorFelGt("VALIDACION", "Este receptor no se puede indicar en la anulación de Digifact (solo NIT o Consumidor Final)", [{ campo: "receptor", mensaje: "solo NIT o CF" }]);
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(fechaEmision)) throw new ErrorFelGt("VALIDACION", "La fecha de emisión guardada de la certificación no tiene el formato que exige la anulación");
+    // CONSULTA PREVIA (solo lectura): jamás se anula dos veces. Si Digifact ya lo muestra anulado, se adopta sin enviar; si no se puede comprobar, no se envía.
+    const remoto = await this.#estadoRemoto(cliente, opCert);
+    if (remoto === "indeterminado") throw new ErrorFelGt("PREVUELO", "No se pudo comprobar en Digifact el estado de este documento: no se anuló nada. Una persona decide cuándo repetirlo (no hay reintentos automáticos).");
+    const t0 = this.#ahora().getTime();
+    const nueva: AnulacionGt = { id: crypto.randomUUID(), empresaId: ctx.empresaId, documentoId: doc.id, operacionCertId: opCert.id, autorizacion: aut.toUpperCase(), nitReceptor, fechaEmision, motivo, estado: "anulando", creada: t0, actualizada: t0, actorId: ctx.actorId, intentosConciliacion: 0 };
+    // ESCRITURA PREVIA: «anulando» (y el documento «anulación solicitada») se guardan ANTES de llamar; si otro proceso ganó la carrera, no se envía
+    const { anulacion: an, creada } = await alm.iniciar(nueva);
+    if (!creada) { await this.#aud("digifact_test.anulacion_reutilizada", ctx, { operacion: an.id, estado: an.estado }); return { reutilizada: true as const, anulacion: this.#publicaAnul(an) }; }
+    await this.#aud("digifact_test.anulacion_iniciada", ctx, { documento: doc.id, operacion: an.id, autorizacion: an.autorizacion });
+    const cerrar = async (desde: EstadoAnulGt[], cambios: Partial<AnulacionGt>) => (await alm.transicion(ctx.empresaId, an.id, desde, { ...cambios, actualizada: Math.max(this.#ahora().getTime(), t0) })) ?? (await alm.obtener(ctx.empresaId, an.id)) ?? an;
+    if (remoto === "anulado") {
+      const n = await cerrar(["anulando"], { estado: "anulada", resultado: { fuente: "consulta_previa", fechaAnulacion: fechaGt(this.#ahora()) } });
+      await this.#aud("digifact_test.anulacion_adoptada", ctx, { operacion: an.id, fuente: "consulta_previa" });
+      return { reutilizada: false as const, anulacion: this.#publicaAnul(n), aviso: "Digifact YA mostraba este documento anulado: NO se envió nada; se registró el resultado." };
+    }
+    let res;
+    try { res = await cliente.anular({ autorizacion: an.autorizacion, nitReceptor, fechaEmision, motivo, confirmacion: CONFIRMACION_ANULAR }); }
+    catch (e) {
+      if (e instanceof ErrorDigifact && ["autenticacion", "no_autorizado", "no_permitido", "solicitud"].includes(e.tipo)) {   // rechazada ANTES de procesar: no se anuló nada, el documento vuelve a certificado
+        const n = await cerrar(["anulando"], { estado: "no_enviada", resultado: { codigo: e.tipo, mensaje: e.message.slice(0, 200) } });
+        await this.#aud("digifact_test.anulacion_no_enviada", ctx, { operacion: an.id, tipo: e.tipo });
+        return { reutilizada: false as const, anulacion: this.#publicaAnul(n), error: { tipo: e.tipo, mensaje: e.message } };
+      }
+      const n = await cerrar(["anulando"], { estado: "desconocida", resultado: { motivoDesconocido: "excepcion_del_adaptador" } });
+      await this.#aud("digifact_test.anulacion_desconocida", ctx, { operacion: an.id, motivo: "excepcion_del_adaptador" });
+      return { reutilizada: false as const, anulacion: this.#publicaAnul(n), aviso: "Resultado incierto: el documento queda BLOQUEADO y NO se reintenta. Usa «Consultar a Digifact» para conciliar." };
+    }
+    let n: AnulacionGt;
+    if (res.tipo === "anulado" && res.autorizacion.toUpperCase() === an.autorizacion) n = await cerrar(["anulando"], { estado: "anulada", resultado: { fuente: "respuesta", mensaje: typeof res.crudoSaneado.Mensaje === "string" ? res.crudoSaneado.Mensaje.slice(0, 200) : undefined, fechaAnulacion: fechaGt(this.#ahora()) } });
+    else if (res.tipo === "anulado") n = await cerrar(["anulando"], { estado: "desconocida", resultado: { motivoDesconocido: "autorizacion_distinta" } });   // «éxito» sobre otra autorización NO es éxito
+    else if (res.tipo === "rechazado_confirmado") n = await cerrar(["anulando"], { estado: "rechazada", resultado: { codigo: res.codigo.slice(0, 40), mensaje: res.mensaje.slice(0, 200) } });
+    else n = await cerrar(["anulando"], { estado: "desconocida", resultado: { motivoDesconocido: res.motivo } });
+    await this.#aud(`digifact_test.anulacion_${n.estado === "anulada" ? "anulada" : n.estado === "rechazada" ? "rechazada" : "desconocida"}`, ctx, { operacion: an.id, autorizacion: an.autorizacion });
+    return { reutilizada: false as const, anulacion: this.#publicaAnul(n), ...(n.estado === "desconocida" ? { aviso: "Resultado incierto: el documento queda BLOQUEADO y NO se reintenta. Usa «Consultar a Digifact» para conciliar." } : {}) };
+  }
+
+  /** Conciliación MANUAL de una anulación «desconocida»: consulta a Digifact (solo lectura). Anulado ⇒ se adopta; vigente ⇒ vuelve a certificado (tras la espera mínima, por si la solicitud aún se procesa); sin certeza ⇒ sigue bloqueada. Nunca reenvía. */
+  async conciliarAnulacion(ctx: ContextoFel, anulacionId: unknown) {
+    this.#exigir(ctx, "fiscal.conciliar");
+    if (typeof anulacionId !== "string") throw new ErrorFelGt("ENTRADA", "Falta la anulación");
+    const alm = this.d.almacenAnulacion; if (!alm) throw new ErrorFelGt("ANULACION_NO_HABILITADA", "La anulación contra Digifact TEST no está habilitada en este servidor");
+    let an = await alm.obtener(ctx.empresaId, anulacionId); if (!an) throw new ErrorFelGt("NO_ENCONTRADO", "Anulación no encontrada");
+    const ahora = this.#ahora().getTime();
+    if (an.estado === "anulando" && ahora - an.actualizada > (this.d.enviandoCaducaMs ?? 2 * 60_000)) an = (await alm.transicion(ctx.empresaId, an.id, ["anulando"], { estado: "desconocida", resultado: { motivoDesconocido: "proceso_interrumpido" }, actualizada: ahora })) ?? an;   // el proceso cayó a mitad
+    if (an.estado !== "desconocida") return { resultado: "sin_cambios" as const, anulacion: this.#publicaAnul(an) };
+    const { cliente } = this.#canalAnul(ctx);
+    const opCert = await this.d.almacen.obtener(ctx.empresaId, an.operacionCertId); if (!opCert || !opCert.resultado?.autorizacion) throw new ErrorFelGt("NO_ENCONTRADO", "No se encontró la certificación de este documento");
+    const remoto = await this.#estadoRemoto(cliente, opCert);
+    const previo = an.resultado ?? {};
+    if (remoto === "anulado") {
+      const n = await alm.transicion(ctx.empresaId, an.id, ["desconocida"], { estado: "anulada", resultado: { ...previo, fuente: "conciliacion", fechaAnulacion: fechaGt(this.#ahora()) }, actualizada: ahora });
+      await this.#aud("digifact_test.anulacion_conciliada", ctx, { operacion: an.id, resultado: "anulado" });
+      return { resultado: "anulada" as const, anulacion: this.#publicaAnul(n ?? an) };
+    }
+    if (remoto === "vigente" && ahora - an.creada >= (this.d.esperaAnulacionMs ?? 120_000)) {
+      const n = await alm.transicion(ctx.empresaId, an.id, ["desconocida"], { estado: "rechazada", resultado: { ...previo, codigo: "no_anulado_confirmado", mensaje: "Digifact muestra el documento vigente", fuente: "conciliacion" }, actualizada: ahora });
+      await this.#aud("digifact_test.anulacion_conciliada", ctx, { operacion: an.id, resultado: "vigente" });
+      return { resultado: "certificado" as const, anulacion: this.#publicaAnul(n ?? an) };
+    }
+    const n = await alm.transicion(ctx.empresaId, an.id, ["desconocida"], { intentosConciliacion: an.intentosConciliacion + 1, actualizada: ahora });
+    await this.#aud("digifact_test.anulacion_conciliacion_sin_resultado", ctx, { operacion: an.id, resultado: remoto });
+    return { resultado: remoto === "vigente" ? "demasiado_pronto" as const : "indeterminado" as const, anulacion: this.#publicaAnul(n ?? an),
+      aviso: "Digifact aún no permite concluir. NO se reenvía; repite la consulta más tarde. El documento sigue BLOQUEADO." };
   }
 
   /* ---------------------------------------------------------------- internos */

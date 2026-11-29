@@ -213,7 +213,10 @@ Deno.test("Digifact: consulta de DTE (SHARED_GETDTEINFO) y descarga (GetDocument
   const dte = { REQUEST_DATA: [{ Codigo: "1", Mensaje: "Procesado" }], RESPONSE: [{ TIPO_DTE: "FACT", GUID: AUT, SERIE: "A001", NUMERO: "5", FECHA_DE_EMISION: "2026-11-14", NIT_COMPRADOR: "CF", TOTAL: 100.0, DTE: "PD94bWw=" }] };
   const m = mundo((p) => (esLogin(p) ? loginOk() : p.ruta.startsWith("/GetDocument") ? ok({ RESPONSE: [{ ResponseData1: "PD94bWw=", ResponseData2: "", ResponseData3: "JVBERi0x" }] }) : ok(dte)));
   const r = await m.c.consultarDte(AUT.toLowerCase());
-  assert.deepEqual(r, { encontrado: true, tipoDte: "FACT", autorizacion: AUT, serie: "A001", numero: "5", fechaEmision: "2026-11-14", nitComprador: "CF", total: "100", xmlB64: "PD94bWw=" });
+  assert.deepEqual(r, { encontrado: true, tipoDte: "FACT", autorizacion: AUT, serie: "A001", numero: "5", fechaEmision: "2026-11-14", nitComprador: "CF", total: "100", xmlB64: "PD94bWw=", anulado: null });   // sin campo de estatus en la respuesta: «anulado» es null (la conciliación no lo adivina)
+  for (const [estatus, esperado] of [["", false], ["ANULADO", true], [" anulado ", true], ["VIGENTE", null], ["???", null]] as const) {   // con el campo ESTATUS: vacío = vigente, ANULADO = anulado, cualquier otro texto = sin certeza
+    const x = mundo((p) => (esLogin(p) ? loginOk() : ok({ RESPONSE: [{ ...dte.RESPONSE[0], ESTATUS: estatus }] }))); const y = await x.c.consultarDte(AUT); assert.ok(y.encontrado && y.anulado === esperado, `ESTATUS «${estatus}»`);
+  }
   assert.equal(new URL("https://x" + m.llamadas[1].ruta).searchParams.get("DATA2"), `AUTHNUMBER|${AUT}`);
   const d = await m.c.obtenerDocumento(AUT, ["PDF", "XML"]);
   assert.deepEqual(d, { encontrado: true, artefactos: { xml: "PD94bWw=", html: undefined, pdf: "JVBERi0x" } });

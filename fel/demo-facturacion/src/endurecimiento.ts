@@ -34,7 +34,7 @@ export function crearEndurecimiento(o: OpcionesEndurecimiento) {
     if (!o.publicado) return null;
     if (req.headers.get("x-forwarded-proto") === "http") return asegurar(new Response(null, { status: 308, headers: { location: `https://${host}${url.pathname}${url.search}` } }));   // solo HTTPS
     if (url.pathname === "/robots.txt") return asegurar(new Response("User-agent: *\nDisallow: /\n", { headers: { "content-type": "text/plain; charset=utf-8" } }));
-    const login = url.pathname === "/api/sesion/entrar", l = await (login ? limiteLogin : limiteApi).permitir(`${login ? "login" : "api"}:${ipDe(req)}`);
+    const login = url.pathname === "/api/sesion/entrar" || url.pathname === "/api/auth/login" || url.pathname === "/api/auth/mfa", l = await (login ? limiteLogin : limiteApi).permitir(`${login ? "login" : "api"}:${ipDe(req)}`);
     if (!l.ok) return asegurar(json({ codigo: "limite", mensaje: "Demasiadas solicitudes. Espera un momento." }, 429, { "retry-after": String(l.reintentarEnS) }));
     return null;
   }

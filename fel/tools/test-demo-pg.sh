@@ -22,7 +22,11 @@ psq nexa_plantilla -f tools/shim_supabase.sql
 for f in supabase/migrations/*.sql; do psq nexa_plantilla -f "$f" >/dev/null; done
 # PROPUESTA del historial de correos (fuera de supabase/migrations): solo en esta plantilla de pruebas; el conjunto de 29 migraciones no cambia.
 for f in docs/migracion-correo/2[0-9]*_*.sql; do psq nexa_plantilla -f "$f" >/dev/null; done   # solo el archivo de migración (prefijo numérico), no la reversión ni la verificación
+# PROPUESTA 32 (anulaciones de Digifact TEST; fuera de supabase/migrations, NO aprobada): solo en esta plantilla de pruebas.
+psq nexa_plantilla -f docs/migracion-32/20261126000100_fel_digifact_anulaciones.sql >/dev/null
 # La migración 30 (tipos de documento) ya viene en supabase/migrations: el bucle de arriba la aplicó.
+# Lecturas de los servicios del sistema (M-V1): Digifact y correo leen documentos/clientes por estas funciones (la demostración en memoria ya las carga; la plantilla las necesitaba y faltaban).
+psq nexa_plantilla -f docs/multiempresa/propuesta/M-V1_lecturas_de_sistema.sql >/dev/null
 echo "plantilla lista; ejecutando las pruebas de la demostración contra PostgreSQL real…"
 cd demo-facturacion
 if [ "${1:-}" = "--e2e" ]; then

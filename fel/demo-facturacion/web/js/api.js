@@ -5,6 +5,9 @@ export class ErrorApi extends Error {
 let usuario = "ana";
 try { const g = localStorage.getItem("fel_demo_usuario"); if (g && ["ana", "luis", "marta", "pedro"].includes(g)) usuario = g; } catch { /* sin almacenamiento: se usa el predeterminado */ }
 export const usuarioActual = () => usuario;
+// Con Supabase Auth (W6) la persona la decide el servidor por la sesión: no hay selector de personas y no se envía `x-demo-usuario` (el servidor lo rechazaría). Los tokens viven solo en cookies HttpOnly: este código nunca los ve.
+let modoAuth = false;
+export const fijarModoAuth = (v) => { modoAuth = !!v; };
 export function cambiarUsuario(u) { usuario = u; generacion++; CACHE.clear(); ENVUELO.clear(); try { localStorage.setItem("fel_demo_usuario", u); } catch { /* ignorado */ } }
 
 // ---------------------------------------------------------------- caché segura en MEMORIA (nunca en disco, localStorage ni cachés compartidas)
@@ -21,10 +24,10 @@ export const estadisticasCache = { aciertos: 0, fallos: 0, compartidas: 0 };
 async function pedir(metodo, ruta, cuerpo, opciones) {
   let r;
   try {
-    r = await fetch(ruta, { method: metodo, headers: { "x-demo": "1", "x-demo-usuario": usuario, "content-type": "application/json" }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo), signal: opciones.signal });
+    r = await fetch(ruta, { method: metodo, headers: { "x-demo": "1", ...(modoAuth ? {} : { "x-demo-usuario": usuario }), "content-type": "application/json" }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo), signal: opciones.signal });
   } catch (e) { if (e?.name === "AbortError") throw e; throw new ErrorApi("No hay conexión con el servidor de la demostración.", "red", 0); }
   let datos = null; try { datos = await r.json(); } catch { /* sin cuerpo */ }
-  if (r.status === 401 && datos?.codigo === "no_sesion") document.dispatchEvent(new Event("fel-sesion-vencida"));
+  if (r.status === 401 && (datos?.codigo === "no_sesion" || (modoAuth && datos?.codigo === "mfa_requerido"))) document.dispatchEvent(new Event("fel-sesion-vencida"));
   if (!r.ok) { const err = new ErrorApi(datos?.mensaje || "No se pudo completar la operación.", datos?.codigo || "error", r.status); err.detalle = datos; throw err; }
   return datos;
 }
@@ -33,7 +36,7 @@ export async function llamar(metodo, ruta, cuerpo, opciones = {}) {
     escrituras++;
     const antes = generacion;
     try { return await pedir(metodo, ruta, cuerpo, opciones); }
-    finally { if (antes === generacion && !/^\/api\/(documentos(\/|$)|digifact\/calentar$)/.test(ruta)) vaciarCache(); else if (/^\/api\/sesion\//.test(ruta)) vaciarCache(); }   // una escritura de configuración, clientes, sesión… invalida lo leído
+    finally { if (antes === generacion && !/^\/api\/(documentos(\/|$)|digifact\/calentar$)/.test(ruta)) vaciarCache(); else if (/^\/api\/(sesion|auth)\//.test(ruta)) vaciarCache(); }   // una escritura de configuración, clientes, sesión… invalida lo leído
   }
   const ttl = TTL_MS[ruta.split("?")[0]], clave = `${generacion}|${usuario}|${ruta}`;
   if (ttl && !opciones.signal) { const c = CACHE.get(clave); if (c && c.hasta > Date.now()) { estadisticasCache.aciertos++; return structuredClone(c.datos); } }
@@ -75,6 +78,12 @@ export const api = {
   anular: (id, clave, motivo, escenario, confirmacion) => llamar("POST", `/api/documentos/${id}/anular`, { clave, motivo, escenario, confirmacion }),
   // correo de facturas (nuestro propio servicio; Digifact solo certifica): estado del módulo, historial de un documento y envío / reenvío
   correoEstado: () => llamar("GET", "/api/correo/estado"),
+  // destinatarios de prueba y proveedor del correo POR EMPRESA (permiso exigido en el servidor; el intermediario de la nube solo deja pasar GET y POST: la baja usa POST …/baja)
+  correoConfig: () => llamar("GET", "/api/correo/configuracion"),
+  guardarCorreoConfig: (c) => llamar("POST", "/api/correo/configuracion", c),
+  destinatariosPrueba: () => llamar("GET", "/api/correo/destinatarios-prueba"),
+  agregarDestinatarioPrueba: (destinatario) => llamar("POST", "/api/correo/destinatarios-prueba", { destinatario }),
+  quitarDestinatarioPrueba: (id) => llamar("POST", `/api/correo/destinatarios-prueba/${encodeURIComponent(id)}/baja`, {}),
   correos: (id) => llamar("GET", `/api/documentos/${id}/correos`),
   enviarCorreo: (id, cuerpo) => llamar("POST", `/api/documentos/${id}/correo`, cuerpo),
   conciliarAnulacion: (op) => llamar("POST", `/api/operaciones/${op}/conciliar-anulacion`, {}),
@@ -100,9 +109,14 @@ export const api = {
   // el correo REGISTRADO del cliente de este documento (solo de la empresa de la sesión): prellena la casilla «Enviar factura por correo»
   destinatarioDigifact: (id) => llamar("GET", `/api/documentos/${id}/digifact/destinatario`),
   digifactConciliar: (id, operacionId) => llamar("POST", `/api/documentos/${id}/digifact/conciliar`, { operacionId }),
+  digifactAnular: (id, motivo, confirmacion) => llamar("POST", `/api/documentos/${id}/digifact/anular`, { motivo, confirmacion }),   // anulación en TEST (apagada por omisión; el servidor exige permiso, ANULAR, motivo y documento certificado en TEST)
+  digifactConciliarAnulacion: (id, anulacionId) => llamar("POST", `/api/documentos/${id}/digifact/conciliar-anulacion`, { anulacionId }),
   sesion: () => llamar("GET", "/api/sesion"),
   entrar: (usuario, clave, recordar, codigo) => llamar("POST", "/api/sesion/entrar", { usuario, clave, recordar, codigo }),
-  salir: () => llamar("POST", "/api/sesion/salir", {}),
+  salir: () => llamar("POST", modoAuth ? "/api/auth/logout" : "/api/sesion/salir", {}),
+  // Supabase Auth (BFF): correo + contraseña, y el código de la aplicación de autenticación cuando la cuenta lo exige
+  entrarAuth: (correo, clave) => llamar("POST", "/api/auth/login", { correo, clave }),
+  verificarMfa: (codigo) => llamar("POST", "/api/auth/mfa", { codigo }),
   pl: {
     resumen: () => llamar("GET", "/api/plataforma/resumen"), planes: () => llamar("GET", "/api/plataforma/planes"), empresaPlan: (id) => llamar("GET", `/api/plataforma/empresas/${id}/plan`),
     crearEmpresa: (d) => llamar("POST", "/api/plataforma/empresas", d), estadoEmpresa: (id, estado, motivo) => llamar("POST", `/api/plataforma/empresas/${id}/estado`, { estado, motivo }),

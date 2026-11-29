@@ -14,6 +14,8 @@ export interface DatosCorreo {
   /** true en TEST y en simulación: añade el rótulo «DOCUMENTO DE PRUEBA — SIN VALIDEZ FISCAL». */
   prueba: boolean;
   adjuntos: string[];          // nombres de archivo adjuntos (solo se listan)
+  /** Nombre del certificador cuando se conoce (p. ej. «Digifact»): se muestra como «Certificado por …». Texto libre ESCAPADO y de una sola línea. */
+  certificadoPor?: string;
 }
 export interface CorreoRender { asunto: string; html: string; texto: string }
 
@@ -30,7 +32,7 @@ export function plantillaFactura(d: DatosCorreo): CorreoRender {
   const asunto = `${d.prueba ? "[PRUEBA] " : ""}Factura ${id} de ${emisor}`;
   const pre = `${d.prueba ? "Documento de prueba sin validez fiscal. " : ""}Tu factura ${id} por ${linea(d.total, 30)} está lista: adjuntamos el PDF y el XML certificados.`;
   const fila = (k: string, v: string) => `<tr><td style="padding:9px 0;border-top:1px solid ${C.linea};font:13px/1.4 ${FUENTE};color:${C.mut};width:42%;vertical-align:top">${esc(k)}</td><td align="right" style="padding:9px 0;border-top:1px solid ${C.linea};font:600 14px/1.4 ${FUENTE};color:${C.txt};vertical-align:top">${esc(v)}</td></tr>`;
-  const filas = [fila("Factura", id), fila("Fecha de emisión", linea(d.fecha, 12)), fila("Receptor", receptor), ...(d.autorizacion ? [fila("Autorización", linea(d.autorizacion, 40))] : [])].join("");
+  const filas = [fila("Factura", id), fila("Fecha de emisión", linea(d.fecha, 12)), fila("Receptor", receptor), ...(d.autorizacion ? [fila("Autorización", linea(d.autorizacion, 40))] : []), ...(d.certificadoPor ? [fila("Certificado por", linea(d.certificadoPor, 40))] : [])].join("");
   const aviso = d.prueba ? `<tr><td style="padding:0 0 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${C.avisoFondo}" style="background:${C.avisoFondo};border:1px solid #F0C9A0;border-radius:10px;padding:11px 14px;font:700 13px/1.4 ${FUENTE};color:${C.aviso};letter-spacing:.02em;text-align:center">${esc(ROTULO_PRUEBA)}</td></tr></table></td></tr>` : "";
   const adj = d.adjuntos.length ? `<tr><td style="padding:18px 0 0;font:13px/1.5 ${FUENTE};color:${C.mut}">Adjuntos (certificados, sin modificar):<br><span style="color:${C.txt};font-weight:600">${d.adjuntos.map((a) => esc(linea(a, 80))).join(" &nbsp;·&nbsp; ")}</span></td></tr>` : "";
   const html = `<!doctype html>
@@ -61,7 +63,7 @@ ${adj}
     ...(d.prueba ? [ROTULO_PRUEBA, ""] : []),
     `Factura electrónica de ${emisor}`, "",
     `Hola ${receptor}, te compartimos tu factura. Encontrarás el PDF y el XML certificados como archivos adjuntos.`, "",
-    `Factura: ${id}`, `Fecha de emisión: ${linea(d.fecha, 12)}`, `Receptor: ${receptor}`, ...(d.autorizacion ? [`Autorización: ${linea(d.autorizacion, 40)}`] : []), `Total: ${linea(d.total, 30)}`, "",
+    `Factura: ${id}`, `Fecha de emisión: ${linea(d.fecha, 12)}`, `Receptor: ${receptor}`, ...(d.autorizacion ? [`Autorización: ${linea(d.autorizacion, 40)}`] : []), ...(d.certificadoPor ? [`Certificado por: ${linea(d.certificadoPor, 40)}`] : []), `Total: ${linea(d.total, 30)}`, "",
     `Esta es una comunicación automática enviada por NEXA FEL en nombre de ${emisor}. Por favor no respondas a este mensaje.`,
     ...(d.prueba ? ["Este documento se generó en un ambiente de pruebas y no tiene validez fiscal."] : []),
   ].join("\n");

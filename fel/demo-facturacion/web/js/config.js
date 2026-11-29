@@ -4,8 +4,9 @@ import { h, boton, insignia, vacio, cabecera, modal, campo, toast, mensajeError,
 import { icono } from "/app/js/icons.js";
 import { api } from "./api.js";
 import { etiquetaDisponibilidad } from "./tipos.js";
+import { panelCorreoConfig } from "./correo_destinatarios.js";
 
-const PESTANAS = [["empresa", "Empresa", "building"], ["establecimientos", "Establecimientos", "building"], ["canal", "Canal de emisión", "shield"], ["tipos", "Tipos de documento", "file"], ["numeracion", "Numeración", "file"], ["impuestos", "Impuestos", "info"], ["preferencias", "Preferencias", "pencil"]];
+const PESTANAS = [["empresa", "Empresa", "building"], ["establecimientos", "Establecimientos", "building"], ["canal", "Canal de emisión", "shield"], ["tipos", "Tipos de documento", "file"], ["numeracion", "Numeración", "file"], ["impuestos", "Impuestos", "info"], ["correo", "Correo de facturas", "info"], ["preferencias", "Preferencias", "pencil"]];
 const ETIQUETA_PARAM = { espera_conciliacion_manual_min: "Espera mínima antes de una conciliación manual", ventana_tardia_min: "Ventana de respuestas tardías tras una conciliación manual", umbral_recuperacion_min: "Antigüedad para recuperar operaciones tras una caída", ventana_auditoria_min: "Ventana de auditoría de respuestas tardías" };
 
 export function pantallaConfig(ctx) {
@@ -16,7 +17,7 @@ export function pantallaConfig(ctx) {
   const solo = (t) => h("p", { class: "aviso aviso-azul" }, icono("info"), h("span", {}, t));
 
   function pintarTabs() {
-    poner(tabs, ...PESTANAS.map(([id, t, ik]) => h("button", { type: "button", role: "tab", "aria-selected": String(pestana === id), class: `tab${pestana === id ? " on" : ""}`, "data-tab": id, onclick: () => { pestana = id; pintarTabs(); pintarCuerpo(); } }, icono(ik), h("span", {}, t))));
+    poner(tabs, ...PESTANAS.filter(([id]) => id !== "correo" || ctx.tiene("correos.destinatarios_prueba") || ctx.tiene("correos.configurar")).map(([id, t, ik]) => h("button", { type: "button", role: "tab", "aria-selected": String(pestana === id), class: `tab${pestana === id ? " on" : ""}`, "data-tab": id, onclick: () => { pestana = id; pintarTabs(); pintarCuerpo(); } }, icono(ik), h("span", {}, t))));
   }
   function formEstablecimiento(e) {
     const f = { codigo: e?.codigo_sat ?? "", nombre: e?.nombre ?? "", direccion: e?.direccion ?? "", estado: e?.estado ?? "activo" }; const err = h("p", { class: "err", role: "alert" }); let m;
@@ -104,6 +105,7 @@ export function pantallaConfig(ctx) {
           h("p", { class: "mut" }, "El agente local aún no existe; no hay conexión real ni simulada. Los demás estados se añadirán cuando se implemente.")));
     }
     if (pestana === "tipos") return pintarTipos();
+    if (pestana === "correo") return poner(cuerpo, panelCorreoConfig(ctx));
     if (pestana === "numeracion") return poner(cuerpo, h("div", { class: "card" }, h("h2", { class: "card-t" }, "Numeración"), h("div", { class: "datos" }, dato("Último número de borrador", String(cfg.ultimo_borrador)), dato("Serie y número fiscales", "Los asigna el proveedor al certificar (en simulación: serie SIMA, autorización SIM-…)")),
       solo("El número de borrador es interno y no es un número fiscal.")));
     if (pestana === "impuestos") return poner(cuerpo, h("div", { class: "card" }, h("h2", { class: "card-t" }, "Impuestos"), solo("Pendiente: IVA y otros impuestos se calcularán cuando exista un régimen fiscal verificado con un contador. Hoy no se aplica ninguna fórmula fiscal y por eso solo se muestra la base imponible.")));

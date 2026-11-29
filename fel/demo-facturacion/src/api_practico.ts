@@ -14,12 +14,14 @@ import type { MockProvider } from "../../proveedores/src/mock.ts";
 import type { BdDemo } from "./bd.ts";
 import { EXTRA, esMaestro } from "./mundo_practico.ts";
 import { Sesiones } from "./sesiones.ts";
+import type { Persona } from "./almacen.ts";
 import { contextoActual } from "./identidad_sesion.ts";
 import { ivaIncluidoPdf, pdfDemo } from "./pdf_demo.ts";
 import { verificar as verificarTotp } from "./totp.ts";
 import { rutasCorreo } from "./api_correo.ts";
 import type { ServicioCorreo } from "./correo/servicio.ts";
 import type { PoliticaCorreoDigifact } from "./digifact_correo_entorno.ts";
+import type { ReglaDestinatarios } from "./correo/destinatarios.ts";
 
 export class ErrorPr extends Error { constructor(public status: number, mensaje: string, public codigo = "error") { super(mensaje); } }
 type Obj = Record<string, unknown>;
@@ -28,7 +30,7 @@ const RE_MONTO = /^\d{1,12}(\.\d{1,6})?$/;
 const texto = (x: unknown, min: number, max: number, campo: string): string => { if (typeof x !== "string" || x.trim().length < min || x.length > max) throw new ErrorPr(400, `${campo}: texto de ${min} a ${max} caracteres`, "entrada_invalida"); return x.trim(); };
 const monto = (x: unknown, campo: string): string => { if (typeof x !== "string" || !RE_MONTO.test(x)) throw new ErrorPr(400, `${campo}: número con hasta 6 decimales`, "entrada_invalida"); return x; };
 
-interface Deps { mock: MockProvider; emp: () => string; identidadSesion?: boolean; sesiones?: Sesiones; mfa?: Map<string, string>; digifact?: ServicioFelGt; digifactNit?: ConsultorNit; digifactCui?: ConsultorCui; digifactCorreo?: PoliticaCorreoDigifact; correo?: ServicioCorreo }
+interface Deps { /** Regla única de destinatarios del correo y administración de la lista de pruebas */ reglaDestinatarios?: ReglaDestinatarios; /** W6 · la persona de la petición cuando el acceso es por Supabase Auth (no hay `sesiones`) */ persona?: () => Promise<Persona | undefined>; mock: MockProvider; emp: () => string; identidadSesion?: boolean; sesiones?: Sesiones; mfa?: Map<string, string>; digifact?: ServicioFelGt; digifactNit?: ConsultorNit; digifactCui?: ConsultorCui; digifactCorreo?: PoliticaCorreoDigifact; correo?: ServicioCorreo }
 interface CtxEmpresa { req: Request; url: URL; a: { clave: string; id: string }; ruta: string; m: string; cuerpo: () => Promise<Obj>; id: (x: string) => string;
   json: (x: unknown, s?: number) => Response; canalDe: (p: string) => Promise<string>; detalle: (id: string) => Promise<unknown>; permisos: () => Promise<string[]>; revisar: (id: string, version: number) => Promise<void>; alcance?: Alcance | null }
 
@@ -138,7 +140,7 @@ export function crearPractico(bd: BdDemo, d: Deps) {
     async rutasEmpresa(c: CtxEmpresa): Promise<Response | null> {
       const { m, ruta, a } = c; let r: RegExpExecArray | null; const E = d.emp();
       { const x = await rutasDigifact({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos, detalle: c.detalle, revisar: c.revisar, alcance: c.alcance }, bd, d.digifact, d.digifactNit, d.digifactCui, d.digifactCorreo); if (x) return x; }
-      { const x = await rutasCorreo({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos }, d.correo); if (x) return x; }   // envío de facturas por correo (nuestro propio servicio; Digifact solo certifica)   // Digifact TEST: solo desde el servidor, con la empresa de la sesión
+      { const x = await rutasCorreo({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos }, d.correo, { bd, regla: d.reglaDestinatarios }); if (x) return x; }   // envío de facturas por correo (nuestro propio servicio; Digifact solo certifica)   // Digifact TEST: solo desde el servidor, con la empresa de la sesión
       if (m === "POST" && ruta === "/api/cuenta/clave") {   // «Mi cuenta»: cambiar la propia contraseña; cierra todas las sesiones de la persona
         const b = await c.cuerpo(), S = d.sesiones; if (!S) throw new ErrorPr(404, "No disponible en este modo", "no_disponible");
         const nueva = texto(b.nueva, 8, 80, "Contraseña nueva"); if (nueva === String(b.actual)) throw new ErrorPr(400, "La contraseña nueva debe ser distinta de la actual", "entrada_invalida");
@@ -212,7 +214,7 @@ export function crearPractico(bd: BdDemo, d: Deps) {
         // rotulado fiscal: una autorización simulada (SIM-) o sin autorización es SIEMPRE «simulado»; una de otro origen es de PRUEBAS (Digifact TEST). El modo «oficial» no se usa mientras la emisión real esté deshabilitada.
         const aut = String(dc.autorizacion_sat ?? ""), modoPdf = aut && !aut.toUpperCase().startsWith("SIM-") ? "prueba" : "simulado";
         const bytes = pdfDemo({ empresa: String(emp.razon_social), nit: String(emp.nit), receptor: String(dc.cliente_nombre ?? "Sin receptor"), receptorId: `${dc.cliente_tipo ?? ""} ${dc.cliente_numero ?? ""}`.trim(), fecha: f || "—", numeroBorrador: `BR-${String(dc.numero_borrador).padStart(4, "0")}`,
-          estado: dc.estado_fiscal === "ninguno" ? (dc.estado_preparacion === "revisado" ? "Revisado" : "Borrador") : ESTADO[String(dc.estado_fiscal)] ?? String(dc.estado_fiscal), serie: dc.serie as string | null, numero: dc.numero_fiscal as string | null, autorizacion: dc.autorizacion_sat as string | null, formato: fmt, modo: modoPdf,
+          estado: dc.estado_fiscal === "ninguno" ? (dc.estado_preparacion === "revisado" ? "Revisado" : "Borrador") : (ESTADO[String(dc.estado_fiscal)] ?? String(dc.estado_fiscal)).replace(/\(simulación\)$/, modoPdf === "prueba" ? "(prueba TEST)" : "(simulación)"), serie: dc.serie as string | null, numero: dc.numero_fiscal as string | null, autorizacion: dc.autorizacion_sat as string | null, formato: fmt, modo: modoPdf,
           tipo: (() => { const t = tipoDte(String(dc.tipo_dte ?? "FACT")); const ro = dc.referencia_origen as Obj | null;
             return t ? { codigo: t.codigo, titulo: t.tituloDocumento, enPruebas: t.disponibilidad === "en_pruebas",
               ...(ro ? { origen: { serie: String(ro.serie), numero: String(ro.numero), fecha: String(ro.fecha_emision).split("-").reverse().join("/"), tipo: String(ro.tipo), ...(dc.motivo_ajuste ? { motivo: String(dc.motivo_ajuste) } : {}) } } : {}), ...(dc.tipo_recibo ? { tipoRecibo: String(dc.tipo_recibo) } : {}) } : undefined; })(),
@@ -256,7 +258,7 @@ export function crearPractico(bd: BdDemo, d: Deps) {
     // ---------------------------------------------------------------- administrador de la plataforma
     async rutasMaestro(req: Request, url: URL, a: { clave: string; id: string }): Promise<Response> {
       const ruta = url.pathname, m = req.method; let r: RegExpExecArray | null; const M = a.id;
-      if (m === "GET" && ruta === "/api/estado") return json({ usuario: { clave: a.clave, ...(await d.sesiones?.persona(a.clave)) }, esMaestro: true, login: true, practico: true, permisos: [], aviso: "SIMULADO - SIN VALOR FISCAL" });
+      if (m === "GET" && ruta === "/api/estado") return json({ usuario: { clave: a.clave, ...(await (d.persona ? d.persona() : d.sesiones?.persona(a.clave))) }, esMaestro: true, login: true, practico: true, permisos: [], aviso: "SIMULADO - SIN VALOR FISCAL" });
       if (m === "GET" && ruta === "/api/plataforma/resumen") {
         const empresas = bd.lecturaApi ? ((await bd.lecturaApi("pla_lectura_resumen")) as { empresas: Obj[] }).empresas : await bd.filas<Obj>(`select e.id, e.nombre_comercial, e.razon_social, e.nit, e.estado,
             (select pl.nombre from public.contratos_plan ct join public.plan_versiones pv on pv.id = ct.plan_version_id join public.planes pl on pl.codigo = pv.plan_codigo where ct.empresa_id = e.id and ct.hasta is null limit 1) as plan,

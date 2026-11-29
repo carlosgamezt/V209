@@ -6,20 +6,35 @@
 //   FEL_DIGIFACT_CORREO_DESTINATARIOS=a@x.com, @dominio.com   lista CERRADA de destinatarios de prueba: no sabemos si los certificados de TEST salen a la dirección real, así que solo se permiten buzones propios.
 // Falla cerrado: cualquier variable ausente o incoherente lo deja deshabilitado y lo explica SIN mostrar valores. Apagado por defecto.
 import { listaDestinatarios } from "./correo/entorno.ts";
+import { correoConFormatoNuc as _formato, type ReglaDestinatarios, type CtxDestinatario } from "./correo/destinatarios.ts";
 
 export type Entorno = (k: string) => string | undefined;
 export type VeredictoCorreo = { ok: true } | { ok: false; codigo: "CORREO_INVALIDO" | "DESTINATARIO_NO_AUTORIZADO"; mensaje: string };
 /** Lo ÚNICO que el resto del sistema ve: para qué empresa rige y si un destinatario se puede usar. */
-export interface PoliticaCorreoDigifact { readonly empresaId: string; evaluar(correo: string): VeredictoCorreo }
+export interface PoliticaCorreoDigifact {
+  /** Empresa de la configuración ANTIGUA por entorno (vacía si no hay): compatibilidad. */
+  readonly empresaId: string;
+  /** Solo formato + lista base del entorno (compatibilidad). La API usa `autorizar`. */
+  evaluar(correo: string): VeredictoCorreo;
+  /** ¿Puede esta empresa pedir a Digifact el correo? Con configuración guardada manda el interruptor por empresa (digifact/ambos); sin ella, la empresa del entorno antiguo. */
+  habilitadaPara(empresa: string): Promise<boolean>;
+  /** Regla ÚNICA de destinatarios (TEST: lista de pruebas de la empresa; PRODUCCION: cualquier formato válido). */
+  autorizar(ctx: CtxDestinatario, correo: string): Promise<VeredictoCorreo & { ambiente?: string; status?: number }>;
+  /** Ambiente de la empresa (TEST si no se sabe). */
+  ambiente(empresa: string): Promise<string>;
+  /** Mensaje cuando la empresa tiene elegido otro proveedor (o ninguno). */
+  motivoNoHabilitada(empresa: string): Promise<string>;
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const FORMATO = /^[^\s@<>,;'"()\[\]\\]{1,40}@[A-Za-z0-9.-]{1,40}\.[A-Za-z]{2,10}$/;   // la misma regla estricta del NUC (hasta 50 caracteres)
 /** ¿Tiene el formato que acepta el NUC (una sola dirección, hasta 50 caracteres)? Lo usa también la API para no ofrecer como destinatario un correo registrado que Digifact no aceptaría. */
-export const correoConFormatoNuc = (c: string): boolean => { const x = String(c ?? "").trim(); return x.length > 0 && x.length <= 50 && FORMATO.test(x); };
+export const correoConFormatoNuc = (c: string): boolean => _formato(c);
 
-export function crearPoliticaCorreoDigifactDesdeEntorno(env: Entorno): { politica?: PoliticaCorreoDigifact; motivo: string } {
+export function crearPoliticaCorreoDigifactDesdeEntorno(env: Entorno, regla?: ReglaDestinatarios): { politica?: PoliticaCorreoDigifact; motivo: string } {
   if (env("FEL_DIGIFACT_CORREO") !== "habilitado") return { motivo: "El correo de la factura por Digifact no está habilitado (FEL_DIGIFACT_CORREO)." };
-  const empresa = (env("FEL_DIGIFACT_CORREO_EMPRESA") ?? "").toLowerCase(); if (!UUID.test(empresa)) return { motivo: "Falta FEL_DIGIFACT_CORREO_EMPRESA (UUID de la única empresa que puede pedirlo)." };
-  const permitido = listaDestinatarios(env("FEL_DIGIFACT_CORREO_DESTINATARIOS")); if (!permitido) return { motivo: "Falta FEL_DIGIFACT_CORREO_DESTINATARIOS (o tiene un elemento no válido): sin lista de destinatarios de prueba no se envía nada." };
+  // Con la regla única (modo nuevo) la empresa y la lista del entorno son OPCIONALES (semilla/compatibilidad): la empresa elige su proveedor y administra sus destinatarios de prueba. Sin regla (modo antiguo) siguen siendo obligatorias.
+  const empresaTxt = (env("FEL_DIGIFACT_CORREO_EMPRESA") ?? "").toLowerCase(), empresa = UUID.test(empresaTxt) ? empresaTxt : "";
+  if (!empresa && (!regla || empresaTxt)) return { motivo: "Falta FEL_DIGIFACT_CORREO_EMPRESA (UUID de la única empresa que puede pedirlo)." };
+  const txtLista = env("FEL_DIGIFACT_CORREO_DESTINATARIOS"), permitido = listaDestinatarios(txtLista) ?? (regla && !txtLista ? () => false : null); if (!permitido) return { motivo: "Falta FEL_DIGIFACT_CORREO_DESTINATARIOS (o tiene un elemento no válido): sin lista de destinatarios de prueba no se envía nada." };
   const politica: PoliticaCorreoDigifact = Object.freeze({
     empresaId: empresa,
     evaluar(correo: string): VeredictoCorreo {
@@ -27,6 +42,20 @@ export function crearPoliticaCorreoDigifactDesdeEntorno(env: Entorno): { politic
       if (!correoConFormatoNuc(c)) return { ok: false, codigo: "CORREO_INVALIDO", mensaje: "El correo electrónico no es válido (hasta 50 caracteres)." };
       if (!permitido(c.toLowerCase())) return { ok: false, codigo: "DESTINATARIO_NO_AUTORIZADO", mensaje: "En el ambiente de pruebas solo se puede enviar a los correos autorizados." };
       return { ok: true };
+    },
+    async habilitadaPara(e: string): Promise<boolean> {
+      const cx = regla ? await regla.contexto(e) : null;
+      if (cx?.fijado) return cx.proveedor === "digifact" || cx.proveedor === "ambos";
+      return !!empresa && e.toLowerCase() === empresa;
+    },
+    async autorizar(ctx: CtxDestinatario, correo: string) {
+      if (regla) return await regla.evaluar(ctx, correo, "digifact");
+      const v = this.evaluar(correo); return v.ok ? { ...v, ambiente: "TEST" } : { ...v, ambiente: "TEST", status: v.codigo === "CORREO_INVALIDO" ? 400 : 403 };
+    },
+    async ambiente(e: string) { return regla ? await regla.ambiente(e) : "TEST"; },
+    async motivoNoHabilitada(e: string) {
+      const cx = regla ? await regla.contexto(e) : null;
+      return cx?.fijado && cx.proveedor === "resend" ? "Esta empresa envía el correo de la factura desde NEXA, no con Digifact." : "El envío de la factura por correo de Digifact no está habilitado para esta empresa.";
     },
   });
   return { politica, motivo: "Correo por Digifact habilitado para una empresa y destinatarios de prueba autorizados (la certificación no se habilita)." };
