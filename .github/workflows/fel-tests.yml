@@ -50,7 +50,10 @@ jobs:
           ! grep -qi "ignored" salida_cli.txt || { echo "La prueba de la línea de órdenes no puede quedar omitida"; exit 1; }
       - name: Demostración de facturación simulada (tipos)
         working-directory: fel/demo-facturacion
-        run: deno check servidor.ts src/*.ts tests/*.ts nube/proxy.ts nube/funcion.ts nube/funcion_entrada.ts nube/aprovisionar.ts nube/construir.ts nube/pages/worker.ts nube/local.ts nube/prueba_humo.ts nube/bd_entorno.ts
+        run: deno check servidor.ts src/*.ts tests/*.ts nube/proxy.ts nube/funcion.ts nube/funcion_entrada.ts nube/aprovisionar.ts nube/construir.ts nube/pages/worker.ts nube/local.ts nube/prueba_humo.ts nube/bd_entorno.ts nube/sistema.ts
+      - name: Pruebas Deno de la aplicación (identidad de sesión, Data API, nexa-sys y su delegación, verificador de JWT, paginación, correo, Digifact simulado… todas las de tests/; simuladas y locales)
+        working-directory: fel/demo-facturacion
+        run: deno test -A tests/
       - name: Motor fiscal D1-A (recursos oficiales verificados por hash, aritmética decimal exacta, validación estructural y bloqueo de escenarios no aprobados; no calcula ni certifica)
         working-directory: fel/fiscal
         run: |
