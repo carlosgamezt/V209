@@ -8,7 +8,7 @@ do $r$
 declare uid uuid := '4049acab-9e63-4b37-8fa7-ae40d26fbdc3'; login text; rol text;
 begin
   if to_regclass('core.plataforma_admins') is null then raise exception 'CORE no está instalado (fase 0)'; end if;
-  select p.user_id, p.role into login, rol from public.pa_profiles p join auth.users u on u.id = p.auth_id where p.auth_id = uid;
+  select coalesce(to_jsonb(p) ->> 'login', p.user_id), p.role into login, rol from public.pa_profiles p join auth.users u on u.id = p.auth_id where p.auth_id = uid;   -- «login» es la columna de inicio de sesión de NEXA (user_id es su identificador interno)
   if login is null then raise exception 'La persona % no existe en Auth y en NEXA: se detiene', uid; end if;
   if login <> 'carlosgamez' then raise exception 'El identificador no corresponde al login esperado (carlosgamez): se detiene'; end if;
   if rol <> 'admin' then raise exception 'La persona no conserva el rol administrativo de NEXA (rol actual: %): se detiene', rol; end if;

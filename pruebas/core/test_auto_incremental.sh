@@ -30,7 +30,9 @@ P -d postgres -c "grant create on database nexa to postgres" >/dev/null
 ok "réplica de NEXA (políticas reales, 11 perfiles) con el rol «postgres» sin superusuario y los permisos por defecto de Supabase"
 S -d nexa -f $A/core_fase0.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no se instala la fase 0"; }; ok "fase 0 instalada (archivo real de supabase/auto)"
 AID=$(Q -At -c "select auth_id from public.pa_profiles where user_id = 'admin'")
-sed "s/4049acab-9e63-4b37-8fa7-ae40d26fbdc3/$AID/g; s/carlosgamez/admin/g" $A/core_admin_maestro.sql | S -d nexa -At >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "admin maestro"; }; ok "administrador maestro registrado"
+# como en producción: «login» es una columna aparte (carlosgamez) y user_id es el identificador interno (admin)
+Q -c "alter table public.pa_profiles add column login text; update public.pa_profiles set login = 'carlosgamez' where user_id = 'admin'" >/dev/null
+sed "s/4049acab-9e63-4b37-8fa7-ae40d26fbdc3/$AID/g" $A/core_admin_maestro.sql | S -d nexa -At >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "admin maestro"; }; ok "administrador maestro registrado (login «carlosgamez» ≠ user_id «admin», como en producción)"
 S -d nexa -At -f $A/core_panel_maestro.sql >$D/panel.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala core_panel_maestro"; }
 grep -q '"verificacion_ok": "true"\|"verificacion_ok":"true"\|verificacion_ok' $D/panel.txt && ok "core_panel_maestro: instalado con verificación y prueba de sesiones reales (se deshace sola si falla)" || { cat $D/panel.txt | head -5; fallo "resultado del panel"; }
 S -d nexa -At -f $A/core_panel_maestro.sql >/dev/null 2>$D/err.txt && ok "core_panel_maestro: repetirlo es seguro (idempotente)" || { head -4 $D/err.txt; fallo "idempotencia del panel"; }

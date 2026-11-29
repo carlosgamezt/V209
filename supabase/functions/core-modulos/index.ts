@@ -1,5 +1,5 @@
 // NEXA CORE · Edge Function «core-modulos» (pasarela firmada para módulos remotos). Se despliega con verify_jwt = false: la autenticación es la firma Ed25519 del módulo.
-// Secreto: CORE_DB_URL (conexión de un rol que pueda hacer SET ROLE core_worker). NUNCA se imprime.
+// Revisión 2 (29-nov). Secreto: CORE_DB_URL (conexión de un rol que pueda hacer SET ROLE core_worker). NUNCA se imprime.
 import postgres from "npm:postgres@3.4.5";
 import { crearManejadorHttp } from "./app.ts";
 import { crearDb } from "./db.ts";

@@ -17,7 +17,7 @@ do $g$ declare login text;
 begin
   if to_regclass('core.parametros') is null then raise exception 'Fase 2 detenida: CORE no está instalado (fase 0)'; end if;
   if not exists (select 1 from core.modulos where codigo = 'operaciones') then raise exception 'Fase 2 detenida: el módulo operaciones no está en el catálogo'; end if;
-  select p.user_id into login from public.pa_profiles p join auth.users u on u.id = p.auth_id where p.auth_id = '4049acab-9e63-4b37-8fa7-ae40d26fbdc3' and p.role = 'admin';
+  select coalesce(to_jsonb(p) ->> 'login', p.user_id) into login from public.pa_profiles p join auth.users u on u.id = p.auth_id where p.auth_id = '4049acab-9e63-4b37-8fa7-ae40d26fbdc3' and p.role = 'admin';
   if login is distinct from 'carlosgamez' then raise exception 'Fase 2 detenida: el propietario indicado no es la persona esperada (carlosgamez) con rol admin en NEXA'; end if;
   -- respaldo comprobado: archivado continuo de WAL reciente (recuperación a un punto en el tiempo) o la copia de pa_docs/pa_profiles hecha por E0
   if not ((current_setting('archive_mode') = 'on' and exists (select 1 from pg_stat_archiver where last_archived_time > now() - interval '60 minutes')) or to_regclass('public.pa_docs_respaldo_e0') is not null) then

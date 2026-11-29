@@ -17,7 +17,7 @@ def cuerpo(n):
 def cabecera(titulo, nota, huella):
     return f"""-- NEXA CORE · {titulo}. GENERADO por core/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
 -- {nota}
--- Una transacción; lock_timeout 5 s; si cualquier comprobación falla, todo se deshace. No toca RLS, políticas, datos ni funciones de NEXA.
+-- Revisión 2 (29-nov: reaplicación tras corregir la comprobación del administrador). Una transacción; lock_timeout 5 s; si cualquier comprobación falla, todo se deshace. No toca RLS, políticas, datos ni funciones de NEXA.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '100s';
