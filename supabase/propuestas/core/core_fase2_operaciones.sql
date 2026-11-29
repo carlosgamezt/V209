@@ -17,8 +17,11 @@ do $g$ declare login text;
 begin
   if to_regclass('core.parametros') is null then raise exception 'Fase 2 detenida: CORE no está instalado (fase 0)'; end if;
   if not exists (select 1 from core.modulos where codigo = 'operaciones') then raise exception 'Fase 2 detenida: el módulo operaciones no está en el catálogo'; end if;
-  select p.user_id into login from public.pa_profiles p join auth.users u on u.id = p.auth_id where p.auth_id = '4049acab-9e63-4b37-8fa7-ae40d26fbdc3';
-  if login is distinct from 'carlosgamez' then raise exception 'Fase 2 detenida: el propietario indicado no es la persona esperada (carlosgamez)'; end if;
+  select p.user_id into login from public.pa_profiles p join auth.users u on u.id = p.auth_id where p.auth_id = '4049acab-9e63-4b37-8fa7-ae40d26fbdc3' and p.role = 'admin';
+  if login is distinct from 'carlosgamez' then raise exception 'Fase 2 detenida: el propietario indicado no es la persona esperada (carlosgamez) con rol admin en NEXA'; end if;
+  -- respaldo comprobado: archivado continuo de WAL reciente (recuperación a un punto en el tiempo) o la copia de pa_docs/pa_profiles hecha por E0
+  if not ((current_setting('archive_mode') = 'on' and exists (select 1 from pg_stat_archiver where last_archived_time > now() - interval '60 minutes')) or to_regclass('public.pa_docs_respaldo_e0') is not null) then
+    raise exception 'Fase 2 detenida: no se pudo comprobar un respaldo reciente (archivado de WAL o copia E0)'; end if;
   if exists (select 1 from core.integraciones where modulo = 'operaciones' and estado = 'espejo') then raise notice 'La integración ya estaba en espejo: se actualiza (idempotente)'; end if;
 end $g$;
 -- ====== C12 (exclusiones) ======
@@ -182,6 +185,23 @@ begin
   if (select string_agg(modulo || ':' || estado, ',') from core.empresa_modulos where empresa_id = e) is distinct from 'operaciones:activo' or not core.modulo_vigente(e, 'operaciones') then raise exception 'FASE 2 DESHECHA: debe haber solo el módulo operaciones activo'; end if;
   if (select count(*) from core.empresas) <> 1 then raise exception 'FASE 2 DESHECHA: debe existir exactamente una empresa'; end if;
 end $v$;
+-- ====== REVERSIÓN probada con los datos reales (subtransacción que SIEMPRE se deshace): retira el espejo sin tocar NEXA y confirma que se puede volver a empezar ======
+do $r$
+declare e uuid; antes text := md5(coalesce((select string_agg(p::text, '|' order by p.auth_id) from public.pa_profiles p), '')); fallos text[] := '{}';
+begin
+  select (f.r ->> 'empresa_id')::uuid into e from _core_f2r f;
+  begin
+    perform core.revertir_integracion_operaciones();
+    if (select count(*) from core.membresias where empresa_id = e and origen = 'operaciones') <> 0 then fallos := array_append(fallos, 'quedaron membresías del espejo'); end if;
+    if exists (select 1 from core.empresa_modulos where empresa_id = e and modulo = 'operaciones' and estado = 'activo') then fallos := array_append(fallos, 'el módulo siguió activo'); end if;
+    if md5(coalesce((select string_agg(p::text, '|' order by p.auth_id) from public.pa_profiles p), '')) is distinct from antes then fallos := array_append(fallos, 'cambió pa_profiles'); end if;
+    raise exception 'CORE_REVERSION_FIN';
+  exception when others then
+    if sqlerrm <> 'CORE_REVERSION_FIN' then fallos := array_append(fallos, 'error inesperado: ' || sqlerrm); end if;
+  end;
+  if cardinality(fallos) > 0 then raise exception 'FASE 2 DESHECHA: la reversión no funciona sobre los datos reales: %', array_to_string(fallos, '; '); end if;
+  if (select count(*) from core.membresias where empresa_id = e) = 0 then raise exception 'FASE 2 DESHECHA: la prueba de reversión no debía dejar efectos'; end if;
+end $r$;
 -- ====== prueba con sesiones REALES (se deshace siempre): lo que ve cada rol por la API ======
 create function pg_temp.f2_como(p_user uuid, p_ses uuid) returns void language plpgsql as $f$
 begin

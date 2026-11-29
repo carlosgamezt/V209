@@ -28,7 +28,7 @@ PY
 mut membresia_suspendida C05_funciones_internas.sql "where m.empresa_id = p_empresa and m.user_id = p_user and m.estado = 'activa' and e.estado = 'activa'" "where m.empresa_id = p_empresa and m.user_id = p_user and e.estado = 'activa'"
 mut permiso_ignorado C05_funciones_internas.sql "if not (p_codigo = any (core.permisos_de(p_empresa, c.o_user, p_modulo))) then" "if false then"
 mut sesion_no_viva C05_funciones_internas.sql "if not found then raise exception 'CORE_SESION_NO_VIVA' using errcode = '28000'; end if;" ""
-mut anon_ejecuta C14_privilegios_minimos.sql "revoke all on all tables in schema core from public, anon, authenticated;" "grant execute on function api.mi_contexto() to anon; revoke all on all tables in schema core from public, anon, authenticated;"
+mut anon_ejecuta C15_panel_acciones.sql "revoke all on all tables in schema core from public, anon, authenticated;" "grant execute on function api.mi_contexto() to anon; revoke all on all tables in schema core from public, anon, authenticated;"
 mut auditoria_modificable C04_eventos_aprovisionamiento_auditoria.sql "create trigger auditoria_sin_cambios before update or delete on core.auditoria for each row execute function core.auditoria_inmutable();" ""
 mut eventos_de_otras_empresas C06_api.sql "and exists (select 1 from core.empresa_modulos em where em.empresa_id = ev.empresa_id and em.modulo = p_modulo)))" "))"
 mut modulo_sin_verificar C06_api.sql "(claims ->> 'modulo') is distinct from p_modulo or " ""
