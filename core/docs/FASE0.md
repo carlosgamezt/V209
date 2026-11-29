@@ -21,10 +21,18 @@ No toca `public` (tablas, políticas, funciones, perfiles de NEXA), no crea empr
 | 11 | Presentar el mapeo antes de sincronizar | el ensayo entrega el mapeo agregado; no se ejecuta `api.pla_integrar_operaciones(true…)` sin tu orden |
 | 12 | Reversión | `core/supabase/migraciones/reversion.sql` (probada como rol sin superusuario; no borra Auth ni NEXA) |
 
-## Exposición de `api` en la Data API (paso manual, solo después de la verificación)
-Supabase → Project Settings → API (Data API) → «Exposed schemas» → añadir `api` (dejar `public` y los que ya estén) → Guardar. **No** añadir `core`, `core_sys` ni `core_rls`. Comprobar de nuevo con `core_verificar_fase0.sql`. Para revertir: quitar `api` de la lista.
+## Exposición de `api` en la Data API — HECHA y verificada (28/29-nov-2026)
+Esquemas expuestos: `api`, `public`, `graphql_public`; `core`, `core_sys` y `core_rls` NO. Verificado por HTTP real sin credenciales (`pruebas/core/verificacion_anonima.sh`, 18/18): `api` responde «permiso denegado» (42501) a un anónimo en todas sus funciones; los internos responden 406 PGRST106; un JWT alterado o sin firma que dice ser `service_role` se rechaza (401); `pa_docs` sigue sin devolver filas a un anónimo. Y por SQL (`core_verificar_fase0.sql`): `ok: true`, huella de `public` idéntica.
+Para revertir la exposición: quitar `api` de «Exposed schemas».
 
-## Verificación real con cuentas de prueba (cuando existan)
-1. Crea en Supabase Auth dos cuentas de prueba (correo y contraseña) que NO sean personas de NEXA.
-2. Ejecuta `supabase/propuestas/core/datos_de_prueba.sql` (con sus correos) y anota `EMPRESA_A` / `EMPRESA_B`.
-3. En tu computadora: `deno run -A pruebas/core/verificacion_real.ts` con las variables que indica el archivo (no imprime tokens).
+## Procedimiento A · cuentas de prueba (sin compartir credenciales)
+1. Supabase → Authentication → Users → **Add user** → «Create new user», marca **Auto Confirm User**: `core.prueba.a@example.com` y `core.prueba.b@example.com`, cada una con una contraseña **que solo tú conoces** (no me las des; no se guardan en el repositorio).
+2. Dime «cuentas creadas»: yo ejecuto `supabase/propuestas/core/datos_de_prueba.sql` por el flujo (si las cuentas no existen, no hace nada; rechaza a cualquier persona de NEXA) y te doy `EMPRESA_A` / `EMPRESA_B`.
+3. En tu computadora (con Deno): `read -s A_PASS; read -s B_PASS; export A_PASS B_PASS; EMPRESA_A=<uuid> EMPRESA_B=<uuid> deno run -A pruebas/core/verificacion_real.ts` → debe terminar en `VERIFICACION REAL OK`. Comprueba con JWT reales: cada cuenta ve solo su empresa, no obtiene permisos en la ajena, no usa plataforma ni funciones internas, JWT alterado rechazado y **cierre de sesión = acceso cortado al instante**.
+4. Retiro: `supabase/propuestas/core/retirar_datos_de_prueba.sql` (yo, con tu orden) y borrar las dos cuentas en el Dashboard.
+
+## Procedimiento B · administrador maestro (sin compartir credenciales)
+1. **Confirmación:** el UUID `4049acab-9e63-4b37-8fa7-ae40d26fbdc3` (carlosgamez, admin de NEXA) está en `supabase/propuestas/core/registrar_admin_maestro.sql`, que además comprueba que corresponde a ese login. Cuando lo confirmes, lo ejecuto por el flujo (alta idempotente y auditada; no crea empresas ni módulos).
+2. **Segundo factor:** en tu computadora `EMAIL=<tu correo> PASS=<tu contraseña> deno run -A core/herramientas/inscribir_totp.ts` (lee la URL y la clave pública de `nexa/config.js`; muestra el secreto del TOTP una vez; no imprime credenciales ni tokens). Registra el secreto en tu app autenticadora y escribe el código.
+3. **Verificación real:** `EMAIL=… PASS=… deno run -A core/herramientas/verificar_admin_maestro.ts` → sin TOTP la plataforma se niega (`CORE_MFA_REQUERIDA`), con aal2 funciona, y al cerrar sesión el JWT deja de servir.
+4. Mientras no exista el panel maestro (D6), el administrador usa la API `api.pla_*` con un JWT aal2; el login normal de NEXA no cambia.

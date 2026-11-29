@@ -6,6 +6,7 @@ run comportamiento pruebas/core/test_core.sh
 run fase0_generada python3 core/herramientas/generar_fase0.py --verificar
 run fase0_instalacion pruebas/core/test_fase0.sh
 run integracion_nexa pruebas/core/test_integracion_nexa.sh
+run herramientas_cliente deno run -A pruebas/core/herramientas_cliente_test.ts
 run pasarela_unidad deno run -A pruebas/core/gateway_test.ts
 run mutaciones pruebas/core/mutaciones.sh
 [ $fall = 0 ] && echo "SUITE CORE OK" || echo "SUITE CORE CON FALLOS"; exit $fall

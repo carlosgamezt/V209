@@ -62,12 +62,15 @@ S -d nexa1 -At -f $D/adm.sql >$D/adm.txt 2>$D/err.txt || { head -4 $D/err.txt; f
 S -d nexa1 -At -f $D/adm.sql >/dev/null 2>&1 && [ "$(P -d nexa1 -At -c "select count(*) from core.plataforma_admins where nivel='maestro' and activo")" = 1 ] && ok "registro del primer administrador maestro: correcto, idempotente y auditado (ensayo con la persona admin de la réplica)" || fallo "registro del administrador"
 sed "s/4049acab-9e63-4b37-8fa7-ae40d26fbdc3/00000000-0000-0000-0000-000000000bad/g" supabase/propuestas/core/registrar_admin_maestro.sql > $D/adm2.sql
 if S -d nexa1 -At -f $D/adm2.sql >/dev/null 2>$D/err.txt; then fallo "debía rechazar un identificador inexistente"; fi; grep -q "no existe en Auth" $D/err.txt && ok "el registro rechaza un identificador que no es una persona de Auth y NEXA" || fallo "validación del identificador"
-sed "s/CORREO_CUENTA_PRUEBA_A/extra1@planes.sistegua.test/; s/CORREO_CUENTA_PRUEBA_B/extra2@planes.sistegua.test/" supabase/propuestas/core/datos_de_prueba.sql > $D/dp.sql
+S -d nexa1 -At -f supabase/propuestas/core/datos_de_prueba.sql >$D/dp0.txt 2>&1 && [ "$(P -d nexa1 -At -c "select count(*) from core.empresas where nombre_comercial like 'PRUEBA-%'")" = 0 ] && ok "datos de prueba sin las cuentas creadas: no hacen nada" || fallo "datos de prueba sin cuentas"
+P -d nexa1 -c "update auth.users set email = 'core.prueba.a@example.com' where email = 'extra1@planes.sistegua.test'; update auth.users set email = 'core.prueba.b@example.com' where email = 'extra2@planes.sistegua.test'" >/dev/null
+cp supabase/propuestas/core/datos_de_prueba.sql $D/dp.sql
 S -d nexa1 -At -f $D/dp.sql >$D/dp.txt 2>$D/err.txt || { head -4 $D/err.txt; fallo "los datos de prueba fallan"; }
 [ "$(P -d nexa1 -At -c "select count(*) from core.empresas where nombre_comercial like 'PRUEBA-%'")" = 2 ] && [ "$(P -d nexa1 -At -c "select count(*) from core.membresias")" = 2 ] && ok "datos de prueba para la verificación real: 2 empresas, cada cuenta propietaria de una" || fallo "datos de prueba"
-sed "s/CORREO_CUENTA_PRUEBA_A/admin@planes.sistegua.test/; s/CORREO_CUENTA_PRUEBA_B/extra2@planes.sistegua.test/" supabase/propuestas/core/datos_de_prueba.sql > $D/dp2.sql
+P -d nexa1 -c "delete from core.empresas where nombre_comercial like 'PRUEBA-%'" >/dev/null
+sed "s/core.prueba.a@example.com/admin@planes.sistegua.test/" supabase/propuestas/core/datos_de_prueba.sql > $D/dp2.sql
 if S -d nexa1 -At -f $D/dp2.sql >/dev/null 2>$D/err.txt; then fallo "debía rechazar una persona de NEXA como cuenta de prueba"; fi; grep -q "no deben ser personas de NEXA" $D/err.txt && ok "los datos de prueba rechazan cuentas que sean personas reales de NEXA" || fallo "validación de cuentas de prueba"
-P -d nexa1 -c "delete from core.empresas where nombre_comercial like 'PRUEBA-%'" >/dev/null 2>&1 || true
+S -d nexa1 -At -f supabase/propuestas/core/datos_de_prueba.sql >/dev/null 2>&1; [ "$(P -d nexa1 -At -c "select count(*) from core.empresas where nombre_comercial like 'PRUEBA-%'")" = 2 ] && S -d nexa1 -At -f supabase/propuestas/core/retirar_datos_de_prueba.sql >$D/ret.txt 2>$D/err.txt && [ "$(P -d nexa1 -At -c "select count(*) from core.empresas where nombre_comercial like 'PRUEBA-%'")" = 0 ] && [ "$(P -d nexa1 -At -c "select count(*) from core.perfiles where user_id in (select auth_id from public.pa_profiles)")" = "$(P -d nexa1 -At -c "select count(*) from public.pa_profiles")" ] && ok "retiro de los datos de prueba: borra solo las 2 empresas de prueba y no toca los perfiles de las personas de NEXA" || { cat $D/err.txt | head -3; fallo "retiro de datos de prueba"; }
 # --- 4. se deshace ante fallos ---
 preparar nexa2; H1=$(H nexa2)
 P -d nexa2 -c "create schema api; create function api.ajena() returns int language sql as 'select 1'"
