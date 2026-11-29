@@ -47,7 +47,7 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
   }, n));
 
   try {
-    for (const [w, h] of [[1100, 800], [390, 844]]) {
+    for (const [w, h] of (process.env.FEL_SOLO ? [] : [[1100, 800], [390, 844]])) {   // FEL_SOLO=android: solo el caso Android (iteracion rapida)
       const donde = `${w}px`, { c, p } = await ctx(w, h);
       // ===== 0. arranque: la pagina carga sin backend, con el rotulo SIMULADO visible y la base lista en el navegador
       const t0 = Date.now(); await p.goto(BASE); await p.waitForSelector("#login-usuario", { timeout: 90000 });
@@ -76,21 +76,21 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
       const tv = await p.locator('[data-vista="previa"]').innerText(); assert.match(tv, /SIMULADO - SIN VALOR FISCAL/); assert.match(tv, /Supervisión de obra/); await foto(p, `previa-${w}.png`); await p.keyboard.press("Escape");
       ok(`${donde}: factura con 3 ítems, total correcto, vista previa y guardado`);
 
-      // ===== 4. revisar y enviar con el proveedor simulado (exito); PDF y XML; anular
+      // ===== 4. revisar y certificar en TEST con Digifact SIMULADO (con Digifact TEST habilitado la demo ofrece «Certificar en TEST»); PDF y XML; anular
       await p.click("text=Marcar como revisado"); await toast(p, "Marcado como revisado");
-      await p.selectOption("#canal-certificacion", "mock"); await p.selectOption('select[aria-label="Comportamiento del proveedor simulado"]', "exito"); await p.click("#enviar"); await p.waitForSelector('[data-estado="certificado"]');
-      assert.match(await p.locator('[data-estado="certificado"]').innerText(), /SIM-/); ok(`${donde}: enviado al proveedor simulado (éxito) → certificado SIM-…`);
-      for (const tipo of ["xml", "pdf"]) {
-        const [d] = await Promise.all([p.waitForEvent("download", { timeout: 20000 }), p.click(`[data-archivo="${tipo}"]`)]); const buf = fs.readFileSync(await d.path()); const txt = buf.toString("latin1");
-        assert.match(txt, /SIMULADO - SIN VALOR FISCAL/, `${tipo} marcado SIMULADO`); assert.match(d.suggestedFilename(), /^SIMULADO-/); if (tipo === "pdf") assert.equal(buf.slice(0, 5).toString(), "%PDF-"); else assert.match(txt, /<\?xml|<dte|<\w+/i);
+      await p.waitForSelector("#certificar-test"); await p.click("#certificar-test"); await p.waitForSelector('[data-estado="certificado"]', { timeout: 60000 });
+      assert.match(await p.locator("body").innerText(), /Certificado en PRUEBAS \(Digifact TEST\)/); ok(`${donde}: certificado con Digifact TEST simulado («Certificar en TEST»)`);
+      for (const [sel, tipo] of [["#digifact-xml", "xml"], ["#digifact-pdf", "pdf"]]) {
+        const [d] = await Promise.all([p.waitForEvent("download", { timeout: 20000 }), p.click(sel)]); const buf = fs.readFileSync(await d.path()); const txt = buf.toString("latin1");
+        assert.match(txt, /SIMULADO - SIN VALOR FISCAL/, `${tipo} marcado SIMULADO`); if (tipo === "pdf") assert.equal(buf.slice(0, 5).toString(), "%PDF-"); else assert.match(txt, /<\?xml/i);
       }
       ok(`${donde}: descarga de PDF (%PDF-) y XML, ambos marcados SIMULADO`);
-      // anulacion (el boton aparece en documentos certificados por canales con anulacion; en el proveedor generico se usa el flujo de anulacion simulada si existe)
-      if (await p.locator("#anular").count()) { await p.click("#anular"); await p.fill('textarea[aria-label="Motivo de la anulación"]', "Error en los datos del receptor"); await p.fill('input[aria-label="Escribe ANULAR para confirmar"]', "ANULAR"); await p.click("#anular-confirmar"); await toast(p, "anulado"); await p.waitForSelector(".doc-cab .tag >> text=Anulado"); ok(`${donde}: anulación simulada (proveedor genérico)`); }
-      else { ok(`${donde}: (el proveedor genérico no ofrece anular; se anula un documento del canal Digifact simulado a continuación)`); }
+      await p.click("#digifact-anular"); await p.fill('textarea[aria-label="Motivo de la anulación"]', "Error en los datos del receptor"); await p.fill('input[aria-label="Escribe ANULAR para confirmar"]', "ANULAR"); await p.click("#anular-confirmar");
+      await hasta(async () => /anulad/i.test((await api(p, "GET", `/api/documentos/${idDoc}`)).j.documento.estado_fiscal ?? ""), "el documento queda anulado", 30000); ok(`${donde}: anulación simulada en TEST → anulado`);
+      // un documento certificado por el canal «Digifact (simulado)» de la API (sin pasar por TEST) también se anula desde su pantalla
       const idB = await certificadoApi(p, `anula-${w}`); await p.goto(`${BASE}/#/f/${idB}`); await p.waitForSelector("#anular"); await p.click("#anular"); await p.waitForSelector(".anu-dialogo");
       await p.fill('textarea[aria-label="Motivo de la anulación"]', "Error en los datos del receptor"); await p.fill('input[aria-label="Escribe ANULAR para confirmar"]', "ANULAR"); await p.click("#anular-confirmar"); await toast(p, "anulado"); await p.waitForSelector(".doc-cab .tag >> text=Anulado");
-      ok(`${donde}: anulación simulada (Digifact simulado) → Anulado`);
+      ok(`${donde}: anulación simulada (canal Digifact simulado de la API) → Anulado`);
 
       // ===== 5. lector de codigos de barras (rafaga de teclas)
       for (const [cod, desc, precio] of [[`LB${w}1`, `Lápiz escaneable ${w}`, "5.00"], [`LB${w}2`, `Borrador escaneable ${w}`, "3.25"]]) assert.equal((await api(p, "POST", "/api/conceptos", { codigo: cod, descripcion: desc, tipo: "bien", unidad_medida: "UNI", precio_unitario: precio })).status, 200);
@@ -113,10 +113,10 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
       const a0 = await certificadoApi(p, `c0-${w}`), a1 = await certificadoApi(p, `c1-${w}`), a2 = await certificadoApi(p, `c2-${w}`), a3 = await certificadoApi(p, `c3-${w}`), a4 = await certificadoApi(p, `c4-${w}`);
       const enviar = (id, destinatario) => api(p, "POST", `/api/documentos/${id}/correo`, { destinatario, clave: `clave-correo-${id.slice(0, 8)}-${Math.random().toString(16).slice(2)}-xxxxxxxx`, adjuntar_xml: false });
       const DESTINOS = { gmail: `yulisa5053.${w}@gmail.com`, outlook: `persona.${w}@outlook.com`, yahoo: `alguien.${w}@yahoo.com`, empresa: `compras.${w}@empresa-cliente.com` };
-      const e0 = (await api(p, "GET", "/api/correo/estado")).j; assert.equal(e0.habilitado, true); assert.equal(e0.ambiente, "TEST"); assert.equal(e0.proveedor, "simulado");
+      const e0 = (await api(p, "GET", "/api/correo/estado")).j; assert.equal(e0.habilitado, true); assert.equal(e0.ambiente, "PRODUCCION", "modo por defecto = comercial simulado (ambiente PRODUCCION de la regla)"); assert.equal(e0.proveedor, "simulado"); assert.equal(e0.proveedorEmpresa, "ambos");
       // modo por defecto (= FEL_CORREO=simulado del servidor Deno): cualquier dirección válida, sin lista
       { const r = await enviar(a0, `defecto.${w}@gmail.com`); assert.equal(r.status, 201, `${donde}: modo por defecto acepta cualquier dirección (${JSON.stringify(r.j)})`); }
-      assert.equal(await p.evaluate(() => window.__felNav.ambienteCorreo("test")), "test");
+      assert.equal(await p.evaluate(() => window.__felNav.ambienteCorreo("test")), "test"); assert.equal((await api(p, "GET", "/api/correo/estado")).j.ambiente, "TEST");
       for (const [k, d] of Object.entries(DESTINOS)) { const r = await enviar(a1, d); assert.equal(r.status, 403, `${donde}: TEST sin lista rechaza ${k} (${JSON.stringify(r.j)})`); assert.match(r.j.mensaje, /Ambiente de pruebas/); }
       ok(`${donde}: TEST sin lista → Gmail, Outlook, Yahoo y dominio empresarial rechazados (403, «Ambiente de pruebas…»)`);
       // por la pantalla: Configuracion → Correo → destinatarios de prueba (exactos y @dominio)
@@ -136,7 +136,7 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
       const b1 = await certificadoApi(p, `p1-${w}`), b2 = await certificadoApi(p, `p2-${w}`), b3 = await certificadoApi(p, `p3-${w}`), b4 = await certificadoApi(p, `p4-${w}`);
       const NUEVOS = { gmail: `otra.${w}@gmail.com`, outlook: `otra.${w}@hotmail.com`, yahoo: `otra.${w}@yahoo.es`, empresa: `info.${w}@otra-empresa.com.gt` };
       for (const [id, k] of [[b1, "gmail"], [b2, "outlook"], [b3, "yahoo"], [b4, "empresa"]]) { const r = await enviar(id, NUEVOS[k]); assert.equal(r.status, 201, `${donde}: producción simulada acepta ${k} SIN lista (${JSON.stringify(r.j)})`); }
-      assert.equal((await enviar(b1, "no-es-correo")).status, 400); assert.equal(await p.evaluate(() => window.__felNav.ambienteCorreo("test")), "test");
+      assert.equal((await enviar(b1, "no-es-correo")).status, 400); assert.equal(await p.evaluate(() => window.__felNav.ambienteCorreo("test")), "test"); assert.equal((await api(p, "GET", "/api/correo/estado")).j.ambiente, "TEST");
       assert.equal((await enviar(b2, `fuera.${w}@gmail.com`)).status, 403, "de vuelta en TEST se rechaza otra vez");
       ok(`${donde}: producción simulada → Gmail, Outlook, Yahoo y empresarial SIN lista aceptados; formato inválido 400; de vuelta a TEST se rechaza`);
 
@@ -159,8 +159,84 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
       assert.deepEqual(await p.evaluate(() => window.__felNav.estado().bloqueados), [], "el puente no bloqueó ningún fetch externo"); await c.close();
     }
 
-    // ===== 10. persistencia opcional (IndexedDB): ?persistir=1 conserva datos y sesion tras recargar; ?reiniciar=1 borra
+    // ===== 9b. ANDROID (412×915 y 360×800, userAgent de Android, táctil): «Nueva factura» con la casilla de correo en su lugar, «Certificar en TEST» con Digifact SIMULADO, correo de Digifact al certificar
+    //        a Gmail/Outlook/Yahoo/empresarial SIN autorización previa, estado del envío («solicitado», nunca «entregado»), corregir el destinatario y REENVIAR desde «Facturas emitidas», consultar y anular.
+    const UA_ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36", CAP = process.env.FEL_CAPTURAS_ANDROID ?? null;
+    if (CAP) fs.mkdirSync(CAP, { recursive: true });
+    const captura = async (p, n) => { if (!CAP) return; await hasta(() => p.locator("#toasts").evaluate((e) => e.children.length === 0).catch(() => true), "los avisos desaparecen antes de la captura", 20000).catch(() => {}); await p.screenshot({ path: path.join(CAP, n) }); };
+    const nuevaCapturaCorreo = async (p, cliente = /Comercial Los Pinos/) => {   // deja «Nueva factura» lista: receptor guardado, establecimiento y un ítem
+      await p.goto(`${BASE}/#/nueva`); await esperarNueva(p); await elegirReceptor(p, cliente);
+      const est = await p.locator('select[aria-label="Establecimiento"] option', { hasText: "Casa matriz" }).getAttribute("value"); await p.selectOption('select[aria-label="Establecimiento"]', est);
+      await p.click("#agregar-item"); await p.waitForSelector(".hoja-item"); await p.fill('.hoja-item [aria-label="Descripción"]', "Servicio de consultoría"); await p.fill('.hoja-item [aria-label="Cantidad"]', "2"); await p.fill('.hoja-item [aria-label="Precio unitario (Q)"]', "100"); await p.click("#ed-guardar"); await p.waitForSelector(".hoja-item", { state: "detached" });
+      await p.waitForSelector("#correo-fac", { state: "visible" });
+    };
+    for (const [w, h] of [[412, 915], [360, 800]]) {
+      const donde = `Android ${w}×${h}`, { c, p } = await ctx(w, h, { deviceScaleFactor: 2, userAgent: UA_ANDROID });
+      assert.match(await p.evaluate(() => navigator.userAgent), /Android/); await entrar(p); await p.waitForSelector(".cab-demo");
+      // --- por qué antes faltaba todo: el estado de Digifact TEST
+      const dg0 = (await api(p, "GET", "/api/digifact/estado")).j; assert.deepEqual([dg0.habilitado, dg0.certificacion, dg0.ciclo, dg0.empresaConCanal, dg0.almacenamiento, dg0.correoDigifact.habilitado, dg0.correoDigifact.ambiente], [true, true, true, true, "persistente", true, "PRODUCCION"]);
+      // --- «Nueva factura»: la casilla en su lugar original y el botón principal
+      await nuevaCapturaCorreo(p);
+      const pos = await p.evaluate(() => { const y = (e) => (e ? e.getBoundingClientRect().top + scrollY : null); const q = (t) => [...document.querySelectorAll("button, h2, h3, summary, label, span, div")].find((e) => e.children.length < 3 && new RegExp(t, "i").test(e.textContent.trim()) && e.textContent.trim().length < 40);
+        return { obs: y(q("Agregar observaciones")), correo: y(document.querySelector("#correo-fac")), items: y(q("^Ítems$")) }; });
+      assert.ok(pos.obs && pos.correo && pos.items && pos.obs < pos.correo && pos.correo < pos.items, `${donde}: la casilla va debajo de «Agregar observaciones» y antes de ÍTEMS (${JSON.stringify(pos)})`);
+      assert.equal((await p.locator("#guardar-certificar").innerText()).trim(), "Certificar en TEST"); assert.equal((await p.locator("#guardar").innerText()).trim(), "Guardar borrador");
+      assert.match(await p.locator("#correo-fac").innerText(), /Enviar factura por correo/); await sinDesborde(p, `${donde} nueva factura`);
+      // marcar / desmarcar
+      assert.equal(await p.locator("#correo-fac-texto").isVisible(), false, "desmarcada: el campo no se ve"); await p.locator("#correo-fac").scrollIntoViewIfNeeded(); await captura(p, `${w}-1-nueva-casilla-desmarcada.png`);
+      await p.locator("#correo-fac-chk").check(); assert.equal(await p.locator("#correo-fac-texto").isVisible(), true, "marcada: aparece el campo"); assert.equal(await p.locator("#correo-fac-texto").inputValue(), "contacto@lospinos.example", "se precarga el correo del cliente");
+      await p.locator("#correo-fac-chk").uncheck(); assert.equal(await p.locator("#correo-fac-texto").isVisible(), false); await p.locator("#correo-fac-chk").check();
+      // cualquier dirección válida sin autorización previa (Gmail con +subdirección) y SIN nota de autorización
+      await p.fill("#correo-fac-texto", "ana+facturas@gmail.com"); assert.doesNotMatch(await p.locator("#correo-fac-nota").innerText(), /autoriz|Ambiente de pruebas|lista/i, `${donde}: sin aviso de autorización previa`);
+      await p.fill("#correo-fac-texto", "no-es-correo"); assert.match(await p.locator("#correo-fac-nota").innerText(), /correo válido/); await p.fill("#correo-fac-texto", "ana+facturas@gmail.com");
+      await p.locator("#correo-fac").scrollIntoViewIfNeeded(); await captura(p, `${w}-2-nueva-casilla-marcada-con-correo.png`);
+      ok(`${donde}: «Enviar factura por correo» entre «Agregar observaciones» y ÍTEMS, marca/desmarca, acepta ana+facturas@gmail.com sin aviso de autorización, botón «Certificar en TEST»`);
+      // --- certificar con correo a destinatarios distintos (Digifact SIMULADO envía el correo al certificar)
+      const DEST = [["gmail", "ana+facturas@gmail.com"], ["outlook", `cliente.${w}@outlook.com`], ["yahoo", `cliente_${w}@yahoo.com`], ["empresarial", `compras.${w}@constructora-roble.com.gt`]]; let idCert = null;
+      for (const [i, [k, d]] of DEST.entries()) {
+        if (i) { await nuevaCapturaCorreo(p); await p.locator("#correo-fac-chk").check(); await p.fill("#correo-fac-texto", d); }
+        await p.click("#guardar-certificar"); await p.waitForSelector('[data-estado="certificado"]', { timeout: 60000 }); const idDoc = p.url().split("/").pop(); if (!idCert) idCert = idDoc;
+        await p.locator("text=envío solicitado a Digifact").first().waitFor({ timeout: 20000 }); const t = await p.locator("body").innerText();
+        assert.match(t, /envío solicitado a Digifact/); assert.match(t, new RegExp(`${d[0]}\\*\\*\\*@${d.split("@")[1].replace(/\./g, "\\.")}`), `${donde}: ${k}: el destinatario se muestra enmascarado`); assert.doesNotMatch(t, /Entregado|entregado al destinatario/, "nunca «entregado» para Digifact");
+        assert.match(t, /TEST · sin valor fiscal/); assert.match(t, /SIMULADO - SIN VALOR FISCAL/); assert.match(t, /Certificado en PRUEBAS \(Digifact TEST\)/);
+        const ev = await api(p, "GET", `/api/documentos/${idDoc}/digifact`); assert.equal(ev.status, 200); assert.equal(ev.j.operaciones.at(-1).estado, "certificada");
+        { const caja = await p.locator("#digifact-correo-solicitado").evaluate((e) => { const r = e.getBoundingClientRect(), dd = e.querySelector("dd"); return { w: r.width, ddw: dd.getBoundingClientRect().width, ddH: dd.getBoundingClientRect().height, dentro: [...e.querySelectorAll("*")].every((x) => x.getBoundingClientRect().right <= r.right + 1) }; });
+          assert.ok(caja.dentro && caja.ddw > caja.w * 0.5 && caja.ddH < 60, `${donde}: el aviso del correo solicitado cabe y el destinatario no se parte letra a letra (${JSON.stringify(caja)})`); }
+        if (i === 0) { await p.locator("text=Correo · envío solicitado a Digifact").first().scrollIntoViewIfNeeded(); await captura(p, `${w}-3-certificada-estado-del-correo.png`); }
+      }
+      ok(`${donde}: «Certificar en TEST» con correo por Digifact simulado a Gmail, Outlook, Yahoo y dominio empresarial (4 facturas): «envío solicitado», destinatario enmascarado, nunca «entregado»`);
+      // --- XML y PDF del certificado simulado, consulta y anulación
+      await p.goto(`${BASE}/#/f/${idCert}`); await p.waitForSelector("#digifact-xml");
+      for (const [sel, re] of [["#digifact-xml", /SIMULADO - SIN VALOR FISCAL/], ["#digifact-pdf", /SIMULADO - SIN VALOR FISCAL|%PDF-/]]) { const [d] = await Promise.all([p.waitForEvent("download", { timeout: 20000 }), p.click(sel)]); const txt = fs.readFileSync(await d.path()).toString("latin1"); assert.match(txt, re); if (sel === "#digifact-pdf") assert.equal(txt.slice(0, 5), "%PDF-"); }
+      const consulta = await api(p, "GET", `/api/documentos/${idCert}/digifact`); assert.equal(consulta.j.operaciones.at(-1).estado, "certificada", "consultar por la referencia devuelve la certificación guardada");
+      ok(`${donde}: XML y PDF del certificado simulado descargables (marcados SIMULADO); la consulta devuelve la certificación`);
+      // --- Facturas emitidas: corregir el destinatario y REENVIAR (módulo propio simulado, confirmación REENVIAR)
+      await p.goto(`${BASE}/#/`); await p.waitForSelector(".fila-fac"); await p.locator('.fila-fac [data-accion="correo"]').first().waitFor({ timeout: 15000 }); await sinDesborde(p, `${donde} facturas emitidas`); await captura(p, `${w}-4-facturas-emitidas.png`);
+      await p.locator('.fila-fac [data-accion="correo"]').first().click(); await p.waitForSelector("#correo-destinatario", { timeout: 15000 });
+      assert.doesNotMatch(await p.locator('[data-panel="correo"]').innerText(), /Ambiente de pruebas|autorizados/, `${donde}: sin aviso de autorización en el panel de correo`);
+      const CORREGIDO = `correccion.${w}@hotmail.com`; await p.fill("#correo-destinatario", CORREGIDO); await p.click("#correo-enviar"); await p.waitForSelector("#correo-palabra", { timeout: 15000 });   // Digifact ya envió: el servidor pide REENVIAR y la pantalla abre la confirmación
+      assert.equal(await p.locator("#correo-reenviar-ok").isDisabled(), true); await p.fill("#correo-palabra", "reenviar"); assert.equal(await p.locator("#correo-reenviar-ok").isDisabled(), true, "la palabra exacta"); await captura(p, `${w}-5-reenviar-confirmacion.png`);
+      await p.fill("#correo-palabra", "REENVIAR"); await p.click("#correo-reenviar-ok"); await p.waitForSelector('.correo-fila[data-estado="aceptado"]', { timeout: 20000 });
+      const th = await p.locator('[data-panel="correo"]').innerText(); assert.ok(th.includes(CORREGIDO)); assert.match(th, /Reenvío/); assert.match(th, /Aceptado por el proveedor/); assert.match(th, /Simulado \(no sale nada\)/); assert.doesNotMatch(th, /Entregado/);
+      assert.equal(await p.locator(".area-msg").innerText(), "", "sin mensajes de error espurios"); await p.locator('[data-panel="correo"]').scrollIntoViewIfNeeded(); await captura(p, `${w}-6-reenvio-aceptado.png`);
+      ok(`${donde}: «Facturas emitidas» → Correo: se corrige el destinatario, pide REENVIAR (exacto) y queda «Reenvío · Aceptado por el proveedor · Simulado», sin «entregado»`);
+      // --- anular el documento certificado en TEST (simulado) sigue funcionando
+      await p.goto(`${BASE}/#/f/${idCert}`); await p.waitForSelector("#digifact-anular"); await p.click("#digifact-anular");
+      await p.fill('textarea[aria-label="Motivo de la anulación"]', "Error en los datos del receptor (prueba)"); await p.fill('input[aria-label="Escribe ANULAR para confirmar"]', "ANULAR"); await p.click("#anular-confirmar");
+      await hasta(async () => /anulad/i.test((await api(p, "GET", `/api/documentos/${idCert}`)).j.documento.estado_fiscal ?? ""), "el documento queda anulado", 30000);
+      ok(`${donde}: anulación en TEST (simulada) del documento certificado → anulado`);
+      assert.deepEqual(await p.evaluate(() => window.__felNav.estado().bloqueados), []); await c.close();
+    }
+    // modo ?correo=test: ahí SÍ aparece la nota de autorización y la lista decide
     {
+      const { c, p } = await ctx(412, 915, { deviceScaleFactor: 2, userAgent: UA_ANDROID }); await entrar(p, "ana", "demo1234", `${BASE}/?correo=test`); await p.waitForSelector(".cab-demo");
+      await nuevaCapturaCorreo(p); await p.locator("#correo-fac-chk").check(); await p.fill("#correo-fac-texto", "ana+facturas@gmail.com");
+      assert.match(await p.locator("#correo-fac-nota").innerText(), /Ambiente de pruebas: solo a destinatarios de prueba autorizados/, "con ?correo=test sí aparece la nota"); await p.locator("#correo-fac").scrollIntoViewIfNeeded(); await captura(p, "412-7-modo-test-nota.png");
+      ok("Android 412×915 con ?correo=test: la nota «Ambiente de pruebas: solo a destinatarios autorizados» solo aparece en este modo"); await c.close();
+    }
+
+    // ===== 10. persistencia opcional (IndexedDB): ?persistir=1 conserva datos y sesion tras recargar; ?reiniciar=1 borra
+    if (!process.env.FEL_SOLO) {
       const { c, p } = await ctx(1100, 800); await p.goto(`${BASE}/?persistir=1`); await p.waitForSelector("#login-usuario", { timeout: 90000 }); assert.equal((await p.evaluate(() => window.__felNav.estado())).modo, "idb");
       assert.equal(new URL(p.url()).search, "", "el parámetro se retira de la barra"); await p.selectOption("#login-usuario", "ana"); await p.fill("#login-clave", "demo1234"); await p.click("#login-entrar"); await p.waitForSelector(".cab-demo");
       const idP = await certificadoApi(p, "persist"); assert.ok(idP); await p.reload(); await p.waitForSelector(".cab-demo", { timeout: 90000 });   // sin pedir login: cookie logica en localStorage + sesion en la base guardada

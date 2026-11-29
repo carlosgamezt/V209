@@ -11,7 +11,13 @@ import { sembrar, mundoExistente } from "../src/mundo_demo.ts";
 import { CLAVE_DEMO, PERSONAS, sembrarPractico } from "../src/mundo_practico.ts";
 import { Sesiones } from "../src/sesiones.ts";
 import { crearApi } from "../src/api.ts";
-import { crearDigifactParaBd } from "../src/digifact_entorno.ts";
+import { crearDigifactDesdeEntorno } from "../src/digifact_entorno.ts";
+import { AlmacenGtPg } from "../../proveedores/src/almacen_gt_pg.ts";
+import { AlmacenAnulacionPg } from "../../proveedores/src/almacen_anulacion_pg.ts";
+import { leerParametrosPlazo } from "../src/anulacion_plazo.ts";
+import { huellaEmisor } from "../../proveedores/src/datos_emisor.ts";
+import { EMPRESA, USUARIOS } from "../src/mundo_demo.ts";
+import { crearFetchDigifactSimulado, prepararTablaSimulador } from "./digifact_http_simulado.ts";
 import { ServicioCorreo } from "../src/correo/servicio.ts";
 import { CorreoSimulado } from "../src/correo/proveedor.ts";
 import { crearReglaDesdeEntorno } from "../src/correo/destinatarios.ts";
@@ -23,13 +29,14 @@ let api: ((req: Request) => Promise<Response>) | null = null, cola: Promise<unkn
 listo = new Promise<void>((a, b) => { ok = a; mal = b; }); listo.catch(() => {});
 
 // MODOS del correo (siempre el proveedor SIMULADO: no sale nada a la red):
-//   «simulado»   (por defecto; igual que FEL_CORREO=simulado en el servidor Deno): cualquier dirección con formato válido, sin lista. Es la «producción simulada».
+//   «simulado»   (por defecto, «comercial simulado»): ambiente PRODUCCION de la regla ⇒ cualquier dirección con formato válido, SIN lista y sin ningún aviso de autorización previa, tanto en el correo de Digifact
+//                al certificar como en el módulo propio (envío manual y reenvío).
 //   «test»       se aplica la REGLA ÚNICA de destinatarios en ambiente TEST (src/correo/destinatarios.ts): solo la lista de destinatarios de prueba de la empresa (Configuración → Correo).
-//   «produccion» regla aplicada con ambiente PRODUCCION forzado: cualquier correo válido sin lista (en el producto real la BASE impide canales de producción: restricción canal_solo_simulado_chk).
+//   «produccion» igual que el modo por defecto, pero aplicando la regla del módulo propio (en el producto real la BASE impide canales de producción: restricción canal_solo_simulado_chk).
 // Se elige con ?correo=test|produccion (o por mensaje, para las pruebas); nunca persiste. No cambia nada más del servicio.
 type ModoCorreo = "simulado" | "test" | "produccion";
-let ambienteForzado: "PRODUCCION" | null = null; const cfgCorreo = { remitente: "NEXA FEL <facturas@nexa-fel.example>", destinatarioPermitido: () => true as boolean, automatico: false, simulado: true, regla: undefined as unknown, limites: undefined as unknown };
-function fijarModoCorreo(v: string): ModoCorreo { const modo: ModoCorreo = v === "test" || v === "produccion" ? v : "simulado"; cfgCorreo.simulado = modo === "simulado"; ambienteForzado = modo === "produccion" ? "PRODUCCION" : null; return modo; }
+let ambienteForzado: "PRODUCCION" | null = "PRODUCCION"; const cfgCorreo = { remitente: "NEXA FEL <facturas@nexa-fel.example>", destinatarioPermitido: () => true as boolean, automatico: false, simulado: true, regla: undefined as unknown, limites: undefined as unknown };
+function fijarModoCorreo(v: string): ModoCorreo { const modo: ModoCorreo = v === "test" || v === "produccion" ? v : "simulado"; cfgCorreo.simulado = modo === "simulado"; ambienteForzado = modo === "test" ? null : "PRODUCCION"; return modo; }
 function envolverAmbiente(bd: { rpc: (fn: string, a: Record<string, unknown>) => Promise<unknown> }) {
   const rpc = bd.rpc.bind(bd);
   bd.rpc = async (fn, args) => { const r = await rpc(fn, args); if (fn === "fel_sys_correo_contexto" && ambienteForzado && r && typeof r === "object") return { ...(r as object), ambiente: ambienteForzado }; return r; };
@@ -43,7 +50,9 @@ async function iniciar(m: { persistente: boolean; wasmUrl: string; dataUrl: stri
   const { bd, nueva } = await crearBdNavegador({ persistente: m.persistente, modulos: { wasmModule, fsBundle }, aviso: progreso });
   envolverAmbiente(bd);
   let mundo;
-  if (nueva) { progreso("Sembrando los datos de ejemplo (empresa, clientes, productos)…"); mundo = await sembrar(bd); await sembrarPractico(bd); await bd.ejecutar("insert into public.demo_entorno default values"); }
+  if (nueva) { progreso("Sembrando los datos de ejemplo (empresa, clientes, productos)…"); mundo = await sembrar(bd); await sembrarPractico(bd); await bd.ejecutar("insert into public.demo_entorno default values");
+    // correo de la empresa: «ambos» (Digifact al certificar + módulo propio para corregir el destinatario y REENVIAR desde «Facturas emitidas»), confirmado; se guarda una vez al sembrar
+    await bd.filas("select public.fel_op_correo_config_guardar($1, $2, 'ambos', null, false, true)", [USUARIOS.ana.id, EMPRESA]); }
   else mundo = await mundoExistente(bd);
   progreso("Preparando el inicio de sesión de demostración…");
   // Cuentas de demostracion (contraseña visible a proposito: TODO es simulado). En modo persistente las cuentas y sesiones viven en la base; en memoria, en el worker.
@@ -51,9 +60,17 @@ async function iniciar(m: { persistente: boolean; wasmUrl: string; dataUrl: stri
   sesiones.auditar = async (evento, usuario, detalle = {}) => { try { const c = await sesiones.almacen.cuenta(usuario); await bd.filas("select public.fel_auditar($1, $2, $3, $4, $5, $6)", [c?.persona.empresa ?? null, c?.persona.id ?? null, `demo.${evento}`, "sesion", usuario, { ...detalle, existe: !!c }]); } catch (e) { console.error("auditoría:", (e as Error).message); } };
   sesiones.claveDemoPublica = CLAVE_DEMO; sesiones.forzarSeguro = false;
   for (const k of Object.keys(PERSONAS)) { if (m.persistente && await sesiones.persona(k)) continue; await sesiones.registrar(k, CLAVE_DEMO, (PERSONAS as any)[k]); }
-  const digifact = await crearDigifactParaBd(env, bd);                       // sin variables FEL_DIGIFACT_*: APAGADO (no envia nada)
+  // ---- Digifact TEST SIMULADO a nivel HTTP (digifact_http_simulado.ts): el servicio real (certificar, consultar, anular) arma por «variables de entorno» FICTICIAS y contesta el simulador local; sin red ni credenciales reales.
+  await prepararTablaSimulador(bd);
+  const DATOS_EMISOR = { nit: "7770001", nombre: "EMPRESA DEMO, S.A. (FICTICIA)", nombreComercial: "Empresa Demo", afiliacionIva: "GEN", codigoEstablecimiento: "1", correo: "", direccion: { direccion: "DIRECCION FICTICIA 1", codigoPostal: "01001", municipio: "Guatemala", departamento: "GUATEMALA", pais: "GT" }, frases: [{ tipo: 1, escenario: 1 }] };
+  const ENV_DEMO: Record<string, string> = { FEL_DIGIFACT_TEST: "habilitado", FEL_DIGIFACT_TEST_EMPRESA: EMPRESA, DIGIFACT_TEST_USERNAME: "USUARIO_SIMULADO", DIGIFACT_TEST_PASSWORD: "clave-simulada-sin-valor", DIGIFACT_TEST_NIT: "7770001",
+    FEL_DIGIFACT_TEST_EMISOR: JSON.stringify(DATOS_EMISOR), FEL_DIGIFACT_TEST_HUELLA: await huellaEmisor({ ...DATOS_EMISOR }), FEL_DIGIFACT_AUTORIZA_REFERENCIA: "CICLO-TEST", FEL_DIGIFACT_ANULACION: "test", FEL_DIGIFACT_CORREO: "habilitado", FEL_DIGIFACT_CORREO_EMPRESA: EMPRESA };
+  const envDemo = (k: string) => ENV_DEMO[k];
+  const digifact = await crearDigifactDesdeEntorno(envDemo, { almacen: new AlmacenGtPg(bd.filas, bd.rpc), almacenAnulacion: new AlmacenAnulacionPg(bd.filas, bd.rpc), fetchImpl: crearFetchDigifactSimulado(bd), esperaAnulacionMs: 0, parametrosPlazoAnulacion: () => leerParametrosPlazo(bd, envDemo),
+    auditar: async (evento, ctx, d) => { await bd.rpc("fel_auditar", { p_empresa: ctx.empresaId, p_actor: ctx.actorId, p_accion: evento, p_entidad: "documento", p_entidad_id: String(d.documento ?? d.operacion ?? ""), p_datos: JSON.stringify(d) }); } });
+  if (!digifact.servicio) throw new Error("Digifact simulado no se pudo armar: " + digifact.motivo);
   const reglaDest = crearReglaDesdeEntorno(env, bd);
-  const correoDg = crearPoliticaCorreoDigifactDesdeEntorno(env, reglaDest);   // apagado
+  const correoDg = crearPoliticaCorreoDigifactDesdeEntorno(envDemo, reglaDest);   // correo de la factura por Digifact AL CERTIFICAR (simulado): habilitado para la empresa de la demostracion
   cfgCorreo.regla = reglaDest; fijarModoCorreo(m.modoCorreo ?? "simulado");
   const correo = { servicio: new ServicioCorreo(bd, new CorreoSimulado(), cfgCorreo as never), motivo: "Correo SIMULADO: no se envía nada real." };   // equivale a crearCorreoDesdeEntorno con FEL_CORREO=simulado, pero con la configuracion en un objeto que los modos pueden cambiar
   api = crearApi(bd, mundo, { sesiones, practico: true, mfa: new Map(), digifact: digifact.servicio, digifactCorreo: correoDg.politica, correo: correo.servicio, reglaDestinatarios: reglaDest });

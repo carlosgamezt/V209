@@ -21,7 +21,11 @@ const SQL = {
   shim: leer(path.join(FEL, "tools/shim_supabase.sql")),
   migraciones: sqlDir(path.join(FEL, "supabase/migrations"), /\.sql$/),
   correo: sqlDir(path.join(FEL, "docs/migracion-correo"), /^\d{14}_.+\.sql$/),
-  propuestas: ["M-V1_lecturas_de_sistema.sql", "M-X_correo_destinatarios_prueba.sql", "M-Z_logotipo_empresa.sql"].map((n) => ({ nombre: n, sql: leer(path.join(FEL, "docs/multiempresa/propuesta", n)) })),
+  propuestas: [...["M-V1_lecturas_de_sistema.sql", "M-X_correo_destinatarios_prueba.sql", "M-Z_logotipo_empresa.sql"].map((n) => ({ nombre: n, sql: leer(path.join(FEL, "docs/multiempresa/propuesta", n)) })),
+    // propuesta 32 (almacen de anulaciones de Digifact TEST): solo para la anulacion SIMULADA de esta demostracion (en bd_memoria.ts solo con FEL_PROPUESTA_32); nunca se aplica a una base real desde aqui
+    { nombre: "20261126000100_fel_digifact_anulaciones.sql", sql: leer(path.join(FEL, "docs/migracion-32/20261126000100_fel_digifact_anulaciones.sql")) },
+    // solo de esta demostracion: el correo propio reconoce los documentos certificados por el servicio Digifact TEST simulado (ver el encabezado del archivo)
+    { nombre: "demo_correo_test.sql", sql: leer(path.join(AQUI, "sql/demo_correo_test.sql")) }],
 };
 SQL.version = huella(JSON.stringify(SQL));
 const nodeMods = path.join(AQUI, "node_modules");
@@ -58,6 +62,15 @@ copiarDir(path.join(DEMO, "web", "css"), path.join(SALIDA, "web/css")); copiarDi
 copiarDir(path.join(FEL, "app/css"), path.join(SALIDA, "app/css")); copiarDir(path.join(FEL, "app/js"), path.join(SALIDA, "app/js"), (n) => /^[A-Za-z0-9._-]+\.js$/.test(n) || !n.includes("."));
 fs.copyFileSync(path.join(DEMO, "web/manifest.webmanifest"), path.join(SALIDA, "manifest.webmanifest"));
 copiarDir(path.join(AQUI, "fuentes"), path.join(SALIDA, "navegador/fuentes"));
+
+// ---- 4b. correo.js: UNICA diferencia funcional respecto a web/ (en la COPIA del dist; el original no se toca). Si Digifact ya envio la factura al certificarla y la empresa usa «ambos», el servidor responde 409 «confirmacion_ambos»
+//          («usa Reenviar y confirma escribiendo REENVIAR»). El original solo muestra ese texto; aqui se abre directamente el cuadro de REENVIAR con la direccion escrita (misma confirmacion, mismo servidor).
+{ const f = path.join(SALIDA, "web/js/correo.js"); let c = leer(f);
+  const A = '} catch (e) { mostrarError(e); aviso.textContent = ""; }\n      finally { ocupado = false; try { envios = (await api.correos(doc.id)).envios; } catch { /* se conserva el historial anterior */ } pintar(); }';
+  const B = '} catch (e) { if (e && e.codigo === "confirmacion_ambos" && !extra.reenvio) pedirReenvio = true; else mostrarError(e); aviso.textContent = ""; }\n      finally { ocupado = false; try { envios = (await api.correos(doc.id)).envios; } catch { /* se conserva el historial anterior */ } pintar(); if (pedirReenvio) reenviar(); }';
+  const C = 'if (ocupado) return; ocupado = true; refrescar(); mostrarError(""); aviso.textContent = "Enviando…";';
+  if (!c.includes(A) || !c.includes(C)) throw new Error("web/js/correo.js cambio de forma: revisa la adaptacion de build.mjs (4b)");
+  fs.writeFileSync(f, c.replace(A, B).replace(C, "let pedirReenvio = false; " + C)); }
 
 // ---- 5. puente (con las URL de los assets) y service worker
 const cfg = { worker: `/assets/${nWorker}`, wasm: `/assets/${nWasm}`, data: `/assets/${nData}`, version: SQL.version };

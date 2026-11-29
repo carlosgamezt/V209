@@ -451,7 +451,7 @@ export function pantallaFactura(ctx, id) {
     function pintarProceso() {
       proceso.classList.toggle("proceso-emitido", !!doc.id && doc.estado_fiscal === "certificado");
       if (doc.id && doc.estado_fiscal === "certificado") {   // pantalla posterior a la certificación: resultado y entrega arriba; el detalle fiscal queda plegado
-        const comun = { ctx, det: d, sucio: () => sucio, recargar, avisar: (t, tipo) => toast(t, tipo), mostrarError: (e) => { err.textContent = mensajeError(e); } };
+        const comun = { ctx, det: d, sucio: () => sucio, recargar, avisar: (t, tipo) => toast(t, tipo), mostrarError: (e) => { err.textContent = e ? mensajeError(e) : ""; } };
         const tarjeta = tarjetaEmitido({ ctx, doc, abrirPrevia, nueva: () => ctx.ir("/nueva"), volver: () => ctx.ir("/") });
         poner(proceso, tarjeta, panelProceso(comun));   // el detalle fiscal sigue visible debajo: anular, conciliar y enviar por correo no quedan ocultos
         return;

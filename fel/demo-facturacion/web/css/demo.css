@@ -85,6 +85,8 @@ body{min-height:100vh}
 .bloqueo[data-digifact-op]{flex-wrap:wrap}.bloqueo[data-digifact-op]>div:first-child{flex:1 1 180px;min-width:0}.bloqueo[data-digifact-op]>button{flex:1 1 100%}.bloqueo[data-digifact-op] .mono{overflow-wrap:anywhere}
 .bloqueo-rojo{background:var(--bad-bg);color:var(--bad)}.bloqueo-azul{background:var(--soft);color:var(--pri)}.resultado-ok{background:var(--ok-bg);color:var(--ok)}
 .datos-sim{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0}.datos-sim dt{font-size:12px;opacity:.85}.datos-sim dd{margin:0;font-weight:700;word-break:break-all}
+/* «Correo · envío solicitado a Digifact»: el aviso es una columna (con el flex en fila del «bloqueo» el correo y el texto quedaban aplastados en teléfono) */
+#digifact-correo-solicitado{flex-direction:column;align-items:stretch;gap:6px}#digifact-correo-solicitado .datos-sim{margin:2px 0}#digifact-correo-solicitado dd{word-break:normal;overflow-wrap:anywhere}#digifact-correo-solicitado small{margin-top:0}
 .acciones-fila{display:flex;gap:10px;flex-wrap:wrap}
 .sep{border:0;border-top:1px solid var(--line);margin:6px 0}.sub{font-size:14px;font-weight:800}
 .propuesta{padding:12px;border-radius:12px;background:var(--soft);display:flex;flex-direction:column;gap:10px}
