@@ -17,7 +17,7 @@ def cuerpo(n):
 def cabecera(titulo, nota, huella):
     return f"""-- NEXA CORE · {titulo}. GENERADO por core/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
 -- {nota}
--- Revisión 2 (29-nov: reaplicación tras corregir la comprobación del administrador). Una transacción; lock_timeout 5 s; si cualquier comprobación falla, todo se deshace. No toca RLS, políticas, datos ni funciones de NEXA.
+-- Revisión 3 (29-nov: la verificación de funciones compara antes y después, sin exigir permisos que NEXA restringe a propósito). Una transacción; lock_timeout 5 s; si cualquier comprobación falla, todo se deshace. No toca RLS, políticas, datos ni funciones de NEXA.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '100s';
@@ -85,6 +85,7 @@ def minimos():
     s += f"""do $g2$ begin if to_regprocedure('core.privilegios_minimos_aplicar(text)') is null then raise exception 'Detenido: falta C14 (aplique antes core_panel_maestro)'; end if; end $g2$;
 create temp table _vis (fase text, u uuid, t text, n int) on commit drop;
 create temp table _dml (fase text, t text, p text) on commit drop;
+create temp table _fn (fase text, f oid, au boolean, sv boolean, an boolean) on commit drop;
 create function pg_temp.h_medir(p_fase text) returns void language plpgsql as $f$
 declare pr record; t text; n int; sel uuid[]; tablas text[] := array[{TABLAS}];
 begin
@@ -98,6 +99,7 @@ begin
     end loop;
   end loop;
   execute 'reset role';
+  insert into _fn select p_fase, p.oid, has_function_privilege('authenticated', p.oid, 'execute'), has_function_privilege('service_role', p.oid, 'execute'), has_function_privilege('anon', p.oid, 'execute') from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace where ns.nspname = 'public' and p.prokind = 'f';
   insert into _dml select p_fase, c.relname, string_agg(p, ',' order by p) from pg_class c join pg_namespace ns on ns.oid = c.relnamespace,
     lateral (select x as p from unnest(array['select', 'insert', 'update', 'delete']) x where has_table_privilege('authenticated', c.oid, x)) q where ns.nspname = 'public' and c.relkind in ('r', 'p') group by c.relname;
 end $f$;
@@ -112,7 +114,8 @@ begin
   if (select count(*) from _dml a join _dml b on a.t = b.t where a.fase = 'antes' and b.fase = 'despues' and a.p is distinct from b.p) <> 0 or (select count(*) from _dml where fase = 'antes') <> (select count(*) from _dml where fase = 'despues') then raise exception 'DESHECHO: cambiaron los permisos de lectura/escritura de authenticated'; end if;
   if exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace, lateral aclexplode(c.relacl) a where n.nspname = 'public' and c.relkind in ('r', 'p') and (a.grantee = (select oid from pg_roles where rolname = 'anon') or (a.grantee = (select oid from pg_roles where rolname = 'authenticated') and a.privilege_type in ('TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN')))) then raise exception 'DESHECHO: quedaron privilegios sobrantes'; end if;
   if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prokind = 'f' and has_function_privilege('anon', p.oid, 'execute')) then raise exception 'DESHECHO: anon aún ejecuta funciones de public'; end if;
-  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prokind = 'f' and not (has_function_privilege('authenticated', p.oid, 'execute') and has_function_privilege('service_role', p.oid, 'execute'))) then raise exception 'DESHECHO: authenticated o service_role perdieron la ejecución de una función de public'; end if;
+  if (select count(*) from _fn where fase = 'antes') <> (select count(*) from _fn where fase = 'despues') or exists (select 1 from _fn x join _fn y on x.f = y.f and x.fase = 'antes' and y.fase = 'despues' where (x.au and not y.au) or (x.sv and not y.sv)) then raise exception 'DESHECHO: authenticated o service_role perdieron la ejecución de alguna función de public'; end if;
+  if exists (select 1 from _fn x join _fn y on x.f = y.f and x.fase = 'antes' and y.fase = 'despues' where (not x.au and y.au and not exists (select 1 from core.respaldo_privilegios r where r.lote = 'h1' and r.tipo = 'funcion_agregada' and r.grantee = 'authenticated' and r.objeto = x.f::regprocedure::text)) or (not x.sv and y.sv and not exists (select 1 from core.respaldo_privilegios r where r.lote = 'h1' and r.tipo = 'funcion_agregada' and r.grantee = 'service_role' and r.objeto = x.f::regprocedure::text))) then raise exception 'DESHECHO: se ampliaron permisos de ejecución sin quedar respaldados'; end if;
   if (select valor from _g where clave = 'huella') is distinct from {HUELLA_SIN_ACL} then raise exception 'DESHECHO: cambió algo más que permisos en el esquema public (RLS, políticas, columnas, funciones o disparadores)'; end if;
 end $v2$;
 """ + verificacion("huella") + """drop function pg_temp.h_medir(text);

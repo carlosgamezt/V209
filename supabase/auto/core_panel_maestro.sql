@@ -1,6 +1,6 @@
 -- NEXA CORE · PANEL MAESTRO: API de plataforma (C13) y funciones de privilegios mínimos (C14, sin aplicarlos). GENERADO por core/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
 -- Agrega solo funciones api.pla_* (lecturas agregadas y escrituras auditadas de plataforma) y la tabla de respaldo de privilegios; no concede permisos nuevos a nadie.
--- Revisión 2 (29-nov: reaplicación tras corregir la comprobación del administrador). Una transacción; lock_timeout 5 s; si cualquier comprobación falla, todo se deshace. No toca RLS, políticas, datos ni funciones de NEXA.
+-- Revisión 3 (29-nov: la verificación de funciones compara antes y después, sin exigir permisos que NEXA restringe a propósito). Una transacción; lock_timeout 5 s; si cualquier comprobación falla, todo se deshace. No toca RLS, políticas, datos ni funciones de NEXA.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '100s';
