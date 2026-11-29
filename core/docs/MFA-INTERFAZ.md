@@ -1,0 +1,7 @@
+# NEXA v518 · verificación en dos pasos desde la interfaz (candidato, NO publicado)
+Rama `nexa-v518-mfa` (no está en `main`; publicar `nexa/` en `main` despliega a Cloudflare y requiere tu autorización).
+- **Qué agrega:** botón 🔐 en la barra superior (PC y celular) → pantalla «Seguridad de la cuenta»: activar el segundo factor (QR + enlace «Abrir en mi app autenticadora» para Android/iPhone + clave manual), confirmar con el código de 6 dígitos, verificar la sesión actual (nivel 2, necesario para operaciones de plataforma de CORE) y desactivarlo (pide un código válido y confirmación).
+- **Qué NO cambia:** el inicio de sesión (nadie queda obligado a usar el segundo factor), los permisos, los datos, ni la identidad visual. Usa la API de MFA de Supabase Auth con la sesión actual; el registro técnico no guarda códigos ni claves.
+- **Activación progresiva:** `mfaUi: 'admin'` (piloto solo administrador) en `nexa/config.js`; `'all'` para todos; `false` para ocultarla (reversión sin código nuevo).
+- **Probado (simulado, navegador real):** `pruebas/core/mfa_ui_test.cjs` (PC 1280 px y celular 390 px, Supabase falso con MFA): 30+ comprobaciones; suite integral de NEXA (24 grupos) en verde: roles, planes, fotos, caché, sin cambios para ningún rol.
+- **Pendiente de ti:** probarla en tu Android y PC reales tras publicarla; con el panel maestro de CORE (D6) la verificación de nivel 2 se pedirá automáticamente donde haga falta.

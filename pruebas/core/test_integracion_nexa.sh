@@ -49,6 +49,15 @@ Q -At -c "begin; select t.como('plataforma@t.co','aal2'); select api.pla_sincron
 Q -c "begin; select public.zz_matriz('post_espejo'); commit;" >/dev/null
 [ "$(CMP post_espejo)" = "0/144" ] && ok "con el espejo activo, las políticas RLS de NEXA siguen decidiendo exactamente igual (144 combinaciones, 0 diferencias)" || fallo "la matriz RLS cambió con el espejo"
 Q -At -c "begin; select t.como('plataforma@t.co','aal2'); select api.pla_revertir_operaciones(); commit;" >/dev/null 2>&1 && [ "$(Q -At -c "select count(*) from core.membresias where origen='operaciones'")" = 0 ] && [ "$(Q -At -c "$HUELLA")" = "$H0" ] && ok "reversión de la integración: espejo retirado y NEXA intacto" || fallo "reversión de la integración"
+# --- desactivar «Automatically expose new tables» (simulado con los privilegios por defecto de Supabase en public) ---
+Q -c "alter default privileges for role postgres in schema public grant all on tables to anon, authenticated, service_role; create table public.zz_nueva_on (id int)" >/dev/null
+[ "$(Q -At -c "select has_table_privilege('anon', 'public.zz_nueva_on', 'select')")" = t ] && ok "con la opción ACTIVADA una tabla nueva queda accesible para anon y authenticated (comportamiento actual)" || fallo "simulación de la opción activada"
+Q -c "alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated, service_role; create table public.zz_nueva_off (id int)" >/dev/null
+[ "$(Q -At -c "select has_table_privilege('anon', 'public.zz_nueva_off', 'select') or has_table_privilege('authenticated', 'public.zz_nueva_off', 'select')")" = f ] && ok "con la opción DESACTIVADA una tabla nueva NO queda accesible hasta concederle permisos explícitos" || fallo "simulación de la opción desactivada"
+[ "$(Q -At -c "$HUELLA")" = "$H0" ] && ok "desactivarla no cambia los permisos de NADA existente en NEXA (la huella de public incluye los permisos de cada tabla)" || fallo "cambiaron permisos existentes"
+Q -c "begin; select public.zz_matriz('post_defaults'); commit;" >/dev/null
+[ "$(CMP post_defaults)" = "0/144" ] && ok "las políticas RLS de NEXA siguen decidiendo igual con la opción desactivada (144 combinaciones, 0 diferencias)" || fallo "la matriz cambió al desactivar la exposición automática"
+V=$(Q -At -f supabase/consultas/core_verificar_fase0.sql); echo "$V" | grep -q '"ok": true' && ok "CORE no depende de la exposición automática (sus permisos son explícitos): verificación de superficie ok" || fallo "CORE depende de los permisos por defecto"
 Q -f $M/reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión completa de CORE"; }
 [ "$(Q -At -c "$HUELLA")" = "$H0" ] && [ "$(Q -At -c "select count(*) from pg_namespace where nspname in ('core','api','core_sys','core_rls')")" = 0 ] && ok "retirar CORE por completo deja NEXA exactamente como estaba" || fallo "tras retirar CORE, NEXA difiere"
 echo "INTEGRACION NEXA OK"

@@ -25,11 +25,19 @@ No toca `public` (tablas, políticas, funciones, perfiles de NEXA), no crea empr
 Esquemas expuestos: `api`, `public`, `graphql_public`; `core`, `core_sys` y `core_rls` NO. Verificado por HTTP real sin credenciales (`pruebas/core/verificacion_anonima.sh`, 18/18): `api` responde «permiso denegado» (42501) a un anónimo en todas sus funciones; los internos responden 406 PGRST106; un JWT alterado o sin firma que dice ser `service_role` se rechaza (401); `pa_docs` sigue sin devolver filas a un anónimo. Y por SQL (`core_verificar_fase0.sql`): `ok: true`, huella de `public` idéntica.
 Para revertir la exposición: quitar `api` de «Exposed schemas».
 
-## Procedimiento A · cuentas de prueba (sin compartir credenciales)
-1. Supabase → Authentication → Users → **Add user** → «Create new user», marca **Auto Confirm User**: `core.prueba.a@example.com` y `core.prueba.b@example.com`, cada una con una contraseña **que solo tú conoces** (no me las des; no se guardan en el repositorio).
-2. Dime «cuentas creadas»: yo ejecuto `supabase/propuestas/core/datos_de_prueba.sql` por el flujo (si las cuentas no existen, no hace nada; rechaza a cualquier persona de NEXA) y te doy `EMPRESA_A` / `EMPRESA_B`.
-3. En tu computadora (con Deno): `read -s A_PASS; read -s B_PASS; export A_PASS B_PASS; EMPRESA_A=<uuid> EMPRESA_B=<uuid> deno run -A pruebas/core/verificacion_real.ts` → debe terminar en `VERIFICACION REAL OK`. Comprueba con JWT reales: cada cuenta ve solo su empresa, no obtiene permisos en la ajena, no usa plataforma ni funciones internas, JWT alterado rechazado y **cierre de sesión = acceso cortado al instante**.
-4. Retiro: `supabase/propuestas/core/retirar_datos_de_prueba.sql` (yo, con tu orden) y borrar las dos cuentas en el Dashboard.
+## Procedimiento A · cuentas de prueba y verificación automática (sin compartir credenciales)
+**Una sola vez (configuración en GitHub, ~5 minutos):**
+1. Supabase → Authentication → Users → **Add user** → «Create new user» + **Auto Confirm User**: `core.prueba.a@example.com` y `core.prueba.b@example.com`, cada una con una contraseña **que solo tú conoces** (no me las des).
+2. GitHub → repositorio `V209` → **Settings → Environments → New environment** → nombre exacto `core-verificacion-real`.
+3. En ese entorno: **Required reviewers** → añádete a ti (deja «Prevent self-review» **desmarcado**, para poder aprobar tus propias ejecuciones). **Deployment branches and tags** → «Selected branches and tags» → añade `main`. Guarda («Save protection rules»).
+4. En el mismo entorno → **Environment secrets → Add secret**: `CORE_PRUEBA_A_PASS` = contraseña de la cuenta A; `CORE_PRUEBA_B_PASS` = contraseña de la cuenta B. (Los secretos de entorno solo se entregan al flujo **después de tu aprobación**; GitHub los enmascara en los registros.)
+5. Comprueba que ya existen los secretos del repositorio `SUPABASE_ACCESS_TOKEN` y `SUPABASE_PROJECT_REF` (los usan los flujos actuales); no hay que crear nada más ni usar la clave `service_role`.
+
+**Cada ejecución:** Actions → «NEXA CORE · verificación real (cuentas de prueba)» → **Run workflow** (rama `main`) → elige la acción → el flujo queda «Waiting» → **Review deployments → Approve**.
+- `crear_datos`: crea las dos empresas de prueba (cada cuenta propietaria de una). Si las cuentas no existen, no hace nada.
+- `verificar`: con JWT reales comprueba aislamiento entre empresas, permisos, rechazo de JWT alterado y **cierre de sesión = acceso cortado al instante**. Termina en `VERIFICACION REAL OK (N comprobaciones)`. No imprime contraseñas, tokens ni claves.
+- `retirar_datos`: **limpieza**: borra las dos empresas de prueba, sus perfiles y **las dos cuentas de prueba de Auth** (comprueba que no sean personas de NEXA; la auditoría, inmutable, se conserva). Después puedes borrar los dos secretos de entorno.
+Límites del flujo: solo corre desde `main`, exige revisor, comprueba que el proyecto es pa carlos (`znicbyzszdztwyecydbl`), ejecuta únicamente tres archivos SQL fijos del repositorio y no admite entradas libres.
 
 ## Procedimiento B · administrador maestro (sin compartir credenciales)
 1. **Confirmación:** el UUID `4049acab-9e63-4b37-8fa7-ae40d26fbdc3` (carlosgamez, admin de NEXA) está en `supabase/propuestas/core/registrar_admin_maestro.sql`, que además comprueba que corresponde a ese login. Cuando lo confirmes, lo ejecuto por el flujo (alta idempotente y auditada; no crea empresas ni módulos).
