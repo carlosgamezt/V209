@@ -26,6 +26,7 @@ jobs:
           for t in x86_64-pc-windows-msvc aarch64-apple-darwin x86_64-unknown-linux-gnu; do
             ext=""; [ "$t" = "x86_64-pc-windows-msvc" ] && ext=".exe"
             deno compile -A --target "$t" --include web --include ../app/css --include ../app/js --include ../supabase/migrations --include ../tools/shim_supabase.sql \
+              --include ../docs/multiempresa/propuesta --include ../docs/migracion-correo --include ../docs/migracion-31 --include ../docs/migracion-32 \
               -o "../../dist/$t/nexa-fel-demo$ext" servidor.ts
           done
           ls -la ../../dist/*
