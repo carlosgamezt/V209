@@ -6,7 +6,10 @@ name: NEXA FEL · demostración en el navegador (manual)
 #    Publica el artefacto YA PROBADO (no reconstruye) como VISTA PREVIA de una rama del proyecto de Pages existente (`wrangler pages deploy --branch=<rama>`); NO toca la producción de ese proyecto
 #    (se niega si la rama coincide con la de producción del proyecto, o es main/master/production). La URL de vista previa no se lista públicamente y lleva noindex; no es acceso privado:
 #    para restringirla de verdad, el propietario puede activar Cloudflare Access (ver fel/demo-facturacion/navegador/README.md). Los secretos tienen prefijo DEMO_ (no se mezclan con los de NEXA principal).
+# El «push» limitado a este mismo archivo existe SOLO para que GitHub REGISTRE el flujo (uno nuevo no se puede lanzar por API desde una rama hasta que se ejecuta una vez). En un push solo corre «construir»: «desplegar» exige escribir PUBLICAR-VISTA-PREVIA en una ejecución manual y NUNCA corre por push.
 on:
+  push:
+    paths: ['.github/workflows/fel-demo-navegador.yml']
   workflow_dispatch:
     inputs:
       confirmar:
