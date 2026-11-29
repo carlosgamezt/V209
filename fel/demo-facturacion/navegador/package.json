@@ -1,0 +1,10 @@
+{
+  "name": "nexa-fel-demo-navegador",
+  "private": true,
+  "description": "Herramientas de CONSTRUCCION de la demostracion que corre en el navegador (no se publican). Versiones fijas.",
+  "devDependencies": {
+    "@electric-sql/pglite": "0.2.17",
+    "buffer": "6.0.3",
+    "esbuild": "0.25.5"
+  }
+}

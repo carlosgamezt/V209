@@ -9,6 +9,7 @@ const capturas = process.argv[2] ? path.resolve(process.argv[2]) : null; if (cap
 
 const { puertoLibre } = require("./puerto_libre.cjs");
 async function arrancar() {
+  if (process.env.FEL_DEMO_URL) return { url: process.env.FEL_DEMO_URL.replace(/\/$/, ""), parar() {} };   // contra una demostración ya servida (p. ej. la del navegador: navegador/pruebas/e2e_existentes.sh)
   const puerto = await puertoLibre();
   const hijo = spawn("deno", ["run", "-A", "servidor.ts", `--puerto=${puerto}`], { cwd: path.join(__dirname, ".."), stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, FEL_DEMO_LOGIN: "1" } });
   return new Promise((ok, mal) => {

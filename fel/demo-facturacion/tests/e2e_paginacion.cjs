@@ -4,6 +4,7 @@
 const { spawn } = require("child_process"), path = require("path"), assert = require("assert/strict"), fs = require("fs");
 const { chromium } = require("playwright"); const { puertoLibre } = require("./puerto_libre.cjs"); const { ID, esperarNueva } = require("./ayudas_nueva.cjs");
 async function arrancar() {
+  if (process.env.FEL_DEMO_URL) return { url: process.env.FEL_DEMO_URL.replace(/\/$/, ""), parar() {} };   // contra una demostración ya servida (p. ej. la del navegador: navegador/pruebas/e2e_existentes.sh)
   const puerto = await puertoLibre();
   const hijo = spawn("deno", ["run", "-A", "servidor.ts", `--puerto=${puerto}`], { cwd: path.join(__dirname, ".."), stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, FEL_DEMO_LOGIN: "1" } });
   return new Promise((ok, mal) => { let salida = ""; const t = setTimeout(() => { hijo.kill(); mal(new Error("el servidor no arrancó:\n" + salida)); }, 120000);

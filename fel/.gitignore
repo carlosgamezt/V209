@@ -8,3 +8,7 @@ integracion-*-resultados.json
 supabase/.temp/
 supabase/.branches/
 dist/
+
+# Demostración en el navegador: salida de construcción y herramientas de build (no se versionan)
+dist-navegador/
+demo-facturacion/navegador/node_modules/

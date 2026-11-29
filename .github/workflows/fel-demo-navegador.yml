@@ -1,0 +1,96 @@
+name: NEXA FEL · demostración en el navegador (manual)
+# SOLO se ejecuta cuando TÚ la lanzas a mano (Actions → esta página → «Run workflow»); ningún push, pull request, programación ni mensaje de commit la activa.
+# La demostración corre ENTERA en el navegador (Web Worker + PGlite), TOTALMENTE SIMULADA: sin Supabase, sin servidor, sin credenciales, sin red externa.
+#  · job «construir»: construye fel/dist-navegador/, ejecuta la prueba de navegador (Playwright + servidor estático SIN backend) y guarda ESE MISMO dist como artefacto.
+#  · job «desplegar»: SOLO si escribes PUBLICAR-VISTA-PREVIA en «confirmar». Queda en espera hasta que TÚ lo apruebes en el entorno protegido «demo-privada» (ahí y solo ahí existen los secretos).
+#    Publica el artefacto YA PROBADO (no reconstruye) como VISTA PREVIA de una rama del proyecto de Pages existente (`wrangler pages deploy --branch=<rama>`); NO toca la producción de ese proyecto
+#    (se niega si la rama coincide con la de producción del proyecto, o es main/master/production). La URL de vista previa no se lista públicamente y lleva noindex; no es acceso privado:
+#    para restringirla de verdad, el propietario puede activar Cloudflare Access (ver fel/demo-facturacion/navegador/README.md). Los secretos tienen prefijo DEMO_ (no se mezclan con los de NEXA principal).
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: "Para DESPLEGAR la vista previa escribe PUBLICAR-VISTA-PREVIA (vacío = solo construir y probar)"
+        type: string
+        default: ""
+      rama:
+        description: "Nombre de la rama de VISTA PREVIA en Pages (minúsculas, números y guiones; nunca la de producción)"
+        type: string
+        default: "demo-navegador"
+permissions:
+  contents: read
+concurrency:
+  group: fel-demo-navegador
+  cancel-in-progress: false
+jobs:
+  construir:
+    name: Construir y probar (Chromium, PC 1100 y móvil 390)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Playwright (Chromium)
+        run: |
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" playwright@1.49.1
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+      - name: Construir y ejecutar la prueba de navegador sobre el dist
+        run: bash fel/tools/construir-demo-navegador.sh --probar
+      - name: Tamaños (cada archivo debe quedar bajo 25 MiB; Pages admite 20 000 archivos)
+        run: |
+          find fel/dist-navegador -type f -printf '%s %p\n' | sort -rn | head -5
+          echo "archivos: $(find fel/dist-navegador -type f | wc -l) · total: $(du -sh fel/dist-navegador | cut -f1)"
+          if find fel/dist-navegador -type f -size +25M | grep -q .; then echo "Hay archivos de 25 MiB o más"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-navegador
+          path: fel/dist-navegador
+          retention-days: 7
+          if-no-files-found: error
+  desplegar:
+    name: Desplegar vista previa (Cloudflare Pages)
+    needs: construir
+    if: inputs.confirmar == 'PUBLICAR-VISTA-PREVIA'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: demo-privada
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-navegador
+          path: dist-navegador
+      - name: Comprobar el contenido a publicar
+        run: |
+          test -f dist-navegador/index.html && test -f dist-navegador/_headers && test -f dist-navegador/sw.js
+          grep -q "script-src 'self' 'wasm-unsafe-eval'" dist-navegador/_headers
+          grep -q "SIMULADO" dist-navegador/web/js/login.js || grep -rq "SIMULADO" dist-navegador/web/js
+          if find dist-navegador -type f -size +25M | grep -q .; then echo "Hay archivos de 25 MiB o más"; exit 1; fi
+      - name: Publicar como vista previa de rama (NO producción)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.DEMO_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.DEMO_CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROYECTO: ${{ secrets.DEMO_PAGES_PROYECTO }}
+          RAMA: ${{ inputs.rama }}
+        run: |
+          set -euo pipefail
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID PAGES_PROYECTO; do [ -n "${!v:-}" ] || { echo "Falta el secreto asociado a $v en el entorno demo-privada"; exit 2; }; done
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]] || { echo "CLOUDFLARE_ACCOUNT_ID no tiene el formato esperado"; exit 2; }
+          [ "$PAGES_PROYECTO" = "nexa-fel-demo" ] || { echo "El proyecto de Pages debe ser exactamente nexa-fel-demo (nunca nexa ni nexacorp)."; exit 2; }
+          [[ "$RAMA" =~ ^[a-z0-9][a-z0-9-]{2,40}$ ]] || { echo "Nombre de rama no válido (minúsculas, números y guiones; 3 a 41 caracteres)."; exit 2; }
+          case "$RAMA" in main|master|production|produccion|fel-proveedores-diseno) echo "«$RAMA» no puede ser la rama de la vista previa."; exit 2;; esac
+          # la rama de PRODUCCIÓN del proyecto (si coincidiera, Pages publicaría en producción): se consulta y se rechaza
+          PROD="$(curl -sS --config - "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PAGES_PROYECTO" <<CFG | python3 -c 'import sys,json; d=json.load(sys.stdin); print((d.get("result") or {}).get("production_branch") or "")'
+          header = "Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          CFG
+          )"
+          [ -n "$PROD" ] || { echo "No se pudo leer la rama de producción del proyecto (¿existe el proyecto y el token tiene Pages: Edit?). No se publica nada."; exit 1; }
+          [ "$RAMA" != "$PROD" ] || { echo "La rama «$RAMA» es la de PRODUCCIÓN del proyecto: se niega."; exit 2; }
+          npx --yes wrangler@4 pages deploy dist-navegador --project-name="$PAGES_PROYECTO" --branch="$RAMA" --commit-dirty=true --commit-message="demo navegador (vista previa)" | tee "$RUNNER_TEMP/wrangler.log"
+          echo "Vista previa publicada en la rama «$RAMA» (la URL aparece arriba: https://<hash>.<proyecto>.pages.dev y el alias https://$RAMA.<proyecto>.pages.dev). No es producción."
