@@ -27,3 +27,10 @@ R1/R2/R3 siguen sin declararse cerrados globalmente hasta la verificación hospe
 
 ## 5. Despliegue y reversión
 Nada se despliega automáticamente. Orden de activación: ver cada documento y la secuencia de `nexa-fel-test`. Reversión: cada propuesta SQL trae su `reversion-*.sql` probado; los interruptores (`FEL_CORE`, `FEL_AUTH`, `FEL_SYS_FISCAL`/`FEL_SISTEMA_URL`, `FEL_DIGIFACT_ANULACION`, proveedor de correo por empresa) se apagan quitando la variable; el candidato estable anterior es `53857a9`.
+
+
+---
+## Actualización final (29-nov-2026, commit `ea8c6e1`, CI de GitHub en verde)
+Segunda ronda local, sin intervención del propietario: auth completa (TOTP, cambio/recuperación de contraseña, invitaciones, `fel_auditar` con JWT: `W6B-CUENTAS-SUPABASE-AUTH.md`), logotipo y correo personalizado con proveedores simulados (`CORREO-LOGOTIPO-Y-PERSONALIZACION.md`), normativa SAT de anulaciones con validación de plazo (`docs/anulacion-normativa-sat.md`), CORE↔W6 con sesión efímera de Auth (`INTEGRACION-CORE.md`), cadena única de migraciones (`CADENA-DE-MIGRACIONES.md`) y procedimiento hospedado automatizado (`PROCEDIMIENTO-HOSPEDADO-CONSOLIDADO.md`, flujo `fel-hospedado.yml`).
+Verificación: local — tipos 0 errores, Deno 271, proveedores 287, e2e 26/26, cadena de 35 pasos y 54 pruebas con reversión; CI de GitHub (PostgreSQL 17, Chromium del CI, Windows): todos los jobs en verde, incluidos los pasos nuevos (e2e adicionales y job de propuestas SQL, que antes no se ejecutaban). Fallos de CI hallados y corregidos: carga de CSP en los predicados de Playwright, carreras de las propias pruebas (login, reloj), orden de evaluación del planificador en PG17 para funciones SECURITY INVOKER y falta de Deno en el job SQL.
+No ejecutado (requiere `nexa-fel-test`/autorizaciones): todo lo hospedado, Digifact TEST real, Resend/DNS, CORE real.
