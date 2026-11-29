@@ -9,6 +9,6 @@ export function crearRegistroAcceso(o: { dataApi: (jwt: string) => Rpc; bd: { rp
   return async (e) => {
     const datos = e.datos ?? {};
     if (e.jwt) { await o.dataApi(e.jwt)("registrar_acceso", { p_evento: e.evento, p_datos: datos }); return; }
-    await o.bd.rpc("fel_acc_anonimo", { p_evento: e.evento, p_datos: JSON.stringify(datos) });
+    await o.bd.rpc("fel_acc_anonimo", { p_evento: e.evento, p_datos: datos });
   };
 }

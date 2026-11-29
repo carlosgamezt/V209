@@ -250,7 +250,7 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
     // AUDITORÍA de la fecha de emisión (las fechas de creación, emisión y certificación son tres cosas distintas): se registra cuando se fija una distinta de hoy o cuando cambia
     if (previaFecha ? fecha !== previaFecha : fecha !== hoyGt(ahoraSrv)) {
       const v = validarFechaEmision(fecha, ahoraSrv);
-      await bd.rpc("fel_auditar", { p_empresa: emp(), p_actor: a.id, p_accion: previaFecha ? "documento.fecha_emision_cambiada" : "documento.fecha_emision_fijada", p_entidad: "documento", p_entidad_id: doc.id, p_datos: JSON.stringify({ anterior: previaFecha, nueva: fecha, dias_atras: v.ok ? v.diasAtras : null, mes_anterior: v.ok ? v.mesAnterior : null, hoy_servidor: hoyGt(ahoraSrv) }) });
+      await bd.rpc("fel_auditar", { p_empresa: emp(), p_actor: a.id, p_accion: previaFecha ? "documento.fecha_emision_cambiada" : "documento.fecha_emision_fijada", p_entidad: "documento", p_entidad_id: doc.id, p_datos: { anterior: previaFecha, nueva: fecha, dias_atras: v.ok ? v.diasAtras : null, mes_anterior: v.ok ? v.mesAnterior : null, hoy_servidor: hoyGt(ahoraSrv) } });
     }
     if (estPedido) await bd.rpc("fel_op_documento_establecimiento", { p_actor: a.id, p_empresa: emp(), p_doc: doc.id, p_est: estPedido });   // ya validado ANTES de escribir; con la función encendida el establecimiento lo decide el servidor
     // el tipo se asigna DESPUÉS (la base copia el receptor y la referencia fiscal del origen y valida habilitación, origen certificado, tope y duplicados)

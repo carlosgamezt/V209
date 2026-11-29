@@ -7,6 +7,17 @@ revision
 docs/*
 !docs/migracion-tipos-documento/
 !docs/migracion-tipos-documento/**
+# La base en memoria de la demostración lee estas propuestas SQL al arrancar (bd_memoria.ts): deben viajar en la imagen.
+!docs/migracion-31/
+!docs/migracion-31/**
+!docs/migracion-32/
+!docs/migracion-32/**
+!docs/migracion-correo/
+!docs/migracion-correo/**
+!docs/multiempresa/
+docs/multiempresa/*
+!docs/multiempresa/propuesta/
+!docs/multiempresa/propuesta/**
 agente-local
 supabase/.temp
 supabase/.branches
