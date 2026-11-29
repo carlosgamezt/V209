@@ -203,6 +203,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2   # algunas pruebas SQL de las propuestas usan Deno (p. ej. test-rol-app.sh)
+        with:
+          deno-version: v2.x
       - name: "PostgreSQL 17 con servidor (instalación verificada, huella de la clave y versión mayor fijada)"
         uses: ./.github/actions/postgresql-17
         with:
