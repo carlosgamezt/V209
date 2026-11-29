@@ -24,7 +24,8 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
   const ctx = async (w, h, extra = {}) => {
     const movil = w < 900; const c = await nav.newContext({ viewport: { width: w, height: h }, hasTouch: movil, ...(movil ? { isMobile: true } : {}), acceptDownloads: true, locale: "es-GT", ...extra });
     await c.route("**/*", (r) => { const u = r.request().url(); if (u.startsWith(BASE + "/") || u.startsWith("data:") || u.startsWith("blob:")) return r.continue(); externos.push(u); return r.abort(); });
-    const p = await c.newPage(); p.on("pageerror", (e) => errores.push(`${w}: pageerror ${e.message}`)); p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errores.push(`${w}: console ${m.text()}`); });
+    const p = await c.newPage(); if (process.env.FEL_E2E_CPU) await (await c.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.FEL_E2E_CPU) });   // p. ej. 4 = CPU 4 veces mas lenta
+    p.on("pageerror", (e) => errores.push(`${w}: pageerror ${e.message}`)); p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errores.push(`${w}: console ${m.text()}`); });
     return { c, p };
   };
   const toast = (p, t) => p.waitForSelector(`#toasts >> text=${t}`, { timeout: 15000 });

@@ -25,7 +25,8 @@ async function aplicarEsquema(db, aviso) {
 
 /** Devuelve la base lista (esquema aplicado) y si es NUEVA (hay que sembrar). `modulos`: { wasmModule, fsBundle } ya descargados por el worker. */
 export async function crearBdNavegador({ persistente, modulos, aviso = () => {} }) {
-  const abrir = async () => { const db = new PGlite({ ...(persistente ? { dataDir: `idb://${NOMBRE_IDB}` } : {}), ...modulos, relaxedDurability: true }); await db.waitReady; return db; };
+  // persistente: durabilidad ESTRICTA: cada consulta espera a que IndexedDB termine de guardar (con durabilidad relajada, una recarga inmediata perdia las ultimas escrituras, p. ej. la sesion)
+  const abrir = async () => { const db = new PGlite({ ...(persistente ? { dataDir: `idb://${NOMBRE_IDB}` } : {}), ...modulos, relaxedDurability: !persistente }); await db.waitReady; return db; };
   let db = await abrir(), nueva = true;
   if (persistente) {
     const [{ t }] = (await db.query("select to_regclass('public.nav_demo_meta') is not null as t")).rows;

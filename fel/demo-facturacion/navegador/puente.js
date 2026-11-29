@@ -30,7 +30,8 @@
 
   // ---- Web Worker
   let worker = null, siguiente = 1, esperaAmbiente = null; const pend = new Map(); let finListo, falloListo; const listo = new Promise((a, b) => { finListo = a; falloListo = b; }); listo.catch(() => {});
-  async function candado() { if (!navigator.locks) return true; return await new Promise((res) => navigator.locks.request(CANDADO, { ifAvailable: true }, (l) => { if (!l) { res(false); return; } res(true); return new Promise(() => {}); })); }   // se retiene mientras viva la pestaña
+  // Candado Web Locks: se retiene mientras viva la pestaña. Al RECARGAR, la pagina anterior libera el candado un instante despues de que la nueva arranca: se espera hasta 5 s antes de concluir que otra pestaña lo usa.
+  async function candado() { if (!navigator.locks) return true; return await new Promise((res) => { const ab = new AbortController(), t = setTimeout(() => ab.abort(), 5000); navigator.locks.request(CANDADO, { signal: ab.signal }, () => { clearTimeout(t); res(true); return new Promise(() => {}); }).catch(() => res(false)); }); }
   const borrarIdb = () => new Promise((ok) => { const r = indexedDB.deleteDatabase("/pglite/nexa-fel-demo"); r.onsuccess = r.onerror = r.onblocked = () => ok(); });
   (async () => {
     try {
