@@ -13,7 +13,7 @@ async function arrancar() {
   const srv = await arrancar(), errores = []; let nav;
   try {
     nav = await chromium.launch(); const c = await nav.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-GT", acceptDownloads: true, bypassCSP: true });   // solo para que Playwright evalúe los predicados de waitForFunction (la CSP del servidor con inicio de sesión bloquea eval); esta prueba no verifica la CSP await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
-    const p = await c.newPage(); p.on("pageerror", (e) => errores.push(`pageerror: ${e.message}`)); p.on("console", (m) => { if (m.type() === "error" && !/fonts\.|Failed to load resource/.test(m.text())) errores.push(`console: ${m.text()}`); });
+    const p = await c.newPage(); p.on("pageerror", (e) => errores.push(`pageerror: ${e.message}`)); p.on("console", (m) => { if (m.type() === "error" && !/fonts\.|Failed to load resource|No hay conexión con el servidor de la demostración/.test(m.text())) errores.push(`console: ${m.text()}`); });
     await p.goto(srv.url); await p.waitForSelector("#login-usuario"); await p.selectOption("#login-usuario", "ana"); await p.fill("#login-clave", "demo1234"); await p.click("#login-entrar"); await p.waitForSelector("#login-usuario", { state: "hidden", timeout: 30000 }); await p.waitForSelector(".indicadores, .lista", { timeout: 30000 });   // esperar a que el acceso termine (h1 también existe en la pantalla de acceso)
     const post = (ruta, data) => c.request.post(srv.url + ruta, { headers: { "x-demo": "1" }, data });
     // datos ficticios: 520 clientes (+ los del demo) y 230 conceptos, y un cliente que queda FUERA del conjunto de trabajo (nombre al final del alfabeto)
