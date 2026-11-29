@@ -83,6 +83,23 @@ async function arrancar() {
     // un documento NO anulado no lleva la marca
     await p.goto(`${srv.url}/#/f/${idC}`); await p.click("#ver-previa"); await p.waitForSelector(".previa-modal .papel"); assert.equal(await p.locator(".previa-modal [data-anulacion]").count(), 0, "sin marca antes de anular"); await p.keyboard.press("Escape");
 
+    // ================= PLAZO de anulación (lo calcula el SERVIDOR): vigente → aviso con «hasta el…» (también en el diálogo); vencido → aviso con la sugerencia, botón deshabilitado y el servidor rechaza (422) aunque se pida a mano
+    await p.goto(`${srv.url}/#/f/${idC}`); await p.waitForSelector("#plazo-anulacion-sim"); assert.equal(await p.locator("#plazo-anulacion-sim").getAttribute("data-plazo"), "vigente");
+    assert.match(await p.locator("#plazo-anulacion-sim").innerText(), /Plazo para anular[\s\S]*hasta el \d{2}\/\d{2}\/\d{4}/); assert.equal(await p.locator("#anular").isDisabled(), false, "con plazo vigente el botón está activo");
+    await abrirDialogo(p); assert.match(await p.locator(".anu-dialogo #plazo-anulacion-dialogo").innerText(), /hasta el \d{2}\/\d{2}\/\d{4}/, "el diálogo repite el plazo"); await sinDesborde(p, "diálogo con plazo"); await cerrarDialogo(p, () => p.click("#anular-cancelar"));
+    const idV = await p.evaluate(async () => {   // Consumidor Final emitido hace 3 días (la fecha de emisión admite hasta 5): fuera del «día de la emisión y el día siguiente»
+      const J = { "x-demo": "1", "content-type": "application/json" }, get = async (r) => (await fetch(r, { headers: J })).json(), post = async (r, b) => (await fetch(r, { method: "POST", headers: J, body: JSON.stringify(b) })).json();
+      const est = await get("/api/estado"), cli = est.clientes.find((c) => c.tipo_identificacion === "CF"), es = est.establecimientos[0], fecha = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guatemala" }).format(new Date(Date.now() - 3 * 86_400_000));
+      const d = await post("/api/documentos", { cliente_id: cli.id, establecimiento_id: es.id, fecha, lineas: [{ descripcion: "Servicio de prueba", cantidad: "1", precio_unitario: "100" }] });
+      await post(`/api/documentos/${d.documento.id}/estado`, { estado: "revisado", version: d.documento.version });
+      const c = await post(`/api/documentos/${d.documento.id}/certificar`, { proveedor: "digifact", escenario: "exito", clave: `clave-e2e-plazo-${Date.now()}` });
+      if (c.documento?.estado_fiscal !== "certificado") throw new Error("no se certificó: " + JSON.stringify(c).slice(0, 200)); return d.documento.id; });
+    await p.goto(`${srv.url}/#/f/${idV}`); await p.waitForSelector("#plazo-anulacion-sim"); assert.equal(await p.locator("#plazo-anulacion-sim").getAttribute("data-plazo"), "vencido");
+    assert.match(await p.locator("#plazo-anulacion-sim").innerText(), /Plazo para anular VENCIDO[\s\S]*Consumidor Final/); assert.match(await p.locator("#plazo-anulacion-sim-sugerencia").innerText(), /nota de crédito/);
+    await p.waitForSelector("#anular"); assert.equal(await p.locator("#anular").isDisabled(), true, "plazo vencido: botón deshabilitado"); assert.match(await p.locator("#anular").getAttribute("title"), /plazo/); await sinDesborde(p, "plazo vencido");
+    const rv = await p.evaluate(async (id) => { const r = await fetch(`/api/documentos/${id}/anular`, { method: "POST", headers: { "x-demo": "1", "content-type": "application/json" }, body: JSON.stringify({ confirmacion: "ANULAR", motivo: "Intento fuera de plazo", clave: "clave-fuera-plazo-e2e-0001" }) }); return [r.status, (await r.json()).codigo]; }, idV);
+    assert.deepEqual(rv, [422, "anulacion_fuera_de_plazo"], "el servidor rechaza aunque se pida a mano"); assert.equal(await anuladas(p, idV), 0);
+
     // ================= el lector (pedro) ve el panel pero no puede anular
     const lec = await ctxMovil(390); await entrar(lec.p, "pedro"); await lec.p.goto(`${srv.url}/#/f/${idC}`); await lec.p.waitForSelector("#anular");
     assert.equal(await lec.p.locator("#anular").isDisabled(), true, "el lector no puede anular"); assert.match(await lec.p.locator('[data-panel="anulacion"]').innerText(), /Tu rol no puede anular/);

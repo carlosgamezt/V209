@@ -7,6 +7,15 @@ import { calcular } from "/app/js/calculo.js";
 import { codigoBorrador } from "/app/js/formato.js";
 import { tipoPorCodigo } from "./tipos.js";
 import { ivaIncluido } from "./iva.js";
+import { logotipoEmpresa } from "./logotipo.js";
+import { api } from "./api.js";
+
+/** El espacio de marca de la hoja: el logotipo de la empresa si lo tiene (se pide una sola vez y el navegador guarda la imagen por su hash); si no, la «N» de siempre. Decorativo: el nombre de la empresa va al lado. */
+function logoMarca() {
+  const caja = h("span", { class: "pp-logo", "aria-hidden": "true" }, "N");
+  logotipoEmpresa().then((l) => { if (l?.existe && l.sha256) { caja.classList.add("pp-logo-img"); caja.replaceChildren(h("img", { src: api.logotipoUrl(l.sha256), alt: "", loading: "lazy", decoding: "async" })); } }).catch(() => {});
+  return caja;
+}
 
 export function papel({ ctx, doc, f, calc, det, formato = "carta" }) {
   const est = ctx.estado, emp = est.empresa;
@@ -59,7 +68,7 @@ export function papel({ ctx, doc, f, calc, det, formato = "carta" }) {
   return h("div", { class: `papel papel-carta${anu ? " papel-" + anu : ""}`, "data-vista": "previa", "data-formato": "carta" },
     h("div", { class: "marca-agua", "aria-hidden": "true" }, rotulo), selloAnu, bandaAnu,
     h("div", { class: "papel-cab" },
-      h("div", { class: "pp-emisor" }, h("span", { class: "pp-logo", "aria-hidden": "true" }, "N"),
+      h("div", { class: "pp-emisor" }, logoMarca(),
         h("div", {}, h("strong", { class: "pp-razon" }, emp.nombre), dato("NIT", `${emp.nit} (ficticio)`), dato("Dirección", establecimiento?.direccion ?? emp.direccion), dato("Teléfono", emp.telefono), dato("Correo", emp.correo),
           dato("Establecimiento", establecimiento ? `${establecimiento.codigo_sat} · ${establecimiento.nombre}` : "Sin establecimiento"))),
       h("div", { class: "papel-tipo" }, h("span", { class: "pp-tipo" }, anu === "anulado" ? `${tit} · ANULADA (simulación)` : anu ? `${tit} · anulación pendiente (simulación)` : certificado ? `${tit} · certificada en SIMULACIÓN` : `${tit} · vista previa NO certificada`),

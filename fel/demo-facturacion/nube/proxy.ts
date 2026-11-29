@@ -27,6 +27,9 @@ export async function reenviar(req: Request, env: EntornoProxy, f: typeof fetch 
   } catch { return gen(502, "El servicio no responde. Inténtalo de nuevo."); }
   const sal = new Headers(r.headers); for (const k of ["x-nexa-proxy", "server", "x-powered-by", "sb-request-id", "sb-gateway-version", "x-sb-error-code", "x-deno-execution-id"]) sal.delete(k);
   for (const k of [...sal.keys()]) if (k.toLowerCase().startsWith("access-control-")) sal.delete(k);   // jamás CORS
-  sal.set("cache-control", "no-store");
+  // TODO se responde «no-store» salvo UNA excepción: la imagen del logotipo de la empresa (GET /api/empresa/logotipo). La función la marca «private» con un ETag que es el hash del archivo; así el navegador la guarda y solo revalida con If-None-Match
+  // (304 sin cuerpo). Cualquier otra ruta, método o valor de Cache-Control que no sea exactamente uno de los dos que usa la función sigue siendo «no-store»; «private» impide además que un caché compartido (Cloudflare) la guarde.
+  const guardable = req.method === "GET" && url.pathname === "/api/empresa/logotipo" && (r.status === 200 || r.status === 304) && /^private, max-age=(?:0, must-revalidate|31536000, immutable)$/.test(r.headers.get("cache-control") ?? "");
+  if (!guardable) sal.set("cache-control", "no-store");
   return new Response(r.body, { status: r.status, headers: sal });
 }

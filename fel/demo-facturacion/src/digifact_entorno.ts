@@ -8,12 +8,16 @@
 //   FEL_DIGIFACT_AUTORIZA_REFERENCIA=<guid> autorización EXPRESA de UNA prueba: solo esa referencia se puede enviar (se retira al terminar)
 //   FEL_DIGIFACT_ANULACION=test             ANULACIÓN contra Digifact TEST (apagada por omisión). SOLO el valor exacto «test», SOLO con FEL_DIGIFACT_TEST=habilitado, SOLO para la empresa de FEL_DIGIFACT_TEST_EMPRESA y el ambiente TEST
 //                                           (producción no existe: el cliente la bloquea). Cualquier otro valor (incluidos «produccion», «habilitado», «si») la deja APAGADA. Además requiere un almacén de anulaciones persistente (migración 32).
+//   FEL_ANULACION_FERIADOS=AAAA-MM-DD,…     (opcional) feriados que NO cuentan como día hábil al calcular el plazo de anulación (último día hábil del mes siguiente a la emisión). Vacía = no se conoce ningún feriado. El resto de los parámetros del plazo
+//                                           (aplicar, modo del IVA, márgenes, días del Consumidor Final) viene de `plataforma_parametros`; ver docs/anulacion-normativa-sat.md y src/anulacion_plazo.ts.
 //   FEL_DIGIFACT_AUTORIZA_REFERENCIA=CICLO-TEST  autoriza el CICLO de pruebas en TEST: cualquier documento de la empresa de demostración mientras esa publicación esté vigente (se retira publicando con Digifact apagado)
 import { crearDigifactGt } from "../../proveedores/src/digifact_gt.ts";
 import { huellaEmisor, type DatosEmisor } from "../../proveedores/src/datos_emisor.ts";
 import type { EmisorGt } from "../../proveedores/src/nuc_gt.ts";
 import { AUTORIZACION_CICLO, AlmacenGtMemoria, ServicioFelGt, type AlmacenAnulacionGt, type AlmacenGt, type ContextoFel } from "../../proveedores/src/felgt_servicio.ts";
 import { AlmacenAnulacionPg } from "../../proveedores/src/almacen_anulacion_pg.ts";
+import type { ParametrosPlazoAnulacion } from "../../proveedores/src/plazo_anulacion.ts";
+import { feriadosDeEntorno, leerParametrosPlazo } from "./anulacion_plazo.ts";
 import { AlmacenGtPg } from "../../proveedores/src/almacen_gt_pg.ts";
 import type { BdDemo } from "./bd.ts";
 
@@ -26,7 +30,7 @@ export function emisorDeDatos(e: DatosEmisor): EmisorGt {
     establecimiento: { codigo: Number(e.codigoEstablecimiento), ...(e.nombreComercial ? { nombre: e.nombreComercial } : {}), direccion: { direccion: e.direccion.direccion, codigoPostal: e.direccion.codigoPostal, municipio: e.direccion.municipio, departamento: e.direccion.departamento, pais: e.direccion.pais || "GT" } } };
 }
 
-export async function crearDigifactDesdeEntorno(env: Entorno, o: { almacen?: AlmacenGt; almacenAnulacion?: AlmacenAnulacionGt; /** solo pruebas: espera mínima de la conciliación de anulaciones */ esperaAnulacionMs?: number; auditar?: (evento: string, ctx: ContextoFel, detalle: Record<string, unknown>) => Promise<void> | void; fetchImpl?: typeof fetch; /** solo para pruebas: reloj del servicio (p. ej. para vencer una preparación sin esperar) */ ahora?: () => Date } = {}): Promise<ResultadoEntorno> {
+export async function crearDigifactDesdeEntorno(env: Entorno, o: { almacen?: AlmacenGt; almacenAnulacion?: AlmacenAnulacionGt; /** solo pruebas: espera mínima de la conciliación de anulaciones */ esperaAnulacionMs?: number; /** parámetros del plazo de anulación (configuración de plataforma); sin esto solo rigen los de omisión y los feriados de FEL_ANULACION_FERIADOS */ parametrosPlazoAnulacion?: () => Promise<Partial<ParametrosPlazoAnulacion> | undefined>; auditar?: (evento: string, ctx: ContextoFel, detalle: Record<string, unknown>) => Promise<void> | void; fetchImpl?: typeof fetch; /** solo para pruebas: reloj del servicio (p. ej. para vencer una preparación sin esperar) */ ahora?: () => Date } = {}): Promise<ResultadoEntorno> {
   if (env("FEL_DIGIFACT_TEST") !== "habilitado") return { motivo: "Digifact TEST no está habilitado (FEL_DIGIFACT_TEST)." };
   const empresa = env("FEL_DIGIFACT_TEST_EMPRESA") ?? ""; if (!UUID.test(empresa)) return { motivo: "Falta FEL_DIGIFACT_TEST_EMPRESA (UUID de la única empresa que usa las credenciales de TEST)." };
   const usuario = env("DIGIFACT_TEST_USERNAME"), nit = env("DIGIFACT_TEST_NIT"); if (!usuario || !env("DIGIFACT_TEST_PASSWORD") || !nit) return { motivo: "Faltan las credenciales de Digifact TEST (usuario, contraseña o NIT)." };
@@ -45,6 +49,7 @@ export async function crearDigifactDesdeEntorno(env: Entorno, o: { almacen?: Alm
     almacen: o.almacen ?? new AlmacenGtMemoria(),   // sin almacén persistente el servicio PREPARA y VALIDA, pero se niega a enviar nada real
     autorizaPrueba: () => { const a = env("FEL_DIGIFACT_AUTORIZA_REFERENCIA") ?? ""; return a === AUTORIZACION_CICLO ? a : UUID.test(a) ? a.toLowerCase() : null; }, auditar: o.auditar, ...(o.ahora ? { ahora: o.ahora } : {}),
     ...(anulacion ? { anulacionHabilitada: (e: string) => e === empresa.toLowerCase(), ...(o.almacenAnulacion ? { almacenAnulacion: o.almacenAnulacion } : {}) } : {}), ...(o.esperaAnulacionMs !== undefined ? { esperaAnulacionMs: o.esperaAnulacionMs } : {}),
+    parametrosPlazoAnulacion: async () => ({ ...(o.parametrosPlazoAnulacion ? await o.parametrosPlazoAnulacion() : {}), ...feriadosDeEntorno(env) }),   // el plazo de anulación se lee en CADA petición
   });
   return { servicio, motivo: anulacion ? "Digifact TEST habilitado (anulación en TEST habilitada)" : "Digifact TEST habilitado" };
 }
@@ -54,7 +59,7 @@ export async function crearDigifactDesdeEntorno(env: Entorno, o: { almacen?: Alm
 export async function crearDigifactParaBd(env: Entorno, bd: BdDemo, fetchImpl?: typeof fetch, ahora?: () => Date): Promise<ResultadoEntorno & { almacenPersistente: boolean }> {
   const persistente = bd.tipo === "pg" && (await bd.filas<{ ok: boolean }>("select to_regclass('public.digifact_operaciones') is not null as ok"))[0]?.ok === true;
   const conAnulaciones = persistente && (await bd.filas<{ ok: boolean }>("select to_regclass('public.digifact_anulaciones') is not null as ok"))[0]?.ok === true;   // migración 32 aplicada
-  const r = await crearDigifactDesdeEntorno(env, { almacen: persistente ? new AlmacenGtPg(bd.filas) : undefined, almacenAnulacion: conAnulaciones ? new AlmacenAnulacionPg(bd.filas) : undefined, fetchImpl, ahora,
+  const r = await crearDigifactDesdeEntorno(env, { almacen: persistente ? new AlmacenGtPg(bd.filas) : undefined, almacenAnulacion: conAnulaciones ? new AlmacenAnulacionPg(bd.filas) : undefined, fetchImpl, ahora, parametrosPlazoAnulacion: () => leerParametrosPlazo(bd, env),
     // «$5::text::jsonb»: con PostgreSQL REAL el parámetro de un «::jsonb» directo viaja como cadena JSON y la auditoría quedaba guardada como TEXTO (no como objeto); pasando por text se guarda el objeto
     auditar: async (evento, ctx, d) => { await bd.rpc("fel_auditar", { p_empresa: ctx.empresaId, p_actor: ctx.actorId, p_accion: evento, p_entidad: "documento", p_entidad_id: String(d.documento ?? d.operacion ?? ""), p_datos: JSON.stringify(d) }); } });
   return { ...r, almacenPersistente: persistente };

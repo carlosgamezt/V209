@@ -10,13 +10,14 @@ const PROV = [["ninguno", "Ninguno (no se envía por correo)"], ["digifact", "Di
 export function panelCorreoConfig(ctx) {
   const puedeLista = ctx.tiene("correos.destinatarios_prueba"), puedeCfg = ctx.tiene("correos.configurar");
   const raiz = h("div", { class: "cfg-grid", "data-panel": "correo-config" }), err = h("p", { class: "err", role: "alert" });
-  let est = null, cfg = null, lista = null;
+  let est = null, cfg = null, lista = null, resumenImport = null, hist = null, histAbierto = false;
 
   async function cargar() {
     try {
       est = await api.correoEstado();
       cfg = puedeCfg || puedeLista ? await api.correoConfig() : null;
       lista = puedeLista ? await api.destinatariosPrueba() : null;
+      if (puedeLista && histAbierto) hist = (await api.historialDestinatariosPrueba()).movimientos;   // la auditoría visible se vuelve a leer tras cada cambio
       pintar();
     } catch (e) { poner(raiz, h("p", { class: "err", role: "alert" }, mensajeError(e))); }
   }
@@ -46,12 +47,27 @@ export function panelCorreoConfig(ctx) {
       try { await api.agregarDestinatarioPrueba(v); toast("Destinatario agregado"); await cargar(); } catch (x) { err.textContent = mensajeError(x); agregar.disabled = false; }
     } });
     const n = lista?.destinatarios?.length ?? 0, max = lista?.maximo ?? 50;
+    const imp = h("textarea", { id: "dest-prueba-importar", class: "cdp-importar", rows: 4, maxlength: 20000, spellcheck: "false", autocapitalize: "none", autocomplete: "off", "aria-label": "Pega varios correos o dominios", placeholder: "uno@gmail.com\notro@outlook.com\n@mi-empresa.com" });
+    const importar = boton("Importar lista", { id: "dest-prueba-importar-ok", tipo: "sec", onclick: async () => {
+      err.textContent = ""; if (!imp.value.trim()) { err.textContent = "Pega al menos un correo o un dominio con @ (uno por línea o separados por coma)."; imp.focus(); return; }
+      importar.disabled = true;
+      try { resumenImport = await api.importarDestinatariosPrueba(imp.value); toast(resumenImport.agregados ? `${resumenImport.agregados} destinatario(s) agregado(s)${resumenImport.rechazados ? `, ${resumenImport.rechazados} rechazado(s)` : ""}` : "No se agregó ninguno", resumenImport.agregados ? "ok" : "error"); await cargar(); }
+      catch (x) { err.textContent = mensajeError(x); importar.disabled = false; }
+    } });
+    const resumen = resumenImport ? h("ul", { class: "cdp-resumen", id: "dest-prueba-resumen", "aria-label": "Resultado de la importación" }, ...resumenImport.resultados.map((r) => h("li", { class: r.ok ? "ok" : "mal", "data-ok": String(r.ok) }, h("span", { "aria-hidden": "true" }, r.ok ? "✓" : "✗"), h("span", {}, r.ok ? `${r.valor}: agregado` : `${r.valor}: ${r.motivo}`)))) : null;
+    const fechaHora = (v) => (v ? new Date(v).toLocaleString("es-GT", { dateStyle: "short", timeStyle: "short" }) : "");
+    const historial = h("details", { class: "cdp-det", id: "dest-prueba-historial", open: histAbierto, ontoggle: async (e) => { histAbierto = e.target.open; if (histAbierto && hist === null) { try { hist = (await api.historialDestinatariosPrueba()).movimientos; } catch (x) { err.textContent = mensajeError(x); } pintar(); } } },
+      h("summary", {}, "Movimientos recientes (quién agregó o quitó)"),
+      hist ? (hist.length ? h("ul", { class: "cdp-hist", "aria-label": "Movimientos de la lista de destinatarios de prueba" }, ...hist.map((m) => h("li", { "data-activo": String(m.activo) }, h("b", {}, m.destinatario), h("span", { class: "mut" }, `Agregado por ${m.agregado_por_nombre ?? "—"} · ${fechaHora(m.agregado_en)}`), m.activo ? null : h("span", { class: "mut" }, `Quitado por ${m.baja_por_nombre ?? "—"} · ${fechaHora(m.baja_en)}`)))) : h("p", { class: "mut" }, "Todavía no hay movimientos.")) : (histAbierto ? h("p", { class: "mut" }, "Cargando…") : null));
+
     const filas = (lista?.destinatarios ?? []).map((d) => h("li", { class: "cdp-fila", "data-destinatario": d.destinatario }, h("span", { class: "cdp-dest" }, d.destinatario), insignia(d.destinatario.startsWith("@") ? "Dominio" : "Correo", "gris"),
       h("small", { class: "mut" }, `${d.agregado_por_nombre ?? "—"} · ${new Date(d.agregado_en).toLocaleDateString("es-GT")}`),
       h("button", { type: "button", class: "btn btn-sec cdp-quitar", "aria-label": `Quitar ${d.destinatario}`, onclick: async () => { err.textContent = ""; try { await api.quitarDestinatarioPrueba(d.id); toast("Destinatario quitado"); await cargar(); } catch (x) { err.textContent = mensajeError(x); } } }, "Quitar")));
     return h("div", { class: "card", "data-panel": "destinatarios-prueba" }, h("h2", { class: "card-t" }, "Destinatarios de prueba"), insignia(prod ? "Producción" : "Ambiente de pruebas", prod ? "verde" : "ambar"), h("p", { class: "mut" }, nota),
       h("div", { class: "form" }, campo(`Agregar destinatario (${n} de ${max})`, entrada), h("div", { class: "acciones-fila" }, agregar)),
-      filas.length ? h("ul", { class: "cdp-lista", "aria-label": "Destinatarios de prueba de la empresa" }, ...filas) : h("p", { class: "mut" }, "Todavía no hay destinatarios de prueba: sin ellos, en pruebas no sale ningún correo."));
+      h("div", { class: "form" }, campo("O pega varios (uno por línea, o separados por coma o punto y coma)", imp), h("div", { class: "acciones-fila" }, importar), resumen),
+      filas.length ? h("ul", { class: "cdp-lista", "aria-label": "Destinatarios de prueba de la empresa" }, ...filas) : h("p", { class: "mut" }, "Todavía no hay destinatarios de prueba: sin ellos, en pruebas no sale ningún correo."),
+      historial);
   }
   function pintar() { poner(raiz, puedeCfg ? tarjetaProveedor() : null, puedeLista ? tarjetaLista() : null, err); }
   poner(raiz, h("p", { class: "mut" }, "Cargando…")); cargar();

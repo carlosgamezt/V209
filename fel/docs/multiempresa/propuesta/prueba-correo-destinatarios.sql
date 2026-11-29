@@ -77,6 +77,37 @@ end $$;
 select pg_temp.espera($$delete from public.correo_destinatarios_prueba$$, 'no se borran');
 select pg_temp.espera($$update public.correo_destinatarios_prueba set destinatario = 'otro@x.com'$$, 'solo cambia la baja');
 select pg_temp.espera($$update public.correo_destinatarios_prueba set activo = true where not activo$$, 'solo cambia la baja');
+-- ===== importar varios y historial visible =====
+do $$ declare a uuid := '10000000-0000-0000-0000-0000000000a1'; p uuid := '00000000-0000-0000-0000-0000000000e1'; r jsonb; antes int;
+begin
+  select count(*) into antes from public.correo_destinatarios_prueba where empresa_id = a and activo;
+  r := public.fel_op_correo_destinatarios_importar(p, a, array['Ana@Importa.test', ' bob@importa.test ', 'ana@importa.test', 'malo', '@dom-importa.test', E'x@y.com\r\nBcc: z@y.com', '', null, 'yulisa5053@gmail.com']);
+  assert (r ->> 'agregados')::int = 3 and (r ->> 'rechazados')::int = 6, 'importar: 3 agregados y 6 rechazados (duplicado dentro de la lista, inválidos, vacíos y uno ya existente): ' || r::text;
+  assert (select count(*) from public.correo_destinatarios_prueba where empresa_id = a and activo) = antes + 3, 'solo se guardaron los válidos';
+  assert jsonb_array_length(r -> 'resultados') = 9 and (r -> 'resultados' -> 0 ->> 'ok')::boolean and not (r -> 'resultados' -> 2 ->> 'ok')::boolean and (r -> 'resultados' -> 2 ->> 'motivo') like '%ya está%', 'resultado por elemento con su motivo';
+  assert not (r::text ~ '[\r\n]'), 'el resultado no devuelve saltos de línea del valor pegado';
+  assert public.fel_sys_correo_dest_permite(a, 'ANA@importa.test') and public.fel_sys_correo_dest_permite(a, 'cualquiera@dom-importa.test') and not public.fel_sys_correo_dest_permite(a, 'z@y.com'), 'los importados autorizan; el de cabecera inyectada no';
+  assert (select count(*) from public.auditoria where accion = 'correo.destinatario_prueba_agregado' and empresa_id = a and datos ->> 'tipo' is not null) >= 5, 'cada alta importada deja su auditoría individual';
+  assert (select count(*) from public.auditoria where accion = 'correo.destinatarios_importados' and empresa_id = a and (datos ->> 'agregados')::int = 3 and (datos ->> 'rechazados')::int = 6 and (datos ->> 'recibidos')::int = 9) = 1, 'auditoría-resumen de la importación';
+  assert not exists (select 1 from public.auditoria where accion like 'correo.destinatario%' and datos::text ~* '(ana|bob)@importa'), 'la auditoría no guarda los correos completos importados';
+end $$;
+select pg_temp.espera($$select public.fel_op_correo_destinatarios_importar('00000000-0000-0000-0000-0000000000e1', '10000000-0000-0000-0000-0000000000a1', array[]::text[])$$, 'al menos un correo');
+select pg_temp.espera($$select public.fel_op_correo_destinatarios_importar('00000000-0000-0000-0000-0000000000e1', '10000000-0000-0000-0000-0000000000a1', null)$$, 'al menos un correo');
+select pg_temp.espera($$select public.fel_op_correo_destinatarios_importar('00000000-0000-0000-0000-0000000000e1', '10000000-0000-0000-0000-0000000000a1', (select array_agg('m' || g || '@lote.test') from generate_series(1, 101) g))$$, 'hasta 100');
+select pg_temp.espera($$select public.fel_op_correo_destinatarios_importar('00000000-0000-0000-0000-0000000000e3', '10000000-0000-0000-0000-0000000000a1', array['x@x.com'])$$, 'NO_AUTORIZADO');   -- emisor
+select pg_temp.espera($$select public.fel_op_correo_destinatarios_importar('00000000-0000-0000-0000-0000000000e5', '10000000-0000-0000-0000-0000000000a1', array['x@x.com'])$$, 'NO_AUTORIZADO');   -- propietario de B en A
+select pg_temp.espera($$select public.fel_op_correo_destinatarios_historial('00000000-0000-0000-0000-0000000000e4', '10000000-0000-0000-0000-0000000000a1')$$, 'NO_AUTORIZADO');   -- lector
+select pg_temp.espera($$select public.fel_op_correo_destinatarios_historial('00000000-0000-0000-0000-0000000000e5', '10000000-0000-0000-0000-0000000000a1')$$, 'NO_AUTORIZADO');
+do $$ declare a uuid := '10000000-0000-0000-0000-0000000000a1'; p uuid := '00000000-0000-0000-0000-0000000000e1'; h jsonb; i uuid; antes int;
+begin
+  h := public.fel_op_correo_destinatarios_historial(p, a);
+  assert jsonb_array_length(h -> 'movimientos') = (select count(*) from public.correo_destinatarios_prueba where empresa_id = a), 'el historial incluye activos y quitados de A';
+  assert exists (select 1 from jsonb_array_elements(h -> 'movimientos') x where x ->> 'destinatario' = 'yulisa5053@gmail.com' and (x ->> 'activo')::boolean = false and x ->> 'baja_por_nombre' = 'Persona e1' and x ->> 'agregado_por_nombre' = 'Persona e1' and x ->> 'baja_en' is not null), 'se ve quién agregó y quién quitó';
+  assert not exists (select 1 from jsonb_array_elements(h -> 'movimientos') x where x ->> 'destinatario' like '%solo.b%'), 'el historial de A no trae nada de B';
+  select id into i from public.correo_destinatarios_prueba where empresa_id = a and destinatario = 'bob@importa.test'; perform public.fel_op_correo_destinatario_quitar(p, a, i);
+  h := public.fel_op_correo_destinatarios_historial(p, a); assert exists (select 1 from jsonb_array_elements(h -> 'movimientos') x where x ->> 'destinatario' = 'bob@importa.test' and not (x ->> 'activo')::boolean), 'la baja reciente aparece';
+  assert (select bool_and((x.c)::timestamptz >= coalesce((x.siguiente)::timestamptz, '-infinity')) from (select m ->> 'cuando' as c, lead(m ->> 'cuando') over (order by o) as siguiente from jsonb_array_elements(h -> 'movimientos') with ordinality t(m, o)) x), 'ordenado del más reciente al más antiguo';
+end $$;
 -- ===== tope de 50 por empresa =====
 do $$ declare a uuid := '10000000-0000-0000-0000-0000000000a1'; p uuid := '00000000-0000-0000-0000-0000000000e1'; n int; begin
   select count(*) into n from public.correo_destinatarios_prueba where empresa_id = a and activo;
@@ -88,7 +119,7 @@ do $$ declare a uuid := '10000000-0000-0000-0000-0000000000a1'; p uuid := '00000
 end $$;
 -- ===== RLS de lectura por tabla (authenticated): solo con permiso y solo su empresa; nadie escribe =====
 select pg_temp.como('00000000-0000-0000-0000-0000000000e2');   -- administrador de A
-do $$ begin assert (select count(*) from public.correo_destinatarios_prueba) = 51, 'administrador de A ve las filas (activas y de baja) de A, ninguna de B: ' || (select count(*) from public.correo_destinatarios_prueba)::text; end $$;
+do $$ begin assert (select count(*) from public.correo_destinatarios_prueba) = 52, 'administrador de A ve las filas (activas y de baja) de A, ninguna de B: ' || (select count(*) from public.correo_destinatarios_prueba)::text; end $$;
 select pg_temp.espera($$insert into public.correo_destinatarios_prueba (empresa_id, destinatario, agregado_por) values ('10000000-0000-0000-0000-0000000000a1', 'x@x.com', '00000000-0000-0000-0000-0000000000e2')$$, 'permission denied');
 select pg_temp.espera($$update public.correo_destinatarios_prueba set activo = false$$, 'permission denied');
 select pg_temp.espera($$select public.fel_op_correo_destinatarios_listar('00000000-0000-0000-0000-0000000000e2', '10000000-0000-0000-0000-0000000000a1')$$, 'permission denied');   -- las fel_op_ no las ejecuta authenticated
@@ -146,7 +177,7 @@ do $$ declare f text; begin
     if exists (select 1 from pg_roles where rolname = 'nexa_sys') then assert has_function_privilege('nexa_sys', 'public.' || f, 'execute'), f || ': nexa_sys sí'; end if;
     if exists (select 1 from pg_roles where rolname = 'nexa_app') then assert not has_function_privilege('nexa_app', 'public.' || f, 'execute'), f || ': nexa_app NO'; end if;
   end loop;
-  foreach f in array array['fel_op_correo_destinatarios_listar(uuid,uuid)', 'fel_op_correo_destinatario_agregar(uuid,uuid,text)', 'fel_op_correo_destinatario_quitar(uuid,uuid,uuid)', 'fel_op_correo_config_leer(uuid,uuid)', 'fel_op_correo_config_guardar(uuid,uuid,text,text,boolean,boolean)'] loop
+  foreach f in array array['fel_op_correo_destinatarios_listar(uuid,uuid)', 'fel_op_correo_destinatario_agregar(uuid,uuid,text)', 'fel_op_correo_destinatario_quitar(uuid,uuid,uuid)', 'fel_op_correo_destinatarios_importar(uuid,uuid,text[])', 'fel_op_correo_destinatarios_historial(uuid,uuid)', 'fel_op_correo_config_leer(uuid,uuid)', 'fel_op_correo_config_guardar(uuid,uuid,text,text,boolean,boolean)'] loop
     assert not (has_function_privilege('anon', 'public.' || f, 'execute') or has_function_privilege('authenticated', 'public.' || f, 'execute') or has_function_privilege('public', 'public.' || f, 'execute')), f || ': ni anon, ni authenticated, ni PUBLIC';
     assert (select prosecdef and 'search_path=""' = any (proconfig) from pg_proc where oid = ('public.' || f)::regprocedure), f || ': DEFINER con search_path vacío';
   end loop;

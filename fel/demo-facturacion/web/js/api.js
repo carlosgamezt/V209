@@ -24,7 +24,8 @@ export const estadisticasCache = { aciertos: 0, fallos: 0, compartidas: 0 };
 async function pedir(metodo, ruta, cuerpo, opciones) {
   let r;
   try {
-    r = await fetch(ruta, { method: metodo, headers: { "x-demo": "1", ...(modoAuth ? {} : { "x-demo-usuario": usuario }), "content-type": "application/json" }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo), signal: opciones.signal });
+    const bruto = typeof Blob !== "undefined" && cuerpo instanceof Blob;   // el logotipo viaja en bruto (sin base64) con su propio Content-Type
+    r = await fetch(ruta, { method: metodo, headers: { "x-demo": "1", ...(modoAuth ? {} : { "x-demo-usuario": usuario }), "content-type": bruto ? cuerpo.type : "application/json" }, body: cuerpo === undefined ? undefined : bruto ? cuerpo : JSON.stringify(cuerpo), signal: opciones.signal });
   } catch (e) { if (e?.name === "AbortError") throw e; throw new ErrorApi("No hay conexión con el servidor de la demostración.", "red", 0); }
   let datos = null; try { datos = await r.json(); } catch { /* sin cuerpo */ }
   if (r.status === 401 && (datos?.codigo === "no_sesion" || (modoAuth && datos?.codigo === "mfa_requerido"))) document.dispatchEvent(new Event("fel-sesion-vencida"));
@@ -84,6 +85,13 @@ export const api = {
   destinatariosPrueba: () => llamar("GET", "/api/correo/destinatarios-prueba"),
   agregarDestinatarioPrueba: (destinatario) => llamar("POST", "/api/correo/destinatarios-prueba", { destinatario }),
   quitarDestinatarioPrueba: (id) => llamar("POST", `/api/correo/destinatarios-prueba/${encodeURIComponent(id)}/baja`, {}),
+  importarDestinatariosPrueba: (texto) => llamar("POST", "/api/correo/destinatarios-prueba/importar", { texto }),
+  historialDestinatariosPrueba: () => llamar("GET", "/api/correo/destinatarios-prueba/historial"),
+  // logotipo de la empresa (PNG/JPEG/WebP): cualquier rol con «empresa.ver» lo ve; administrarlo exige «empresa.logotipo». El archivo viaja en bruto; la dirección de la imagen lleva el hash vigente (el navegador no la vuelve a pedir mientras no cambie).
+  logotipoEstado: () => llamar("GET", "/api/empresa/logotipo/estado"),
+  logotipoUrl: (sha) => `/api/empresa/logotipo?v=${encodeURIComponent(sha)}`,
+  subirLogotipo: (archivo) => llamar("POST", "/api/empresa/logotipo", archivo),
+  quitarLogotipo: () => llamar("POST", "/api/empresa/logotipo/quitar", {}),
   correos: (id) => llamar("GET", `/api/documentos/${id}/correos`),
   enviarCorreo: (id, cuerpo) => llamar("POST", `/api/documentos/${id}/correo`, cuerpo),
   conciliarAnulacion: (op) => llamar("POST", `/api/operaciones/${op}/conciliar-anulacion`, {}),
@@ -117,6 +125,17 @@ export const api = {
   // Supabase Auth (BFF): correo + contraseña, y el código de la aplicación de autenticación cuando la cuenta lo exige
   entrarAuth: (correo, clave) => llamar("POST", "/api/auth/login", { correo, clave }),
   verificarMfa: (codigo) => llamar("POST", "/api/auth/mfa", { codigo }),
+  // Cuenta con Supabase Auth: verificación en dos pasos, contraseña, recuperación e invitaciones (W6 · cuentas)
+  cuentaAuth: () => llamar("GET", "/api/auth/cuenta"),
+  mfaInscribir: () => llamar("POST", "/api/auth/mfa/inscribir", {}),
+  mfaActivar: (factor_id, codigo) => llamar("POST", "/api/auth/mfa/activar", { factor_id, codigo }),
+  mfaBaja: (factor_id) => llamar("POST", "/api/auth/mfa/baja", { factor_id }),
+  claveAuth: (actual, nueva) => llamar("POST", "/api/auth/clave/cambiar", { actual, nueva }),
+  recuperarClave: (correo) => llamar("POST", "/api/auth/recuperar", { correo }),
+  restablecerClave: (token, nueva) => llamar("POST", "/api/auth/recuperar/restablecer", { token, nueva }),
+  invitarAuth: (correo, rol, establecimiento_id) => llamar("POST", "/api/auth/invitaciones", { correo, rol, ...(establecimiento_id ? { establecimiento_id } : {}) }),
+  revocarInvitacion: (id) => llamar("POST", "/api/auth/invitaciones/revocar", { id }),
+  aceptarInvitacion: (token, clave, nombre) => llamar("POST", "/api/auth/invitacion/aceptar", { token, clave, nombre }),
   pl: {
     resumen: () => llamar("GET", "/api/plataforma/resumen"), planes: () => llamar("GET", "/api/plataforma/planes"), empresaPlan: (id) => llamar("GET", `/api/plataforma/empresas/${id}/plan`),
     crearEmpresa: (d) => llamar("POST", "/api/plataforma/empresas", d), estadoEmpresa: (id, estado, motivo) => llamar("POST", `/api/plataforma/empresas/${id}/estado`, { estado, motivo }),

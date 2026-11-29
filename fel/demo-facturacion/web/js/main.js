@@ -8,7 +8,7 @@ import { pantallaLogin } from "./login.js";
 
 // Carga diferida de pantallas: el navegador solo descarga el código de la pantalla que se abre (la carga inicial trae solo el marco, la lista y el inicio de sesión).
 const MODULOS = { pantallaFactura: "./factura.js", pantallaClientes: "./clientes.js", pantallaConceptos: "./conceptos.js", pantallaConfig: "./config.js", pantallaPlan: "./plan.js", pantallaPanel: "./panel.js", pantallaCuenta: "./cuenta.js", pantallaUsuarios: "./usuarios.js", pantallaEstablecimientos: "./establecimientos.js",
-  pantallaEmpresas: "./plataforma.js", pantallaEmpresa: "./plataforma.js", pantallaPlanes: "./plataforma.js", pantallaBolson: "./plataforma.js" };
+  pantallaCoreVinculos: "./core_vinculos.js", pantallaEmpresas: "./plataforma.js", pantallaEmpresa: "./plataforma.js", pantallaPlanes: "./plataforma.js", pantallaBolson: "./plataforma.js" };
 // «Nueva factura» arrastra una cadena de módulos (factura + proceso + vista previa + …): se piden TODOS en paralelo desde que carga la página (el usuario aún está escribiendo su clave), así que al abrirla ya están.
 const CADENA_FACTURA = ["factura", "proceso", "vista_previa", "emitido", "iva", "item_editor", "tipos", "receptor_nit", "anular", "correo", "descarga", "digifact", "dinero"].map((m) => `/web/js/${m}.js`).concat(["/app/js/calculo.js"]);
 setTimeout(() => { for (const u of CADENA_FACTURA) { const l = document.createElement("link"); l.rel = "modulepreload"; l.href = u; document.head.append(l); } }, 0);
@@ -42,6 +42,7 @@ const NAV = [
   { ruta: "/", titulo: "Facturas emitidas", icon: "file", permiso: "borradores.ver", exacta: true, tambien: ["/f/"] },
   { ruta: "/clientes", titulo: "Clientes", icon: "users", permiso: "clientes.ver" },
   { ruta: "/conceptos", titulo: "Conceptos", icon: "package", permiso: "conceptos.ver" },
+  { ruta: "/core", titulo: "Personas de NEXA", corto: "NEXA", icon: "users", permiso: "core.vincular", practico: true, login: true, bandera: "authSupabase" },   // solo con Supabase Auth y con el permiso (la base lo decide; propietario y administrador lo tienen)
   { ruta: "/usuarios", titulo: "Usuarios", icon: "users", permiso: "usuarios.ver", practico: true },
   { ruta: "/establecimientos", titulo: "Establecimientos", corto: "Sucursales", icon: "building", permiso: "establecimientos.asignar", practico: true, bandera: "adminEstablecimientos" },
   { ruta: "/plan", titulo: "Plan y consumo", icon: "package", permiso: "facturacion.ver", practico: true },
@@ -97,7 +98,7 @@ async function iniciar(estadoInicial) {
     try { const pre = globalThis.__felPrecarga; const r = (pre && Date.now() - pre.t < 10000 && pre.pendientes && !pre.pendUsado ? (pre.pendUsado = true, await pre.pendientes) : null) ?? await api.documentosPagina("pagina=1&tam=25&categoria=pendientes"); pendientes = r.items; pendientes.total = r.total; } catch { pendientes = []; }   // solo la primera página de pendientes (no todos los documentos)
   }
   function pintarMenu() {
-    const r = rutaActual(), items = maestro ? NAV_MAESTRO : NAV.filter((n) => ctx.tiene(n.permiso) && (!n.practico || estado.practico) && (!n.login || conLogin) && !(estado.authSupabase && n.ruta === "/cuenta") && (!n.bandera || estado[n.bandera]));
+    const r = rutaActual(), items = maestro ? NAV_MAESTRO : NAV.filter((n) => ctx.tiene(n.permiso) && (!n.practico || estado.practico) && (!n.login || conLogin) && (!n.bandera || estado[n.bandera]));
     const enlaces = (clase) => items.map((n) => h("a", { href: `#${n.ruta}`, class: `nv${activa(n, r) ? " act" : ""}`, "aria-current": activa(n, r) ? "page" : null }, icono(n.icon), h("span", {}, n.titulo)));
     const enlacesMovil = () => items.map((n) => h("a", { href: `#${n.ruta}`, class: `nv${activa(n, r) ? " act" : ""}`, "aria-current": activa(n, r) ? "page" : null, "aria-label": n.titulo }, icono(n.icon), h("span", {}, n.corto ?? n.titulo)));
     const todos = enlaces(), movilTodos = enlacesMovil(), principales = movilTodos.slice(0, 4), resto = todos.slice(4), restoActivo = items.slice(4).some((n) => activa(n, r));
@@ -162,6 +163,7 @@ async function iniciar(estadoInicial) {
     else if (ruta === "/panel" && estado.practico) vista = perezosa("pantallaPanel", ctx);
     else if (ruta === "/cuenta" && conLogin) vista = perezosa("pantallaCuenta", ctx);
     else if (ruta === "/usuarios" && estado.practico) vista = perezosa("pantallaUsuarios", ctx);
+    else if (ruta === "/core" && estado.authSupabase && ctx.tiene("core.vincular")) vista = perezosa("pantallaCoreVinculos", ctx);
     else if (ruta === "/establecimientos" && estado.practico && estado.adminEstablecimientos && (estado.permisos ?? []).includes("establecimientos.asignar")) vista = perezosa("pantallaEstablecimientos", ctx);
     else if (ruta === "/config") vista = perezosa("pantallaConfig", ctx);
     else vista = pantallaLista(ctx);
@@ -183,7 +185,18 @@ arrancar().catch(mostrar); }); }
   let sesion = null;
   try { sesion = await api.sesion(); } catch (e) { if (e.status !== 404) throw e; }   // 404: modo de pruebas (selector de personas, sin contraseña)
   fijarModoAuth(sesion?.modo === "supabase");   // con Supabase Auth no hay selector de personas ni cabecera de persona
-  if (sesion && !sesion.autenticado) return pantallaLogin(raiz, sesion, () => iniciar().catch(mostrar));   // al entrar no se vuelve a pedir la sesión: ya se sabe que está autenticada
+  const alEntrar = () => iniciar().catch(mostrar);
+  const pc = /^#\/core\?(.*)$/.exec(location.hash);   // entrada desde NEXA CORE: pase y verificador viajan en el FRAGMENTO (no llegan al servidor) y se quitan de la barra de direcciones al leerlos (web/js/core_pase.js)
+  if (pc && sesion?.modo === "supabase") return (await import("./core_pase.js")).pantallaPaseCore(raiz, new URLSearchParams(pc[1]), alEntrar, () => { history.replaceState(null, "", "#/"); return arrancar(); });
+  if (sesion?.modo === "supabase") {   // pantallas SIN sesión de la cuenta: recuperar contraseña e invitación. El token viene en el fragmento del enlace del correo: se lee, se quita de la barra de direcciones y solo vive en memoria
+    const m = /^#\/(recuperar|invitacion)(?:\?(.*))?$/.exec(location.hash);
+    if (m) {
+      const token = new URLSearchParams(m[2] ?? "").get("token_hash"), seg = await import("./seguridad.js"); history.replaceState(null, "", `#/${m[1]}`);
+      return m[1] === "invitacion" ? seg.pantallaInvitacion(raiz, token, alEntrar) : token ? seg.pantallaRestablecer(raiz, token) : seg.pantallaRecuperar(raiz);
+    }
+    if (!sesion.autenticado && sesion.mfa_inscripcion) return (await import("./seguridad.js")).pantallaInscripcionMfa(raiz, alEntrar);   // primer ingreso sin factor (tras recargar)
+  }
+  if (sesion && !sesion.autenticado) return pantallaLogin(raiz, sesion, alEntrar);   // al entrar no se vuelve a pedir la sesión: ya se sabe que está autenticada
   await iniciar();
 }
 const mostrar = (e) => { console.error(e); poner(raiz, h("p", { class: "err", role: "alert", style: "padding:24px" }, mensajeError(e))); };

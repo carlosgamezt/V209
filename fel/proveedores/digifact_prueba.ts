@@ -200,7 +200,7 @@ async function main() {
     case "anular-test": {   // UNA anulación en TEST de un DTE certificado en TEST: confirmación ANULAR-TEST, autorización (UUID) y motivo; receptor y fecha salen de la consulta a Digifact; solo imprime el resultado (ver src/anulacion_prueba.ts)
       const confirmar = Deno.env.get("DIGIFACT_CONFIRMAR"), autorizacion = Deno.env.get("DIGIFACT_AUTORIZACION"), motivo = Deno.env.get("DIGIFACT_MOTIVO");
       const inval = validarEntradaAnulacion({ confirmar, autorizacion, motivo: motivo ?? "" }); if (inval) { out(inval.salida); Deno.exit(inval.codigoSalida); }   // SIN red y antes de pedir credenciales
-      const r = await anularEnTest(cliente(Deno.env.get("DIGIFACT_ESQUEMA") === "bearer" ? "bearer" : "raw", { anulacion: true }), { confirmar, autorizacion, motivo: motivo ?? "" }); out(r.salida); if (r.codigoSalida) Deno.exit(r.codigoSalida);
+      const r = await anularEnTest(cliente(Deno.env.get("DIGIFACT_ESQUEMA") === "bearer" ? "bearer" : "raw", { anulacion: true }), { confirmar, autorizacion, motivo: motivo ?? "", ahora: new Date() }); out(r.salida); if (r.codigoSalida) Deno.exit(r.codigoSalida);   // «ahora»: el plazo de anulación se verifica con el reloj de este equipo (parámetros de omisión, conservadores)
       return;
     }
     case "consulta-posterior": {   // PRUEBA 5

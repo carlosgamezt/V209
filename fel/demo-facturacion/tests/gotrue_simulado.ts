@@ -12,9 +12,19 @@ import { verificar as verificarTotp } from "../src/totp.ts";
 const b64u = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const deB64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 const aleatorio = (n: number) => b64u(crypto.getRandomValues(new Uint8Array(n)));
-export interface UsuarioSim { id: string; correo: string; clave: string; semillaTotp?: string; factorId?: string }
-export interface OpcionesGoTrue { db: PGlite; usuarios: UsuarioSim[]; apikey: string; url: string; ahora?: () => number; vidaAccesoS?: number; reusoMs?: number }
-interface Refresco { sid: string; usado: boolean; usadoEn?: number; hijo?: string }
+export interface UsuarioSim { id: string; correo: string; clave?: string; semillaTotp?: string; factorId?: string; /** gestión de cuenta: factores TOTP aún sin verificar (inscripción en curso) */ pendientes?: { id: string; semilla: string; nombre: string }[]; confirmado?: boolean }
+export interface OpcionesGoTrue { db: PGlite; usuarios: UsuarioSim[]; apikey: string; url: string; ahora?: () => number; vidaAccesoS?: number; reusoMs?: number;
+  /** Extensión (tests/gotrue_cuentas.ts): recibe los internos del simulador y devuelve un manejador que se consulta ANTES que las rutas base; `null` = no es suya */ extender?: (x: InternosGoTrue) => (req: Request, u: URL, ruta: string) => Promise<Response | null> }
+/** Lo que el simulador comparte con su extensión (gestión de cuenta): el mismo estado de sesiones, refrescos y usuarios, y los mismos emisores de tokens. */
+export interface InternosGoTrue {
+  db: PGlite; apikey: string; usuarios: UsuarioSim[]; porCorreo: Map<string, UsuarioSim>; porId: Map<string, UsuarioSim>;
+  sesiones: Map<string, { userId: string; aal: "aal1" | "aal2" }>; refrescos: Map<string, Refresco>; desafios: Map<string, { factor: string; userId: string; hasta: number }>; ahora: () => number; vida: number; emisor: string;
+  json: (st: number, x: unknown) => Response; error: (st: number, codigo: string) => Response; aleatorio: (n: number) => string;
+  emitir: (sid: string, refresco: string) => Promise<Response>; nuevaSesion: (userId: string) => Promise<{ sid: string; rt: string }>;
+  sesionDe: (req: Request) => Promise<{ userId: string; sid: string } | null>; revocar: (sid: string) => Promise<void>; llamadas: Record<string, number>;
+  usuarioJson: (u: UsuarioSim) => unknown;
+}
+export interface Refresco { sid: string; usado: boolean; usadoEn?: number; hijo?: string }
 
 export async function crearGoTrueSimulado(o: OpcionesGoTrue) {
   const ahora = o.ahora ?? (() => Date.now()), vida = o.vidaAccesoS ?? 3600, reuso = o.reusoMs ?? 10_000, emisor = `${o.url.replace(/\/$/, "")}/auth/v1`;
@@ -30,7 +40,7 @@ export async function crearGoTrueSimulado(o: OpcionesGoTrue) {
   const json = (st: number, x: unknown) => new Response(st === 204 ? null : JSON.stringify(x), { status: st, headers: { "content-type": "application/json" } });
   const error = (st: number, codigo: string) => json(st, { code: st, error_code: codigo, msg: codigo });
   const claimsAcceso = (userId: string, sid: string, aal: string) => { const t = Math.floor(ahora() / 1000), u = porId.get(userId)!; return { iss: emisor, aud: "authenticated", sub: userId, role: "authenticated", email: u.correo, session_id: sid, aal, amr: [{ method: aal === "aal2" ? "totp" : "password", timestamp: t }], iat: t, exp: t + vida, app_metadata: { provider: "email", providers: ["email"] }, user_metadata: {}, is_anonymous: false }; };
-  const usuarioJson = (u: UsuarioSim) => ({ id: u.id, email: u.correo, aud: "authenticated", role: "authenticated", factors: u.semillaTotp ? [{ id: u.factorId, factor_type: "totp", status: "verified", friendly_name: "movil" }] : [] });
+  const usuarioJson = (u: UsuarioSim) => ({ id: u.id, email: u.correo, aud: "authenticated", role: "authenticated", factors: [...(u.semillaTotp ? [{ id: u.factorId, factor_type: "totp", status: "verified", friendly_name: "movil", created_at: new Date(ahora()).toISOString() }] : []), ...(u.pendientes ?? []).map((x) => ({ id: x.id, factor_type: "totp", status: "unverified", friendly_name: x.nombre, created_at: new Date(ahora()).toISOString() }))] });
   const emitir = async (sid: string, refresco: string) => { const s = sesiones.get(sid)!, u = porId.get(s.userId)!; return json(200, { access_token: await firmarCon(llave, claimsAcceso(s.userId, sid, s.aal)), token_type: "bearer", expires_in: vida, expires_at: Math.floor(ahora() / 1000) + vida, refresh_token: refresco, user: usuarioJson(u) }); };
   const revocar = async (sid: string) => { sesiones.delete(sid); for (const [t, r] of refrescos) if (r.sid === sid) refrescos.delete(t); await o.db.query("delete from auth.sessions where id = $1", [sid]); };
   /** Valida un access token como lo haría GoTrue: firma propia, vigencia y sesión viva. */
@@ -41,10 +51,12 @@ export async function crearGoTrueSimulado(o: OpcionesGoTrue) {
   };
   const nuevaSesion = async (userId: string) => { const sid = crypto.randomUUID(); sesiones.set(sid, { userId, aal: "aal1" }); await o.db.query("insert into auth.sessions (id, user_id, aal) values ($1, $2, 'aal1')", [sid, userId]); const rt = aleatorio(9); refrescos.set(rt, { sid, usado: false }); return { sid, rt }; };
 
+  let ext: ((req: Request, u: URL, ruta: string) => Promise<Response | null>) | undefined;
   const manejar = async (entrada: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const req = new Request(entrada, init), u = new URL(req.url); if (!u.pathname.startsWith("/auth/v1/")) return json(404, { msg: "no existe" });
     const ruta = u.pathname.slice("/auth/v1".length);
     if (ruta === "/.well-known/jwks.json" && req.method === "GET") return json(200, { keys: [llave.publica] });
+    if (ext) { const r = await ext(req, u, ruta); if (r) return r; }   // gestión de cuenta (invitar, recuperar, inscribir factores…): solo si el entorno la carga
     if (req.headers.get("apikey") !== o.apikey) { llamadas.rechazadasPorKey++; return json(401, { message: "No API key found in request" }); }
     const cuerpo = async () => { try { return JSON.parse((await req.text()) || "{}") as Record<string, unknown>; } catch { return {}; } };
     if (ruta === "/token" && req.method === "POST") {
@@ -81,8 +93,10 @@ export async function crearGoTrueSimulado(o: OpcionesGoTrue) {
     }
     return json(404, { msg: "ruta no simulada" });
   };
+  const internos = { db: o.db, apikey: o.apikey, usuarios: o.usuarios, porCorreo, porId, sesiones, refrescos, desafios, ahora, vida, emisor, json, error, aleatorio, b64u, emitir, nuevaSesion, sesionDe, revocar, usuarioJson, claimsAcceso, llamadas, firmarCon: (claims: Record<string, unknown>) => firmarCon(llave, claims) };
+  ext = o.extender?.(internos as unknown as InternosGoTrue);
   return {
-    fetch: manejar as typeof fetch, url: o.url, emisor, llamadas, jwks: () => ({ keys: [llave.publica] }), sesiones, refrescos,
+    internos, fetch: manejar as typeof fetch, url: o.url, emisor, llamadas, jwks: () => ({ keys: [llave.publica] }), sesiones, refrescos,
     /** Un access token firmado por la llave PROPIA (para forjar casos: claims arbitrarios) o por una AJENA (mismo kid, otra clave). */
     firmar: (claims: Record<string, unknown>, o2: { ajena?: boolean } = {}) => firmarCon(o2.ajena ? ajena : llave, claims),
     claims: claimsAcceso,

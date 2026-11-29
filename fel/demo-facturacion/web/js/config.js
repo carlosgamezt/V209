@@ -5,6 +5,7 @@ import { icono } from "/app/js/icons.js";
 import { api } from "./api.js";
 import { etiquetaDisponibilidad } from "./tipos.js";
 import { panelCorreoConfig } from "./correo_destinatarios.js";
+import { panelLogotipo } from "./logotipo.js";
 
 const PESTANAS = [["empresa", "Empresa", "building"], ["establecimientos", "Establecimientos", "building"], ["canal", "Canal de emisión", "shield"], ["tipos", "Tipos de documento", "file"], ["numeracion", "Numeración", "file"], ["impuestos", "Impuestos", "info"], ["correo", "Correo de facturas", "info"], ["preferencias", "Preferencias", "pencil"]];
 const ETIQUETA_PARAM = { espera_conciliacion_manual_min: "Espera mínima antes de una conciliación manual", ventana_tardia_min: "Ventana de respuestas tardías tras una conciliación manual", umbral_recuperacion_min: "Antigüedad para recuperar operaciones tras una caída", ventana_auditoria_min: "Ventana de auditoría de respuestas tardías" };
@@ -82,7 +83,8 @@ export function pantallaConfig(ctx) {
             puedeEmp ? h("div", { class: "acciones-fila" }, guardar) : h("p", { class: "aviso" }, icono("lock"), h("span", {}, "Tu rol solo permite consultar estos datos."))),
           h("p", { class: "nota-fiscal" }, icono("lock"), h("span", {}, "Razón social, NIT, régimen y estado son datos fiscales críticos: los gestiona la plataforma."))),
         h("div", { class: "card" }, h("h2", { class: "card-t" }, "Régimen tributario"), h("div", { class: "datos" }, dato("Régimen", e.regimen), dato("Moneda", "GTQ – Quetzal"), h("div", { class: "dato" }, h("small", {}, "Verificación del régimen"), insignia(e.regimen_estado === "verificado" ? "Verificado" : "Sin verificar", e.regimen_estado === "verificado" ? "verde" : "ambar"))),
-          h("p", { class: "aviso aviso-ambar" }, icono("info"), h("span", {}, "Régimen sin verificar con un contador: la demostración no calcula impuestos ni total."))))); }
+          h("p", { class: "aviso aviso-ambar" }, icono("info"), h("span", {}, "Régimen sin verificar con un contador: la demostración no calcula impuestos ni total."))),
+        panelLogotipo(ctx))); }
     if (pestana === "establecimientos") return poner(cuerpo, h("div", { class: "barra" }, h("p", { class: "mut" }, "Cada factura se emite desde un establecimiento."), puedeEst ? boton("Nuevo establecimiento", { icon: "plus", id: "nuevo-establecimiento", onclick: () => formEstablecimiento(null) }) : null),
       h("div", { class: "lista" }, cfg.establecimientos.length ? [h("div", { class: "fila fila-est fila-cab", "aria-hidden": "true" }, ...["Código", "Nombre", "Dirección", "Facturas", "Estado", ""].map((t) => h("span", {}, t))),
         ...cfg.establecimientos.map((x) => h("div", { class: "fila fila-est", "data-establecimiento": x.codigo_sat }, h("div", { class: "celda mono", "data-et": "Código" }, x.codigo_sat), h("div", { class: "celda celda-main", "data-et": "Nombre" }, h("strong", {}, x.nombre)),

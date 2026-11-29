@@ -32,16 +32,16 @@ const AUT = "A7220268-0BCF-4C35-9661-6791E5ADF2DC";
       if (c.documento?.estado_fiscal !== "certificado") throw new Error("no se certificó: " + JSON.stringify(c).slice(0, 200)); return d.documento.id;
     }, n);
     // Digifact TEST SUSTITUIDO: el documento figura certificado en TEST; «anular» y «conciliar-anulacion» guardan lo que la pantalla ENVÍA
-    const simular = async (p, { anulacion = "test", respuesta = "anulada" } = {}) => {
+    const simular = async (p, { anulacion = "test", respuesta = "anulada", plazo = null, rechazo = null } = {}) => {
       const env = { anuls: [], posts: { anular: [], conciliar: [] } };
       await p.route("**/api/digifact/estado", (r) => json(r, { habilitado: true, certificacion: true, consultaNit: false, consultaCui: false, correoDigifact: { habilitado: false }, ambiente: "TEST", produccion: "bloqueada", anulacion, notaCredito: "cerrada", confirmacion: "CERTIFICAR-TEST", almacenamiento: "persistente" }));
       await p.route(/\/api\/documentos\/[0-9a-f-]{36}\/digifact(\/[a-z-]+)?$/, async (r) => {
         const rq = r.request(), accion = (/digifact\/([a-z-]+)$/.exec(rq.url()) ?? [])[1], id = /documentos\/([0-9a-f-]{36})/.exec(rq.url())[1];
-        if (rq.method() === "GET" && !accion) return json(r, { operaciones: [{ id: "op-1", documentoId: id, referencia: "11111111-2222-4333-8444-555555555555", estado: "certificada", total: "200.00", fechaEmision: "2026-11-24", resultado: { serie: "A7220268", numero: "198134837", autorizacion: AUT } }], anulaciones: env.anuls });
+        if (rq.method() === "GET" && !accion) return json(r, { operaciones: [{ id: "op-1", documentoId: id, referencia: "11111111-2222-4333-8444-555555555555", estado: "certificada", total: "200.00", fechaEmision: "2026-11-24", resultado: { serie: "A7220268", numero: "198134837", autorizacion: AUT } }], anulaciones: env.anuls, plazoAnulacion: plazo });
         if (rq.method() === "GET" && accion === "correo") return json(r, { solicitado: false, destinatario: null, cuando: null, entrega: "sin_confirmacion" });
         if (rq.method() !== "POST") return r.fallback();
         const cuerpo = JSON.parse(rq.postData() ?? "{}");
-        if (accion === "anular") { env.posts.anular.push(cuerpo); env.anuls = [{ id: "an-1", documentoId: id, estado: respuesta, resultado: respuesta === "desconocida" ? { motivoDesconocido: "timeout" } : {} }];
+        if (accion === "anular") { env.posts.anular.push(cuerpo); if (rechazo) return json(r, rechazo, 422); env.anuls = [{ id: "an-1", documentoId: id, estado: respuesta, resultado: respuesta === "desconocida" ? { motivoDesconocido: "timeout" } : {} }];
           return json(r, { reutilizada: false, anulacion: env.anuls[0], ...(respuesta === "desconocida" ? { aviso: "Resultado incierto: el documento queda BLOQUEADO y NO se reintenta. Usa «Consultar a Digifact» para conciliar." } : {}) }); }
         if (accion === "conciliar-anulacion") { env.posts.conciliar.push(cuerpo); env.anuls = [{ ...env.anuls[0], estado: "anulada" }]; return json(r, { resultado: "anulada", anulacion: env.anuls[0] }); }
         return json(r, {});
@@ -49,6 +49,11 @@ const AUT = "A7220268-0BCF-4C35-9661-6791E5ADF2DC";
       await p.reload(); await p.waitForSelector(".cab-demo");
       return env;
     };
+    // el plazo lo calcula el SERVIDOR; aquí se sustituye por lo que respondería (formato de proveedores/src/plazo_anulacion.ts)
+    const SUPUESTO = "El día exacto de vencimiento de la declaración mensual del IVA no consta en la fuente oficial leída: se calcula con el modo «ultimo_dia_habil».";
+    const PLAZO_VIGENTE = { estado: "vigente", regla: "iva", inferido: true, aplicar: true, hoy: "2026-11-29", fechaEmision: "2026-10-30", periodo: "2026-10", venceDia: "2026-11-30", diasRestantes: 1, mensaje: "Se puede anular hasta el 30/11/2026 (hora de Guatemala): queda 1 día. Es el plazo del período octubre de 2026 (vencimiento de la declaración mensual del IVA).", advertencias: [SUPUESTO] };
+    const PLAZO_VENCIDO = { estado: "vencido", codigo: "ANULACION_FUERA_DE_PLAZO", regla: "iva", inferido: true, aplicar: true, hoy: "2026-12-02", fechaEmision: "2026-10-30", periodo: "2026-10", venceDia: "2026-11-30", diasRestantes: -2, mensaje: "Fuera de plazo para anular. El plazo venció el 30/11/2026: es el límite para el período octubre de 2026. No se envió nada.",
+      sugerencia: { notaCredito: true, texto: "Para corregir la operación sin anular el documento, emite una nota de crédito que lo referencie. Una anulación fuera de plazo solo la autoriza la SAT (anulación extemporánea): consulta a tu contador." }, advertencias: [SUPUESTO] };
     const PANEL = '[data-panel="digifact-test"]', MOT = 'textarea[aria-label="Motivo de la anulación"]', PAL = 'input[aria-label="Escribe ANULAR para confirmar"]', ROTULO = "PRUEBA (TEST) · SIN VALOR FISCAL";
     const hasta = async (cond, msg) => { for (let i = 0; i < 60; i++) { if (await cond()) return; await new Promise((r) => setTimeout(r, 100)); } assert.fail(`tiempo agotado: ${msg}`); };
     const abrir = async (w, cfg, usuario = "ana") => { const X = await ctxMovil(w); await entrar(X.p, usuario); const id = await certificado(X.p, `${w}-${Math.random().toString(36).slice(2, 7)}`); const env = await simular(X.p, cfg); await X.p.goto(`${srv.url}/#/f/${id}`); await X.p.waitForSelector(`${PANEL} #digifact-estado-real`); return { ...X, id, env }; };
@@ -76,6 +81,20 @@ const AUT = "A7220268-0BCF-4C35-9661-6791E5ADF2DC";
         await pulsar(X.p, "#digifact-conciliar-anulacion"); await X.p.waitForSelector("#digifact-anulada"); assert.deepEqual(X.env.posts.conciliar, [{ anulacionId: "an-1" }]); assert.equal(X.env.posts.anular.length, 1, "conciliar no vuelve a anular"); await X.c.close(); }
       // ===== 3) interruptor apagado: la pantalla dice «cerrada» y no ofrece la acción
       { const X = await abrir(w, { anulacion: "cerrada" }); assert.match(await X.p.locator("#digifact-estado-real").innerText(), /Anulación en TEST: cerrada/); assert.equal(await X.p.locator("#digifact-anular").count(), 0); await sinDesborde(X.p, `${donde} · cerrada`); await X.c.close(); }
+      // ===== 5) PLAZO (lo calcula el servidor; la pantalla solo lo muestra): vigente → aviso con «hasta el…» (también en el diálogo) y botón activo; vencido → aviso con la sugerencia y botón deshabilitado; con «aplicar» apagado y rechazo del servidor (422) se muestra su mensaje
+      { const X = await abrir(w, { respuesta: "anulada", plazo: PLAZO_VIGENTE }); await X.p.waitForSelector("#plazo-anulacion"); const t = await X.p.locator("#plazo-anulacion").innerText();
+        assert.equal(await X.p.locator("#plazo-anulacion").getAttribute("data-plazo"), "vigente"); assert.match(t, /Plazo para anular/); assert.match(t, /hasta el 30\/11\/2026/); assert.match(t, /queda 1 día/); assert.match(await X.p.locator("#plazo-anulacion-supuestos").innerText(), /Supuesto sin confirmar en fuente oficial/); assert.doesNotMatch(t, /VENCIDO/);
+        assert.equal(await X.p.locator("#digifact-anular").isDisabled(), false, "con plazo vigente el botón está activo"); await sinDesborde(X.p, `${donde} · plazo vigente`);
+        await pulsar(X.p, "#digifact-anular"); await X.p.waitForSelector(".anu-dialogo"); assert.match(await X.p.locator(".anu-dialogo #plazo-anulacion-dialogo").innerText(), /hasta el 30\/11\/2026/, "el diálogo repite el plazo"); await sinDesborde(X.p, `${donde} · diálogo con plazo`); await pulsar(X.p, "#anular-cancelar"); await X.c.close(); }
+      { const X = await abrir(w, { respuesta: "anulada", plazo: PLAZO_VENCIDO }); await X.p.waitForSelector("#plazo-anulacion"); const t = await X.p.locator("#plazo-anulacion").innerText();
+        assert.equal(await X.p.locator("#plazo-anulacion").getAttribute("data-plazo"), "vencido"); assert.match(t, /Plazo para anular VENCIDO/); assert.match(t, /venció el 30\/11\/2026/); assert.match(await X.p.locator("#plazo-anulacion-sugerencia").innerText(), /nota de crédito/); assert.match(await X.p.locator("#plazo-anulacion-sugerencia").innerText(), /extemporánea/);
+        const b = X.p.locator("#digifact-anular"); await X.p.waitForSelector("#digifact-anular"); assert.equal(await b.isDisabled(), true, "plazo vencido: botón deshabilitado"); assert.match(await b.getAttribute("title"), /plazo/); await sinDesborde(X.p, `${donde} · plazo vencido`); await X.c.close(); }
+      { const rechazo = { codigo: "anulacion_fuera_de_plazo", mensaje: PLAZO_VENCIDO.mensaje, detalle: { plazo: PLAZO_VENCIDO } };
+        const X = await abrir(w, { respuesta: "anulada", plazo: { ...PLAZO_VENCIDO, aplicar: false }, rechazo }); await X.p.waitForSelector("#plazo-anulacion"); assert.equal(await X.p.locator("#digifact-anular").isDisabled(), false, "con «aplicar» apagado el botón sigue activo (decide el servidor)");
+        await pulsar(X.p, "#digifact-anular"); await X.p.waitForSelector(".anu-dialogo"); assert.match(await X.p.locator(".anu-dialogo #plazo-anulacion-dialogo").innerText(), /VENCIDO/); await X.p.fill(MOT, "Error en los datos del receptor"); await X.p.fill(PAL, "ANULAR"); await pulsar(X.p, "#anular-confirmar");
+        await X.p.waitForSelector("#digifact-aviso"); assert.match(await X.p.locator("#digifact-aviso").innerText(), /Fuera de plazo para anular/); assert.equal(X.env.posts.anular.length, 1); assert.equal(await X.p.locator("#digifact-anulada").count(), 0, "el servidor rechazó: no aparece como anulado"); await X.c.close(); }
+      { const noVer = { ...PLAZO_VENCIDO, estado: "no_verificable", codigo: "PLAZO_NO_VERIFICABLE", regla: null, venceDia: null, diasRestantes: null, mensaje: "No se pudo verificar el plazo de anulación: la fecha de emisión del documento no es válida. No se envió nada.", sugerencia: undefined };
+        const X = await abrir(w, { respuesta: "anulada", plazo: noVer }); await X.p.waitForSelector("#plazo-anulacion"); assert.match(await X.p.locator("#plazo-anulacion").innerText(), /no se pudo verificar/); assert.equal(await X.p.locator("#digifact-anular").isDisabled(), true, "plazo no verificable: botón deshabilitado"); await X.c.close(); }
       // ===== 4) una persona sin «fiscal.anular» (emisora) ve el botón deshabilitado
       { const A = await ctxMovil(w); await entrar(A.p, "ana"); const idM = await certificado(A.p, `m${w}`); await A.c.close();   // la emisora no puede certificar: el documento lo certifica ana
         const X = await ctxMovil(w); await entrar(X.p, "marta"); await simular(X.p, {}); await X.p.goto(`${srv.url}/#/f/${idM}`); await X.p.waitForSelector(`${PANEL} #digifact-estado-real`);

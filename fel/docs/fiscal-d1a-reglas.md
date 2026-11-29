@@ -43,6 +43,8 @@ Los números del catálogo (`factor`) se leen como **texto exacto** (nunca coma 
 ## Puntos bloqueados (no se implementa nada que dependa de ellos)
 V1 cálculo con IVA incluido (las fórmulas del texto oficial solo se usan para **verificar**) · V2 decimales, redondeo y tolerancia por campo · V3 matriz tipo de DTE × afiliación × personería · V4 frases obligatorias por régimen · V5 límite de consumidor final · V6 tipos de DTE sin impuesto · V7 dígito verificador de NIT/CUI · V8 retenciones ISR/IVA · V9 notas de crédito y débito · V10 exportaciones · V11 impuestos distintos del IVA · V12 anulación (plazo y calendario).
 
+> V12 (anulación): el 29/11/2026 se leyó la fuente oficial de la SAT (ver `anulacion-normativa-sat.md`). El motor D1-A **no** la implementa; la validación del plazo de anulación vive en `fel/proveedores/src/plazo_anulacion.ts`.
+
 ## Reglas vistas en las fuentes y NO implementadas (por qué)
 - RCP112, tercera cláusula: texto ambiguo. · RCP473, RCP317: no cubiertos por D1-A.
 - INF300 (plazo de emisión): el mismo mensaje dice «tres» y «cinco» días; sin aclaración, no se implementa.

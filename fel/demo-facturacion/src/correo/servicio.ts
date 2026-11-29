@@ -11,8 +11,9 @@ import type { BdDemo } from "../bd.ts";
 import { LimiteTasaPg } from "../limite_pg.ts";
 import { acotarBd } from "../acceso_bd.ts";
 import { TABLAS_SERVICIO } from "../../../proveedores/src/acceso_directo.ts";
-import { plantillaFactura } from "./plantilla.ts";
-import type { MensajeCorreo, ProveedorCorreo, ResultadoEnvio } from "./proveedor.ts";
+import { etiquetaCertificador, plantillaFactura } from "./plantilla.ts";
+import { deBase64 } from "../logotipo.ts";
+import type { Incrustado, MensajeCorreo, ProveedorCorreo, ResultadoEnvio } from "./proveedor.ts";
 import type { ReglaDestinatarios } from "./destinatarios.ts";
 
 type Obj = Record<string, unknown>;
@@ -61,6 +62,9 @@ const ESTADOS_NO_ENVIABLES: Record<string, string> = {
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const aBytes = (v: unknown): Uint8Array<ArrayBuffer> => v instanceof Uint8Array ? new Uint8Array(v) : new Uint8Array(0);   // Buffer de postgres.js también es Uint8Array
 export const enmascarar = (c: string) => { const [u, d] = c.split("@"); return `${(u ?? "").slice(0, 1)}***@${d ?? ""}`; };
+interface EntradaAdj { sha256: string; nombre: string; mime: string; bytes: Uint8Array<ArrayBuffer>; hasta: number }
+interface EntradaLogo { bytes: Uint8Array; mime: string; ancho: number; alto: number }
+const VIGENCIA_MEMORIA_MS = 10 * 60_000, MAX_BYTES_MEMORIA = 16 * 1024 * 1024, MAX_LOGOS_MEMORIA = 16;
 const ISO = (v: unknown) => v instanceof Date ? v.toISOString() : v == null ? null : String(v);
 
 /** «1234.5» → «Q 1,234.50» sin pasar por coma flotante. */
@@ -78,6 +82,55 @@ export class ServicioCorreo {
     this.bd = acotarBd(bd, TABLAS_SERVICIO, "servicio de correo");   // solo sus tablas propias; las demás lecturas, por fel_sys_*
     this.#limEmpresa = new LimiteTasaPg(bd, cfg.limites?.empresa ?? LIMITE_EMPRESA_POR_MIN, 60_000); this.#limPersona = new LimiteTasaPg(bd, cfg.limites?.persona ?? LIMITE_PERSONA_POR_MIN, 60_000);
     this.#limDia = cfg.topeDiario ? new LimiteTasaPg(bd, cfg.topeDiario, 86_400_000) : null;
+  }
+  // ---- memoria de adjuntos y logotipo (best effort, por instancia: una instancia nueva empieza vacía; nunca es la fuente de verdad) --------------------------------------------------------------------------------------
+  // Los artefactos fiscales (XML/PDF) son de SOLO INSERCIÓN y se identifican por (empresa, operación, tipo) con su SHA-256: se leen de la base una vez y un reenvío, otro destinatario o un reintento no vuelven a bajarlos (cada lectura mueve
+  // decenas de KB entre PostgreSQL y la función). Invalidación: la clave lleva la operación (otra certificación = otra clave), vigencia corta, tope de memoria y `invalidarAdjuntos` (también al detectar un archivo que no coincide con su huella).
+  // El logotipo se identifica por su hash: cada envío pregunta SOLO los metadatos (unas decenas de bytes) y baja el binario únicamente si ese hash no está en memoria.
+  readonly #adj = new Map<string, EntradaAdj>(); #bytesAdj = 0; readonly #logos = new Map<string, EntradaLogo>();
+  readonly lecturas = { artefactos: 0, logotipoMeta: 0, logotipoContenido: 0 };   // contadores (solo números) para medir y probar que no hay descargas redundantes
+  get memoria() { return { adjuntos: this.#adj.size, bytesAdjuntos: this.#bytesAdj, logotipos: this.#logos.size }; }
+  /** Olvida los adjuntos en memoria de una empresa (y, si se indica, de una operación). */
+  invalidarAdjuntos(empresaId: string, operacionId?: string) { for (const k of [...this.#adj.keys()]) if (k.startsWith(`${empresaId}:${operacionId ?? ""}`)) this.#olvidarAdj(k); }
+  vaciarMemoria() { this.#adj.clear(); this.#bytesAdj = 0; this.#logos.clear(); }
+  #olvidarAdj(k: string) { const e = this.#adj.get(k); if (e) { this.#bytesAdj -= e.bytes.length; this.#adj.delete(k); } }
+  #leerAdj(k: string): EntradaAdj | null { const e = this.#adj.get(k); if (!e) return null; if (e.hasta < Date.now()) { this.#olvidarAdj(k); return null; } this.#adj.delete(k); this.#adj.set(k, e); return e; }
+  #guardarAdj(k: string, e: EntradaAdj) { this.#olvidarAdj(k); this.#adj.set(k, e); this.#bytesAdj += e.bytes.length; while (this.#bytesAdj > MAX_BYTES_MEMORIA && this.#adj.size > 1) this.#olvidarAdj(this.#adj.keys().next().value!); }
+  /** PDF (y XML si se pide) de ESA certificación, íntegros (hash comprobado al leer de la base). */
+  async #adjuntos(empresa: string, doc: string, op: string, conXml: boolean) {
+    const tipos = conXml ? ["pdf", "xml"] : ["pdf"], clave = (t: string) => `${empresa}:${op}:${t}`;
+    let ents: (EntradaAdj | null)[] = tipos.map((t) => this.#leerAdj(clave(t)));
+    if (ents.some((e) => !e)) {
+      this.lecturas.artefactos++;
+      const arts = await this.bd.rpc("fel_sys_artefactos_op", { p_empresa: empresa, p_doc: doc, p_op: op }) as Obj[], ok = new Map<string, EntradaAdj>();
+      for (const a of arts) {
+        const t = String(a.tipo); if (t !== "pdf" && t !== "xml") continue;
+        const bytes = aBytes(a.contenido);
+        if (!bytes.length || hex(await crypto.subtle.digest("SHA-256", bytes)) !== a.sha256) { if (!tipos.includes(t)) continue; this.invalidarAdjuntos(empresa, op); throw new ErrorCorreo(409, "adjunto_alterado", "Un archivo certificado no coincide con su huella: no se envía."); }
+        const e = { sha256: String(a.sha256), nombre: String(a.nombre), mime: String(a.mime), bytes, hasta: Date.now() + VIGENCIA_MEMORIA_MS }; ok.set(t, e); this.#guardarAdj(clave(t), e);
+      }
+      ents = tipos.map((t) => ok.get(t) ?? null);
+      if (!ents[0] || (conXml && !ents[1])) throw new ErrorCorreo(409, "sin_adjuntos", conXml ? "La factura no tiene el XML y el PDF certificados guardados." : "La factura no tiene el PDF certificado guardado.");
+    }
+    return ents.map((e) => ({ nombre: e!.nombre, mime: e!.mime, contenido: e!.bytes }));
+  }
+  /** Logotipo vigente de la empresa para incrustarlo en el correo, o null (sin logotipo o ante cualquier error: el correo sale igual, sin imagen). */
+  async #logotipo(empresa: string): Promise<(Incrustado & { ancho: number; alto: number }) | null> {
+    try {
+      this.lecturas.logotipoMeta++;
+      const m = await this.bd.rpc("fel_sys_logotipo_meta", { p_empresa: empresa }) as { existe?: boolean; sha256?: string; mime?: string; ancho?: number; alto?: number } | null;
+      if (!m?.existe || !/^[0-9a-f]{64}$/.test(String(m.sha256)) || !["image/png", "image/jpeg", "image/webp"].includes(String(m.mime))) return null;
+      const k = `${empresa}:${m.sha256}`; let e = this.#logos.get(k);
+      if (e) { this.#logos.delete(k); this.#logos.set(k, e); }
+      else {
+        this.lecturas.logotipoContenido++;
+        const c = await this.bd.rpc("fel_sys_logotipo_contenido", { p_empresa: empresa, p_sha256: m.sha256 }) as { base64?: string } | null; if (!c?.base64) return null;
+        const bytes = deBase64(c.base64); if (!bytes.length || hex(await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>)) !== m.sha256) return null;   // un binario que no coincide con su huella no se envía
+        e = { bytes, mime: String(m.mime), ancho: Number(m.ancho), alto: Number(m.alto) }; this.#logos.set(k, e); while (this.#logos.size > MAX_LOGOS_MEMORIA) this.#logos.delete(this.#logos.keys().next().value!);
+      }
+      const ext = e.mime === "image/png" ? "png" : e.mime === "image/jpeg" ? "jpg" : "webp";
+      return { cid: `logo-${String(m.sha256).slice(0, 16)}`, nombre: `logotipo.${ext}`, mime: e.mime, contenido: e.bytes, ancho: e.ancho, alto: e.alto };
+    } catch { return null; }
   }
   get proveedorNombre() { return this.proveedor.nombre; }
   get automatico() { return this.cfg.automatico; }
@@ -141,16 +194,8 @@ export class ServicioCorreo {
       const [{ n: hoy }] = await this.bd.filas<{ n: number }>("select count(*)::int as n from public.envios_correo where empresa_id = $1 and documento_id = $2 and origen = 'reenvio' and creado_en > now() - interval '24 hours'", [ctx.empresaId, p.documentoId]);
       if (hoy >= MAX_REENVIOS_POR_DOCUMENTO_DIA) throw new ErrorCorreo(429, "limite_reenvios", `Se alcanzó el máximo de ${MAX_REENVIOS_POR_DOCUMENTO_DIA} reenvíos por factura en 24 horas.`);
     }
-    // 7) adjuntos: el XML y el PDF de ESA certificación, íntegros
-    const arts = await this.bd.rpc("fel_sys_artefactos_op", { p_empresa: ctx.empresaId, p_doc: p.documentoId, p_op: op.id }) as Obj[];
-    const xml = arts.find((a) => a.tipo === "xml"), pdf = arts.find((a) => a.tipo === "pdf");
-    const conXml = p.adjuntarXml === true;   // por defecto solo el PDF; con el interruptor, PDF + XML
-    if (!pdf || (conXml && !xml)) throw new ErrorCorreo(409, "sin_adjuntos", conXml ? "La factura no tiene el XML y el PDF certificados guardados." : "La factura no tiene el PDF certificado guardado.");
-    const adjuntos = [];
-    for (const a of conXml ? [pdf, xml!] : [pdf]) {
-      const bytes = aBytes(a.contenido); if (!bytes.length || hex(await crypto.subtle.digest("SHA-256", bytes)) !== a.sha256) throw new ErrorCorreo(409, "adjunto_alterado", "Un archivo certificado no coincide con su huella: no se envía.");
-      adjuntos.push({ nombre: String(a.nombre), mime: String(a.mime), contenido: bytes });
-    }
+    // 7) adjuntos: el PDF (y el XML si se pide) de ESA certificación, íntegros; de la memoria si ya se leyeron de la base (ver #adjuntos)
+    const adjuntos = await this.#adjuntos(ctx.empresaId, p.documentoId, op.id, p.adjuntarXml === true);   // por defecto solo el PDF; con el interruptor, PDF + XML
     // 7b) tope diario de la etapa de pruebas reales: cuenta solo lo que llegaría al proveedor (ya validado todo lo anterior)
     if (this.#limDia) { const d = await this.#limDia.permitir(`correo:d:${ctx.empresaId}`); if (!d.ok) throw new ErrorCorreo(429, "tope_diario", `Se alcanzó el tope diario de envíos de prueba (${this.cfg.topeDiario}). Se reinicia en unas horas.`); }
     // 8) se registra la solicitud ANTES de hablar con el proveedor (o se retoma el intento fallido de la misma clave)
@@ -167,11 +212,14 @@ export class ServicioCorreo {
       }
       envioId = ins[0].id;
     }
-    // 9) el correo
+    // 9) el correo: nombre comercial, logotipo (imagen en línea desde la base, sin URL externa), datos de la factura, certificador y rótulo de prueba
+    const logo = await this.#logotipo(ctx.empresaId);
     const datos = { emisor: String(d.nombre_comercial || d.razon_social || ""), receptor: String(d.cliente_nombre ?? ""), serie: String(d.serie ?? ""), numero: String(d.numero_fiscal ?? ""), fecha: fechaCorta(d.fecha_emision_prevista),
-      total: formatoQuetzales(d.total, String(d.moneda ?? "GTQ")), autorizacion: d.autorizacion_sat ? String(d.autorizacion_sat) : undefined, prueba: (cx?.ambiente ?? "TEST") !== "PRODUCCION", adjuntos: adjuntos.map((a) => a.nombre) };
+      total: formatoQuetzales(d.total, String(d.moneda ?? "GTQ")), autorizacion: d.autorizacion_sat ? String(d.autorizacion_sat) : undefined, prueba: (cx?.ambiente ?? "TEST") !== "PRODUCCION", adjuntos: adjuntos.map((a) => a.nombre),
+      certificadoPor: etiquetaCertificador(d.certificador, d.certificador_ambiente), responderA: cx?.replyTo ?? undefined, ...(logo ? { logo: { cid: logo.cid, ancho: logo.ancho, alto: logo.alto } } : {}) };
     const r = plantillaFactura(datos);
-    const msg: MensajeCorreo = { de: this.cfg.remitente, para: destinatario, asunto: r.asunto, html: r.html, texto: r.texto, adjuntos, clave: `${ctx.empresaId}:${String(previa?.clave_idempotencia ?? p.clave)}`, etiquetas: { app: "nexa-fel", origen: reenvio ? "reenvio" : origen }, ...(cx?.replyTo ? { responderA: cx.replyTo } : {}) };
+    const msg: MensajeCorreo = { de: this.cfg.remitente, para: destinatario, asunto: r.asunto, html: r.html, texto: r.texto, adjuntos, clave: `${ctx.empresaId}:${String(previa?.clave_idempotencia ?? p.clave)}`, etiquetas: { app: "nexa-fel", origen: reenvio ? "reenvio" : origen }, ...(cx?.replyTo ? { responderA: cx.replyTo } : {}),
+      ...(logo ? { incrustados: [{ cid: logo.cid, nombre: logo.nombre, mime: logo.mime, contenido: logo.contenido }] } : {}) };
     let res: ResultadoEnvio; try { res = await this.proveedor.enviar(msg); } catch { res = { estado: "fallido", codigo: "error_interno" }; }
     // 10) resultado y auditoría (sin contenido ni claves)
     await this.bd.ejecutar("update public.envios_correo set estado = $3, proveedor_mensaje_id = $4, error_codigo = $5, resuelto_en = now() where id = $1 and empresa_id = $2",

@@ -56,3 +56,17 @@ Deno.test("anular-test: utilidades — fecha en formato de la anulación y redac
   assert.equal(fechaParaAnular("2026-11-16T10:00:00-06:00"), "2026-11-16T10:00:00"); assert.equal(fechaParaAnular("2026-11-16 10:00:00"), "2026-11-16T10:00:00"); assert.equal(fechaParaAnular("11/16/2026 10:00:00 AM"), null); assert.equal(fechaParaAnular(""), null);
   assert.equal(redactar("NIT 12345678 y 99 ok"), "NIT *** y 99 ok"); assert.equal(redactar("x".repeat(200)).length, 80); assert.equal(redactar(null), "");
 });
+
+Deno.test("anular-test: PLAZO (solo si el llamador da «ahora»; el script real lo da) — fuera de plazo NO se llama a /CancelFelGT y la salida lleva el código estable; dentro se anula; los parámetros mandan; sin «ahora» no se verifica", async () => {
+  const gt = (s: string) => new Date(`${s}-06:00`);   // el DTE del simulado se emitió el 16/11/2026 con NIT: el límite del IVA es el jueves 31/12/2026 (último día hábil)
+  const fuera = mundo(); const r = await anularEnTest(fuera.c, { ...E, ahora: gt("2027-01-05T10:00:00") });
+  assert.equal(r.codigoSalida, 1); assert.equal(r.salida.noSeEnvioNada, true); assert.equal(r.salida.codigo, "anulacion_fuera_de_plazo"); assert.equal(r.salida.venceDia, "2026-12-31"); assert.match(String(r.salida.motivo), /Fuera de plazo para anular/); assert.equal(fuera.cancel(), 0, "ni una llamada a /CancelFelGT"); sinSecretos(r.salida);
+  const dentro = mundo(); const ok2 = await anularEnTest(dentro.c, { ...E, ahora: gt("2026-12-31T10:00:00") }); assert.equal(ok2.codigoSalida, 0); assert.equal(ok2.salida.resultado, "anulado"); assert.equal(dentro.cancel(), 1);
+  const ultimo = mundo(); assert.equal((await anularEnTest(ultimo.c, { ...E, ahora: gt("2026-12-31T23:59:31") })).codigoSalida, 1, "con el margen de omisión (30 s) ya no se envía"); assert.equal(ultimo.cancel(), 0);
+  const conParam = mundo(); assert.equal((await anularEnTest(conParam.c, { ...E, ahora: gt("2027-01-05T10:00:00"), parametrosPlazo: { aplicar: false } })).codigoSalida, 0, "«aplicar: false» deja pasar"); assert.equal(conParam.cancel(), 1);
+  const cal = mundo({ fecha: "2026-09-15T10:00:00" }); assert.equal((await anularEnTest(cal.c, { ...E, ahora: gt("2026-10-31T12:00:00") })).codigoSalida, 1, "emitido el 15/09: el sábado 31/10 ya pasó el último día hábil"); assert.equal(cal.cancel(), 0);
+  const cal2 = mundo({ fecha: "2026-09-15T10:00:00" }); assert.equal((await anularEnTest(cal2.c, { ...E, ahora: gt("2026-10-31T12:00:00"), parametrosPlazo: { modoIva: "ultimo_dia_calendario" } })).codigoSalida, 0, "con el modo «último día calendario» aún hay plazo"); assert.equal(cal2.cancel(), 1);
+  const cf = mundo({ receptor: "CF", fecha: "2026-11-16T10:00:00" }); assert.equal((await anularEnTest(cf.c, { ...E, ahora: gt("2026-11-18T09:00:00") })).codigoSalida, 1, "Consumidor Final: solo el día y el siguiente"); assert.equal(cf.cancel(), 0);
+  const sin = mundo(); assert.equal((await anularEnTest(sin.c, E)).codigoSalida, 0, "sin «ahora» el comportamiento de siempre"); assert.equal(sin.cancel(), 1);
+  const raro = mundo({ fecha: "2026-13-45T10:00:00" }); const q = await anularEnTest(raro.c, { ...E, ahora: gt("2026-12-01T10:00:00") }); assert.equal(q.salida.codigo, "plazo_no_verificable"); assert.equal(raro.cancel(), 0);
+});

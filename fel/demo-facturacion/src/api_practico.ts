@@ -7,6 +7,8 @@ import type { ServicioFelGt } from "../../proveedores/src/felgt_servicio.ts";
 import type { ConsultorNit } from "./digifact_nit_entorno.ts";
 import type { ConsultorCui } from "./digifact_cui_entorno.ts";
 import { rutasDigifact } from "./api_digifact.ts";
+import { evaluarPlazoAnulacion, type PlazoAnulacion } from "../../proveedores/src/plazo_anulacion.ts";
+import { leerParametrosPlazo } from "./anulacion_plazo.ts";
 import type { Alcance } from "./alcance_establecimientos.ts";
 import { leerLote } from "./lote.ts";
 import { ErrorBd } from "../../proveedores/src/rpc.ts";
@@ -19,6 +21,7 @@ import { contextoActual } from "./identidad_sesion.ts";
 import { ivaIncluidoPdf, pdfDemo } from "./pdf_demo.ts";
 import { verificar as verificarTotp } from "./totp.ts";
 import { rutasCorreo } from "./api_correo.ts";
+import { rutasLogotipo } from "./api_logotipo.ts";
 import type { ServicioCorreo } from "./correo/servicio.ts";
 import type { PoliticaCorreoDigifact } from "./digifact_correo_entorno.ts";
 import type { ReglaDestinatarios } from "./correo/destinatarios.ts";
@@ -30,11 +33,17 @@ const RE_MONTO = /^\d{1,12}(\.\d{1,6})?$/;
 const texto = (x: unknown, min: number, max: number, campo: string): string => { if (typeof x !== "string" || x.trim().length < min || x.length > max) throw new ErrorPr(400, `${campo}: texto de ${min} a ${max} caracteres`, "entrada_invalida"); return x.trim(); };
 const monto = (x: unknown, campo: string): string => { if (typeof x !== "string" || !RE_MONTO.test(x)) throw new ErrorPr(400, `${campo}: número con hasta 6 decimales`, "entrada_invalida"); return x; };
 
-interface Deps { /** Regla única de destinatarios del correo y administración de la lista de pruebas */ reglaDestinatarios?: ReglaDestinatarios; /** W6 · la persona de la petición cuando el acceso es por Supabase Auth (no hay `sesiones`) */ persona?: () => Promise<Persona | undefined>; mock: MockProvider; emp: () => string; identidadSesion?: boolean; sesiones?: Sesiones; mfa?: Map<string, string>; digifact?: ServicioFelGt; digifactNit?: ConsultorNit; digifactCui?: ConsultorCui; digifactCorreo?: PoliticaCorreoDigifact; correo?: ServicioCorreo }
+interface Deps { /** Regla única de destinatarios del correo y administración de la lista de pruebas */ reglaDestinatarios?: ReglaDestinatarios; /** W6 · la persona de la petición cuando el acceso es por Supabase Auth (no hay `sesiones`) */ persona?: () => Promise<Persona | undefined>; mock: MockProvider; emp: () => string; identidadSesion?: boolean; sesiones?: Sesiones; mfa?: Map<string, string>; digifact?: ServicioFelGt; digifactNit?: ConsultorNit; digifactCui?: ConsultorCui; digifactCorreo?: PoliticaCorreoDigifact; correo?: ServicioCorreo; /** Reloj del servidor para el plazo de anulación (por omisión, la hora actual) */ ahora?: () => Date }
 interface CtxEmpresa { req: Request; url: URL; a: { clave: string; id: string }; ruta: string; m: string; cuerpo: () => Promise<Obj>; id: (x: string) => string;
   json: (x: unknown, s?: number) => Response; canalDe: (p: string) => Promise<string>; detalle: (id: string) => Promise<unknown>; permisos: () => Promise<string[]>; revisar: (id: string, version: number) => Promise<void>; alcance?: Alcance | null }
 
 export function crearPractico(bd: BdDemo, d: Deps) {
+  /** PLAZO de anulación de un documento simulado certificado, a partir de la FILA del documento ya leída por la ruta (la norma lo mide por la fecha de EMISIÓN, en hora de Guatemala; parámetros de la configuración de plataforma). `null` si no está certificado. */
+  const plazoDeFila = async (dc: Obj | null | undefined): Promise<PlazoAnulacion | null> => {
+    if (!dc || String(dc.estado_fiscal) !== "certificado") return null;
+    const f = dc.fecha_emision_txt ?? dc.fecha_emision_prevista, fecha = f instanceof Date ? f.toISOString().slice(0, 10) : typeof f === "string" ? f.slice(0, 10) : undefined;
+    return evaluarPlazoAnulacion({ fechaEmision: fecha, receptorId: String(dc.cliente_tipo ?? "") === "CF" ? "CF" : String(dc.cliente_numero ?? dc.c_num ?? ""), tipoDte: String(dc.tipo_dte ?? "FACT"), ahora: (d.ahora ?? (() => new Date()))(), parametros: await leerParametrosPlazo(bd) });
+  };
   const registro = registroSimulado(bd.rpc), ids = registro.ids();   // certificadores simulados registrados: las pantallas y esta API solo conocen su descriptor
   const CTX = { ambiente: "simulado" as const, ahora: () => new Date() };
   const json = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -99,10 +108,10 @@ export function crearPractico(bd: BdDemo, d: Deps) {
         [`select c.id, c.evento_tipo, c.estado, c.unidades_reservadas::text as reservadas, c.unidades_consumidas::text as consumidas, c.operacion_id,
           (select coalesce(sum(g.monto), 0)::text from public.cargos g where g.consumo_id = c.id) as cargado from public.consumos c where c.documento_id = $1 and c.empresa_id = $2 order by c.reservado_en`, [docId, E]],
         ["select clave_idempotencia, proveedor from public.operaciones_fiscales where documento_id = $1 and empresa_id = $2 and tipo = 'certificacion' and estado = 'confirmada_exitosa' and proveedor = any($3::text[]) and ambiente = 'simulado' order by iniciada_en desc limit 1", [docId, E, ids]],
-        ["select autorizacion_sat from public.documentos where id = $1 and empresa_id = $2", [docId, E]],
-      ]) as [Obj[], { clave_idempotencia: string; proveedor: string }[], { autorizacion_sat: string | null }[]];
+        ["select d.autorizacion_sat, d.estado_fiscal, d.fecha_emision_prevista::text as fecha_emision_txt, to_jsonb(d) ->> 'tipo_dte' as tipo_dte, c.tipo_identificacion as cliente_tipo, c.numero_identificacion as cliente_numero from public.documentos d left join public.clientes c on c.id = d.cliente_id and c.empresa_id = d.empresa_id where d.id = $1 and d.empresa_id = $2", [docId, E]],   // + lo que necesita el plazo de anulación, en el MISMO viaje
+      ]) as [Obj[], { clave_idempotencia: string; proveedor: string }[], (Obj & { autorizacion_sat: string | null })[]];
       const anulable = !!(o && doc?.autorizacion_sat && registro.obtener(o.proveedor)?.soportaAnulacion);
-      return { cobertura, escenarioCertificador: registro.listar().map((x) => x.simulacion.escenarioDe(docId)).find((e) => e) ?? null, anulable };
+      return { cobertura, escenarioCertificador: registro.listar().map((x) => x.simulacion.escenarioDe(docId)).find((e) => e) ?? null, anulable, ...(anulable ? { plazoAnulacion: await plazoDeFila(doc) } : {}) };
     },
     async certificar(a: { id: string }, docId: string, b: Obj, canal: string) {
       const cert = registro.obtener(String(b.proveedor)); if (!cert) throw new ErrorPr(400, "Certificador no válido", "entrada_invalida");
@@ -141,6 +150,7 @@ export function crearPractico(bd: BdDemo, d: Deps) {
       const { m, ruta, a } = c; let r: RegExpExecArray | null; const E = d.emp();
       { const x = await rutasDigifact({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos, detalle: c.detalle, revisar: c.revisar, alcance: c.alcance }, bd, d.digifact, d.digifactNit, d.digifactCui, d.digifactCorreo); if (x) return x; }
       { const x = await rutasCorreo({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos }, d.correo, { bd, regla: d.reglaDestinatarios }); if (x) return x; }   // envío de facturas por correo (nuestro propio servicio; Digifact solo certifica)   // Digifact TEST: solo desde el servidor, con la empresa de la sesión
+      { const x = await rutasLogotipo({ req: c.req, m, ruta, a, empresa: E, json: c.json, permisos: c.permisos }, bd); if (x) return x; }   // logotipo de la empresa (PNG/JPEG/WebP; subir, reemplazar, quitar, leer con ETag)
       if (m === "POST" && ruta === "/api/cuenta/clave") {   // «Mi cuenta»: cambiar la propia contraseña; cierra todas las sesiones de la persona
         const b = await c.cuerpo(), S = d.sesiones; if (!S) throw new ErrorPr(404, "No disponible en este modo", "no_disponible");
         const nueva = texto(b.nueva, 8, 80, "Contraseña nueva"); if (nueva === String(b.actual)) throw new ErrorPr(400, "La contraseña nueva debe ser distinta de la actual", "entrada_invalida");
@@ -240,6 +250,9 @@ export function crearPractico(bd: BdDemo, d: Deps) {
         if (!cert) throw new ErrorPr(422, "Solo se anula un documento certificado con un certificador simulado que soporte la anulación", "regla");
         if (b.confirmacion !== "ANULAR") throw new ErrorPr(400, "Falta la confirmación: escribe ANULAR para anular el documento", "confirmacion_requerida");
         const cd = registro.obtener(cert.proveedor)!; const esc = typeof b.escenario === "string" ? b.escenario : "exito"; if (!cd.escenariosAnulacion.some((e) => e.id === esc)) throw new ErrorPr(400, "Escenario de anulación no válido", "entrada_invalida");
+        // PLAZO (la norma lo mide por la fecha de emisión): fuera de plazo o no verificable = rechazo con código estable, antes de tocar nada
+        const pz = await plazoDeFila(((await c.detalle(docId)) as { documento?: Obj })?.documento);
+        if (pz && pz.estado !== "vigente" && pz.aplicar) return c.json({ codigo: (pz.codigo ?? "ANULACION_FUERA_DE_PLAZO").toLowerCase(), mensaje: pz.mensaje, detalle: { plazo: pz } }, 422);
         cd.simulacion.fijarEscenarioAnulacion(docId, esc);
         await cd.servicio.anular({ actor: a.id, empresa: E, documento: docId, clave: texto(b.clave, 16, 80, "Clave de idempotencia"), motivo: texto(b.motivo, 5, 300, "Motivo"), canal: await c.canalDe(cert.proveedor), certificacion: { clave: cert.clave, autorizacion: cert.autorizacion } });
         return c.json(await c.detalle(docId));

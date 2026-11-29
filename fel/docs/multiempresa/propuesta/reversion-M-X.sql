@@ -27,9 +27,11 @@ do $$ begin
   end if;
 end $$;
 drop function if exists public.fel_ses_sys_correo_contexto(text), public.fel_ses_sys_correo_dest_permite(text, text);
-drop function if exists public.fel_ses_correo_destinatarios_listar(text), public.fel_ses_correo_destinatario_agregar(text, text), public.fel_ses_correo_destinatario_quitar(text, uuid), public.fel_ses_correo_config_leer(text), public.fel_ses_correo_config_guardar(text, text, text, boolean, boolean);
-drop function if exists api.correo_destinatarios_listar(), api.correo_destinatario_agregar(text), api.correo_destinatario_quitar(uuid), api.correo_config_leer(), api.correo_config_guardar(text, text, boolean, boolean);
-drop function if exists public.fel_op_correo_destinatarios_listar(uuid, uuid), public.fel_op_correo_destinatario_agregar(uuid, uuid, text), public.fel_op_correo_destinatario_quitar(uuid, uuid, uuid), public.fel_op_correo_config_leer(uuid, uuid), public.fel_op_correo_config_guardar(uuid, uuid, text, text, boolean, boolean);
+drop function if exists public.fel_ses_correo_destinatarios_listar(text), public.fel_ses_correo_destinatario_agregar(text, text), public.fel_ses_correo_destinatario_quitar(text, uuid), public.fel_ses_correo_config_leer(text), public.fel_ses_correo_config_guardar(text, text, text, boolean, boolean),
+  public.fel_ses_correo_destinatarios_importar(text, text[]), public.fel_ses_correo_destinatarios_historial(text);
+drop function if exists api.correo_destinatarios_listar(), api.correo_destinatario_agregar(text), api.correo_destinatario_quitar(uuid), api.correo_config_leer(), api.correo_config_guardar(text, text, boolean, boolean), api.correo_destinatarios_importar(text[]), api.correo_destinatarios_historial();
+drop function if exists public.fel_op_correo_destinatarios_listar(uuid, uuid), public.fel_op_correo_destinatario_agregar(uuid, uuid, text), public.fel_op_correo_destinatario_quitar(uuid, uuid, uuid), public.fel_op_correo_config_leer(uuid, uuid), public.fel_op_correo_config_guardar(uuid, uuid, text, text, boolean, boolean),
+  public.fel_op_correo_destinatarios_importar(uuid, uuid, text[]), public.fel_op_correo_destinatarios_historial(uuid, uuid);
 drop function if exists public.fel_sys_correo_contexto(uuid), public.fel_sys_correo_dest_permite(uuid, text), public.fel_sys_correo_entrega(text, text, timestamptz);
 drop table if exists public.correo_destinatarios_prueba, public.correo_config_empresa;
 drop function if exists public.fel_correo_dest_guardia();

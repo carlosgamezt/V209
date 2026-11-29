@@ -15,7 +15,11 @@ import { crearApi } from "../src/api.ts";
 import { lectorDeAlcanceBd } from "../src/alcance_establecimientos.ts";
 import { adminDeBd } from "../src/admin_establecimientos.ts";
 import { crearVerificadorJwt } from "../src/verificador_jwt.ts";
-import { crearAuthSupabase } from "../src/auth_supabase.ts";
+import { crearAuthSupabase, crearClienteGoTrue } from "../src/auth_supabase.ts";
+import { crearAuditorDataApi } from "../src/auditoria_jwt.ts";
+import { crearRegistroAcceso } from "../src/registro_acceso.ts";
+import { crearClienteInvitaciones } from "../src/auth_invitaciones.ts";
+import { crearRpcDataApi } from "../src/puerto_datos.ts";
 import { conIdentidadDeSesion } from "../src/identidad_sesion.ts";
 import { crearClienteDelegacion } from "../src/delegacion_cliente.ts";
 import { crearDigifactParaBd } from "../src/digifact_entorno.ts";
@@ -44,7 +48,7 @@ export function crearManejador(env: EntornoFuncion, bdExterna?: BdDemo): (req: R
     // W5 (APAGADO por defecto): delega los pasos fiscales del sistema a nexa-sys con el JWT de la persona (sin credencial de base para ellos). Exige FEL_DATOS=dataapi (de ahí sale el JWT) y la URL de nexa-sys.
     const urlSistema = env.get("FEL_SISTEMA_URL"); if (urlSistema && env.get("FEL_DATOS") !== "dataapi") throw new Error("FEL_SISTEMA_URL exige FEL_DATOS=dataapi");
     const delegar = urlSistema ? crearClienteDelegacion({ url: urlSistema, apikey: env.get("FEL_DATA_API_KEY") }) : undefined;
-    const bdApp = identidadSesion ? conIdentidadDeSesion(bd, undefined, { delegar }) : bd;   // los servicios (Digifact, correo) usan la MISMA capa de identidad: sus auditorías las firma la sesión de la petición
+    const bdApp = identidadSesion ? conIdentidadDeSesion(bd, undefined, { delegar, ...(authSb ? { auditarJwt: crearAuditorDataApi({ url: env.get("FEL_DATA_API_URL") ?? "", apikey: env.get("FEL_DATA_API_KEY") ?? "", fetch: fetchMedido() }) } : {}) }) : bd;   // los servicios (Digifact, correo) usan la MISMA capa de identidad: sus auditorías las firma la sesión de la petición
     const mundo = await prepararBase(bd, { sembrar: false });
     const sesiones = authSb ? undefined : new Sesiones(undefined, new AlmacenPg(bd)); if (sesiones) { sesiones.claveDemoPublica = null; sesiones.forzarSeguro = true; }   // con Supabase Auth no existe el almacén de sesiones propio
     if (sesiones) sesiones.auditar = async (evento, usuario, detalle = {}) => { try { const c = await sesiones.almacen.cuenta(usuario); if (IDENTIDAD_SESION) await bd.rpc("fel_aud_acceso", { p_evento: evento, p_usuario: usuario, p_datos: JSON.stringify(detalle) }); else await bd.filas("select public.fel_auditar($1, $2, $3, $4, $5, $6)", [c?.persona.empresa ?? null, c?.persona.id ?? null, `demo.${evento}`, "sesion", usuario, { ...detalle, existe: !!c }]); } catch { /* la auditoría no debe tumbar la petición */ } };
@@ -66,9 +70,24 @@ export function crearManejador(env: EntornoFuncion, bdExterna?: BdDemo): (req: R
       const verificarJwt = crearVerificadorJwt({ jwks: async () => await (await fetch(jwks)).json(), emisor: env.get("FEL_JWT_EMISOR") || undefined, audiencia: "authenticated" });
       return { datosApi: { url, apikey }, verificarJwt, jwtDe: (r: Request) => /^Bearer (\S+)$/.exec(r.headers.get("x-usuario-jwt") ?? "")?.[1] ?? null };   // el JWT de la persona viaja en x-usuario-jwt (Authorization lo usa la pasarela de la función)
     })() : {};
-    const auth = authSb ? crearAuthSupabase({ urlAuth: env.get("FEL_AUTH_URL") || `${env.get("FEL_DATA_API_URL")!.replace(/\/$/, "")}/auth/v1`, urlDatos: env.get("FEL_DATA_API_URL")!, apikey: env.get("FEL_DATA_API_KEY")!, verificarJwt: (datosApi as { verificarJwt: (j: string) => Promise<never> }).verificarJwt, fetch: fetchMedido(),
+    // W6 (cuentas): registro de accesos, política de MFA por rol, recuperación de contraseña e invitaciones (todo bajo FEL_AUTH=supabase; ver docs/multiempresa/W6-LOGIN-SUPABASE-AUTH.md)
+    const appUrl = env.get("FEL_AUTH_APP_URL") || (cfg.hosts[0] ? `https://${cfg.hosts[0]}` : ""); if (authSb && appUrl && !/^https:\/\/|^http:\/\/127\.0\.0\.1|^http:\/\/localhost/.test(appUrl)) throw new Error("FEL_AUTH_APP_URL debe ser https");
+    if (env.get("FEL_AUTH_INVITACIONES") === "1" && !urlSistema) throw new Error("FEL_AUTH_INVITACIONES=1 exige FEL_SISTEMA_URL (la llave de administración de Auth vive solo en nexa-sys)");
+    const dataApiDe = (jwt: string) => crearRpcDataApi({ url: env.get("FEL_DATA_API_URL") ?? "", apikey: env.get("FEL_DATA_API_KEY") ?? "", fetch: fetchMedido() }, () => jwt);
+    const auth = authSb ? crearAuthSupabase({ auditar: crearRegistroAcceso({ dataApi: dataApiDe, bd }), salHuella: env.get("FEL_AUTH_SAL_HUELLA") || undefined, exigirMfaRol: env.get("FEL_AUTH_MFA_ROL") !== "0", appUrl,
+      invitar: env.get("FEL_AUTH_INVITACIONES") === "1" ? crearClienteInvitaciones({ url: urlSistema!, apikey: env.get("FEL_DATA_API_KEY"), fetch: fetchMedido() }) : undefined, urlAuth: env.get("FEL_AUTH_URL") || `${env.get("FEL_DATA_API_URL")!.replace(/\/$/, "")}/auth/v1`, urlDatos: env.get("FEL_DATA_API_URL")!, apikey: env.get("FEL_DATA_API_KEY")!, verificarJwt: (datosApi as { verificarJwt: (j: string) => Promise<never> }).verificarJwt, fetch: fetchMedido(),
       hostDe: (r) => (r.headers.get("x-nexa-host") ?? "").toLowerCase(), ipDe: (r) => r.headers.get("x-nexa-ip") ?? "?" }) : undefined;   // el access token y el refresh token solo viajan en cookies HttpOnly+Secure+SameSite=Strict
-    const api = crearApi(bd, mundo, { ...datosApi, ...(auth ? { auth, jwtDe: auth.jwtDe } : {}), identidadSesion, delegar, ...(estabPorUsuario ? { alcance: lectorDeAlcanceBd(bd, auth ? auth.tokenDe : Sesiones.idDeCookie), adminEst: adminDeBd(bd) } : {}), sesiones, practico: true, mfa: new Map(Object.entries(cfg.semillas)), digifact: digifact.servicio, digifactNit: nit.consultor, digifactCui: cui.consultor, digifactCorreo: correoDg.politica, correo: correo.servicio, reglaDestinatarios: reglaDest });
+    // NEXA CORE (módulo remoto `fel`, v2): APAGADO salvo FEL_CORE=1; sin él NO se carga código nuevo ni cambia nada. Exige Supabase Auth: la persona que entra por pase de CORE obtiene una sesión REAL de Auth (sin contraseña permanente) y la base decide
+    // como siempre; esta función NO vincula personas ni crea usuarios de Auth (eso lo hace el trabajador en nexa-sys con su credencial) y NO conoce la credencial de sistema. Ver src/core_modulo.ts y docs/multiempresa/INTEGRACION-CORE.md.
+    const core = env.get("FEL_CORE") === "1" ? await (async () => {
+      if (!auth) throw new Error("FEL_CORE=1 exige FEL_AUTH=supabase (la sesión de CORE es una sesión de Supabase Auth)");
+      const { coreDeEntorno } = await import("../src/core_modulo.ts");
+      const urlDatos = env.get("FEL_DATA_API_URL")!, apikey = env.get("FEL_DATA_API_KEY")!;
+      return await coreDeEntorno((k) => env.get(k), { bd, rpc: bd.rpc, goTrue: crearClienteGoTrue({ url: env.get("FEL_AUTH_URL") || `${urlDatos.replace(/\/$/, "")}/auth/v1`, apikey, fetch: fetchMedido() }), verificarJwt: (datosApi as { verificarJwt: (j: string) => Promise<never> }).verificarJwt,
+        datosApi: { url: urlDatos, apikey, fetch: fetchMedido() }, hostDe: (r) => (r.headers.get("x-nexa-host") ?? "").toLowerCase(), ipDe: (r) => r.headers.get("x-nexa-ip") ?? "?", avisar: (m) => console.error(m) });
+    })() : null;
+    if (core) console.log(`NEXA CORE: módulo remoto «${core.config.modulo}» ACTIVO (pase de módulo; TTL ${core.config.ttlMs / 1000} s, arrendamiento ${core.config.leaseS} s, techo ${core.config.techoS} s)`);   // nunca valores secretos
+    const api = crearApi(bd, mundo, { ...datosApi, ...(auth ? { auth: core ? core.envolver(auth) : auth, jwtDe: auth.jwtDe } : {}), ...(core ? { core } : {}), identidadSesion, delegar, ...(estabPorUsuario ? { alcance: lectorDeAlcanceBd(bd, auth ? auth.tokenDe : Sesiones.idDeCookie), adminEst: adminDeBd(bd) } : {}), sesiones, practico: true, mfa: new Map(Object.entries(cfg.semillas)), digifact: digifact.servicio, digifactNit: nit.consultor, digifactCui: cui.consultor, digifactCorreo: correoDg.politica, correo: correo.servicio, reglaDestinatarios: reglaDest });
     const endurecer = crearEndurecimiento({ publicado: true, hosts: cfg.hosts, hostDe: (r) => (r.headers.get("x-nexa-host") ?? "").toLowerCase(), ipDe: (r) => r.headers.get("x-nexa-ip") ?? "?",
       limiteLogin: new LimiteTasaPg(bd, Number(env.get("FEL_DEMO_LIMITE_LOGIN") ?? "10"), 60_000),   // compartido entre instancias (PostgreSQL); el general por IP queda por instancia y Cloudflare añade el suyo
       limiteApi: new LimiteTasa(Number(env.get("FEL_DEMO_LIMITE_API") ?? "400"), 60_000) });

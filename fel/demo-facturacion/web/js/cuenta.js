@@ -3,6 +3,7 @@ import { h, boton, cabecera, campo, mensajeError, poner, toast } from "/app/js/u
 import { api } from "./api.js";
 
 export function pantallaCuenta(ctx) {
+  if (ctx.estado.authSupabase) { const base = document.createElement("section"); base.className = "pantalla"; import("./seguridad.js").then((m) => base.replaceWith(m.panelSeguridad(ctx))); return base; }   // con Supabase Auth la contraseña y la verificación en dos pasos son de Auth (W6)
   const f = { actual: "", nueva: "", repetir: "" }, err = h("p", { class: "err", role: "alert" });
   const inp = (et, k, auto) => campo(et, h("input", { type: "password", "aria-label": et, maxlength: 80, autocomplete: auto, oninput: (e) => { f[k] = e.target.value; } }));
   const b = boton("Cambiar contraseña", { id: "cambiar-clave", onclick: async () => {

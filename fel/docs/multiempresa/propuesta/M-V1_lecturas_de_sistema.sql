@@ -17,8 +17,11 @@ create or replace function public.fel_sys_doc_cliente(p_empresa uuid, p_doc uuid
   select (select to_jsonb(t) from (select c.id as cliente_id, c.tipo_identificacion, c.email from public.documentos d left join public.clientes c on c.id = d.cliente_id and c.empresa_id = d.empresa_id where d.id = p_doc and d.empresa_id = p_empresa) t)
 $$;
 create or replace function public.fel_sys_doc_correo(p_empresa uuid, p_doc uuid) returns jsonb language sql stable security definer set search_path = '' as $$
-  select (select to_jsonb(t) from (select d.id, d.estado_fiscal, d.serie, d.numero_fiscal, d.autorizacion_sat, d.fecha_emision_prevista::text as fecha_emision_prevista, coalesce(d.total, d.base_imponible)::text as total, d.moneda, c.nombre as cliente_nombre, c.email as cliente_email, e.nombre_comercial, e.razon_social
-    from public.documentos d join public.empresas e on e.id = d.empresa_id left join public.clientes c on c.id = d.cliente_id and c.empresa_id = d.empresa_id where d.id = p_doc and d.empresa_id = p_empresa) t)
+  select (select to_jsonb(t) from (select d.id, d.estado_fiscal, d.serie, d.numero_fiscal, d.autorizacion_sat, d.fecha_emision_prevista::text as fecha_emision_prevista, coalesce(d.total, d.base_imponible)::text as total, d.moneda, c.nombre as cliente_nombre, c.email as cliente_email, e.nombre_comercial, e.razon_social,
+           o.proveedor as certificador, o.ambiente as certificador_ambiente   -- quién certificó (proveedor y ambiente de la operación confirmada) para el rótulo «Certificado por …» del correo; nulos si no hay operación confirmada
+    from public.documentos d join public.empresas e on e.id = d.empresa_id left join public.clientes c on c.id = d.cliente_id and c.empresa_id = d.empresa_id
+    left join lateral (select x.proveedor, x.ambiente from public.operaciones_fiscales x where x.documento_id = d.id and x.empresa_id = d.empresa_id and x.tipo = 'certificacion' and x.estado = 'confirmada_exitosa' order by x.iniciada_en desc limit 1) o on true
+    where d.id = p_doc and d.empresa_id = p_empresa) t)
 $$;
 create or replace function public.fel_sys_op_certificada(p_empresa uuid, p_doc uuid) returns uuid language sql stable security definer set search_path = '' as $$
   select o.id from public.operaciones_fiscales o where o.documento_id = p_doc and o.empresa_id = p_empresa and o.tipo = 'certificacion' and o.estado = 'confirmada_exitosa' order by o.iniciada_en desc limit 1

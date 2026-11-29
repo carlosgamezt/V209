@@ -48,7 +48,7 @@ const IDENTIDAD_SESION = Deno.env.get("FEL_DEMO_ESTABLECIMIENTOS") === "1" && !D
 const ESTAB_LOCAL = Deno.env.get("FEL_DEMO_ESTABLECIMIENTOS") === "1" && !PUBLICADO && !BD_URL;   // SOLO pruebas locales: establecimientos 2 y 67, asignación fija por persona y panel de administración (apagado por defecto)
 if (ESTAB_LOCAL) { const { activarEstablecimientosLocal } = await import("./src/demo_establecimientos.ts"); const x = await activarEstablecimientosLocal(bd); console.log(`  Establecimientos de prueba: 2 «Sucursal Principal» (marta) y 67 «Sucursal 2» (sin facturador: créalo y asígnalo desde Establecimientos)`); void x; }
 const ALEATORIAS = !PUBLICADO && (LAN || Deno.env.get("FEL_DEMO_CLAVE_ALEATORIA") === "1");   // acceso desde otros equipos / remoto: nunca contraseñas públicas
-const sesiones = LOGIN ? new Sesiones(undefined, bd.tipo === "pg" || ESTAB_LOCAL || Deno.env.get("FEL_CORE") === "1" ? new AlmacenPg(bd) : new AlmacenMemoria(PERSONAS)) : undefined;
+const sesiones = LOGIN ? new Sesiones(undefined, bd.tipo === "pg" || ESTAB_LOCAL ? new AlmacenPg(bd) : new AlmacenMemoria(PERSONAS)) : undefined;
 // auditoría de la autenticación en el registro de auditoría de NEXA FEL (nunca contraseñas ni códigos)
 if (sesiones) sesiones.auditar = async (evento, usuario, detalle = {}) => { try { const c = await sesiones.almacen.cuenta(usuario); if (IDENTIDAD_SESION) await bd.rpc("fel_aud_acceso", { p_evento: evento, p_usuario: usuario, p_datos: JSON.stringify(detalle) }); else await bd.filas("select public.fel_auditar($1, $2, $3, $4, $5, $6)", [c?.persona.empresa ?? null, c?.persona.id ?? null, `demo.${evento}`, "sesion", usuario, { ...detalle, existe: !!c }]); } catch (e) { console.error("auditoría:", (e as Error).message); } };
 const CLAVES: Record<string, string> = {};
@@ -78,11 +78,10 @@ const correoDg = crearPoliticaCorreoDigifactDesdeEntorno((k) => Deno.env.get(k),
 console.log(`  Correo por Digifact: ${correoDg.politica ? "habilitado para una empresa y destinatarios de prueba" : "apagado"}`);
 const correo = crearCorreoDesdeEntorno((k) => Deno.env.get(k), bd, { regla: reglaDest });
 console.log(`  Correo: ${correo.motivo}`);
-// NEXA CORE (módulo remoto `fel`): APAGADO salvo FEL_CORE=1; sin él no se carga nada ni cambia el comportamiento. Ver src/core_modulo.ts y docs/multiempresa/INTEGRACION-CORE.md
-if (Deno.env.get("FEL_CORE") === "1" && bd.tipo === "pglite" && bd.db) await bd.db.exec(await Deno.readTextFile(new URL("../docs/multiempresa/propuesta/M-CORE_integracion_core.sql", import.meta.url)));   // solo la base EN MEMORIA: la propuesta M-CORE no está en supabase/migrations (en una base real la aplica el procedimiento autorizado)
-const core = Deno.env.get("FEL_CORE") === "1" ? await (await import("./src/core_modulo.ts")).coreDeEntorno((k) => Deno.env.get(k), bd, sesiones, (m) => console.error(m)) : null;
-if (core) { const { iniciarTrabajadorCore } = await import("./src/core_aprovisionar.ts"); iniciarTrabajadorCore({ cliente: core.cliente, rpc: bd.rpc, crearUsuario: bd.crearUsuario, ttlMs: core.ttlMs, avisar: (m) => console.error(m) }, Number(Deno.env.get("FEL_CORE_APROV_MS") ?? "30000")); console.log("  NEXA CORE: módulo remoto «" + core.config.modulo + "» ACTIVO (pase de módulo y aprovisionamiento)"); }
-const api = crearApi(bd, mundo, { ...(ESTAB_LOCAL ? { identidadSesion: true, alcance: lectorDeAlcanceBd(bd, Sesiones.idDeCookie), adminEst: adminDeBd(bd) } : {}), supervisor: agente.supervisor, metricas: agente.metricas, sesiones, practico: true, mfa: MFA, digifact: digifact.servicio, digifactCorreo: correoDg.politica, correo: correo.servicio, reglaDestinatarios: reglaDest, ...(core ? { core } : {}) });
+// NEXA CORE (módulo remoto `fel`): APAGADO salvo FEL_CORE=1. La sesión que abre un pase de CORE es una sesión REAL de Supabase Auth (src/core_modulo.ts, v2): este servidor local usa las cookies propias de la demostración y NO tiene Supabase Auth,
+// así que FEL_CORE=1 aquí se NIEGA (no hay dónde abrirla). Se usa en la función de nube (nube/funcion.ts con FEL_AUTH=supabase) o, en local, con tests/servidor_core.ts (GoTrue y CORE simulados). Ver docs/multiempresa/INTEGRACION-CORE.md.
+if (Deno.env.get("FEL_CORE") === "1") { console.error("FEL_CORE=1 exige Supabase Auth (FEL_AUTH=supabase): no se admite en el servidor local de cookies propias. Usa la función de nube o tests/servidor_core.ts."); Deno.exit(1); }
+const api = crearApi(bd, mundo, { ...(ESTAB_LOCAL ? { identidadSesion: true, alcance: lectorDeAlcanceBd(bd, Sesiones.idDeCookie), adminEst: adminDeBd(bd) } : {}), supervisor: agente.supervisor, metricas: agente.metricas, sesiones, practico: true, mfa: MFA, digifact: digifact.servicio, digifactCorreo: correoDg.politica, correo: correo.servicio, reglaDestinatarios: reglaDest });
 
 async function estatico(ruta: string): Promise<Response> {
   let archivo: string;

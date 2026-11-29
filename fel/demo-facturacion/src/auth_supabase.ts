@@ -13,6 +13,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { LimiteTasa } from "./limite.ts";
 import { crearRpcDataApi } from "./puerto_datos.ts";
 import type { Claims } from "./verificador_jwt.ts";
+import { crearCuentas, type EventoAcceso, type NivelMfa } from "./auth_cuentas.ts";
+import type { ClienteInvitaciones } from "./auth_invitaciones.ts";
 import type { Persona } from "./almacen.ts";
 
 export const COOKIE_ACCESO = "fel_at", COOKIE_REFRESCO = "fel_rt";
@@ -20,7 +22,9 @@ type Limite = { permitir(clave: string): { ok: boolean; reintentarEnS: number } 
 export interface Tokens { acceso: string; refresco: string; expiraEnS: number; factores: { id: string; tipo: string; estado: string }[] }
 export type ResultadoGoTrue<T> = { ok: true; v: T } | { ok: false; estado: number; codigo: string };
 /** Persona tal como la entrega la base (`api.mi_persona`). */
-export interface PersonaAuth extends Persona { plataforma: boolean; aal2: boolean; mfaInscrito: boolean; mfaObligatoria: boolean }
+export interface PersonaAuth extends Persona { plataforma: boolean; aal2: boolean; mfaInscrito: boolean; mfaObligatoria: boolean;
+  /** M-Y2: la política de la base exige un factor a esta persona (plataforma obligatoria o rol administrativo). Sin M-Y2, siempre `false`. */ mfaRequerida: boolean;
+  /** M-Y2: invitaciones vigentes dirigidas al correo confirmado de la persona. Sin M-Y2, siempre 0. */ invitacionesPendientes: number }
 
 const json = (x: unknown, status = 200, extra: [string, string][] = []) => { const h = new Headers({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }); for (const [k, v] of extra) h.append(k, v); return new Response(JSON.stringify(x), { status, headers: h }); };
 const sha256 = async (t: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))), (x) => x.toString(16).padStart(2, "0")).join("");
@@ -52,9 +56,36 @@ export function crearClienteGoTrue(o: { url: string; apikey: string; fetch?: typ
     desafio: async (acceso: string, factor: string) => { const r = await pedir("POST", `/factors/${encodeURIComponent(factor)}/challenge`, {}, acceso); if (!r.ok) return r; return typeof r.v.id === "string" ? { ok: true, v: r.v.id } as ResultadoGoTrue<string> : { ok: false, estado: 502, codigo: "respuesta_invalida" } as ResultadoGoTrue<string>; },
     verificar: async (acceso: string, factor: string, desafio: string, codigo: string) => conTokens(await pedir("POST", `/factors/${encodeURIComponent(factor)}/verify`, { challenge_id: desafio, code: codigo }, acceso)),
     cerrar: async (acceso: string) => await pedir("POST", "/logout?scope=local", {}, acceso),
+    // ---- gestión de cuenta (todas con el access token DE LA PERSONA y la llave pública; ninguna con llave de servicio)
+    /** Correo y factores de la persona (para verificar la contraseña actual y listar factores). Nunca devuelve semillas. */
+    perfil: async (acceso: string): Promise<ResultadoGoTrue<PerfilAuth>> => {
+      const r = await pedir("GET", "/user", undefined, acceso); if (!r.ok) return r;
+      const u = r.v as { id?: unknown; email?: unknown; factors?: { id?: unknown; factor_type?: unknown; status?: unknown; friendly_name?: unknown; created_at?: unknown }[] };
+      if (typeof u.id !== "string" || typeof u.email !== "string") return { ok: false, estado: 502, codigo: "respuesta_invalida" };
+      return { ok: true, v: { id: u.id, correo: u.email, factores: (Array.isArray(u.factors) ? u.factors : []).map((x) => ({ id: String(x.id), tipo: String(x.factor_type), estado: String(x.status), nombre: typeof x.friendly_name === "string" ? x.friendly_name.slice(0, 40) : "", creado: typeof x.created_at === "string" ? x.created_at.slice(0, 25) : "" })) } };
+    },
+    /** Inicia la inscripción de un factor TOTP: devuelve el secreto y el QR UNA sola vez (el BFF no los guarda ni los registra). */
+    inscribirTotp: async (acceso: string, nombre: string, emisor: string): Promise<ResultadoGoTrue<{ id: string; secreto: string; uri: string; qr: string }>> => {
+      const r = await pedir("POST", "/factors", { factor_type: "totp", friendly_name: nombre, issuer: emisor }, acceso); if (!r.ok) return r;
+      const t = (r.v.totp ?? {}) as { secret?: unknown; uri?: unknown; qr_code?: unknown };
+      if (typeof r.v.id !== "string" || typeof t.secret !== "string" || typeof t.uri !== "string") return { ok: false, estado: 502, codigo: "respuesta_invalida" };
+      const qr = typeof t.qr_code === "string" && /^data:image\/svg\+xml[;,]/.test(t.qr_code) && t.qr_code.length <= 20_000 ? t.qr_code : "";   // solo una imagen SVG en data: (se muestra con <img>, donde no ejecuta scripts)
+      return { ok: true, v: { id: r.v.id, secreto: t.secret, uri: t.uri, qr } };
+    },
+    borrarFactor: async (acceso: string, factor: string) => await pedir("DELETE", `/factors/${encodeURIComponent(factor)}`, undefined, acceso),
+    cambiarClave: async (acceso: string, clave: string) => await pedir("PUT", "/user", { password: clave }, acceso),
+    /** `others`: todas las sesiones menos la actual; `global`: todas, la actual incluida. */
+    cerrarAlcance: async (acceso: string, alcance: "others" | "global") => await pedir("POST", `/logout?scope=${alcance}`, {}, acceso),
+    /** Pide el correo de recuperación (lo envía Supabase Auth con su plantilla). GoTrue responde 200 exista o no la cuenta. */
+    recuperar: async (correo: string, redirigir: string) => await pedir("POST", `/recover?redirect_to=${encodeURIComponent(redirigir)}`, { email: correo }),
+    /** Canjea el enlace de UN SOLO USO (`token_hash`) del correo de recuperación o de invitación; devuelve una sesión (`aal1`). */
+    verificarEnlace: async (tipo: "recovery" | "invite", hash: string) => conTokens(await pedir("POST", "/verify", { type: tipo, token_hash: hash })),
+    /** Llamada cruda (para clientes que añaden rutas propias, p. ej. la API de administración de invitaciones). */
+    pedir,
   };
 }
 export type ClienteGoTrue = ReturnType<typeof crearClienteGoTrue>;
+export interface PerfilAuth { id: string; correo: string; factores: { id: string; tipo: string; estado: string; nombre: string; creado: string }[] }
 
 export interface OpcionesAuthSupabase {
   /** Supabase Auth, p. ej. `https://<ref>.supabase.co/auth/v1` */ urlAuth: string;
@@ -70,6 +101,13 @@ export interface OpcionesAuthSupabase {
   /** Host público con el que la persona llegó (para comparar con `Origin`); por omisión, la cabecera Host */ hostDe?: (req: Request) => string;
   ipDe?: (req: Request) => string;
   /** Eventos sin secretos (nombre y números): para vigilancia y pruebas */ registrar?: (evento: string, d?: Record<string, string | number | boolean>) => void;
+  // ---- gestión de cuenta (auth_cuentas.ts)
+  /** REGISTRO DE ACCESOS: recibe cada evento (inicio, MFA, cierre, contraseña, invitación). Con `jwt` lo firma la identidad del token (`api.registrar_acceso`); sin él es anónimo (`fel_acc_anonimo`, solo huellas). Un fallo nunca tumba la petición. */ auditar?: (e: EventoAcceso) => Promise<void>;
+  /** Sal de las huellas del registro de accesos (sin ella, SHA-256 simple). Nunca se registra. */ salHuella?: string;
+  /** Política de MFA por rol (la base la calcula en `api.mi_persona`; requiere M-Y2): con `true` (por omisión) quien tiene un rol administrativo debe inscribir su factor TOTP antes de usar la aplicación. `false` solo la plataforma (`plataforma_mfa_obligatoria`). */ exigirMfaRol?: boolean;
+  /** Dirección pública a la que Supabase Auth redirige desde los correos de recuperación e invitación (https). Sin ella, las rutas de recuperación responden 404. */ appUrl?: string;
+  /** Invitaciones de usuarios (lado `nexa-api`: reenvía el JWT a `nexa-sys`). Sin él, invitar responde 404. */ invitar?: ClienteInvitaciones;
+  limiteCuenta?: Limite; limiteClave?: Limite; limiteRecuperarCorreo?: Limite; limiteRecuperarIp?: Limite; limiteEnlaceIp?: Limite; limiteEnlace?: Limite;
 }
 interface Ambito { jwt: string; claims: Claims; persona: Promise<PersonaAuth> }
 type Renovacion = { promesa: Promise<ResultadoGoTrue<Tokens>>; hasta: number };
@@ -80,7 +118,9 @@ export function crearAuthSupabase(o: OpcionesAuthSupabase) {
   const go = crearClienteGoTrue({ url: o.urlAuth, apikey: o.apikey, fetch: o.fetch });
   const limCorreo = o.limiteCorreo ?? new LimiteTasa(5, 60_000, ahora), limIp = o.limiteIp ?? new LimiteTasa(30, 60_000, ahora), limMfa = o.limiteMfa ?? new LimiteTasa(5, 60_000, ahora);
   const hostDe = o.hostDe ?? ((r: Request) => (r.headers.get("host") ?? new URL(r.url).host).toLowerCase()), ipDe = o.ipDe ?? ((r: Request) => r.headers.get("cf-connecting-ip") ?? r.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "?");
-  const reg = o.registrar ?? (() => {}), ambito = new AsyncLocalStorage<Ambito>();
+  const reg = o.registrar ?? (() => {}), ambito = new AsyncLocalStorage<Ambito>(), exigirMfaRol = o.exigirMfaRol !== false;
+  const huella = async (t: string) => (await sha256(`${o.salHuella ?? ""}|${t}`));   // huella para el registro de accesos: jamás el correo, el token ni la IP en claro
+  const auditar = async (e: EventoAcceso) => { if (!o.auditar) return; try { await o.auditar(e); } catch { reg("auditoria_error", { evento: e.evento }); } };   // la auditoría de accesos NO tumba la petición (el fallo queda en el registro de vigilancia)
   const dataApi = (jwt: string) => crearRpcDataApi({ url: o.urlDatos, apikey: o.apikey, fetch: o.fetch }, () => jwt);
 
   // ---------------------------------------------------------------- cookies
@@ -119,14 +159,23 @@ export function crearAuthSupabase(o: OpcionesAuthSupabase) {
   /** Persona según la BASE (memorizada durante la petición). Lanza si la sesión ya no está viva. */
   function leerPersona(jwt: string): Promise<PersonaAuth> {
     return (async () => {
-      const j = await dataApi(jwt)("mi_persona", {}) as { user_id?: string; nombre?: string; plataforma?: boolean; empresa_id?: string | null; rol?: string | null; aal2?: boolean; mfa_inscrito?: boolean; mfa_obligatoria?: boolean } | null;
+      const j = await dataApi(jwt)("mi_persona", {}) as { user_id?: string; nombre?: string; plataforma?: boolean; empresa_id?: string | null; rol?: string | null; aal2?: boolean; mfa_inscrito?: boolean; mfa_obligatoria?: boolean; mfa_requerida?: boolean; invitaciones_pendientes?: number } | null;
       if (!j || typeof j.user_id !== "string") throw new Error("persona no válida");
-      return { id: j.user_id, nombre: j.nombre ?? "", rol: j.rol ?? "", descripcion: "", empresa: j.empresa_id ?? null, plataforma: j.plataforma === true, aal2: j.aal2 === true, mfaInscrito: j.mfa_inscrito === true, mfaObligatoria: j.mfa_obligatoria === true };
+      return { id: j.user_id, nombre: j.nombre ?? "", rol: j.rol ?? "", descripcion: "", empresa: j.empresa_id ?? null, plataforma: j.plataforma === true, aal2: j.aal2 === true, mfaInscrito: j.mfa_inscrito === true, mfaObligatoria: j.mfa_obligatoria === true,
+        mfaRequerida: j.mfa_requerida === true || j.mfa_obligatoria === true, invitacionesPendientes: typeof j.invitaciones_pendientes === "number" ? j.invitaciones_pendientes : 0 };
     })();
   }
+  /** Persona + (si la cuenta YA existía y no tiene empresa) aceptación de sus invitaciones pendientes, con SU sesión: el correo y la identidad los pone Auth; el rol y la empresa, la invitación. Solo cuando la sesión ya cumplió su MFA. */
+  async function personaEfectiva(jwt: string): Promise<PersonaAuth> {
+    let p = await leerPersona(jwt);
+    if (!p.plataforma && !p.empresa && p.invitacionesPendientes > 0 && (p.aal2 || !p.mfaInscrito)) {
+      try { await dataApi(jwt)("invitacion_aceptar", { p_nombre: null }); await auditar({ evento: "invitacion_aceptada", jwt, datos: { motivo: "inicio_de_sesion" } }); p = await leerPersona(jwt); } catch { reg("invitacion_aceptar_error"); }
+    }
+    return p;
+  }
   const esRechazoDeSesion = (e: unknown) => e instanceof Error && /FEL_NO_AUTORIZADO/.test(e.message);   // la base (o la pasarela) dijo «sesión no válida / cuenta desactivada»
-  /** «ok» · «requerida» (hay factor verificado, o la plataforma lo exige, y la sesión sigue en aal1) · «no_configurada» (se exige y no hay factor) */
-  const nivelMfa = (p: PersonaAuth): "ok" | "requerida" | "no_configurada" => p.aal2 ? "ok" : p.mfaInscrito ? "requerida" : p.mfaObligatoria ? "no_configurada" : "ok";
+  /** «ok» · «requerida» (hay factor verificado y la sesión sigue en aal1: falta el código) · «inscribir» (la política exige un factor —plataforma o rol administrativo— y la persona aún no lo tiene: solo puede inscribirlo). */
+  const nivelMfa = (p: PersonaAuth): NivelMfa => { const exige = p.mfaObligatoria || (exigirMfaRol && p.mfaRequerida); return p.mfaInscrito ? (p.aal2 ? "ok" : "requerida") : exige ? "inscribir" : "ok"; };
 
   // ---------------------------------------------------------------- comprobaciones de la petición
   const esSegura = (m: string) => m === "GET" || m === "HEAD" || m === "OPTIONS";
@@ -146,8 +195,8 @@ export function crearAuthSupabase(o: OpcionesAuthSupabase) {
   async function estadoSesion(req: Request): Promise<Response> {
     const a = await autenticar(req); if (!a.ok) return a.respuesta.status === 401 ? json({ autenticado: false, modo: "supabase" }, 200, a.respuesta.headers.getSetCookie().map((c) => ["set-cookie", c] as [string, string])) : a.respuesta;
     try {
-      const p = await leerPersona(a.jwt), n = nivelMfa(p);
-      if (n !== "ok") return json({ autenticado: false, modo: "supabase", mfa_requerido: n === "requerida", mfa_no_configurada: n === "no_configurada" }, 200, a.cookies);
+      const p = await personaEfectiva(a.jwt), n = nivelMfa(p);
+      if (n !== "ok") return json({ autenticado: false, modo: "supabase", ...(n === "requerida" ? { mfa_requerido: true } : { mfa_inscripcion: true }) }, 200, a.cookies);
       return json({ autenticado: true, modo: "supabase", nombre: p.nombre, rol: p.rol }, 200, a.cookies);
     } catch (e) { if (esRechazoDeSesion(e)) return json({ autenticado: false, modo: "supabase" }, 200, borrar()); reg("persona_error"); return json({ codigo: "no_disponible", mensaje: "El servicio no está disponible." }, 503); }
   }
@@ -155,19 +204,20 @@ export function crearAuthSupabase(o: OpcionesAuthSupabase) {
     const b = await cuerpo(req); const correo = typeof b?.correo === "string" ? b.correo.trim().toLowerCase() : "", clave = typeof b?.clave === "string" ? b.clave : "";
     if (!b || correo.length < 3 || correo.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(correo) || clave.length < 1 || clave.length > 200) return entradaInvalida();
     const li = await limIp.permitir(`auth-ip:${ipDe(req)}`), lc = await limCorreo.permitir(`auth-correo:${correo}`);   // el límite por correo vale igual exista o no la cuenta: no revela nada
-    if (!li.ok || !lc.ok) { reg("login_limitado"); return limitado(Math.max(li.reintentarEnS, lc.reintentarEnS)); }
+    if (!li.ok || !lc.ok) { reg("login_limitado"); await auditar({ evento: "login_bloqueado", datos: { huella: (await huella(correo)).slice(0, 16), ip: (await huella(ipDe(req))).slice(0, 8) } }); return limitado(Math.max(li.reintentarEnS, lc.reintentarEnS)); }
     const r = await go.clave(correo, clave);
-    if (!r.ok) { reg("login_fallido", { estado: r.estado }); return r.estado === 0 || r.estado >= 500 ? json({ codigo: "no_disponible", mensaje: "El servicio de acceso no está disponible. Inténtalo de nuevo en un momento." }, 503) : r.estado === 429 ? limitado(60) : json({ codigo: "credenciales", mensaje: MSG_GENERICO }, 401); }
+    if (!r.ok) { reg("login_fallido", { estado: r.estado }); if (r.estado !== 0 && r.estado < 500) await auditar({ evento: "login_fallido", datos: { huella: (await huella(correo)).slice(0, 16), ip: (await huella(ipDe(req))).slice(0, 8) } }); return r.estado === 0 || r.estado >= 500 ? json({ codigo: "no_disponible", mensaje: "El servicio de acceso no está disponible. Inténtalo de nuevo en un momento." }, 503) : r.estado === 429 ? limitado(60) : json({ codigo: "credenciales", mensaje: MSG_GENERICO }, 401); }
     const claims = await o.verificarJwt(r.v.acceso); if (!claims) { reg("login_token_invalido"); return json({ codigo: "no_disponible", mensaje: "El servicio de acceso no está disponible." }, 503); }
+    await auditar({ evento: "login_ok", jwt: r.v.acceso, datos: { aal: "aal1", ip: (await huella(ipDe(req))).slice(0, 8) } });   // contraseña aceptada (si hay factor, falta el código)
     return await responderSesion(r.v, 200);
   }
   /** Pone las cookies de los tokens y responde con el estado (qué sigue: entrar, código TOTP o aviso). */
   async function responderSesion(t: Tokens, status: number): Promise<Response> {
     const c = poner(t);
     try {
-      const p = await leerPersona(t.acceso), n = nivelMfa(p);
+      const p = await personaEfectiva(t.acceso), n = nivelMfa(p);
       if (n === "requerida") return json({ autenticado: false, mfa_requerido: true, modo: "supabase" }, status, c);
-      if (n === "no_configurada") { await go.cerrar(t.acceso); return json({ codigo: "mfa_no_configurada", mensaje: "Tu cuenta debe tener la verificación en dos pasos configurada. Contacta al administrador de la plataforma.", autenticado: false }, 403, borrar()); }   // no se deja una sesión huérfana en Auth
+      if (n === "inscribir") return json({ autenticado: false, mfa_inscripcion: true, modo: "supabase" }, status, c);   // primer ingreso sin factor: la sesión (aal1) solo sirve para INSCRIBIRLO; el resto de la aplicación responde 403 hasta que lo active
       if (!p.plataforma && !p.empresa) { await go.cerrar(t.acceso); return json({ codigo: "sin_acceso", mensaje: "Tu cuenta no tiene una empresa asignada (o pertenece a varias y debe elegir una). Contacta al administrador." }, 403, borrar()); }
       return json({ autenticado: true, nombre: p.nombre, rol: p.rol, modo: "supabase" }, status, c);
     } catch (e) { if (esRechazoDeSesion(e)) return json({ codigo: "credenciales", mensaje: MSG_GENERICO }, 401, borrar()); reg("persona_error"); return json({ codigo: "no_disponible", mensaje: "El servicio no está disponible." }, 503); }
@@ -181,17 +231,22 @@ export function crearAuthSupabase(o: OpcionesAuthSupabase) {
     const factor = fs.v.find((x) => x.tipo === "totp" && x.estado === "verified"); if (!factor) return json({ codigo: "mfa_no_configurada", mensaje: "Tu cuenta no tiene la verificación en dos pasos configurada." }, 403, a.cookies);
     const d = await go.desafio(a.jwt, factor.id); if (!d.ok) return d.estado === 401 ? sinSesion() : json({ codigo: "no_disponible", mensaje: "El servicio de acceso no está disponible." }, 503);
     const v = await go.verificar(a.jwt, factor.id, d.v, codigo);
-    if (!v.ok) { reg("mfa_fallido", { estado: v.estado }); return v.estado === 400 || v.estado === 422 ? json({ codigo: "mfa_incorrecto", mensaje: "El código no es correcto o venció. Inténtalo con el siguiente." }, 401, a.cookies) : v.estado === 401 ? sinSesion() : json({ codigo: "no_disponible", mensaje: "El servicio de acceso no está disponible." }, 503); }
+    if (!v.ok) { reg("mfa_fallido", { estado: v.estado }); if (v.estado === 400 || v.estado === 422) await auditar({ evento: "mfa_fallido", jwt: a.jwt, datos: { factor: "totp", motivo: "codigo" } }); return v.estado === 400 || v.estado === 422 ? json({ codigo: "mfa_incorrecto", mensaje: "El código no es correcto o venció. Inténtalo con el siguiente." }, 401, a.cookies) : v.estado === 401 ? sinSesion() : json({ codigo: "no_disponible", mensaje: "El servicio de acceso no está disponible." }, 503); }
     if (!(await o.verificarJwt(v.v.acceso))) return json({ codigo: "no_disponible", mensaje: "El servicio de acceso no está disponible." }, 503);
+    await auditar({ evento: "mfa_ok", jwt: v.v.acceso, datos: { factor: "totp", aal: "aal2" } });
     return await responderSesion(v.v, 200);
   }
   async function logout(req: Request): Promise<Response> {
     let at = cookieDe(req, COOKIE_ACCESO); const rt = cookieDe(req, COOKIE_REFRESCO);
     if ((!at || !(await o.verificarJwt(at))) && rt) { const r = await renovar(rt); at = r.ok ? r.v.acceso : null; }   // sin access token vigente, se renueva solo para poder revocar la sesión
     let revocada = !at;   // sin ninguna credencial no hay nada que revocar
-    if (at) { const r = await go.cerrar(at); revocada = r.ok || r.estado === 401 || r.estado === 403 || r.estado === 404; reg("logout", { revocada }); }
+    if (at) { await auditar({ evento: "logout", jwt: at }); const r = await go.cerrar(at); revocada = r.ok || r.estado === 401 || r.estado === 403 || r.estado === 404; reg("logout", { revocada }); }
     return json(revocada ? { ok: true } : { codigo: "cierre_incompleto", mensaje: "Cerramos tu sesión en este navegador, pero no pudimos confirmar el cierre en el servidor." }, revocada ? 200 : 502, borrar());
   }
+
+  const cuentas = crearCuentas({ go, json, autenticar, persona: leerPersona, personaEfectiva, nivelMfa, esRechazoDeSesion, cuerpo, borrar, responderSesion, sinSesion: () => sinSesion(), limitado, entradaInvalida, ipDe, huella, ahora, auditar, reg, dataApi,
+    limites: { cuenta: o.limiteCuenta ?? new LimiteTasa(20, 60_000, ahora), mfa: limMfa, clave: o.limiteClave ?? new LimiteTasa(5, 60_000, ahora), recuperarCorreo: o.limiteRecuperarCorreo ?? new LimiteTasa(3, 3_600_000, ahora), recuperarIp: o.limiteRecuperarIp ?? new LimiteTasa(10, 60_000, ahora),
+      enlaceIp: o.limiteEnlaceIp ?? new LimiteTasa(10, 60_000, ahora), enlace: o.limiteEnlace ?? new LimiteTasa(5, 60_000, ahora) }, appUrl: o.appUrl ?? "", invitar: o.invitar });
 
   return {
     /** Atiende `/api/auth/*` y `/api/sesion`; deja la petición ya autenticada (con `x-usuario-jwt` interno) para el resto y añade las cookies renovadas. */
@@ -201,8 +256,11 @@ export function crearAuthSupabase(o: OpcionesAuthSupabase) {
       if (ruta === "/api/sesion") return m === "GET" ? await estadoSesion(req) : json({ codigo: "no_encontrado", mensaje: "Ruta no encontrada" }, 404);
       if (ruta.startsWith("/api/auth/")) {
         if (origenInvalido(req)) return json({ codigo: "no_autorizado", mensaje: "Petición no permitida." }, 403);
-        if (m !== "POST" || !["/api/auth/login", "/api/auth/mfa", "/api/auth/logout"].includes(ruta)) return json({ codigo: "no_encontrado", mensaje: "Ruta no encontrada" }, 404);
-        return ruta === "/api/auth/login" ? await login(req) : ruta === "/api/auth/mfa" ? await mfa(req) : await logout(req);
+        const sub = ruta.slice("/api/auth/".length);
+        if (m === "GET") { const g = Object.hasOwn(cuentas.get, sub) ? cuentas.get[sub] : undefined; return g ? await g(req) : json({ codigo: "no_encontrado", mensaje: "Ruta no encontrada" }, 404); }   // lecturas de la cuenta: no cambian estado
+        if (m !== "POST") return json({ codigo: "no_encontrado", mensaje: "Ruta no encontrada" }, 404);
+        if (sub === "login" || sub === "mfa" || sub === "logout") return sub === "login" ? await login(req) : sub === "mfa" ? await mfa(req) : await logout(req);
+        const h = Object.hasOwn(cuentas.post, sub) ? cuentas.post[sub] : undefined; return h ? await h(req) : json({ codigo: "no_encontrado", mensaje: "Ruta no encontrada" }, 404);
       }
       if (req.headers.has("x-demo-usuario")) return json({ codigo: "entrada_invalida", mensaje: "Cabecera no admitida." }, 400);   // el selector de personas de la demostración no existe con Supabase Auth
       if (origenInvalido(req)) return json({ codigo: "no_autorizado", mensaje: "Petición no permitida." }, 403);
@@ -211,7 +269,7 @@ export function crearAuthSupabase(o: OpcionesAuthSupabase) {
       try {
         const p = await persona, n = nivelMfa(p);
         if (n === "requerida") return json({ codigo: "mfa_requerido", mensaje: "Escribe el código de 6 dígitos de tu aplicación de autenticación." }, 401, a.cookies);
-        if (n === "no_configurada") return json({ codigo: "mfa_no_configurada", mensaje: "Tu cuenta debe tener la verificación en dos pasos configurada." }, 403, a.cookies);
+        if (n === "inscribir") return json({ codigo: "mfa_inscripcion_requerida", mensaje: "Debes configurar la verificación en dos pasos antes de continuar." }, 403, a.cookies);
         if (!p.plataforma && !p.empresa) return json({ codigo: "sin_acceso", mensaje: "Tu cuenta no tiene una empresa asignada (o pertenece a varias y debe elegir una)." }, 403, a.cookies);
       } catch (e) { if (esRechazoDeSesion(e)) return sinSesion(); reg("persona_error"); return json({ codigo: "no_disponible", mensaje: "El servicio no está disponible." }, 503); }
       // petición interna: SOLO lo que el servidor verificó (se descartan cookie, authorization y x-usuario-jwt del cliente)

@@ -23,6 +23,8 @@
 | 9 | **W6:** inicio de sesión por Supabase Auth; retiro de `demo_sesiones`/`demo_credenciales` | lista W6; sonda R1 «rechazada» (`FEL_R2_ESPERADO=cerrado`) | restaurar desde la copia previa (solo ensayo) |
 | 10 | Mediciones contra #55 (`COMPARACION-RENDIMIENTO-55.md`) | criterios de aceptación de ese documento | — |
 
+> **Orden vigente de TODAS las propuestas pendientes** (M-D…M-X, M-Y/M-Y2, M-Z, migraciones del correo, 31 y 32, M-W0/M-W y M-CORE), con dependencias, verificación entre pasos y reversión inversa probada: `CADENA-DE-MIGRACIONES.md` y `bash tools/cadena-migraciones.sh todo`. La lista del paso 2 de arriba es la del ensayo 1E original; **la cadena nueva la sustituye** (p. ej. M-X y M-Z van antes de M-I, la migración 32 después de M-E y M-CORE al final).
+
 ### B.1 Verificaciones previas al ensayo que ya pasaron en local (repetir en `nexa-fel-test`)
 `tools/ensayo-respaldo-esquema.sh` (respaldo/restauración), `tools/carga-basica.sh` (concurrencia), `tools/ensayo-rotacion.sh` (rotación). Documentos: `PROCEDIMIENTO-RESPALDO-Y-RECUPERACION.md`, `MONITOREO-MINIMO.md`, `ROTACION-DE-CREDENCIALES.md`, `CONDICIONES-PREVIAS-LANZAMIENTO.md`.
 

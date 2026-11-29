@@ -13,6 +13,7 @@ import { leerFiltros, listarDocumentos } from "./lista_documentos.ts";
 import type { AdminEst } from "./admin_establecimientos.ts";
 import { conIdentidadDeSesion, peticion, ErrorIdentidad } from "./identidad_sesion.ts";
 import { conDataApi, type OpcionesDataApi } from "./puerto_datos.ts";
+import { crearAuditorDataApi } from "./auditoria_jwt.ts";
 import { acotarBd } from "./acceso_bd.ts";
 import { TABLAS_CATALOGO } from "../../proveedores/src/acceso_directo.ts";
 import { PARAMETROS_USUARIO, SQL_PARAMETROS_USUARIO } from "./parametros.ts";
@@ -68,7 +69,7 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
   const alcance = new AsyncLocalStorage<{ empresa: string; alc: Alcance | null }>();   // la empresa de CADA petición (una persona pertenece a una sola empresa; el maestro opera desde «Plataforma»)
   // IDENTIDAD DE SESIÓN (R2 · F1): con el interruptor, las funciones con envoltorio `fel_ses_*` se llaman con el token de la sesión y SIN actor ni empresa (la base los deduce); ver identidad_sesion.ts
   if (extras.datosApi && !extras.verificarJwt) throw new Error("datosApi exige verificarJwt: un JWT sin verificar nunca es identidad");
-  const bdInterna = extras.identidadSesion ? conIdentidadDeSesion(bdBase, undefined, { delegar: extras.delegar }) : bdBase;
+  const bdInterna = extras.identidadSesion ? conIdentidadDeSesion(bdBase, undefined, { delegar: extras.delegar, ...(extras.auth && extras.datosApi ? { auditarJwt: crearAuditorDataApi(extras.datosApi) } : {}) }) : bdBase;   // W6: con Supabase Auth la auditoría de la petición la firma el JWT (api.auditar)
   const bd = extras.datosApi ? acotarBd(conDataApi(bdInterna, extras.datosApi), TABLAS_CATALOGO, "la API con Data API") : bdInterna;   // CERROJO: con la Data API, ninguna ruta lee tablas de empresa con SQL propio (solo catálogos globales)   // W3: la Data API es la capa más externa (ve los nombres originales); lo que no existe en `api` baja a la conexión interna
   extras.alObtenerBd?.(bd);
   const emp = () => alcance.getStore()?.empresa ?? EMPRESA;
@@ -132,8 +133,8 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
     const p = Promise.resolve(bd.rpc("fel_permisos_efectivos", { p_empresa: emp(), p_user: a.id }) as Promise<string[]>); permisosCache.set(k, { hasta: t + 5000, p }); p.catch(() => permisosCache.delete(k)); return p;
   };
   // Escrituras de datos de NEGOCIO: no cambian roles ni permisos ni el estado de los simuladores, así que no vacían lo reutilizado ni necesitan la sección crítica de los simuladores.
-  const NEGOCIO_POST = [/^\/api\/(documentos|clientes|conceptos|establecimientos|empresa|tipos-documento)$/, /^\/api\/admin\/(establecimientos\/[^/]+\/nombre|asignaciones|asignaciones\/revocar|supervisor)$/, /^\/api\/documentos\/[^/]+\/(estado|reabrir|correo|digifact\/(validar|preparar|certificar|certificar-todo|conciliar|correo|destinatario))$/, /^\/api\/(clientes|conceptos)\/[^/]+\/(frecuente|estado)$/, /^\/api\/(receptores\/(nit|cui)|digifact\/(nit|calentar))$/];
-  const LECTURA_SIN_SIM = /^\/api\/(estado|sesion|fecha-emision|tipos-documento|clientes|conceptos|correo\/estado|digifact\/estado)$|^\/api\/documentos$|^\/api\/documentos\/[^/]+\/correos$/;
+  const NEGOCIO_POST = [/^\/api\/(documentos|clientes|conceptos|establecimientos|empresa|tipos-documento)$|^\/api\/empresa\/logotipo(\/quitar)?$|^\/api\/correo\/destinatarios-prueba(\/importar)?$/, /^\/api\/admin\/(establecimientos\/[^/]+\/nombre|asignaciones|asignaciones\/revocar|supervisor)$/, /^\/api\/documentos\/[^/]+\/(estado|reabrir|correo|digifact\/(validar|preparar|certificar|certificar-todo|conciliar|correo|destinatario))$/, /^\/api\/(clientes|conceptos)\/[^/]+\/(frecuente|estado)$/, /^\/api\/(receptores\/(nit|cui)|digifact\/(nit|calentar))$/];
+  const LECTURA_SIN_SIM = /^\/api\/(estado|sesion|fecha-emision|tipos-documento|clientes|conceptos|correo\/estado|digifact\/estado|empresa\/logotipo(\/estado)?|correo\/destinatarios-prueba(\/historial)?)$|^\/api\/documentos$|^\/api\/documentos\/[^/]+\/correos$/;
 
   async function detalle(docId: string) {
     const viaApi = bd.lecturaApi ? await bd.lecturaApi("documento_detalle", { p_id: docId }) as Record<string, unknown> : null;   // Data API: UNA RPC por pantalla (RLS + empresa de la sesión)

@@ -23,6 +23,6 @@ export async function montar(extras: Record<string, unknown> | ((bd: BdDemo) => 
       const sc = r.headers.get("set-cookie"); if (sc) this.cookie = sc.split(";")[0]; const t = await r.text(); let json: J = {}; try { json = JSON.parse(t); } catch { /* sin cuerpo */ } return { status: r.status, json, texto: t };
     }
     async entrar() { assert.equal((await this.llamar("POST", "/api/sesion/entrar", { usuario: this.usuario, clave: CLAVE_DEMO })).status, 200); return this; } }
-  return { bd, mundo, Cli };
+  return { bd, mundo, Cli, api };
 }
 export const nit = (c: { llamar: (m: string, r: string, b?: unknown, h?: Record<string, string>) => Promise<{ status: number; json: J; texto: string }> }, v: unknown, cab?: Record<string, string>) => c.llamar("POST", "/api/receptores/nit", { nit: v }, cab);

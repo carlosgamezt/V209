@@ -2,6 +2,8 @@
 
 > **Decisión vigente: el correo de la factura lo envía DIGIFACT al certificar** ([`CORREO-POR-DIGIFACT.md`](CORREO-POR-DIGIFACT.md)). Este módulo propio (Resend) se **conserva apagado y sin uso**; su texto de abajo describe lo que se construyó.
 
+> **Actualización 29-nov-2026:** el estado «entregado/rebotado» ya existe (webhook firmado de Resend en `nexa-sys`), el proveedor y la lista de destinatarios de prueba se administran por empresa, y el correo lleva el logotipo de la empresa (imagen en línea) y «Certificado por …»: ver [`multiempresa/CORREO-DESTINATARIOS-TEST-Y-PRODUCCION.md`](multiempresa/CORREO-DESTINATARIOS-TEST-Y-PRODUCCION.md) y [`multiempresa/CORREO-LOGOTIPO-Y-PERSONALIZACION.md`](multiempresa/CORREO-LOGOTIPO-Y-PERSONALIZACION.md). Lo de abajo describe la construcción original.
+
 Estado: **construido y probado en TEST con proveedor simulado. No hay envíos reales habilitados.** Digifact queda **solo como certificador**.
 
 ## Por qué un servicio propio

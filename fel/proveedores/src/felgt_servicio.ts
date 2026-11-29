@@ -12,14 +12,15 @@
 //  · Una certificación válida se APLICA al documento (estado fiscal, serie, número y autorización del certificador; nunca inventados) de forma atómica e idempotente, y los XML/PDF REALES se guardan y se sirven solo a su empresa.
 //  · Nada de credenciales, tokens ni cuerpos crudos en los resultados ni en la auditoría.
 import { fechaHoraEmisionGt, validarFechaEmision } from "./fecha_emision.ts";
+import { evaluarPlazoAnulacion, normalizarParametrosPlazo, type ParametrosPlazoAnulacion, type PlazoAnulacion } from "./plazo_anulacion.ts";
 import { ErrorDigifact, type ArtefactosB64, type DigifactGt } from "./digifact_gt.ts";
 import { puedeCertificar, tipoDte } from "./catalogo_dte.ts";
 import { construirNuc, aMicro, deMicro, validarFactura, totalFactura, type EmisorGt, type FacturaGt, type ItemGt, type ReceptorGt } from "./nuc_gt.ts";
 
-export type CodigoFelGt = "TIPO_NO_HABILITADO" | "FECHA_EMISION" | "NO_AUTORIZADO" | "SIN_CANAL" | "VALIDACION" | "ESTADO" | "CONFIRMACION" | "PRUEBA_NO_AUTORIZADA" | "ALMACEN_NO_PERSISTENTE" | "DOCUMENTO_CAMBIO" | "NO_ENCONTRADO" | "LIMITE" | "EMISOR" | "ENTRADA" | "ARTEFACTO_INVALIDO" | "PREVUELO" | "ANULACION_NO_HABILITADA";
-const STATUS: Record<CodigoFelGt, number> = { TIPO_NO_HABILITADO: 422, FECHA_EMISION: 422, NO_AUTORIZADO: 403, SIN_CANAL: 422, VALIDACION: 422, ESTADO: 409, CONFIRMACION: 400, PRUEBA_NO_AUTORIZADA: 403, ALMACEN_NO_PERSISTENTE: 503, DOCUMENTO_CAMBIO: 409, NO_ENCONTRADO: 404, LIMITE: 429, EMISOR: 422, ENTRADA: 400, ARTEFACTO_INVALIDO: 502, PREVUELO: 503, ANULACION_NO_HABILITADA: 422 };
+export type CodigoFelGt = "TIPO_NO_HABILITADO" | "FECHA_EMISION" | "NO_AUTORIZADO" | "SIN_CANAL" | "VALIDACION" | "ESTADO" | "CONFIRMACION" | "PRUEBA_NO_AUTORIZADA" | "ALMACEN_NO_PERSISTENTE" | "DOCUMENTO_CAMBIO" | "NO_ENCONTRADO" | "LIMITE" | "EMISOR" | "ENTRADA" | "ARTEFACTO_INVALIDO" | "PREVUELO" | "ANULACION_NO_HABILITADA" | "ANULACION_FUERA_DE_PLAZO" | "PLAZO_NO_VERIFICABLE";
+const STATUS: Record<CodigoFelGt, number> = { TIPO_NO_HABILITADO: 422, FECHA_EMISION: 422, NO_AUTORIZADO: 403, SIN_CANAL: 422, VALIDACION: 422, ESTADO: 409, CONFIRMACION: 400, PRUEBA_NO_AUTORIZADA: 403, ALMACEN_NO_PERSISTENTE: 503, DOCUMENTO_CAMBIO: 409, NO_ENCONTRADO: 404, LIMITE: 429, EMISOR: 422, ENTRADA: 400, ARTEFACTO_INVALIDO: 502, PREVUELO: 503, ANULACION_NO_HABILITADA: 422, ANULACION_FUERA_DE_PLAZO: 422, PLAZO_NO_VERIFICABLE: 422 };
 export class ErrorFelGt extends Error {
-  constructor(public codigo: CodigoFelGt, mensaje: string, public errores?: { campo: string; mensaje: string }[]) { super(mensaje); this.name = "ErrorFelGt"; }
+  constructor(public codigo: CodigoFelGt, mensaje: string, public errores?: { campo: string; mensaje: string }[], /** Datos para la pantalla (p. ej. el plazo de anulación); nunca secretos ni datos del receptor. */ public detalle?: Record<string, unknown>) { super(mensaje); this.name = "ErrorFelGt"; }
   get status(): number { return STATUS[this.codigo]; }
 }
 
@@ -110,6 +111,8 @@ export class AlmacenAnulacionMemoria implements AlmacenAnulacionGt {
   static persistenteSimulado(): AlmacenAnulacionMemoria { const a = new AlmacenAnulacionMemoria(); (a as { persistente: boolean }).persistente = true; return a; }
 }
 export const CONFIRMACION_ANULAR = "ANULAR";
+/** Texto oficial de la SAT (FEL_ANU001): «Su transacción de anulación se encuentra pendiente de autorización por parte de la Administración Tributaria». Si el certificador lo devuelve como respuesta, la anulación NO se rechazó: quedó en el módulo de anulación extemporánea de la SAT. */
+export const ANULACION_PENDIENTE_SAT = /pendiente\s+de\s+autorizaci[oó]n|anulaci[oó]n\s+extempor[aá]nea|FEL_ANU001/i;
 
 export interface ArtefactoGt { tipo: "xml" | "pdf"; nombre: string; mime: "application/xml" | "application/pdf"; sha256: string; contenido: Uint8Array }
 export const MAX_ARTEFACTO = 5 * 1024 * 1024;
@@ -185,6 +188,8 @@ export interface DepsFelGt {
   almacenAnulacion?: AlmacenAnulacionGt;
   /** Espera mínima (ms) desde que se pidió la anulación antes de concluir «Digifact lo muestra vigente ⇒ no se anuló» (la solicitud podría seguir en proceso). 120 000 por omisión. */
   esperaAnulacionMs?: number;
+  /** PLAZO DE ANULACIÓN (configuración de plataforma, no constantes): parámetros del plazo, leídos en CADA petición (un cambio rige de inmediato). Ver plazo_anulacion.ts. Ausente, ilegible o no válido = valores conservadores por omisión (el plazo SIEMPRE se aplica). */
+  parametrosPlazoAnulacion?: () => Partial<ParametrosPlazoAnulacion> | undefined | Promise<Partial<ParametrosPlazoAnulacion> | undefined>;
 }
 
 export const CONFIRMACION_TEST = "CERTIFICAR-TEST";
@@ -601,6 +606,25 @@ export class ServicioFelGt {
     return "indeterminado";
   }
 
+  /** Parámetros del plazo (configuración de plataforma) ya validados. Si leerlos falla, se usan los de omisión: el plazo se aplica de todos modos (falla cerrado). */
+  async #parametrosPlazo() {
+    let crudo: unknown; try { crudo = await this.d.parametrosPlazoAnulacion?.(); } catch { crudo = undefined; }
+    return normalizarParametrosPlazo(crudo);
+  }
+  async #plazo(fechaEmision: string, nitReceptor: string, tipoDte: string | undefined, fechaCertificacion?: string): Promise<PlazoAnulacion> {
+    const { parametros, advertencias } = await this.#parametrosPlazo();
+    const r = evaluarPlazoAnulacion({ fechaEmision, receptorId: nitReceptor, tipoDte, fechaCertificacion, ahora: this.#ahora(), parametros });
+    return advertencias.length ? { ...r, advertencias: [...advertencias, ...r.advertencias] } : r;
+  }
+  /** Plazo de anulación de UN documento (solo lectura; para la pantalla): `null` si el documento no está certificado en TEST o ya no es anulable. Mismo cálculo que `anular`: el navegador solo lo muestra. */
+  async plazoAnulacion(ctx: ContextoFel, doc: DocumentoFel): Promise<PlazoAnulacion | null> {
+    this.#exigir(ctx, "fiscal.ver"); this.#mismaEmpresa(ctx, doc);
+    if (doc.estadoFiscal !== "certificado") return null;
+    const opCert = (await this.d.almacen.deDocumento(ctx.empresaId, doc.id)).find((o) => o.estado === "certificada"), aut = opCert?.resultado?.autorizacion;
+    if (!opCert || !aut || aut.toUpperCase().startsWith("SIM-")) return null;
+    return await this.#plazo(opCert.fechaEmision.slice(0, 19), doc.receptor.id.toUpperCase(), doc.tipoDte, opCert.resultado?.fechaCertificacion);
+  }
+
   /** Estado de las anulaciones de UN documento de la empresa del contexto. */
   async estadoAnulaciones(ctx: ContextoFel, documentoId: string) {
     this.#exigir(ctx, "fiscal.ver");
@@ -629,6 +653,12 @@ export class ServicioFelGt {
     const nitReceptor = doc.receptor.id.toUpperCase(), fechaEmision = opCert.fechaEmision.slice(0, 19);
     if (!/^(CF|\d{1,13}|\d{1,11}K)$/.test(nitReceptor)) throw new ErrorFelGt("VALIDACION", "Este receptor no se puede indicar en la anulación de Digifact (solo NIT o Consumidor Final)", [{ campo: "receptor", mensaje: "solo NIT o CF" }]);
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(fechaEmision)) throw new ErrorFelGt("VALIDACION", "La fecha de emisión guardada de la certificación no tiene el formato que exige la anulación");
+    // PLAZO (antes de cualquier llamada a Digifact y de cualquier escritura): la norma lo mide por la FECHA DE EMISIÓN, en hora de Guatemala. Fuera de plazo o no verificable (y con el parámetro «aplicar») = rechazo con código estable y sin enviar nada.
+    const plazo = await this.#plazo(fechaEmision, nitReceptor, doc.tipoDte, opCert.resultado?.fechaCertificacion);
+    if (plazo.estado !== "vigente" && plazo.aplicar) {
+      await this.#aud("digifact_test.anulacion_fuera_de_plazo", ctx, { documento: doc.id, regla: plazo.regla, estado: plazo.estado, venceDia: plazo.venceDia });
+      throw new ErrorFelGt(plazo.codigo ?? "ANULACION_FUERA_DE_PLAZO", plazo.mensaje, undefined, { plazo });
+    }
     // CONSULTA PREVIA (solo lectura): jamás se anula dos veces. Si Digifact ya lo muestra anulado, se adopta sin enviar; si no se puede comprobar, no se envía.
     const remoto = await this.#estadoRemoto(cliente, opCert);
     if (remoto === "indeterminado") throw new ErrorFelGt("PREVUELO", "No se pudo comprobar en Digifact el estado de este documento: no se anuló nada. Una persona decide cuándo repetirlo (no hay reintentos automáticos).");
@@ -659,6 +689,7 @@ export class ServicioFelGt {
     let n: AnulacionGt;
     if (res.tipo === "anulado" && res.autorizacion.toUpperCase() === an.autorizacion) n = await cerrar(["anulando"], { estado: "anulada", resultado: { fuente: "respuesta", mensaje: typeof res.crudoSaneado.Mensaje === "string" ? res.crudoSaneado.Mensaje.slice(0, 200) : undefined, fechaAnulacion: fechaGt(this.#ahora()) } });
     else if (res.tipo === "anulado") n = await cerrar(["anulando"], { estado: "desconocida", resultado: { motivoDesconocido: "autorizacion_distinta" } });   // «éxito» sobre otra autorización NO es éxito
+    else if (res.tipo === "rechazado_confirmado" && ANULACION_PENDIENTE_SAT.test(res.mensaje)) n = await cerrar(["anulando"], { estado: "desconocida", resultado: { motivoDesconocido: "pendiente_autorizacion_sat", codigo: res.codigo.slice(0, 40), mensaje: res.mensaje.slice(0, 200) } });   // FEL_ANU001: la SAT la tiene «pendiente de autorización» (extemporánea): NO es un rechazo, NO se reintenta y se concilia por consulta
     else if (res.tipo === "rechazado_confirmado") n = await cerrar(["anulando"], { estado: "rechazada", resultado: { codigo: res.codigo.slice(0, 40), mensaje: res.mensaje.slice(0, 200) } });
     else n = await cerrar(["anulando"], { estado: "desconocida", resultado: { motivoDesconocido: res.motivo } });
     await this.#aud(`digifact_test.anulacion_${n.estado === "anulada" ? "anulada" : n.estado === "rechazada" ? "rechazada" : "desconocida"}`, ctx, { operacion: an.id, autorizacion: an.autorizacion });
@@ -686,7 +717,8 @@ export class ServicioFelGt {
     if (remoto === "vigente" && ahora - an.creada >= (this.d.esperaAnulacionMs ?? 120_000)) {
       const n = await alm.transicion(ctx.empresaId, an.id, ["desconocida"], { estado: "rechazada", resultado: { ...previo, codigo: "no_anulado_confirmado", mensaje: "Digifact muestra el documento vigente", fuente: "conciliacion" }, actualizada: ahora });
       await this.#aud("digifact_test.anulacion_conciliada", ctx, { operacion: an.id, resultado: "vigente" });
-      return { resultado: "certificado" as const, anulacion: this.#publicaAnul(n ?? an) };
+      // el documento vuelve a estar certificado: se informa si todavía se puede intentar de nuevo (cualquier nuevo intento pasa otra vez por `anular`, que vuelve a medir el plazo)
+      return { resultado: "certificado" as const, anulacion: this.#publicaAnul(n ?? an), plazoAnulacion: await this.#plazo(an.fechaEmision, an.nitReceptor, undefined, opCert.resultado?.fechaCertificacion) };
     }
     const n = await alm.transicion(ctx.empresaId, an.id, ["desconocida"], { intentosConciliacion: an.intentosConciliacion + 1, actualizada: ahora });
     await this.#aud("digifact_test.anulacion_conciliacion_sin_resultado", ctx, { operacion: an.id, resultado: remoto });

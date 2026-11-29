@@ -2,6 +2,8 @@
 
 Estado (25/11/2026): **implementada y probada en la demostración (certificación simulada). La regla de los cinco días está PENDIENTE de confirmar con el texto oficial vigente.**
 
+**Actualización 29/11/2026**: la regla de los cinco días está **CONFIRMADA** en SAT «Reglas y Validaciones» v2.2, §2.2.1 n.º 1 (la emisión no puede tener más de cinco días de antigüedad respecto de la certificación, contados desde el día siguiente) y n.º 2 (no puede ser posterior al último día del mes de la certificación): ver `anulacion-normativa-sat.md`. Sigue pendiente confirmar su vigencia tras la Resolución SAT-DSI-1793-2026 (11/11/2026).
+
 ## 1. La regla y su estado de confirmación
 - **Regla adoptada** (investigación del propietario): la fecha de emisión puede ser anterior a la de certificación hasta **5 días calendario**; nunca futura. La fecha de **certificación la asigna el certificador** y no se puede escribir en NEXA FEL.
 - **Confirmación oficial: NO lograda.** En una búsqueda pública no se pudo acceder al texto oficial con ese plazo. Lo encontrado:

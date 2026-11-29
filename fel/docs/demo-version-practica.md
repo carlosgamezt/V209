@@ -60,6 +60,7 @@ La primera vez descarga la base de datos embebida (PGlite) y tarda un poco.
 - Solo existe el medio de pago `simulado`. Las respuestas «autorización» de Digifact simulado llevan prefijo `SIM-`.
 - El **inicio de sesión de la demo no es el Auth de producción** (Supabase Auth con MFA para el maestro); contraseña fija y pública, solo para probar.
 - La anulación simulada **no aplica el plazo normativo** (V12 sigue bloqueado: sin fuente oficial verificada).
+  **Actualización 29/11/2026**: ahora SÍ se verifica en el servidor (misma regla que Digifact TEST: código `anulacion_fuera_de_plazo`, parámetros de plataforma, hora de Guatemala, fecha de emisión); ver `anulacion-normativa-sat.md`. Lo inferido (día exacto del vencimiento del IVA) es parámetro con valor conservador.
 - Corrección de interfaz: al elegir un concepto del catálogo ya no se redibujan las líneas (se perdía lo escrito en el campo siguiente).
 - Pruebas: NIT ficticio aleatorio en los fixtures (colisión intermitente) y «token erróneo» de la prueba del agente (fallo 1/16).
 

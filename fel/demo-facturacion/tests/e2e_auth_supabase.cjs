@@ -76,8 +76,8 @@ async function recorrido(nav, srv, vp, nombre, errores) {
   // el selector de personas no existe y el servidor rechaza la cabecera aunque alguien la mande
   assert.equal(await p.locator('select[aria-label="Actuar como"], select[aria-label="Persona de la demostración"]').count(), 0);
   assert.equal(await p.evaluate(async () => (await fetch("/api/estado", { headers: { "x-demo": "1", "x-demo-usuario": "maestro" } })).status), 400);
-  // «Mi cuenta» (cambio de contraseña propio) no existe con Supabase Auth
-  if (!movil) assert.equal(await p.locator('a[href="#/cuenta"]').count(), 0, `${nombre}: sin «Mi cuenta» (la contraseña es de Supabase Auth)`);
+  // «Mi cuenta» con Supabase Auth: es la de la cuenta de Auth (verificación en dos pasos y contraseña de Auth), no el cambio de contraseña propio de la demostración (se prueba en e2e_auth_cuentas.cjs)
+  if (!movil) assert.ok(await p.locator('a[href="#/cuenta"]:visible').count() >= 1, `${nombre}: «Mi cuenta» existe (W6 cuentas)`);
 
   // ---- aislamiento entre empresas: otra persona, otro contexto, otra empresa
   const ctx2 = await nav.newContext({ viewport: vp, locale: "es-GT" }); await ctx2.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort()); const q = await ctx2.newPage();

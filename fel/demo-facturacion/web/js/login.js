@@ -33,7 +33,7 @@ export function pantallaLogin(raiz, sesion, alEntrar) {
     if (!clave.value) { err.textContent = "Escribe la contraseña."; clave.focus(); return; }
     ocupado = true; b.disabled = true;
     try {
-      if (supa) { const r = await api.entrarAuth(usuario.value.trim(), clave.value); clave.value = ""; if (r.mfa_requerido) { mostrarCodigo(); return; } await alEntrar(); return; }
+      if (supa) { const r = await api.entrarAuth(usuario.value.trim(), clave.value); clave.value = ""; if (r.mfa_requerido) { mostrarCodigo(); return; } if (r.mfa_inscripcion) { (await import("./seguridad.js")).pantallaInscripcionMfa(raiz, alEntrar); return; } await alEntrar(); return; }   // primer ingreso sin factor: solo puede inscribirlo
       await api.entrar(usuario.value, clave.value, recordar.checked, codigo.value.trim() || undefined); await alEntrar();
     }
     catch (e) { err.textContent = mensajeError(e); if (e.codigo === "mfa_requerido" || e.codigo === "mfa_incorrecto") { campoCodigo.hidden = false; codigo.focus(); codigo.select(); } else clave.select(); } finally { ocupado = false; b.disabled = false; }
@@ -45,6 +45,7 @@ export function pantallaLogin(raiz, sesion, alEntrar) {
     campoUsuario, ayuda, campoClave, campoCodigo,
     supa ? null : h("label", { class: "login-recordar" }, recordar, h("span", {}, "Recordar este dispositivo"), h("small", { class: "mut" }, "Mantiene la sesión hasta 7 días sin actividad (14 como máximo). No lo uses en equipos compartidos.")),
     err, b,
+    supa ? h("button", { type: "button", class: "btn btn-sec", id: "login-olvide", onclick: async () => { history.replaceState(null, "", "#/recuperar"); (await import("./seguridad.js")).pantallaRecuperar(raiz); } }, "¿Olvidaste tu contraseña?") : null,
     supa ? h("button", { type: "button", class: "btn btn-sec", id: "login-otra-cuenta", onclick: async () => { try { await api.salir(); } catch { /* sin sesión */ } location.reload(); } }, "Usar otra cuenta") : null,
     supa ? null : h("p", { class: "aviso aviso-azul login-demo" }, icono("info"), sesion.clave_demo ? h("span", {}, "Demostración con personas ficticias. Contraseña de todos los usuarios: ", h("strong", { class: "mono" }, sesion.clave_demo))
       : h("span", {}, "Demostración con personas ficticias. Las contraseñas de esta sesión las muestra el programa en su ventana al iniciarse.")))));

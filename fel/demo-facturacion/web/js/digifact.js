@@ -4,7 +4,7 @@ import { h, boton, insignia, campo, mensajeError, poner } from "/app/js/ui.js";
 import { icono } from "/app/js/icons.js";
 import { api } from "./api.js";
 import { descargarArchivo } from "./descarga.js";
-import { confirmarAnulacion } from "./anular.js";
+import { bloquePlazo, confirmarAnulacion, plazoBloquea } from "./anular.js";
 
 const TONO = { preparada: "azul", enviando: "ambar", certificada: "verde", rechazada: "rojo", desconocida: "ambar", no_enviada: "gris" };
 const NOMBRE = { preparada: "Preparada (nada enviado)", enviando: "Enviando", certificada: "Certificada en TEST", rechazada: "Rechazada (confirmado)", desconocida: "Por verificar", no_enviada: "No enviada" };
@@ -51,8 +51,8 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
   };
 
   async function pintar() {
-    let est, ops = [], anuls = [];
-    try { est = await api.digifactEstado(); if (est.habilitado && puedeVer) { const dd = await api.digifactDocumento(doc.id); ops = dd.operaciones; anuls = dd.anulaciones ?? []; } }
+    let est, ops = [], anuls = [], plazoAn = null;
+    try { est = await api.digifactEstado(); if (est.habilitado && puedeVer) { const dd = await api.digifactDocumento(doc.id); ops = dd.operaciones; anuls = dd.anulaciones ?? []; plazoAn = dd.plazoAnulacion ?? null; } }   // plazoAn: lo calcula el SERVIDOR (su reloj, hora de Guatemala); aquí solo se muestra
     catch (e) { poner(cuerpo, h("p", { class: "err", role: "alert" }, mensajeError(e))); return; }
     if (!est.habilitado) { poner(cuerpo, h("p", { class: "mut", id: "digifact-no-habilitado" }, "Digifact TEST no está habilitado en este servidor. Las llamadas a Digifact solo ocurren en el servidor y requieren habilitarlo y autorizar cada prueba.")); return; }
     const activa = ops.find((o) => ["enviando", "certificada", "desconocida"].includes(o.estado));
@@ -109,9 +109,9 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
       const abierta = anuls.find((a) => a.estado === "desconocida" || a.estado === "anulando"), hecha = anuls.find((a) => a.estado === "anulada");
       if (abierta) partes.push(h("div", { class: "acciones-fila" }, boton("Consultar a Digifact (anulación)", { tipo: "sec", id: "digifact-conciliar-anulacion", disabled: ocupado || !ctx.tiene("fiscal.conciliar"), onclick: correr(async () => { const r = await api.digifactConciliarAnulacion(doc.id, abierta.id);
         info = r.aviso ?? (r.resultado === "anulada" ? "Digifact muestra el documento anulado: se registró." : r.resultado === "certificado" ? "Digifact muestra el documento vigente: sigue certificado." : "Sin cambios."); await recargar?.(); }) })));
-      else if (!hecha && est.anulacion === "test" && doc.estado_fiscal === "certificado") partes.push(h("div", { class: "acciones-fila" }, boton("Anular en TEST", { tipo: "peligro", icon: "trash", id: "digifact-anular", disabled: ocupado || !ctx.tiene("fiscal.anular"), title: ctx.tiene("fiscal.anular") ? null : "Tu rol no puede anular",
+      else if (!hecha && est.anulacion === "test" && doc.estado_fiscal === "certificado") partes.push(bloquePlazo(plazoAn), h("div", { class: "acciones-fila" }, boton("Anular en TEST", { tipo: "peligro", icon: "trash", id: "digifact-anular", disabled: ocupado || !ctx.tiene("fiscal.anular") || plazoBloquea(plazoAn), title: !ctx.tiene("fiscal.anular") ? "Tu rol no puede anular" : plazoBloquea(plazoAn) ? "El plazo para anular venció o no se pudo verificar" : null,
         onclick: correr(async () => {
-          const c = await confirmarAnulacion({ prueba: true, nombreCert: "Digifact TEST", resumen: { codigo: "", receptor: doc.cliente_nombre, total: "", autorizacion: certTest.resultado?.autorizacion } });
+          const c = await confirmarAnulacion({ prueba: true, nombreCert: "Digifact TEST", plazo: plazoAn, resumen: { codigo: "", receptor: doc.cliente_nombre, total: "", autorizacion: certTest.resultado?.autorizacion } });
           if (!c) return; const r = await api.digifactAnular(doc.id, c.motivo, "ANULAR");
           if (r.reutilizada) info = "Ya había una anulación: no se envió nada nuevo."; else if (r.error) aviso = `No se envió: ${r.error.mensaje}`; else if (r.anulacion?.estado === "rechazada") aviso = `Digifact rechazó la anulación${r.anulacion.resultado?.mensaje ? `: ${r.anulacion.resultado.mensaje}` : ""}. El documento sigue certificado.`; else if (r.aviso) info = r.aviso; else info = "Anulado en Digifact TEST (PRUEBA · sin valor fiscal).";
           await recargar?.(); }) })));

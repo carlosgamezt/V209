@@ -23,6 +23,8 @@ export async function crearBd(): Promise<BdDemo> {
   await db.exec(await Deno.readTextFile(`${RAIZ}docs/multiempresa/propuesta/M-V1_lecturas_de_sistema.sql`));
   // M-X (propuesta, sin dependencias de Auth): destinatarios de prueba del correo por empresa, proveedor de correo por empresa y estado de entrega. Solo en la base EN MEMORIA de la demostración y de las pruebas; en una base real la aplica el procedimiento autorizado.
   await db.exec(await Deno.readTextFile(`${RAIZ}docs/multiempresa/propuesta/M-X_correo_destinatarios_prueba.sql`));
+  // M-Z (propuesta, sin dependencias de Auth): logotipo por empresa (una fila por empresa con hash y versión; PNG/JPEG/WebP). Igual que M-X: solo en la base EN MEMORIA; en una base real lo aplica el procedimiento autorizado, después de M-X.
+  await db.exec(await Deno.readTextFile(`${RAIZ}docs/multiempresa/propuesta/M-Z_logotipo_empresa.sql`));
   const rpc: Rpc = async (fn, args) => {
     if (!/^[a-z_0-9]+$/.test(fn)) throw new Error("nombre de función no válido");
     const claves = Object.keys(args);

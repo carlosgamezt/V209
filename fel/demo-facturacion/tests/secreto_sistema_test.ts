@@ -6,7 +6,7 @@ import { crearManejadorSistema, type ResultadoTick } from "../src/sistema.ts";
 import type { BdDemo } from "../src/bd.ts";
 
 const RAIZ = new URL("../", import.meta.url).pathname, REPO = new URL("../../../", import.meta.url).pathname;
-const PROHIBIDO = /FEL_SYS_(BD_URL|SECRETO)|x-nexa-sys-secreto|ENSAYO_(CLAVE|URL)_(NEXA_)?SYS|nexa_sys\.[a-z<]/i;   // nombres de variables/cabeceras/usuario de la credencial de sistema
+const PROHIBIDO = /FEL_SYS_(BD_URL|SECRETO)|x-nexa-sys-secreto|ENSAYO_(CLAVE|URL)_(NEXA_)?SYS|nexa_sys\.[a-z<]|RESEND_WEBHOOK_SECRET|manejarWebhookResend|fel_sys_correo_entrega/i;   // nombres de variables/cabeceras/usuario de la credencial de sistema
 async function importaciones(archivo: string, vistos = new Set<string>()): Promise<Set<string>> {
   if (vistos.has(archivo)) return vistos;
   let t = ""; try { t = await Deno.readTextFile(archivo); } catch { return vistos; }

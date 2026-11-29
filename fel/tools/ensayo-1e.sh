@@ -10,6 +10,8 @@
 #   FEL_DEMO_PROYECTO_REF   (opcional) ref de nexa-demo: si coincide con ENSAYO_REF el script se NIEGA
 #   FEL_R2_ESPERADO         abierto (hoy) | cerrado (tras corregir R2)
 # Uso: bash tools/ensayo-1e.sh [validar|aplicar|probar|todo]    («validar» no toca la base)
+# NOTA: la lista de propuestas de `aplicar()` es la del ensayo 1E ORIGINAL. El ORDEN VIGENTE de todas las propuestas pendientes (M-X, M-Z, correo, migraciones 31 y 32, M-W0/M-W, M-Y/M-Y2 y M-CORE incluidas) está en tools/cadena-migraciones.lista
+# y se prueba de punta a punta (aplicar con verificación, revertir todo en orden inverso con huella estructural, reaplicar) con `bash tools/cadena-migraciones.sh todo`; ver docs/multiempresa/CADENA-DE-MIGRACIONES.md. Antes de usar este guion en `nexa-fel-test`, alinear su lista con esa.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=docs/multiempresa/propuesta; MODO=${1:-validar}

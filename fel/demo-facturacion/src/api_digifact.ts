@@ -104,7 +104,14 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
         return c.json({ clienteId: x.cliente_id ? String(x.cliente_id) : null, consumidorFinal: !x.cliente_id || x.tipo_identificacion === "CF", correo: valido ? reg : null, registradoNoValido: reg !== "" && !valido });
       }
       if (accion === "consultar") return c.json(await svc.consultarDocumento(ctx, docId));   // solo lectura: ¿existe en Digifact, coincide con lo guardado y está anulado?
-      if (accion) return null; return c.json({ operaciones: await svc.estadoDocumento(ctx, docId), anulaciones: await svc.estadoAnulaciones(ctx, docId) });
+      if (accion) return null;
+      const operaciones = await svc.estadoDocumento(ctx, docId), anulaciones = await svc.estadoAnulaciones(ctx, docId);
+      // PLAZO de anulación para la pantalla (solo lectura; el servidor lo calcula con su reloj y la configuración de plataforma, el navegador solo lo muestra): únicamente de un documento certificado en TEST, si la anulación está habilitada y la persona puede ver
+      let plazoAnulacion: unknown = null;
+      if (svc.anulacionHabilitada(c.empresa) && ctx.permisos.includes("fiscal.ver") && operaciones.some((o) => o.estado === "certificada") && !anulaciones.some((a) => a.estado === "anulada")) {
+        const d = await leerDocumentoFel(bd, c.empresa, docId); if (d && enAlcance(c.alcance, d.establecimientoId)) plazoAnulacion = await svc.plazoAnulacion(ctx, d);
+      }
+      return c.json({ operaciones, anulaciones, plazoAnulacion });
     }
     // Tipos que la base permite certificar en TEST (migración 31, si está aplicada; si no, la lista queda vacía y solo FACT certifica).
     svc.fijarTiposTest(await tiposCertificablesTest(bd));
@@ -167,7 +174,7 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
     }
     return null;
   } catch (e) {
-    if (e instanceof ErrorFelGt) return c.json({ codigo: e.codigo.toLowerCase(), mensaje: e.message, ...(e.errores ? { errores: e.errores } : {}) }, e.status);
+    if (e instanceof ErrorFelGt) return c.json({ codigo: e.codigo.toLowerCase(), mensaje: e.message, ...(e.errores ? { errores: e.errores } : {}), ...(e.detalle ? { detalle: e.detalle } : {}) }, e.status);
     throw e;
   }
 }

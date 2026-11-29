@@ -5,6 +5,8 @@
 // Reglas de seguridad de este archivo: la clave nunca se registra ni se devuelve, los mensajes de error del proveedor NO se reenvían tal cual (pueden citar datos), y todo tiene tiempo máximo.
 
 export interface Adjunto { nombre: string; mime: string; contenido: Uint8Array }
+/** Imagen EN LÍNEA del mensaje (p. ej. el logotipo de la empresa): viaja adjunta al mensaje y el HTML la referencia con `cid:<cid>`. Nunca una URL externa. */
+export interface Incrustado { cid: string; nombre: string; mime: string; contenido: Uint8Array }
 export interface MensajeCorreo {
   de: string; para: string; asunto: string; html: string; texto: string; adjuntos: Adjunto[];
   /** Clave de idempotencia: el proveedor no envía dos veces el mismo mensaje con la misma clave (protege los reintentos tras un corte). */
@@ -13,6 +15,8 @@ export interface MensajeCorreo {
   etiquetas?: Record<string, string>;
   /** Dirección de respuesta (reply-to) de la empresa, ya validada; el proveedor la envía como cabecera Reply-To. */
   responderA?: string;
+  /** Imágenes en línea referenciadas por el HTML con `cid:`. Cuentan para el tope de tamaño igual que los adjuntos. */
+  incrustados?: Incrustado[];
 }
 /** aceptado: el proveedor devolvió un identificador (NO es prueba de entrega) · rechazado: el proveedor rechazó la solicitud (no se reintenta igual) · fallido: error de red, de tiempo o del proveedor (resultado incierto). */
 export type ResultadoEnvio =
@@ -21,6 +25,14 @@ export type ResultadoEnvio =
   | { estado: "fallido"; codigo: string };
 export interface ProveedorCorreo { readonly nombre: "resend" | "simulado"; enviar(m: MensajeCorreo): Promise<ResultadoEnvio> }
 
+const SIN_SALTOS = /[\u0000-\u001f\u007f\u2028\u2029]/;
+const RE_CID = /^[A-Za-z0-9_.-]{1,60}$/;
+/** Defensa en profundidad contra la inyección de cabeceras: ningún campo que termine en una cabecera (de, para, asunto, nombres de archivo, CID) puede llevar saltos de línea ni controles; si lo lleva, NO se envía. Resend recibe JSON, pero un proveedor SMTP futuro no.
+ *  La dirección de respuesta se filtra aparte (si no es válida simplemente no se envía como Reply-To: el correo sale igual). */
+export function cabecerasSeguras(m: MensajeCorreo): boolean {
+  const campos = [m.de, m.para, m.asunto, ...m.adjuntos.map((a) => a.nombre), ...(m.incrustados ?? []).map((i) => i.nombre)];
+  return campos.every((c) => !SIN_SALTOS.test(String(c))) && (m.incrustados ?? []).every((i) => RE_CID.test(i.cid)) && !/[,;<>]/.test(m.para);   // un solo destinatario, sin lista ni nombre con ángulos
+}
 export const TIEMPO_MAXIMO_CORREO_MS = 20_000;
 /** Resend admite hasta 40 MB por correo; aquí un tope mucho menor: una factura ocupa decenas de KB. */
 export const TAMANO_MAXIMO_ADJUNTOS = 10 * 1024 * 1024;
@@ -41,12 +53,13 @@ export class ResendCorreo implements ProveedorCorreo {
     this.#clave = o.apiKey; this.#fetch = o.fetchImpl ?? fetch; this.#base = (o.baseUrl ?? "https://api.resend.com").replace(/\/+$/, ""); this.#ms = o.tiempoMaximoMs ?? TIEMPO_MAXIMO_CORREO_MS;
   }
   async enviar(m: MensajeCorreo): Promise<ResultadoEnvio> {
-    const total = m.adjuntos.reduce((a, x) => a + x.contenido.length, 0);
+    if (!cabecerasSeguras(m)) return { estado: "rechazado", codigo: "cabecera_invalida" };
+    const total = m.adjuntos.reduce((a, x) => a + x.contenido.length, 0) + (m.incrustados ?? []).reduce((a, x) => a + x.contenido.length, 0);
     if (total > TAMANO_MAXIMO_ADJUNTOS) return { estado: "rechazado", codigo: "adjuntos_demasiado_grandes" };
     const cuerpo = {
       from: m.de, to: [m.para], subject: m.asunto, html: m.html, text: m.texto,
       ...(m.responderA && /^[^\s@<>,;'"()\[\]\\\r\n]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/.test(m.responderA) ? { reply_to: [m.responderA] } : {}),
-      attachments: m.adjuntos.map((x) => ({ filename: x.nombre, content: aBase64(x.contenido) })),
+      attachments: [...m.adjuntos.map((x) => ({ filename: x.nombre, content: aBase64(x.contenido) })), ...(m.incrustados ?? []).map((x) => ({ filename: x.nombre, content: aBase64(x.contenido), content_id: x.cid, content_type: x.mime }))],
       ...(m.etiquetas ? { tags: Object.entries(m.etiquetas).filter(([k, v]) => /^[A-Za-z0-9_-]{1,256}$/.test(k) && /^[A-Za-z0-9_-]{1,256}$/.test(v)).map(([name, value]) => ({ name, value })) } : {}),
     };
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), this.#ms);
@@ -79,6 +92,7 @@ export class CorreoSimulado implements ProveedorCorreo {
   siguiente: ResultadoEnvio | null = null;
   #claves = new Map<string, ResultadoEnvio>();
   enviar(m: MensajeCorreo): Promise<ResultadoEnvio> {
+    if (!cabecerasSeguras(m)) return Promise.resolve({ estado: "rechazado", codigo: "cabecera_invalida" });   // igual que el proveedor real
     const previo = this.#claves.get(m.clave); if (previo) return Promise.resolve(previo);   // igual que el proveedor real: la misma clave no se envía dos veces
     const r: ResultadoEnvio = this.siguiente ?? { estado: "aceptado", mensajeId: `sim_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}` }; this.siguiente = null;
     if (r.estado === "aceptado") { this.enviados.push(m); this.#claves.set(m.clave, r); }

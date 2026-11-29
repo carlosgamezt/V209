@@ -2,6 +2,8 @@
 
 Estado: **implementado y probado en local/simulado. Nada aplicado en ningún proyecto real, sin envíos reales, sin commit.** Qué falta verificar en hospedado: sección 9.
 
+> **Actualización 29-nov-2026 (continuación):** los pendientes 2, 3 y 6 de la sección 9 se resolvieron en local — logotipo por empresa (M-Z), correo personalizado con logotipo en línea y «Certificado por Digifact», webhook de Resend en `nexa-sys` con firma, lista de funciones de `nexa-sys`, gestión de destinatarios (importar, historial) y el script de migraciones en orden. Ver **`CORREO-LOGOTIPO-Y-PERSONALIZACION.md`**. Lo que sigue siendo del propietario/hospedado está en su sección 11.
+
 ## 1. Diagnóstico (el caso reportado: «solo llega a mi correo»)
 Captura del propietario: «Nueva factura» con «Enviar factura por correo» y `yulisa5053@gmail.com`; la pantalla decía «El servidor comprobará que el destinatario esté autorizado» y el correo no salió.
 
@@ -65,9 +67,9 @@ API (servidor; empresa y persona **siempre de la sesión**; permiso exigido en e
 
 ## 9. Qué falta verificar o decidir (hospedado / propietario)
 1. **Aplicar M-X en `nexa-fel-test`** (autorización del propietario; no se aplicó en ningún proyecto real) y repetir allí `tools/test-correo-destinatarios.sh`-equivalente y las pruebas con Data API/JWT reales. La prueba local usa PostgreSQL temporal y la cadena completa.
-2. Con identidad por sesión / Data API: las funciones nuevas están registradas en `CON_ENVOLTORIO`/`SYS_CON_SESION`; **no se probó contra un Supabase real** el camino delegado a `nexa-sys` (`fel_sys_correo_contexto`, `fel_sys_correo_dest_permite`: hay que incluirlas en la lista de funciones delegables del servicio de sistema desplegado).
-3. **Webhook de Resend:** el manejador existe y está probado, pero el despliegue debe exponerlo donde viva la credencial `nexa_sys` (no en la función de cara al usuario), crear el webhook en Resend (eventos `email.delivered`, `email.bounced`) y guardar `RESEND_WEBHOOK_SECRET` (`whsec_…`) como secreto. Hasta entonces ningún envío pasa de «aceptado».
+2. Con identidad por sesión / Data API: las funciones nuevas están registradas en `CON_ENVOLTORIO`/`SYS_CON_SESION`; **no se probó contra un Supabase real** el camino delegado a `nexa-sys`. *(Actualización: `fel_sys_correo_contexto` y `fel_sys_correo_dest_permite` ya estaban en la lista de funciones delegables —`FN_DELEGABLES` se deriva de `SYS_CON_SESION`—; ahora una prueba lo exige. Queda la verificación hospedada.)*
+3. **Webhook de Resend:** *(Actualización: ya está conectado a la ruta `POST /api/correo/webhook/resend` de **`nexa-sys`** —`nube/sistema.ts`, apagado sin `RESEND_WEBHOOK_SECRET`—, con firma Svix y probado de punta a punta en local.)* Falta, en hospedado: desplegar `nexa-sys` con ese secreto (`whsec_…`) y sin verificación de JWT de la pasarela, y crear el webhook en Resend (eventos `email.delivered`, `email.bounced`). Hasta entonces ningún envío pasa de «aceptado».
 4. **Remitente/dominio verificado en Resend, SPF/DKIM/DMARC, clave de API**: ver `CORREO-PRIMERA-PRUEBA-REAL.md` y `CORREO-PROVEEDORES-EVALUACION.md` §6; script de solo lectura `tools/verificar-dns-correo.sh <dominio>` (no se ejecutó contra ningún dominio).
 5. **Confirmar con el propietario el diagnóstico de «solo llega a mi correo»**: revisar en el despliegue las variables `FEL_DIGIFACT_CORREO_DESTINATARIOS` / `FEL_CORREO_DESTINATARIOS` / `FEL_CORREO_REMITENTE` (sin pegar valores en el chat).
-6. Logotipo de la empresa en el correo: **no implementado** (no existe almacén de logotipos; hacerlo sin duplicar el binario exige referenciar un archivo ya almacenado: decisión de diseño pendiente). «Certificado por Digifact»: la plantilla lo soporta (`certificadoPor`) pero `fel_sys_doc_correo` no devuelve aún el certificador; falta ese campo en M-V1.
+6. ~~Logotipo de la empresa en el correo: no implementado~~ **Resuelto en local** (M-Z: una fila por empresa con hash y versión; el correo lo lleva como imagen en línea leída de la base una vez por hash). ~~«Certificado por Digifact»: `fel_sys_doc_correo` no devolvía el certificador~~ **Resuelto** (M-V1 ampliada). Pendiente hospedado: ver `CORREO-LOGOTIPO-Y-PERSONALIZACION.md` §11.
 7. Producción real: sigue **bloqueada** por la base y por el cliente Digifact; la rama PRODUCCION de la regla solo se probó con una fuente simulada.

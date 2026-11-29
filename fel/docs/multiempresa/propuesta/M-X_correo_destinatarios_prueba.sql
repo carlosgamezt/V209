@@ -138,7 +138,7 @@ create or replace function public.fel_op_correo_destinatarios_listar(p_actor uui
 begin
   perform public.fel__exigir_permiso(p_actor, p_empresa, 'correos.destinatarios_prueba');
   return jsonb_build_object('maximo', 50, 'destinatarios', coalesce((select jsonb_agg(to_jsonb(t) order by t.agregado_en desc, t.id) from (
-    select d.id, d.destinatario, d.agregado_en, (select p.nombre from public.perfiles p where p.user_id = d.agregado_por) as agregado_por_nombre from public.correo_destinatarios_prueba d where d.empresa_id = p_empresa and d.activo) t), '[]'::jsonb));
+    select d.id, d.destinatario, d.agregado_en, coalesce((select p.nombre from public.perfiles p where p.user_id = d.agregado_por), (select u.email::text from auth.users u where u.id = d.agregado_por)) as agregado_por_nombre from public.correo_destinatarios_prueba d where d.empresa_id = p_empresa and d.activo) t), '[]'::jsonb));   -- el nombre de la persona o, si aún no tiene perfil, su correo de acceso (lo ve solo quien administra la lista)
 end $$;
 create or replace function public.fel_op_correo_destinatario_agregar(p_actor uuid, p_empresa uuid, p_destinatario text) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_d text := lower(btrim(coalesce(p_destinatario, ''))); v_id uuid;
@@ -179,8 +179,41 @@ begin
   perform public.fel_auditar(p_empresa, p_actor, 'correo.config_guardada', 'correo_config', p_empresa::text, jsonb_build_object('proveedor', p_proveedor, 'automatico', coalesce(p_automatico, false), 'reply_to', v_r is not null));
   return public.fel_sys_correo_contexto(p_empresa);
 end $$;
+-- Importar VARIOS destinatarios de una vez (pegar una lista): cada elemento pasa por la MISMA validación y deja SU auditoría que un alta individual; un elemento inválido o repetido NO impide los demás.
+-- Hasta 100 elementos por llamada; el tope de 50 activos por empresa sigue rigiendo (lo que no cabe se rechaza con motivo). Devuelve el resultado por elemento (solo al administrador que lo pegó) y deja una auditoría-resumen.
+create or replace function public.fel_op_correo_destinatarios_importar(p_actor uuid, p_empresa uuid, p_lista text[]) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_x text; v_res jsonb := '[]'::jsonb; v_ok integer := 0; v_mal integer := 0; v_msg text; v_n integer := 0;
+begin
+  perform public.fel__exigir_permiso(p_actor, p_empresa, 'correos.destinatarios_prueba');
+  if p_lista is null or coalesce(array_length(p_lista, 1), 0) = 0 then raise exception 'FEL_REGLA: pega al menos un correo o dominio'; end if;
+  if array_length(p_lista, 1) > 100 then raise exception 'FEL_REGLA: se pueden importar hasta 100 elementos por vez'; end if;
+  foreach v_x in array p_lista loop
+    v_n := v_n + 1; v_msg := null;
+    begin
+      perform public.fel_op_correo_destinatario_agregar(p_actor, p_empresa, v_x);   -- mismo camino que el alta individual (validación, tope, duplicado, auditoría)
+      v_ok := v_ok + 1;
+    exception when others then
+      v_mal := v_mal + 1; v_msg := regexp_replace(sqlerrm, '^FEL_[A-Z_]+:\s*', '');
+    end;
+    v_res := v_res || jsonb_build_array(jsonb_build_object('valor', left(regexp_replace(coalesce(v_x, ''), '[[:cntrl:]]', ' ', 'g'), 120), 'ok', v_msg is null, 'motivo', v_msg));
+  end loop;
+  perform public.fel_auditar(p_empresa, p_actor, 'correo.destinatarios_importados', 'correo_destinatario_prueba', p_empresa::text, jsonb_build_object('recibidos', v_n, 'agregados', v_ok, 'rechazados', v_mal));
+  return jsonb_build_object('agregados', v_ok, 'rechazados', v_mal, 'resultados', v_res);
+end $$;
+-- Historial VISIBLE (auditoría de la lista): quién agregó o quitó qué y cuándo, incluidos los quitados (la baja es lógica: el rastro se conserva). Últimos 100 movimientos; solo con el permiso de administrar.
+create or replace function public.fel_op_correo_destinatarios_historial(p_actor uuid, p_empresa uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.fel__exigir_permiso(p_actor, p_empresa, 'correos.destinatarios_prueba');
+  return jsonb_build_object('movimientos', coalesce((select jsonb_agg(to_jsonb(t) order by t.cuando desc, t.id) from (
+    select d.id, d.destinatario, d.activo, d.agregado_en, d.baja_en, coalesce(d.baja_en, d.agregado_en) as cuando,
+           coalesce((select p.nombre from public.perfiles p where p.user_id = d.agregado_por), (select u.email::text from auth.users u where u.id = d.agregado_por)) as agregado_por_nombre,
+           coalesce((select p.nombre from public.perfiles p where p.user_id = d.baja_por), (select u.email::text from auth.users u where u.id = d.baja_por)) as baja_por_nombre
+      from public.correo_destinatarios_prueba d where d.empresa_id = p_empresa order by coalesce(d.baja_en, d.agregado_en) desc, d.id limit 100) t), '[]'::jsonb));
+end $$;
 revoke all on function public.fel_op_correo_destinatarios_listar(uuid, uuid), public.fel_op_correo_destinatario_agregar(uuid, uuid, text), public.fel_op_correo_destinatario_quitar(uuid, uuid, uuid),
+  public.fel_op_correo_destinatarios_importar(uuid, uuid, text[]), public.fel_op_correo_destinatarios_historial(uuid, uuid),
   public.fel_op_correo_config_leer(uuid, uuid), public.fel_op_correo_config_guardar(uuid, uuid, text, text, boolean, boolean) from public, anon, authenticated;
 grant execute on function public.fel_op_correo_destinatarios_listar(uuid, uuid), public.fel_op_correo_destinatario_agregar(uuid, uuid, text), public.fel_op_correo_destinatario_quitar(uuid, uuid, uuid),
+  public.fel_op_correo_destinatarios_importar(uuid, uuid, text[]), public.fel_op_correo_destinatarios_historial(uuid, uuid),
   public.fel_op_correo_config_leer(uuid, uuid), public.fel_op_correo_config_guardar(uuid, uuid, text, text, boolean, boolean) to service_role;
--- NOTA para M-N: agregar 'correo_destinatario_agregar', 'correo_destinatario_quitar' y 'correo_config_guardar' a su lista v_aal2 (operaciones sensibles: exigen MFA real).
+-- NOTA para M-N: agregar 'correo_destinatario_agregar', 'correo_destinatario_quitar', 'correo_destinatarios_importar' y 'correo_config_guardar' a su lista v_aal2 (operaciones sensibles: exigen MFA real). El historial es solo lectura.

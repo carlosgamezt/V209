@@ -11,6 +11,11 @@ export interface ExtrasCorreo { bd?: BdDemo; regla?: ReglaDestinatarios }
 const limAdmin = new WeakMap<object, (k: string) => boolean>();   // tope de cambios por minuto y por persona (por base)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const MAX_IMPORTAR = 100;
+/** Texto pegado → elementos: uno por línea o separados por coma / punto y coma; acepta «Nombre <correo@x.com>». Lo que quede con espacios no es un destinatario válido y se informará como rechazado. */
+export function partirLista(texto: string): string[] {
+  return String(texto ?? "").split(/[\r\n,;\t]+/).map((e) => e.trim()).filter(Boolean).map((e) => /<([^<>\s]+)>\s*$/.exec(e)?.[1] ?? e);
+}
 const NO_HABILITADO = { codigo: "correo_no_habilitado", mensaje: "El envío por correo no está habilitado en este servidor." };
 
 /** Atiende las rutas de correo. Devuelve null si la ruta no es de este módulo. */
@@ -39,6 +44,17 @@ export async function rutasCorreo(c: CtxDigifact, svc: ServicioCorreo | undefine
         return c.json(await x.bd.rpc("fel_op_correo_config_guardar", { ...p, p_proveedor: prov, p_reply_to: rt || null, p_automatico: b.automatico === true, p_confirma_ambos: b.confirma_ambos === true }));
       }
       const id = esDest![1];
+      if (id === "historial" && m === "GET" && !esDest![2]) return c.json(await x.bd.rpc("fel_op_correo_destinatarios_historial", p));   // auditoría visible: quién agregó o quitó qué y cuándo (incluye lo quitado)
+      if (id === "importar" && m === "POST" && !esDest![2]) {   // importar varios de una vez (texto pegado): cada elemento se valida y se agrega por separado; uno inválido NO impide los demás
+        const b = await c.cuerpo(), partes = partirLista(typeof b.texto === "string" ? b.texto : Array.isArray(b.lista) ? b.lista.filter((v) => typeof v === "string").join("\n") : "");
+        if (!partes.length) return c.json({ codigo: "entrada_invalida", mensaje: "Pega al menos un correo o un dominio con @ (uno por línea o separados por coma)." }, 400);
+        const vistos = new Set<string>(), unicos = partes.filter((v) => { const k = v.toLowerCase(); if (vistos.has(k)) return false; vistos.add(k); return true; });
+        if (unicos.length > MAX_IMPORTAR) return c.json({ codigo: "entrada_invalida", mensaje: `Se pueden importar hasta ${MAX_IMPORTAR} a la vez (pegaste ${unicos.length}).` }, 400);
+        const validos = unicos.filter((v) => entradaListaValida(v)), db = validos.length ? await x.bd.rpc("fel_op_correo_destinatarios_importar", { ...p, p_lista: validos.map((v) => entradaListaValida(v)!) }) as { resultados: { valor: string; ok: boolean; motivo: string | null }[] } : { resultados: [] };
+        let k = 0; const resultados = unicos.map((v) => entradaListaValida(v) ? db.resultados[k++] : { valor: v.replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 120), ok: false, motivo: "No es un correo válido ni un dominio con @." });
+        const agregados = resultados.filter((r) => r?.ok).length;
+        return c.json({ agregados, rechazados: resultados.length - agregados, duplicados_en_la_lista: partes.length - unicos.length, resultados }, agregados ? 201 : 200);
+      }
       if (!id && m === "GET") return c.json(await x.bd.rpc("fel_op_correo_destinatarios_listar", p));
       if (!id && m === "POST") {
         const b = await c.cuerpo(), d = entradaListaValida(b.destinatario);   // formato estricto, un solo destinatario o un solo @dominio, sin saltos de línea

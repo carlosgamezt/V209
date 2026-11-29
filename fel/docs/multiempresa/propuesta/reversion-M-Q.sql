@@ -2,21 +2,27 @@
 \set ON_ERROR_STOP on
 begin;
 create temp table _q_priv as select coalesce(bool_or(has_function_privilege('nexa_app', p.oid, 'execute')), false) as app from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'fel_sys_agente_vincular' and exists (select 1 from pg_roles where rolname = 'nexa_app');
+-- (las dos funciones siguientes se restituyen con el texto EXACTO de la migración 11: la cadena de migraciones lo comprueba por huella estructural)
 drop function if exists public.fel_sys_agente_vincular(text, text, text, text, text);
 create or replace function public.fel_sys_agente_vincular(p_codigo text, p_clave_publica text, p_nombre text, p_version text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare c public.codigos_vinculacion; v_norm text; a public.agentes_locales; v_fallos integer; v_emp text;
 begin
+  -- límite global de intentos fallidos (anti fuerza bruta del código)
   delete from public.vinculacion_fallos where creado_en < clock_timestamp() - interval '10 minutes';
   select count(*) into v_fallos from public.vinculacion_fallos;
   if v_fallos >= 20 then raise exception 'FEL_LIMITE: demasiados intentos de vinculación; espera unos minutos'; end if;
   v_norm := upper(replace(btrim(coalesce(p_codigo, '')), '-', ''));
   select * into c from public.codigos_vinculacion where codigo_hash = encode(sha256(convert_to(v_norm, 'UTF8')), 'hex') for update;
-  if not found or c.usado_en is not null or c.expira_en < clock_timestamp() then insert into public.vinculacion_fallos default values; return jsonb_build_object('error', 'FEL_CODIGO'); end if;
+  if not found or c.usado_en is not null or c.expira_en < clock_timestamp() then
+    insert into public.vinculacion_fallos default values;   -- no se lanza excepción: se revertiría el registro del fallo y el límite no contaría
+    return jsonb_build_object('error', 'FEL_CODIGO');
+  end if;
   if p_clave_publica is null or p_clave_publica !~ '^[A-Za-z0-9_-]{43}$' then raise exception 'FEL_DATOS_INVALIDOS: clave pública no válida'; end if;
   if p_nombre is null or length(btrim(p_nombre)) not between 1 and 80 then raise exception 'FEL_DATOS_INVALIDOS: nombre del agente no válido'; end if;
   begin
-    insert into public.agentes_locales (empresa_id, nombre, clave_publica, version, creado_por, visto_en) values (c.empresa_id, btrim(p_nombre), p_clave_publica, left(p_version, 40), c.creado_por, clock_timestamp()) returning * into a;
+    insert into public.agentes_locales (empresa_id, nombre, clave_publica, version, creado_por, visto_en)
+    values (c.empresa_id, btrim(p_nombre), p_clave_publica, left(p_version, 40), c.creado_por, clock_timestamp()) returning * into a;
   exception when unique_violation then raise exception 'FEL_DATOS_INVALIDOS: esa clave pública ya está registrada';
   end;
   update public.codigos_vinculacion set usado_en = clock_timestamp(), agente_id = a.id where id = c.id;
@@ -37,7 +43,10 @@ begin
   select * into a from public.agentes_locales where id = p_agente for update;
   if not found then raise exception 'FEL_NO_AUTORIZADO: agente desconocido'; end if;
   if a.estado <> 'activo' then raise exception 'FEL_REVOCADO: el agente fue revocado'; end if;
-  if p_ts is null or abs(extract(epoch from (clock_timestamp() - p_ts))) > v_max then update public.agentes_locales set error_codigo = 'RELOJ', error_en = clock_timestamp() where id = p_agente; return jsonb_build_object('ok', false, 'error', 'FEL_RELOJ', 'max_seg', v_max); end if;
+  if p_ts is null or abs(extract(epoch from (clock_timestamp() - p_ts))) > v_max then
+    update public.agentes_locales set error_codigo = 'RELOJ', error_en = clock_timestamp() where id = p_agente;
+    return jsonb_build_object('ok', false, 'error', 'FEL_RELOJ', 'max_seg', v_max);   -- sin excepción: así el error queda registrado y la interfaz puede mostrarlo
+  end if;
   if p_nonce is null or length(p_nonce) not between 16 and 64 then raise exception 'FEL_DATOS_INVALIDOS: nonce no válido'; end if;
   delete from public.agente_nonces where creado_en < clock_timestamp() - interval '10 minutes';
   begin insert into public.agente_nonces (agente_id, nonce) values (p_agente, p_nonce);

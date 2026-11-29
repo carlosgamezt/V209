@@ -3,19 +3,25 @@
 \set ON_ERROR_STOP on
 begin;
 do $$ begin if to_regclass('public.zz_respaldo_m_w') is null then raise exception 'No hay respaldo de M-W (¿ya revertida o nunca aplicada?)'; end if; end $$;
-create table public.demo_credenciales (
-  usuario text primary key check (usuario ~ '^[a-z][a-z0-9_]{1,39}$'),
-  user_id uuid not null unique references auth.users (id) on delete cascade,
-  nombre text not null, descripcion text not null default '', empresa_id uuid references public.empresas (id),
-  sal text not null check (sal ~ '^[0-9a-f]{32}$'), hash text not null check (hash ~ '^[0-9a-f]{64}$'),
+create table public.demo_credenciales (   -- EXACTAMENTE la definición de la migración 8 (restricciones y llave foránea idénticas: la cadena de migraciones lo comprueba por huella estructural)
+  usuario           text primary key check (usuario ~ '^[a-z][a-z0-9_]{2,19}$'),
+  user_id           uuid not null unique references auth.users (id),
+  nombre            text not null check (length(btrim(nombre)) between 3 and 80),
+  descripcion       text not null default '' check (length(descripcion) <= 200),
+  empresa_id        uuid references public.empresas (id),
+  sal               text not null check (sal ~ '^[0-9a-f]{32}$'),
+  hash              text not null check (hash ~ '^[0-9a-f]{64}$'),
   mfa_semilla_cifrada text check (mfa_semilla_cifrada is null or length(mfa_semilla_cifrada) between 20 and 400),
-  creada_en timestamptz not null default now(), actualizada_en timestamptz not null default now());
+  creada_en         timestamptz not null default now(),
+  actualizada_en    timestamptz not null default now());
 create table public.demo_sesiones (
   token_hash text primary key check (token_hash ~ '^[0-9a-f]{64}$'), usuario text not null references public.demo_credenciales (usuario) on delete cascade,
   creada_en timestamptz not null, ultima_en timestamptz not null, recordar boolean not null default false);
 create index demo_sesiones_usuario_idx on public.demo_sesiones (usuario);
 create table public.demo_intentos (usuario text primary key, n integer not null check (n >= 0), hasta timestamptz not null);
 alter table public.demo_credenciales enable row level security; alter table public.demo_sesiones enable row level security; alter table public.demo_intentos enable row level security;
+-- M-L puso la política restrictiva `sesion_viva` en toda tabla con empresa_id y RLS: la tabla restaurada la recupera (si M-L está aplicada)
+do $$ begin if to_regprocedure('public.fel__sesion_viva()') is not null then create policy sesion_viva on public.demo_credenciales as restrictive for select to authenticated using ((select public.fel__sesion_viva())); end if; end $$;
 revoke all on public.demo_credenciales, public.demo_sesiones, public.demo_intentos from public, anon, authenticated, service_role;
 -- funciones: tal como estaban (orden de creación: las de identidad primero)
 do $$ declare r record; begin
