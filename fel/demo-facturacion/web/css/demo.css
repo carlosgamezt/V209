@@ -530,3 +530,6 @@ input[readonly]{background:var(--soft);color:var(--mut)}
 .barra-compacta .buscador input[type=search]{border:0!important;box-shadow:none!important;padding:0!important;background:transparent!important;min-height:0;height:100%;border-radius:0}
 .barra-acciones .acciones-sec .btn{min-height:40px}
 .seg-tipo button{min-height:40px}
+/* Campo discreto «Escanear código» (lector de códigos de barras): mismo aspecto que el selector de conceptos */
+.inp-escaner{flex:1 1 120px;max-width:180px;min-height:36px;font-size:13px;border-radius:14px}
+@media(max-width:900px){.inp-escaner{min-height:44px;font-size:16px;max-width:none}}

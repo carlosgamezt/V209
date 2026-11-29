@@ -9,6 +9,7 @@ import { vistaPrevia } from "./vista_previa.js";
 import { tarjetaEmitido } from "./emitido.js";
 import { ivaIncluido } from "./iva.js";
 import { panelProceso } from "./proceso.js";
+import { instalarLector, buscarPorCodigo } from "./lector_barras.js";
 import { editarItem, problemaLinea, resumenLinea, RE_MONTO, lineaVacia } from "./item_editor.js";
 import { selectorTipo, panelTipo, problemasTipo, tipoInicial, aplicarTipo, tipoPorCodigo, tituloDocumento } from "./tipos.js";
 import { crearAutollenado, textoEstado, ETIQUETAS, RE_CUI, RE_NIT, normalizarCui, normalizarId } from "./receptor_nit.js";
@@ -304,6 +305,23 @@ export function pantallaFactura(ctx, id) {
         ed ? boton("Agregar ítem", { tipo: "sec", icon: "plus", id: "agregar-item", onclick: () => abrirEditor(-1) }) : null);
       pintarTotales();
     }
+    // ---------------------------------------------------------------- lector de códigos de barras (teclado HID): agrega el concepto de ese código con cantidad 1; el mismo código otra vez suma 1
+    const porCodigo = new Map(); let colaScan = Promise.resolve();
+    const nCant = (x) => String(Math.round((Number(x) + 1) * 1e6) / 1e6);
+    async function procesarCodigo(codigo) {
+      try {
+        const c = await buscarPorCodigo(api, codigo);
+        if (!c) { toast(`Código «${codigo}» no encontrado. No se agregó nada.`, "error"); return; }
+        let l = porCodigo.get(c.codigo);
+        if (l && f.lineas.includes(l) && RE_MONTO.test(l.cantidad)) l.cantidad = nCant(l.cantidad);
+        else { l = { ...lineaVacia(), descripcion: c.descripcion, precio_unitario: c.precio_unitario }; f.lineas.push(l); porCodigo.set(c.codigo, l); }
+        sucio = true; pintarLineas(); pintarBarra(); toast(`${c.descripcion} · cantidad ${l.cantidad}`);
+      } catch (e) { toast(mensajeError(e), "error"); }
+    }
+    const alCodigo = (codigo) => { colaScan = colaScan.then(() => procesarCodigo(codigo)); };   // en orden, una consulta por lectura
+    const campoScan = h("input", { class: "inp-escaner", id: "escanear-codigo", type: "text", placeholder: "Escanear código", "aria-label": "Escanear código", autocomplete: "off", autocapitalize: "off", enterkeyhint: "go", maxlength: 60,
+      onkeydown: (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); const v = e.target.value.trim(); e.target.value = ""; if (v) alCodigo(v); } } });
+    instalarLector({ alCodigo, omitir: campoScan, activo: () => editable() && !document.querySelector(".modal-fondo"), vivo: () => raiz.isConnected });
     function cuerpoCatalogo() {
       if (!editable() || !est.conceptos?.length) return null;
       return h("select", { "aria-label": "Agregar un concepto del catálogo", class: "sel-concepto", onchange: (e) => {
@@ -485,7 +503,7 @@ export function pantallaFactura(ctx, id) {
     function todo() {
       pintarAviso(); pintarCab(); pintarTipo(); pintarReceptor(); pintarLineas(); pintarBarra(); pintarProceso();
       poner(cardDatos, cuerpoReceptor); pintarCorreoFac();
-      poner(cardItems, h("div", { class: "card-fila" }, h("h2", { class: "card-t" }, "Ítems"), cuerpoCatalogo()), cuerpoLineas);
+      poner(cardItems, h("div", { class: "card-fila" }, h("h2", { class: "card-t" }, "Ítems"), editable() ? campoScan : null, cuerpoCatalogo()), cuerpoLineas);
     }
     todo();
     // no perder lo escrito por un cierre o una recarga accidental de la página
