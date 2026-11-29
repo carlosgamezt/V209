@@ -52,7 +52,7 @@ async function recorrido(nav, srv, vp, nombre, errores) {
   await p.reload(); await p.waitForSelector("#login-codigo", { state: "visible" }); assert.equal(await p.locator("#login-clave").isVisible(), false);
   assert.equal((await p.evaluate(async () => (await fetch("/api/estado", { headers: { "x-demo": "1" } })).status)), 401, `${nombre}: con aal1 la aplicación no sirve datos`);
   // código correcto → dentro
-  await p.fill("#login-codigo", totp(ana.semilla)); await p.click("#login-entrar"); await p.waitForSelector(".banda-simulado"); await p.waitForSelector(movil ? "#menu-cuenta" : "#cerrar-sesion");
+  await p.fill("#login-codigo", totp(ana.semilla)); await p.click("#login-entrar"); await p.waitForSelector("#login-correo", { state: "hidden", timeout: 30000 }); await p.waitForSelector(".banda-simulado"); await p.waitForSelector(movil ? "#menu-cuenta" : "#cerrar-sesion");
   assert.equal((await p.locator(".avatar").first().innerText()).trim(), "AT", `${nombre}: la persona de la sesión es Ana Torres (iniciales en el avatar)`);
 
   // ---- cookies y almacenamiento: tokens solo en cookies HttpOnly+Secure+SameSite=Strict
@@ -81,7 +81,7 @@ async function recorrido(nav, srv, vp, nombre, errores) {
 
   // ---- aislamiento entre empresas: otra persona, otro contexto, otra empresa
   const ctx2 = await nav.newContext({ bypassCSP: true, viewport: vp, locale: "es-GT" }); await ctx2.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort()); const q = await ctx2.newPage();
-  await q.goto(srv.url + "/"); await q.fill("#login-correo", sofia.correo); await q.fill("#login-clave", sofia.clave); await q.click("#login-entrar"); await q.waitForSelector(".banda-simulado");
+  await q.goto(srv.url + "/"); await q.fill("#login-correo", sofia.correo); await q.fill("#login-clave", sofia.clave); await q.click("#login-entrar"); await q.waitForSelector("#login-correo", { state: "hidden", timeout: 30000 }); await q.waitForSelector(".banda-simulado");
   const estB = await q.evaluate(async () => (await (await fetch("/api/estado", { headers: { "x-demo": "1" } })).json())); assert.match(estB.empresa.nombre, /^Servicios Aguilar/); assert.ok(!JSON.stringify(estB).includes("Empresa Demo"), "la persona de otra empresa no ve datos de la primera");
   const docsB = await q.evaluate(async () => (await (await fetch("/api/documentos", { headers: { "x-demo": "1" } })).json())); assert.ok(!docsB.some((d) => docs.some((x) => x.id === d.id)), `${nombre}: los documentos de una empresa no aparecen en la otra`);
   await ctx2.close();
