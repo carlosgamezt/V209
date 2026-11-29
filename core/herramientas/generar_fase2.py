@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Genera supabase/propuestas/core/core_fase2_operaciones.sql (PREPARADO, NO se ejecuta): fase 2 de la integración de Operaciones con CORE = espejo de identidad (roles y alcance de NEXA), sin escribir en pa_*.
+"""Genera supabase/auto/core_fase2_operaciones.sql (autorizada el 29-nov-2026; se aplica sola al llegar a main): fase 2 de la integración de Operaciones con CORE = espejo de identidad (roles y alcance de NEXA), sin escribir en pa_*.
 Una transacción: guardas → C12 (exclusiones; el rol propio «ROL NUEVO PRUEBA» queda fuera) → integrar_operaciones(true) → verificación (NEXA idéntico, permisos por rol = manifiesto, exclusiones respetadas, solo operaciones activo)
-→ prueba con sesiones reales que se deshace. Si algo falla, no queda nada. Para ejecutarla: copiarla a supabase/auto/ con autorización expresa (UUID del administrador confirmado)."""
+→ prueba con sesiones reales que se deshace. Si algo falla, no queda nada. UUID del administrador confirmado y autorizado por el propietario."""
 import pathlib, re, sys
 R = pathlib.Path(__file__).resolve().parents[2]
 UID = "4049acab-9e63-4b37-8fa7-ae40d26fbdc3"; LOGIN = "carlosgamez"; EMPRESA = "Empresa NEXA"
@@ -10,7 +10,7 @@ HUELLA = re.search(r"'huella_estructura_public', (\(select md5.*?\) q\)),\n  'es
 C12 = "\n".join(l for l in (R / "core/supabase/migraciones/C12_integracion_exclusiones.sql").read_text().split("\n") if l.strip().lower() not in ("begin;", "commit;")).strip()
 PERFILES = "md5(coalesce((select string_agg(p::text, '|' order by p.auth_id) from public.pa_profiles p), ''))"
 
-SQL = """-- NEXA CORE · FASE 2 de la integración de OPERACIONES (PREPARADA; NO está en supabase/auto: NO se ejecuta hasta autorización expresa). GENERADO por core/herramientas/generar_fase2.py. NO EDITAR A MANO.
+SQL = """-- NEXA CORE · FASE 2 de la integración de OPERACIONES (AUTORIZADA el 29-nov-2026 por el propietario tras superar las verificaciones reales de la fase 0: se aplica sola al llegar a main). GENERADO por core/herramientas/generar_fase2.py. NO EDITAR A MANO.
 -- Qué hace: crea la empresa de Operaciones en CORE, activa el módulo «operaciones» SOLO para ella (origen manual) y copia como espejo la identidad de NEXA: una membresía por persona con su rol de fábrica y su alcance (región, sucursal, asignadas).
 -- Qué NO hace: no escribe en pa_docs ni pa_profiles ni en ninguna tabla de NEXA; no cambia permisos, roles ni funciones de NEXA; no hace que CORE sea la fuente de verdad (fase 3); excluye el rol propio «ROL NUEVO PRUEBA» (r_muzz98k1), que queda intacto en NEXA.
 -- Quién es el propietario de la empresa: la persona cuyo identificador va en este archivo (se comprueba que sea el login indicado). Reversión: select api.pla_revertir_operaciones() o core.revertir_integracion_operaciones() (retira solo el espejo).
@@ -119,7 +119,7 @@ def construir():
     return (SQL.replace("{HUELLA}", HUELLA).replace("{PERFILES}", PERFILES).replace("{UID}", UID).replace("{LOGIN}", LOGIN).replace("{EMPRESA}", EMPRESA)
             .replace("{C12}", C12).replace("{CONSULTA}", CONSULTA))
 if __name__ == "__main__":
-    out = R / "supabase/propuestas/core/core_fase2_operaciones.sql"; sql = construir()
+    out = R / "supabase/auto/core_fase2_operaciones.sql"; sql = construir()
     if len(sys.argv) > 1 and sys.argv[1] == "--verificar":
         print("coincide" if out.read_text() == sql else "NO coincide"); sys.exit(0 if out.read_text() == sql else 1)
     out.write_text(sql); print("generado: %d bytes" % len(sql))

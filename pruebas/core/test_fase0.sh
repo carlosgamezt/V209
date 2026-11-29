@@ -78,15 +78,15 @@ S -d nexa1 -At -f supabase/propuestas/core/datos_de_prueba.sql >/dev/null 2>&1; 
 P -d nexa1 -c "insert into public.pa_profiles (auth_id, user_id, role, region) select id, 'rolprueba', 'r_muzz98k1', '2' from auth.users where email = 'extra3@planes.sistegua.test'" >/dev/null
 PERF0=$(P -d nexa1 -At -c "select md5(string_agg(p::text, '|' order by p.auth_id)) from public.pa_profiles p")
 python3 core/herramientas/generar_fase2.py --verificar >/dev/null && ok "la fase 2 preparada coincide con su generador"
-sed "s/4049acab-9e63-4b37-8fa7-ae40d26fbdc3/$AID/g; s/carlosgamez/admin/g" supabase/propuestas/core/core_fase2_operaciones.sql > $D/f2sinresp.sql
+sed "s/4049acab-9e63-4b37-8fa7-ae40d26fbdc3/$AID/g; s/carlosgamez/admin/g" supabase/auto/core_fase2_operaciones.sql > $D/f2sinresp.sql
 if S -d nexa1 -At -f $D/f2sinresp.sql >/dev/null 2>$D/err.txt; then fallo "la fase 2 debía detenerse sin un respaldo comprobable"; fi
 grep -q "no se pudo comprobar un respaldo" $D/err.txt && [ "$(P -d nexa1 -At -c "select count(*) from core.empresas")" = 0 ] && ok "fase 2: sin un respaldo comprobable se detiene y no deja nada" || { head -3 $D/err.txt; fallo "guarda de respaldo"; }
 P -d nexa1 -c "create table public.pa_docs_respaldo_e0 as select * from public.pa_docs limit 0" >/dev/null
 H0=$(H nexa1)   # la copia E0 pasa a formar parte de la línea base de NEXA
-sed "s/4049acab-9e63-4b37-8fa7-ae40d26fbdc3/00000000-0000-0000-0000-000000000bad/g" supabase/propuestas/core/core_fase2_operaciones.sql > $D/f2bad.sql
+sed "s/4049acab-9e63-4b37-8fa7-ae40d26fbdc3/00000000-0000-0000-0000-000000000bad/g" supabase/auto/core_fase2_operaciones.sql > $D/f2bad.sql
 if S -d nexa1 -At -f $D/f2bad.sql >/dev/null 2>$D/err.txt; then fallo "la fase 2 debía detenerse con un propietario que no es la persona esperada"; fi
 grep -q "no es la persona esperada" $D/err.txt && [ "$(P -d nexa1 -At -c "select count(*) from core.empresas")" = 0 ] && ok "fase 2: con un propietario distinto del esperado se detiene y no deja nada" || fallo "guarda de la fase 2"
-sed "s/4049acab-9e63-4b37-8fa7-ae40d26fbdc3/$AID/g; s/carlosgamez/admin/g" supabase/propuestas/core/core_fase2_operaciones.sql > $D/f2.sql
+sed "s/4049acab-9e63-4b37-8fa7-ae40d26fbdc3/$AID/g; s/carlosgamez/admin/g" supabase/auto/core_fase2_operaciones.sql > $D/f2.sql
 S -d nexa1 -At -f $D/f2.sql >$D/f2.txt 2>$D/err.txt || { head -5 $D/err.txt; fallo "la fase 2 falla"; }
 [ "$(P -d nexa1 -At -c "select count(*) from core.membresias")" = 11 ] && [ "$(P -d nexa1 -At -c "select count(*) from core.membresias m join public.pa_profiles p on p.auth_id = m.user_id where p.role = 'r_muzz98k1'")" = 0 ] && ok "fase 2: 11 membresías (los 11 perfiles de fábrica) y el rol propio excluido NO se integró" || { head -20 $D/f2.txt; fallo "resultado de la fase 2"; }
 [ "$(P -d nexa1 -At -c "select md5(string_agg(p::text, '|' order by p.auth_id)) from public.pa_profiles p")" = "$PERF0" ] && [ "$(H nexa1)" = "$H0" ] && ok "fase 2: pa_profiles idéntico (incluido el rol excluido) y el esquema public de NEXA intacto" || fallo "la fase 2 tocó NEXA"

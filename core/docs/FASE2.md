@@ -1,5 +1,5 @@
 # NEXA CORE · fase 2 de la integración de Operaciones (PREPARADA, NO ejecutada)
-Archivo: `supabase/propuestas/core/core_fase2_operaciones.sql` (generado por `core/herramientas/generar_fase2.py`; `--verificar` comprueba que coincide). **Inactivo**: no está en `supabase/auto`. Se ejecuta solo con tu autorización expresa y el UUID del administrador confirmado.
+Archivo: `supabase/auto/core_fase2_operaciones.sql` (generado por `core/herramientas/generar_fase2.py`; `--verificar` comprueba que coincide). **Inactivo**: no está en `supabase/auto`. Se ejecuta solo con tu autorización expresa y el UUID del administrador confirmado.
 
 ## Qué hace (una transacción; si algo falla no queda nada)
 1. Guardas: CORE instalado, módulo `operaciones` en el catálogo, y que el propietario sea exactamente la persona con login `carlosgamez` (UUID `4049acab-…`, pendiente de tu confirmación).
