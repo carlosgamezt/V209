@@ -7,6 +7,7 @@ run fase0_generada python3 core/herramientas/generar_fase0.py --verificar
 run auto_generado python3 core/herramientas/generar_auto.py --verificar
 run auto_incremental pruebas/core/test_auto_incremental.sh
 run endurecimiento pruebas/core/test_endurecimiento.sh
+run validacion_local pruebas/core/test_validacion_local.sh
 run fase0_instalacion pruebas/core/test_fase0.sh
 run integracion_nexa pruebas/core/test_integracion_nexa.sh
 run herramientas_cliente deno run -A pruebas/core/herramientas_cliente_test.ts

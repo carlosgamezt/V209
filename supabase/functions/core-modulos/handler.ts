@@ -61,7 +61,7 @@ export async function manejar(e: Entrada, db: Db, ahoraMs: () => number = Date.n
     const r = await db.transaccion(modulo, async (tx) => {
       const clave = await tx.claveObtener(kid);
       if (!clave) { estado.desconocidas.set(clk, ahora + CACHE_NEGATIVA_MS); return RECHAZO; }
-      if ( !(await firmaValida(clave, firma, await cadenaAFirmar(modulo, kid, ts, nonce, e.cuerpo)))) return RECHAZO;
+      if (!(await firmaValida(clave, firma, await cadenaAFirmar(modulo, kid, ts, nonce, e.cuerpo)))) return RECHAZO;
       if (!(await tx.nonceUsar(kid, nonce, tsN))) return RECHAZO;   // repetición (replay) o reloj fuera de ventana
       if (!def) return { status: 400, json: { error: "accion_desconocida" } };
       const args = def.args(cmd);

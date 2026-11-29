@@ -13,3 +13,11 @@ create or replace function auth.uid() returns uuid language sql stable as $$ sel
 grant usage on schema auth to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
 -- Estructura mínima de auth.mfa_factors (factores de segundo paso) usada por el panel maestro.
 create table if not exists auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade, friendly_name text, factor_type text not null default 'totp', status text not null default 'unverified', created_at timestamptz default now());
+-- Columnas y tablas de Auth que usan las plantillas de cuentas de prueba (estructura real de Supabase, solo las necesarias) y un sustituto de pgcrypto.
+alter table auth.users add column if not exists instance_id uuid, add column if not exists aud varchar(255), add column if not exists role varchar(255), add column if not exists encrypted_password varchar(255), add column if not exists email_confirmed_at timestamptz,
+  add column if not exists raw_app_meta_data jsonb, add column if not exists created_at timestamptz, add column if not exists updated_at timestamptz, add column if not exists confirmation_token varchar(255), add column if not exists recovery_token varchar(255),
+  add column if not exists email_change_token_new varchar(255), add column if not exists email_change varchar(255);
+create table if not exists auth.identities (provider_id text not null, user_id uuid not null references auth.users (id) on delete cascade, identity_data jsonb not null, provider text not null, last_sign_in_at timestamptz, created_at timestamptz, updated_at timestamptz, email text generated always as (lower(identity_data ->> 'email')) stored, id uuid not null default gen_random_uuid());
+create schema if not exists extensions;
+create or replace function extensions.gen_salt(t text) returns text language sql immutable as $$ select 'salt' $$;
+create or replace function extensions.crypt(p text, s text) returns text language sql immutable as $$ select 'h:' || p $$;
