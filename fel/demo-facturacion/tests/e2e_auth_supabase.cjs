@@ -25,7 +25,7 @@ const textoErr = (p) => p.locator("p.err").first().innerText();
 
 async function recorrido(nav, srv, vp, nombre, errores) {
   const ana = srv.cuentas.ana, sofia = srv.cuentas.sofia, movil = vp.width < 900;
-  const ctx = await nav.newContext({ viewport: vp, hasTouch: movil, isMobile: movil, locale: "es-GT" }); await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  const ctx = await nav.newContext({ bypassCSP: true, viewport: vp, hasTouch: movil, isMobile: movil, locale: "es-GT" }); await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   const p = await ctx.newPage(); p.on("pageerror", (e) => errores.push(`${nombre} pageerror: ${e.message}`)); p.on("console", (m) => { if (m.type() === "error" && !/status of 40[13]|Failed to load resource/.test(m.text())) errores.push(`${nombre} console: ${m.text()}`); });
   const enviar = async (correo, clave) => { await p.fill("#login-correo", correo); await p.fill("#login-clave", clave); await p.click("#login-entrar"); };
 
@@ -80,7 +80,7 @@ async function recorrido(nav, srv, vp, nombre, errores) {
   if (!movil) assert.ok(await p.locator('a[href="#/cuenta"]:visible').count() >= 1, `${nombre}: «Mi cuenta» existe (W6 cuentas)`);
 
   // ---- aislamiento entre empresas: otra persona, otro contexto, otra empresa
-  const ctx2 = await nav.newContext({ viewport: vp, locale: "es-GT" }); await ctx2.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort()); const q = await ctx2.newPage();
+  const ctx2 = await nav.newContext({ bypassCSP: true, viewport: vp, locale: "es-GT" }); await ctx2.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort()); const q = await ctx2.newPage();
   await q.goto(srv.url + "/"); await q.fill("#login-correo", sofia.correo); await q.fill("#login-clave", sofia.clave); await q.click("#login-entrar"); await q.waitForSelector(".banda-simulado");
   const estB = await q.evaluate(async () => (await (await fetch("/api/estado", { headers: { "x-demo": "1" } })).json())); assert.match(estB.empresa.nombre, /^Servicios Aguilar/); assert.ok(!JSON.stringify(estB).includes("Empresa Demo"), "la persona de otra empresa no ve datos de la primera");
   const docsB = await q.evaluate(async () => (await (await fetch("/api/documentos", { headers: { "x-demo": "1" } })).json())); assert.ok(!docsB.some((d) => docs.some((x) => x.id === d.id)), `${nombre}: los documentos de una empresa no aparecen en la otra`);

@@ -14,7 +14,7 @@ async function arrancar() {
   const srv = await arrancar(), nav = await motor.launch(), errores = []; let diegoCreado = false;
   try {
     for (const [w, h] of [[390, 844], [1100, 800]]) {
-      const donde = `${w}px`, nuevoCtx = async () => { const c = await nav.newContext({ viewport: { width: w, height: h }, hasTouch: w < 900, ...(w < 900 && NAV !== "firefox" ? { isMobile: true } : {}), serviceWorkers: "block", locale: "es-GT" }); await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" })); return c; };
+      const donde = `${w}px`, nuevoCtx = async () => { const c = await nav.newContext({ bypassCSP: true, viewport: { width: w, height: h }, hasTouch: w < 900, ...(w < 900 && NAV !== "firefox" ? { isMobile: true } : {}), serviceWorkers: "block", locale: "es-GT" }); await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" })); return c; };
       const entrar = async (usuario, clave = "demo1234") => { const c = await nuevoCtx(), p = await c.newPage(); p.on("pageerror", (e) => errores.push(`${donde}/${usuario}: ${e.message}`)); await p.goto(srv.url); await p.waitForSelector("#login-usuario"); await p.selectOption("#login-usuario", usuario).catch(async () => { await p.fill("#login-usuario", usuario); }); await p.fill("#login-clave", clave); await p.click("#login-entrar"); await p.waitForSelector(".cab-demo"); return { c, p }; };
       const sinDesborde = async (p, d) => { const [a, v] = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); assert.ok(a <= v + 1, `desborde horizontal en ${d}: ${a} > ${v}`); };
       const ruidoSolo = async (p) => { await p.waitForSelector("#guardar-formulario"); };

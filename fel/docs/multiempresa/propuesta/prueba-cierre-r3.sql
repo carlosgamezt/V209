@@ -12,6 +12,12 @@ declare v_msg text := null;
 begin begin execute p_sql; exception when others then v_msg := sqlerrm; end;
   if v_msg is null then raise exception 'ESPERABA ERROR /%/ pero no ocurrió, en: %', p_patron, p_sql; end if;
   if v_msg !~ p_patron then raise exception 'ERROR DISTINTO al esperado /%/: «%» en: %', p_patron, v_msg, p_sql; end if; end $$;
+-- Funciones SECURITY INVOKER (documento_ref, cliente_ref): sin sesión viva, la RLS niega o lanza «sesión no válida» según el orden en que el planificador evalúe los filtros (cambia entre versiones de PostgreSQL con un id inexistente). Ambas respuestas son seguras: se exige ERROR o resultado VACÍO; jamás datos.
+create or replace function pg_temp.espera_o_vacio(p_sql text, p_patron text) returns void language plpgsql as $$
+declare v_msg text := null; v jsonb := null;
+begin begin execute p_sql into v; exception when others then v_msg := sqlerrm; end;
+  if v_msg is not null and v_msg !~ p_patron then raise exception 'ERROR DISTINTO al esperado /%/: «%» en: %', p_patron, v_msg, p_sql; end if;
+  if v_msg is null and v is not null then raise exception 'DEVOLVIÓ DATOS sin sesión viva en: %', p_sql; end if; end $$;
 insert into auth.sessions (id, user_id, aal) values ('99000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000c3', 'aal1'), ('99000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d1', 'aal1'), ('99000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000c2', 'aal1');
 -- ===== datos (triggers desactivados solo para sembrar estados) =====
 set local session_replication_role = replica;
@@ -69,7 +75,7 @@ do $$ declare t t_ids; begin select * into t from t_ids; assert api.documento_re
 select pg_temp.root(); update public.miembros set permisos_revocados = '{}' where user_id = '00000000-0000-0000-0000-0000000000c3';
 -- sin sesión viva / anónimo
 select pg_temp.root(); delete from auth.sessions where id = '99000000-0000-0000-0000-0000000000c3'; select pg_temp.como('00000000-0000-0000-0000-0000000000c3', '99000000-0000-0000-0000-0000000000c3');
-select pg_temp.espera($$select api.empresa_contexto()$$, 'sesión no válida'); select pg_temp.espera($$select api.referencia('operacion_certificada', gen_random_uuid())$$, 'sesión no válida'); select pg_temp.espera($$select api.documento_ref(gen_random_uuid())$$, 'sesión no válida');
+select pg_temp.espera($$select api.empresa_contexto()$$, 'sesión no válida'); select pg_temp.espera($$select api.referencia('operacion_certificada', gen_random_uuid())$$, 'sesión no válida'); select pg_temp.espera_o_vacio($$select api.documento_ref(gen_random_uuid())$$, 'sesión no válida');
 select pg_temp.espera($$select api.documento_cobertura(gen_random_uuid())$$, 'sesión no válida');
 select pg_temp.root(); select set_config('role', 'anon', true); select pg_temp.espera($$select api.empresa_contexto()$$, 'permission denied'); select pg_temp.espera($$select api.referencia('x', gen_random_uuid())$$, 'permission denied');
 -- ===== B) servicios del sistema: solo nexa_sys; la empresa va como parámetro verificado por quien llama =====
