@@ -13,6 +13,9 @@ EN EL TELEFONO (misma red Wi-Fi)
   2. En el telefono abre  http://IP:8787/  en Chrome y entra con esos datos.
   (Chrome solo ofrece "Instalar app" con HTTPS o en la propia computadora; la pagina funciona igual en el navegador.)
 
+CORREO (SIMULADO): INICIAR.cmd e INICIAR-TELEFONO.cmd activan FEL_CORREO=simulado: se puede probar envio manual, automatico, reenvio y correccion del destinatario,
+  pero NO sale ningun correo real. En macOS/Linux: FEL_CORREO=simulado ./nexa-fel-demo
+
 RECORRIDO SUGERIDO
   ana: Nueva factura (varios items) -> Marcar como revisado -> Canal "Digifact (simulado)" -> Enviar -> Consultar -> Anular -> Plan y consumo.
   maestro: Empresas (alta, plan, pago simulado), Planes y tarifas, Bolsón global (extracto, conciliacion).

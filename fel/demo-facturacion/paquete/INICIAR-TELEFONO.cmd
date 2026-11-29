@@ -7,5 +7,6 @@ echo En el telefono abre  http://IP-DE-ESTA-COMPUTADORA:8787/   (la IP aparece a
 echo.
 ipconfig | findstr /i "IPv4"
 echo.
+set FEL_CORREO=simulado
 "%~dp0nexa-fel-demo.exe" --lan --abrir
 pause
