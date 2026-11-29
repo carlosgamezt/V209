@@ -2,6 +2,7 @@
 // Atomicidad y exclusión mutua las garantizan los índices únicos y el disparador de la base, no la memoria del proceso: dos procesos no pueden enviar el mismo documento.
 import type { AlmacenGt, ArtefactoGt, EstadoOpGt, OperacionGt } from "./felgt_servicio.ts";
 import { acotarFilas, TABLAS_SERVICIO } from "./acceso_directo.ts";
+import type { Rpc } from "./rpc.ts";
 
 export type Filas = <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T[]>;
 const COLS = "id, empresa_id, documento_id, referencia, hash, huella_emisor, fecha_emision, establecimiento, total, estado, creada_ms, actualizada_ms, actor_id, intento_del_documento, intentos_conciliacion, renovaciones, resultado";
@@ -12,7 +13,8 @@ const aOp = (r: any): OperacionGt => ({ id: r.id, empresaId: r.empresa_id, docum
 export class AlmacenGtPg implements AlmacenGt {
   readonly persistente = true;
   private readonly filas: Filas;
-  constructor(filas: Filas) { this.filas = acotarFilas(filas as never, TABLAS_SERVICIO, "almacén de Digifact") as unknown as Filas; }   // solo sus tablas propias; el resto, por funciones
+  /** `rpc` (opcional): `fel_sys_digifact_aplicar` es una función de SISTEMA que nexa_app NO ejecuta (M-K/M-E); con la capa de identidad se DELEGA a nexa-sys. Sin `rpc` se llama por SQL como antes (pruebas y servidor local con el propietario de la base). */
+  constructor(filas: Filas, private readonly rpc?: Rpc) { this.filas = acotarFilas(filas as never, TABLAS_SERVICIO, "almacén de Digifact") as unknown as Filas; }   // solo sus tablas propias; el resto, por funciones
   async crear(op: OperacionGt): Promise<{ op: OperacionGt; creada: boolean }> {
     for (let intento = 0; intento < 3; intento++) {
       const nuevas = await this.filas(`insert into public.digifact_operaciones (${COLS}) select $1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text,$7::text,$8::integer,$9::text,$10::text,$11::bigint,$12::bigint,$13::uuid,$14::integer,$15::integer,0,$16::text::jsonb
@@ -29,8 +31,8 @@ export class AlmacenGtPg implements AlmacenGt {
   }
   /** Función de la base (migración 29): estado fiscal, serie, número y autorización del documento, atómico e idempotente; falla si hay otros datos fiscales o la autorización es de otro documento. */
   async aplicarCertificacion(empresaId: string, operacionId: string) {
-    const r = await this.filas<{ r: string }>("select public.fel_sys_digifact_aplicar($1::uuid, $2::uuid) as r", [empresaId, operacionId]);
-    return (r[0]?.r === "ya_aplicada" ? "ya_aplicada" : "aplicada") as "aplicada" | "ya_aplicada";
+    const r = this.rpc ? await this.rpc("fel_sys_digifact_aplicar", { p_empresa: empresaId, p_op: operacionId }) : (await this.filas<{ r: string }>("select public.fel_sys_digifact_aplicar($1::uuid, $2::uuid) as r", [empresaId, operacionId]))[0]?.r;
+    return (r === "ya_aplicada" ? "ya_aplicada" : "aplicada") as "aplicada" | "ya_aplicada";
   }
   /** Solo inserción: repetir el mismo tipo de la misma operación no cambia nada (la base lo impide con una restricción única). */
   async guardarArtefactos(empresaId: string, op: OperacionGt, artefactos: ArtefactoGt[]) {

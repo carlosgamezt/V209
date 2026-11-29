@@ -28,12 +28,23 @@ Deno.test({ name: "P8 estático: la función de cara al usuario (grafo de import
   assert.ok(![...grafo].some((f) => /\/(src|nube)\/sistema\.ts$/.test(f)), "sistema.ts no forma parte de la función de usuarios");
 }});
 
-Deno.test({ name: "P8 estático: la web estática y los flujos de publicación del usuario no contienen el secreto de sistema; solo `ensayo-1e` (manual, entorno protegido) usa la clave de nexa_sys", ...o, fn: async () => {
+Deno.test({ name: "P8 estático: la web estática y los flujos de publicación del usuario no contienen el secreto de sistema; solo `ensayo-1e` y `fel-hospedado` (manuales, entorno protegido) usan la clave de nexa_sys (o la semilla de la que se deriva)", ...o, fn: async () => {
   const web = [...await archivos(RAIZ + "web", /\.(html|js|css|json|ts|webmanifest|txt)$/), ...await archivos(RAIZ + "nube/pages", /./)]; assert.ok(web.length > 0);
   for (const f of web) assert.ok(!PROHIBIDO.test(await Deno.readTextFile(f)), `web: ${f.replace(RAIZ, "")}`);
   const flujos = await archivos(REPO + ".github/workflows", /\.ya?ml$/); assert.ok(flujos.length >= 5, "flujos cargados");
   for (const f of flujos) { const t = await Deno.readTextFile(f), n = f.split("/").pop()!;
     if (n === "ensayo-1e.yml") { assert.match(t, /workflow_dispatch/); assert.ok(!/\n\s*(push|pull_request|schedule):/.test(t), "ensayo-1e solo se dispara a mano"); assert.match(t, /environment:\s*ensayo-1e/); continue; }
+    // fel-hospedado.yml transporta la SEMILLA de la que se derivan las claves de nexa_sys (y nombra la credencial en el enmascarado): excepción CONSCIENTE con las mismas exigencias que ensayo-1e y alguna más.
+    if (n === "fel-hospedado.yml") {
+      assert.match(t, /workflow_dispatch/); assert.ok(!/\n\s*(push|pull_request|pull_request_target|schedule|workflow_run|repository_dispatch):/.test(t), "fel-hospedado solo se dispara a mano");
+      assert.match(t, /environment:\s*fel-test/); assert.match(t, /github\.ref == 'refs\/heads\/fel-finalizacion-20261129'/, "rama fija"); assert.match(t, /permissions:\s*\n\s*contents: read/); assert.match(t, /concurrency:/);
+      assert.ok(!/upload-artifact|actions\/cache|persist-credentials:\s*true/.test(t), "sin artefactos ni cachés (nada con secretos sale del ejecutor)");
+      const secretos = [...t.matchAll(/secrets\.([A-Za-z0-9_]+)/g)].map((m) => m[1]); assert.ok(secretos.length > 0 && secretos.every((s) => s.startsWith("FEL_TEST_")), `solo secretos FEL_TEST_ (propios): ${secretos}`);
+      assert.ok(!secretos.some((s) => /SYS|DEMO_|ENSAYO_/.test(s)), "ni la credencial de sistema directa ni los secretos de la demostración o del ensayo");
+      const pasos = t.split(/\n      - (?=name:|uses:)/).slice(1); assert.equal(pasos.filter((s) => /\$\{\{\s*secrets\./.test(s.replace(/^\s*#.*$/gm, ""))).length, 1, "los secretos se inyectan en UN solo paso (run)"); assert.equal((t.match(/\n  [a-z-]+:\n    name:/g) ?? []).length, 1, "un solo trabajo");
+      assert.ok(!/echo[^\n]*\$\{\{\s*secrets|set -x/.test(t), "ningún paso imprime secretos");
+      continue;
+    }
     assert.ok(!/FEL_SYS_|NEXA_SYS|nexa-sys-secreto/i.test(t), `${n}: no transporta la credencial ni el secreto de sistema`); }
   const publicar = await Deno.readTextFile(REPO + ".github/workflows/publicar-nube.yml"); assert.ok(!/nexa-sys/i.test(publicar), "publicar-nube.yml no despliega ni configura nexa-sys: va por su propio flujo en W5");
 }});

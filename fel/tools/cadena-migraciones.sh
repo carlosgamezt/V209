@@ -60,7 +60,39 @@ validar() {
 }
 validar
 [ "$MODO" = validar ] && exit 0
-case "$MODO" in aplicar|revertir|todo|core) ;; *) fallo "modo desconocido: $MODO";; esac
+case "$MODO" in aplicar|revertir|todo|core|remoto) ;; *) fallo "modo desconocido: $MODO";; esac
+
+# ---------------------------------------------------------------- modo REMOTO (proyecto de pruebas hospedado `nexa-fel-test`; sin PostgreSQL temporal)
+# Aplica la MISMA lista, un paso por transacción, solo los pasos aún no registrados (tabla public.zz_cadena_registro, propia de este modo; la retira `retirar`), con los invariantes de SECURITY DEFINER tras cada paso.
+# NO revierte ni corre los puntos de control (los corre ensayo-1e.sh probar / la fase «validar»). Guardas: las de tools/hospedado-comun.sh (ref fijo ≠ nexa-demo/prohibidos, usuario postgres.<ref>, session pooler); --simulado permite un PostgreSQL local.
+#   FEL_TEST_REF, FEL_TEST_URL_ADMIN, FEL_TEST_CONFIRMO=nexa-fel-test (+ FEL_TEST_SEMILLA para las claves de nexa_app/nexa_sys, que se fijan al terminar). Los pasos «respaldo» (M-W) y «corte» (M-P) NO se aplican aquí salvo FEL_CADENA_REMOTO_CORTES=1 (con respaldo confirmado: M-W exige además FEL_CADENA_REMOTO_RESPALDO=confirmado).
+if [ "$MODO" = remoto ]; then
+  source tools/hospedado-comun.sh; guardas_destino
+  RP() { psql "$FEL_TEST_URL_ADMIN" -v ON_ERROR_STOP=1 -q -X "$@"; }
+  RP -c "create table if not exists public.zz_cadena_registro (id text primary key, aplicado_en timestamptz not null default now()); alter table public.zz_cadena_registro enable row level security; revoke all on public.zz_cadena_registro from public, anon, authenticated" >/dev/null || fallo "no se pudo preparar el registro de la cadena"
+  mkdir -p /tmp/fel-cadena-remoto-$$; trap 'rm -rf /tmp/fel-cadena-remoto-$$' EXIT; REMLOG=/tmp/fel-cadena-remoto-$$/log
+  echo "== APLICAR REMOTO (${#P_ID[@]} pasos; una transacción cada uno; se omiten los ya registrados)"
+  for i in "${!P_ID[@]}"; do
+    id=${P_ID[$i]}; arch=${P_ARCH[$i]}; flags=${P_FLAGS[$i]}
+    if [ "$id" != base ] && [ ! -f "$arch" ]; then if [ "${P_OPC[$i]}" = 1 ]; then echo "OMITE $id (aún no existe)"; continue; fi; fallo "falta $arch"; fi
+    if [ "$(RP -At -c "select count(*) from public.zz_cadena_registro where id = '$id'")" = 1 ]; then ok "$id ya aplicado (registrado)"; continue; fi
+    if [[ "$flags" == *corte* || "$flags" == *respaldo* ]] && [ "${FEL_CADENA_REMOTO_CORTES:-0}" != 1 ]; then echo "OMITE $id ($flags: solo con FEL_CADENA_REMOTO_CORTES=1)"; continue; fi
+    extra=(); if [[ "$flags" == *respaldo* ]]; then [ "${FEL_CADENA_REMOTO_RESPALDO:-}" = confirmado ] || fallo "$id exige FEL_CADENA_REMOTO_RESPALDO=confirmado (respaldo previo)"; extra=(-v respaldo=confirmado); fi
+    if [ "$id" = base ]; then
+      if [ "$(RP -At -c "select count(*) from information_schema.tables where table_schema='public' and table_name='documentos'")" != 0 ]; then ok "base: el proyecto ya tiene las migraciones del proyecto (no se reaplican)"
+      else for f in supabase/migrations/*.sql; do RP --single-transaction -f "$f" >/dev/null 2>"$REMLOG" || { grep -E "ERROR|FALLO" "$REMLOG" | head -3; fallo "migración $f"; }; done; ok "base aplicada (migraciones del proyecto)"; fi
+    else RP --single-transaction "${extra[@]}" -f "$arch" >/dev/null 2>"$REMLOG" || { grep -E "ERROR|FALLO|PRECONDICI" "$REMLOG" | head -4; fallo "no se aplicó $id (el registro no cambió; corregir y repetir)"; }; ok "$id aplicado"; fi
+    s=$(RP -A -t -f $D/auditoria-definer.sql 2>"$REMLOG") || { cat "$REMLOG"; fallo "auditoría DEFINER tras $id"; }
+    grep -q "DEFINER sin search_path fijo: ninguna" <<< "$s" && grep -q "DEFINER con search_path no vacío: ninguna" <<< "$s" && grep -q "DEFINER ejecutables por anon/PUBLIC: ninguna" <<< "$s" || fallo "tras $id hay funciones SECURITY DEFINER sin search_path vacío o ejecutables por anon/PUBLIC"
+    RP -c "insert into public.zz_cadena_registro (id) values ('$id')" >/dev/null
+    case "$id" in
+      M-C) printf '%s\n' '\set ON_ERROR_STOP on' 'begin transaction read only;' "\\i $PWD/$D/verificacion.sql" 'rollback;' | psql "$FEL_TEST_URL_ADMIN" -X -q -At 2>"$REMLOG" | grep -Eq '\|f *$' && fallo "verificacion.sql tiene filas ok = f" || ok "verificación de M-A…M-D (solo lectura)";;
+    esac
+  done
+  if [ -n "${FEL_TEST_SEMILLA:-}" ]; then   # claves de los roles de la aplicación derivadas de la semilla (idempotente; sin imprimirlas)
+    for r in nexa_app nexa_sys; do if [ "$(RP -At -c "select count(*) from pg_roles where rolname='$r'")" = 1 ]; then RP -c "alter role $r login password '$(derivar $r)'" >/dev/null && ok "$r habilitado con la clave derivada de la semilla"; fi; done; fi
+  echo "CADENA REMOTA OK · pasos registrados: $(RP -At -c 'select count(*) from public.zz_cadena_registro')"; exit 0
+fi
 
 # ---------------------------------------------------------------- PostgreSQL temporal
 PGBIN=${FEL_PGBIN:-$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)}; DATA=/tmp/fel-cadena-pg-$$; PORT=${FEL_PGPORT:-$((57000 + RANDOM % 900))}; SOCK=/tmp; WORK=/tmp/fel-cadena-w-$$; LOG=$WORK/ultimo.log
@@ -118,6 +150,10 @@ regresion_rol_app() { local c=$1
   prueba "cierre local de R3" "PRUEBAS DE CIERRE LOCAL DE R3 OK" PSQL $c -f $D/prueba-cierre-r3.sql || return 1
 }
 cp_M_E() { con_copia cp_e regresion_rol_app; }
+# migración 32 (anulaciones de Digifact TEST) y plazo de anulación: DESPUÉS de M-E (los roles ya existen). La 32 se prueba sobre una copia con la fixture (privilegios por rol y recorrido como nexa_sys); el plazo, sobre la base de la cadena.
+regresion_32() { prueba "mig32: privilegios por rol (nexa_sys ejecuta, nexa_app solo lee) y recorrido como nexa_sys (iniciar, doble inicio, cerrar, otra empresa)" "PRUEBAS DE LA MIGRACION 32 OK" PSQL "$1" -f docs/migracion-32/prueba-32.sql; }
+cp_mig32() { con_copia cp_32 regresion_32 || return 1
+  prueba "plazo de anulación: cinco parámetros internos, idempotente, sin salir a la Data API" "PRUEBAS DEL PLAZO DE ANULACION OK" PSQL $DB -f docs/migracion-plazo-anulacion/prueba-plazo.sql; }
 regresion_w0() { prueba "api.mi_persona (M-W0)" "PRUEBAS DE api.mi_persona OK" PSQL "$1" -f $D/prueba-persona-auth.sql; }
 cp_M_W0() { con_copia cp_w0 regresion_w0; }
 # ---- BASE PARALELA CON DATOS desde M-W: la cadena principal no tiene datos (para que las reversiones se comparen por huella); M-W y lo que le sigue se prueban además CON la fixture de personas, empresas y sesiones aplicada ANTES de M-W

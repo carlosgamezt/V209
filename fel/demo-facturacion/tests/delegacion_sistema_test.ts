@@ -3,9 +3,9 @@
 // (3) todo lo demás se rechaza ANTES de la base de sistema: sin JWT, JWT falso, sesión revocada, otra empresa, función fuera de la lista, métodos/rutas distintas; (4) los errores no filtran detalles de la base.
 import assert from "node:assert/strict";
 import type { BdDemo } from "../src/bd.ts";
-import { conIdentidadDeSesion, ErrorIdentidad, SYS_CON_SESION, peticion } from "../src/identidad_sesion.ts";
+import { conIdentidadDeSesion, ErrorIdentidad, SYS_CON_SESION, SYS_SOLO_DELEGADAS, peticion } from "../src/identidad_sesion.ts";
 import { crearClienteDelegacion } from "../src/delegacion_cliente.ts";
-import { crearManejadorFiscal, FN_DELEGABLES, RUTA_FISCAL } from "../src/delegacion_manejador.ts";
+import { crearManejadorFiscal, FN_CON_ACTOR, FN_DELEGABLES, RUTA_FISCAL } from "../src/delegacion_manejador.ts";
 import { crearManejadorSistema } from "../src/sistema.ts";
 
 const EMP_A = "11111111-1111-4111-8111-111111111111", EMP_B = "22222222-2222-4222-8222-222222222222", DOC = "33333333-3333-4333-8333-333333333333";
@@ -37,8 +37,9 @@ Deno.test({ name: "W5 cadena completa: la función de usuarios delega con el JWT
   const previo: string[] = []; const sinDelegar = conIdentidadDeSesion({ rpc: async (f: string) => { previo.push(f); return null; } } as unknown as BdDemo, contexto(JWT_A));
   await sinDelegar.rpc("fel_sys_consumo_reservar", { p_empresa: EMP_A }); assert.deepEqual(previo, ["fel_ses_sys_consumo_reservar"]);
 }});
-Deno.test({ name: "W5 cada una de las funciones delegables (SYS_CON_SESION + bolson_cuenta_simulada) llega a nexa-sys como fel_sys_<fn> con la empresa de la sesión", ...o, fn: async () => {
-  assert.equal(FN_DELEGABLES.size, SYS_CON_SESION.size + 1); assert.ok(FN_DELEGABLES.has("bolson_cuenta_simulada")); const e = entorno();
+Deno.test({ name: "W5 cada una de las funciones delegables (SYS_CON_SESION + SYS_SOLO_DELEGADAS + bolson_cuenta_simulada) llega a nexa-sys como fel_sys_<fn> con la empresa de la sesión", ...o, fn: async () => {
+  assert.equal(FN_DELEGABLES.size, SYS_CON_SESION.size + SYS_SOLO_DELEGADAS.size + 1); assert.ok(FN_DELEGABLES.has("bolson_cuenta_simulada")); const e = entorno();
+  assert.ok(FN_DELEGABLES.has("digifact_anulacion_iniciar") && FN_DELEGABLES.has("digifact_anulacion_cerrar"), "la anulación de TEST es delegable (migración 32)");
   for (const fn of FN_DELEGABLES) await e.bdApi(JWT_A).rpc(`fel_sys_${fn}`, { p_x: 1 });
   assert.equal(e.llamadasSys.length, FN_DELEGABLES.size); assert.ok(e.llamadasSys.every((c) => c.args.p_empresa === EMP_A && c.fn.startsWith("fel_sys_"))); assert.deepEqual(e.llamadasApp, []);
 }});
@@ -96,4 +97,23 @@ Deno.test({ name: "W5 enrutamiento de nexa-sys: la ruta fiscal se autentica con 
 Deno.test({ name: "W5 nexa-sys: aunque la base aceptara el token, un JWT que no pasa la verificación de firma se rechaza antes de preguntar a la base (defensa en profundidad)", ...o, fn: async () => {
   let preguntas = 0, sys = 0; const m = crearManejadorFiscal({ sys: () => ({ rpc: async () => { sys++; return null; } }) as unknown as BdDemo, verificarJwt: async () => null, empresaDe: async () => { preguntas++; return EMP_A; } });
   const r = await m(new Request("https://x/api/sys/v1/fiscal", { method: "POST", headers: J("falsificado"), body: JSON.stringify({ fn: "consumo_reservar", args: {} }) })); assert.equal(r.status, 401); assert.equal(preguntas, 0); assert.equal(sys, 0);
+}});
+
+// Migración 32: la anulación de Digifact TEST se escribe SOLO por nexa-sys (nexa_app no ejecuta las fel_sys_digifact_anulacion_*): sale delegada con el JWT, la empresa y el ACTOR los fija nexa-sys.
+Deno.test({ name: "W5 anulación de TEST: iniciar/cerrar se DELEGAN (nexa_app no ejecuta nada); el actor sale del `sub` verificado y jamás del cliente; cerrar no lleva actor", ...o, fn: async () => {
+  const e = entorno(); assert.deepEqual([...FN_CON_ACTOR], ["digifact_anulacion_iniciar"]);
+  const args = { p_empresa: EMP_A, p_id: "x", p_doc: DOC, p_op_cert: "y", p_autorizacion: "A", p_nit: "CF", p_fecha: "2026-11-02T10:00:00", p_motivo: "motivo", p_actor: "suplantado", p_ms: 1 };
+  const r = await e.bdApi(JWT_A).rpc("fel_sys_digifact_anulacion_iniciar", args) as { ok: boolean }; assert.equal(r.ok, true); assert.deepEqual(e.llamadasApp, [], "nexa_app no ejecuta nada de la anulación");
+  assert.equal(e.llamadasSys[0].fn, "fel_sys_digifact_anulacion_iniciar"); assert.equal(e.llamadasSys[0].args.p_empresa, EMP_A); assert.equal(e.llamadasSys[0].args.p_actor, "persona-" + JWT_A, "el actor es el sub del JWT verificado, no el que mandó el código");
+  await e.bdApi(JWT_A).rpc("fel_sys_digifact_anulacion_cerrar", { p_empresa: EMP_A, p_id: "x", p_desde: ["anulando"], p_estado: "anulada", p_resultado: null, p_ms: 2, p_intentos: 1 });
+  assert.equal(e.llamadasSys[1].fn, "fel_sys_digifact_anulacion_cerrar"); assert.ok(!("p_actor" in e.llamadasSys[1].args), "cerrar no recibe actor (usa el de la anulación)");
+  // directo contra nexa-sys: un p_actor del cliente se descarta y se sustituye por el sub; otra empresa se rechaza antes de la base
+  const d = await e.llamar(J(JWT_B), { fn: "digifact_anulacion_iniciar", args: { p_empresa: EMP_B, p_actor: "otro-actor", p_id: "z" } }); assert.equal(d.status, 200);
+  assert.equal(e.llamadasSys[2].args.p_actor, "persona-" + JWT_B); assert.equal(e.llamadasSys[2].args.p_empresa, EMP_B);
+  const x = await e.llamar(J(JWT_A), { fn: "digifact_anulacion_iniciar", args: { p_empresa: EMP_B } }); assert.equal(x.status, 403); assert.equal(e.llamadasSys.length, 3, "la empresa ajena no llega a la base");
+  // ninguna otra función delegable recibe actor (el comportamiento de las demás no cambia)
+  await e.llamar(J(JWT_A), { fn: "consumo_reservar", args: { p_actor: "z" } }); assert.ok(!("p_actor" in e.llamadasSys[3].args));
+  // sin delegación (transición/local) las dos pasan tal cual a la base: nexa_app las rechazaría por privilegios (falla cerrado), no existe ningún fel_ses_sys_* para ellas
+  const previo: string[] = []; const sinDelegar = conIdentidadDeSesion({ rpc: async (f: string) => { previo.push(f); return null; } } as unknown as BdDemo, () => ({ token: "tok", actor: "x", empresa: EMP_A, jwt: JWT_A }));
+  await sinDelegar.rpc("fel_sys_digifact_anulacion_iniciar", { p_empresa: EMP_A }); assert.deepEqual(previo, ["fel_sys_digifact_anulacion_iniciar"]);
 }});

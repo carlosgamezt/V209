@@ -15,7 +15,8 @@ insert into auth.sessions (id, user_id, aal) values
   ('96000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000c2', 'aal1'), ('96000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1', 'aal1'), ('96000000-0100-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1', 'aal2');
 -- 1) clasificación completa: TODO parámetro existente tiene clase; la lista de «usuario» es exactamente la de la interfaz
 do $$ declare r text; begin
-  select string_agg(clave, ',') into r from public.plataforma_parametros where public.fel__parametro_clase(clave) is null; assert r is null, 'parámetros sin clasificar: ' || coalesce(r, '');
+  -- los cinco parámetros del plazo de anulación (migración docs/migracion-plazo-anulacion) SON internos por omisión (sin clasificar = solo los lee el servidor, jamás salen de la base: lo comprueba prueba-plazo.sql); cualquier OTRO sin clasificar sigue siendo un error
+  select string_agg(clave, ',') into r from public.plataforma_parametros where public.fel__parametro_clase(clave) is null and clave not in ('anulacion_plazo_aplicar', 'anulacion_iva_modo', 'anulacion_margen_dias', 'anulacion_margen_seg', 'anulacion_cf_dias'); assert r is null, 'parámetros sin clasificar: ' || coalesce(r, '');
   assert (select string_agg(clave, ',' order by clave) from public.plataforma_parametros where public.fel__parametro_clase(clave) = 'usuario') = 'espera_conciliacion_manual_min,umbral_recuperacion_min,ventana_auditoria_min,ventana_tardia_min', 'clase usuario = la que muestra la interfaz';
   assert (select count(*) from public.plataforma_parametros where public.fel__parametro_clase(clave) = 'interno') = 6, '6 internos';
   assert (select string_agg(clave, ',' order by clave) from public.plataforma_parametros where public.fel__parametro_clase(clave) = 'interno') = 'agente_max_peticiones_min,agente_reloj_max_seg,agente_vinculacion_max_global,agente_vinculacion_max_origen,mfa_operaciones_sensibles,plataforma_mfa_obligatoria', 'internos = umbrales de defensa y MFA';
@@ -55,7 +56,7 @@ end $$;
 -- 5) un parámetro NUEVO sin clasificar no sale a nadie (fallo cerrado), ni al administrador
 select set_config('role', 'postgres', true); insert into public.plataforma_parametros (clave, valor, descripcion) values ('zz_nuevo_secreto', 7, 'prueba');
 select pg_temp.como('00000000-0000-0000-0000-0000000000a1', '96000000-0100-0000-0000-0000000000a1', 'aal2');
-do $$ begin assert pg_temp.claves('plataforma') !~ 'zz_nuevo', 'sin clasificar: no se entrega'; end $$;
+do $$ begin assert pg_temp.claves('plataforma') !~ 'zz_nuevo|anulacion_', 'sin clasificar (incluido el plazo de anulación): no se entrega a nadie, ni al administrador con aal2'; assert pg_temp.claves('empresa') !~ 'zz_nuevo|anulacion_' and pg_temp.claves('usuario') !~ 'zz_nuevo|anulacion_', 'tampoco en los otros contextos'; end $$;
 -- 6) sin sesión viva: nada (null); anónimo: sin privilegio; la tabla sigue sin SELECT para authenticated
 select set_config('role', 'postgres', true); delete from auth.sessions where id = '96000000-0100-0000-0000-0000000000a1';
 select pg_temp.como('00000000-0000-0000-0000-0000000000a1', '96000000-0100-0000-0000-0000000000a1', 'aal2');

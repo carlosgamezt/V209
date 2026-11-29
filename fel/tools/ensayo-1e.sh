@@ -10,8 +10,8 @@
 #   FEL_DEMO_PROYECTO_REF   (opcional) ref de nexa-demo: si coincide con ENSAYO_REF el script se NIEGA
 #   FEL_R2_ESPERADO         abierto (hoy) | cerrado (tras corregir R2)
 # Uso: bash tools/ensayo-1e.sh [validar|aplicar|probar|todo]    («validar» no toca la base)
-# NOTA: la lista de propuestas de `aplicar()` es la del ensayo 1E ORIGINAL. El ORDEN VIGENTE de todas las propuestas pendientes (M-X, M-Z, correo, migraciones 31 y 32, M-W0/M-W, M-Y/M-Y2 y M-CORE incluidas) está en tools/cadena-migraciones.lista
-# y se prueba de punta a punta (aplicar con verificación, revertir todo en orden inverso con huella estructural, reaplicar) con `bash tools/cadena-migraciones.sh todo`; ver docs/multiempresa/CADENA-DE-MIGRACIONES.md. Antes de usar este guion en `nexa-fel-test`, alinear su lista con esa.
+# NOTA: `aplicar()` usa ahora la cadena VIGENTE (cadena-migraciones.sh remoto). El ORDEN VIGENTE de todas las propuestas pendientes (M-X, M-Z, correo, migraciones 31 y 32, M-W0/M-W, M-Y/M-Y2 y M-CORE incluidas) está en tools/cadena-migraciones.lista
+# y se prueba de punta a punta (aplicar con verificación, revertir todo en orden inverso con huella estructural, reaplicar) con `bash tools/cadena-migraciones.sh todo`; ver docs/multiempresa/CADENA-DE-MIGRACIONES.md. La fase `validar` de fel-hospedado.yml lo invoca con las mismas guardas (ver hospedado.sh).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=docs/multiempresa/propuesta; MODO=${1:-validar}
@@ -35,8 +35,9 @@ aplicar() {
   echo "== 2) estado previo (solo lectura)"; PSQLA -At -c "select 'tablas public='||count(*) from information_schema.tables where table_schema='public'"
   if [ "$(PSQLA -At -c "select count(*) from information_schema.tables where table_schema='public' and table_name='documentos'")" = 0 ]; then
     echo "== 3) migraciones 1-30 (proyecto vacío)"; for f in supabase/migrations/*.sql; do PSQLA --single-transaction -f "$f" >/dev/null || fallo "migración $f"; done; echo "OK    migraciones del proyecto"; fi
-  echo "== 4) propuestas en orden: M-D, M-A, M-B, M-C, M-F, M-G, M-H, M-I, M-J, M-E (una transacción cada una)"
-  for f in M-D_permisos M-A_emisor_fiscal M-B_digifact_config M-C_acceso_maestro M-F_establecimientos_usuario M-G_sesion_admin M-H_admin_establecimientos M-I_envoltorios_sesion M-J_plataforma_y_auditoria M-K_sistema_nexa_sys M-L_rls_sesion_viva M-M_identidad_auth M-N_esquema_api M-O_lecturas_api M-Q_agente_endurecimiento M-R_parametros_clases M-S_lecturas_documentos M-T_lecturas_restantes M-U_lecturas_paginadas M-V1_lecturas_de_sistema M-V_cierre_r3 M-E_rol_app; do PSQLA --single-transaction -f "$D/$f.sql" >/dev/null || fallo "no se aplicó $f"; echo "OK    $f"; done
+  echo "== 4) cadena VIGENTE de propuestas (tools/cadena-migraciones.lista, modo remoto: una transacción cada una, registro de pasos, auditoría DEFINER tras cada una; M-P y M-W solo con FEL_CADENA_REMOTO_CORTES=1)"
+  local sim=0; local_ok "$ENSAYO_URL_ADMIN" && sim=1
+  FEL_TEST_REF="$REF" FEL_TEST_URL_ADMIN="$ENSAYO_URL_ADMIN" FEL_TEST_CONFIRMO=nexa-fel-test FEL_TEST_REFS_PROHIBIDOS="${FEL_DEMO_PROYECTO_REF:-}" FEL_HOSP_SIMULADO=$sim bash tools/cadena-migraciones.sh remoto || fallo "cadena remota"
   PSQLA -c "alter role nexa_app login password '$ENSAYO_CLAVE_NEXA_APP'" ; echo "OK    nexa_app habilitado SOLO en el proyecto de pruebas"
   if [ -n "${ENSAYO_CLAVE_NEXA_SYS:-}" ]; then
     PSQLA -c "alter role nexa_sys login password '$ENSAYO_CLAVE_NEXA_SYS'"
@@ -70,6 +71,9 @@ probar() {
   PSQLA -f "$D/prueba-agente-protocolo.sql" 2>&1 | grep -q "PRUEBAS DE PROTOCOLO DEL AGENTE OK" && echo "OK    prueba-agente-protocolo" || fallo "prueba-agente-protocolo (¿el administrador puede hacer SET ROLE a nexa_app/nexa_sys? en Supabase requiere GRANT de pertenencia)"
   echo "== 8j) cierre local de R3 (M-V)"
   PSQLA -f "$D/prueba-cierre-r3.sql" 2>&1 | grep -q "PRUEBAS DE CIERRE LOCAL DE R3 OK" && echo "OK    prueba-cierre-r3" || fallo "prueba-cierre-r3"
+  echo "== 8k) migración 32 (anulaciones TEST: privilegios por rol y recorrido como nexa_sys) y plazo de anulación"
+  PSQLA -f docs/migracion-32/prueba-32.sql 2>&1 | grep -q "PRUEBAS DE LA MIGRACION 32 OK" && echo "OK    prueba-32" || fallo "prueba-32 (¿la cadena aplicó mig32? ¿existe la fixture?)"
+  PSQLA -f docs/migracion-plazo-anulacion/prueba-plazo.sql 2>&1 | grep -q "PRUEBAS DEL PLAZO DE ANULACION OK" && echo "OK    prueba-plazo" || fallo "prueba-plazo"
   echo "== 9) sonda R2 (suplantación por fel_op_*), esperado: ${FEL_R2_ESPERADO:-abierto}"; PSQLP -v esperado="${FEL_R2_ESPERADO:-abierto}" -f "$D/prueba-r2-suplantacion.sql" 2>&1 | grep -E "POSIBLE|rechazada|R2 ESTADO|SONDA R2" || fallo "sonda R2"
   echo "== 10) tabla nueva con RLS y sin política: nexa_app debe ver 0 filas"
   PSQLA -c "create table public.zz_nueva (x int); alter table public.zz_nueva enable row level security; insert into public.zz_nueva values (1); grant select on public.zz_nueva to nexa_app;" >/dev/null

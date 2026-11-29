@@ -8,7 +8,8 @@ import { huellaEmisor } from "../src/datos_emisor.ts";
 
 // Todo con transporte SIMULADO sobre el cliente REAL de Digifact: ninguna prueba toca la red ni usa credenciales reales.
 const b64 = (o: unknown) => btoa(JSON.stringify(o)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
-const jwt = (sub: string) => `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub, exp: Math.floor(Date.now() / 1000) + 3600 })}.firma-secreta-${sub}-xxxx`;
+const T0 = Math.floor(Date.now() / 1000);   // una sola lectura de la hora: el token esperado y el emitido no pueden diferir por cruzar un segundo
+const jwt = (sub: string) => `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub, exp: T0 + 3600 })}.firma-secreta-${sub}-xxxx`;
 const ok = (o: unknown): RespuestaHttp => ({ estado: 200, cuerpo: JSON.stringify(o) });
 const E = { A: "10000000-0000-0000-0000-00000000000a", B: "10000000-0000-0000-0000-00000000000b", C: "10000000-0000-0000-0000-00000000000c" } as const;
 type K = keyof typeof E;

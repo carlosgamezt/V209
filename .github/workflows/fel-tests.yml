@@ -163,6 +163,17 @@ jobs:
         run: deno test -A fel/demo-facturacion/tests/agente_servidor_test.ts
       - name: "NEXA CORE · FEL como módulo remoto (pasarela REAL de CORE en proceso sobre un CORE SIMULADO; PGlite + propuesta M-CORE; pase de un solo uso, suplantación, nonce, permisos, vínculo, revocación, aprovisionamiento idempotente, aislamiento, apagado por defecto y servidor real con FEL_CORE=1; sin red ni CORE real)"
         run: deno test -A fel/demo-facturacion/tests/core_modulo_test.ts fel/demo-facturacion/tests/core_aprovisionar_test.ts fel/demo-facturacion/tests/core_servidor_test.ts
+      - name: "Navegador · anulación en Digifact TEST, cuentas y MFA con Supabase Auth SIMULADO, inicio de sesión, CORE, destinatarios y marca del correo, establecimientos (administración y bloqueo); PC y teléfono; todo simulado y local"
+        timeout-minutes: 15
+        run: |
+          node fel/demo-facturacion/tests/e2e_anulacion_digifact.cjs
+          node fel/demo-facturacion/tests/e2e_auth_cuentas.cjs
+          node fel/demo-facturacion/tests/e2e_auth_supabase.cjs
+          node fel/demo-facturacion/tests/e2e_core.cjs
+          node fel/demo-facturacion/tests/e2e_correo_destinatarios.cjs
+          node fel/demo-facturacion/tests/e2e_correo_marca.cjs
+          node fel/demo-facturacion/tests/e2e_establecimiento_bloqueado.cjs
+          node fel/demo-facturacion/tests/e2e_establecimientos_admin.cjs
       - name: Simulador FEL del agente local (núcleo, servidor 127.0.0.1 y formulario en Chromium; confirmación solo humana, interrupciones, duplicados; sin SAT ni credenciales)
         run: node --test "fel/agente-local/pruebas/nucleo.test.mjs" "fel/agente-local/pruebas/servidor.test.mjs" "fel/agente-local/pruebas/concesion.test.mjs" "fel/agente-local/pruebas/navegador.test.mjs" "fel/agente-local/pruebas/ejecutor_carrera.test.mjs"
       - name: Protección de la clave del agente (contrato de DPAPI; DPAPI real solo en el trabajo de Windows)
@@ -185,6 +196,31 @@ jobs:
           node --test fel/poc-sat/tests/guardia.test.mjs
           node fel/poc-sat/tests/autoprueba.mjs
           node fel/poc-sat/tests/simulacion-angular.mjs
+
+  propuestas-sql:
+    name: Propuestas SQL (PostgreSQL local)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: "PostgreSQL 17 con servidor (instalación verificada, huella de la clave y versión mayor fijada)"
+        uses: ./.github/actions/postgresql-17
+        with:
+          servidor: "true"
+      - name: Cadena ÚNICA de migraciones (validar la lista; aplicar con verificación, revertir todo en orden inverso con huella estricta y reaplicar; puntos de control con los roles reales de la aplicación y del sistema)
+        timeout-minutes: 10
+        run: |
+          bash fel/tools/cadena-migraciones.sh validar
+          bash fel/tools/cadena-migraciones.sh todo
+      - name: Pruebas SQL de las propuestas (multiempresa, rol nexa_app, retiro del inicio de sesión de demostración, cuentas con Auth, correo M-X/M-Z y destinatarios, migración 31)
+        timeout-minutes: 10
+        run: |
+          for s in multiempresa rol-app retiro-login-demo auth-cuentas correo-destinatarios correo-m-x-m-z migracion-31; do
+            echo "== test-$s.sh"; bash "fel/tools/test-$s.sh"
+          done
+      - name: Fases hospedadas en modo SIMULADO (PostgreSQL local + API de gestión falsa; guardas de destino, W0, Auth, cadena remota, validar, sondas; sin red ni proyectos)
+        timeout-minutes: 10
+        run: bash fel/tools/test-hospedado.sh
 
   base-de-datos:
     name: Migraciones y RLS (Supabase local)

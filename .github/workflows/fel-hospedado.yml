@@ -1,0 +1,88 @@
+# NEXA FEL · fases HOSPEDADAS contra el proyecto de pruebas AISLADO «nexa-fel-test» (nunca nexa-demo, nunca producción ni CORE).
+# Solo se lanza a mano (workflow_dispatch), desde la rama fija, en el entorno PROTEGIDO «fel-test» (aprobación obligatoria) y con secretos propios (prefijo FEL_TEST_); el destino es FIJO (el del secreto) y los guiones se NIEGAN si coincide con
+# nexa-demo o con un proyecto prohibido (variable FEL_TEST_REFS_PROHIBIDOS). Permisos mínimos, una sola ejecución a la vez, secretos solo en UN paso, sin artefactos, sin impresión de valores (lo derivado de la semilla también se enmascara).
+# Fases (una por ejecución; «todo» encadena preflight → w0 → migraciones → auth → desplegar → validar → sondas y se detiene en el primer fallo):
+#   preflight   · solo PRESENCIA de secretos y variables y guardas del destino (sin tocar nada)        w0 · verificaciones de plataforma de solo lectura
+#   migraciones · cadena vigente de propuestas (una transacción cada una, registro de pasos)             auth · configuración de Supabase Auth por la API de gestión
+#   desplegar   · construye y despliega nexa-api y nexa-sys con sus secretos                              validar · pruebas como nexa_app y nexa_sys, y nexa-sys /tick
+#   sondas      · R1, R2 y R3 con criterios de «cerrado»                                                 rendimiento · comparación con #55 (si hay URL y claves)
+#   retirar     · sin inicio de sesión de los roles, funciones y registro retirados (exige RETIRAR-NEXA-FEL-TEST)
+# Digifact TEST real (digifact-test.yml, con su propio entorno protegido) y CORE real NO se ejecutan aquí.
+name: NEXA FEL · hospedado (nexa-fel-test)
+on:
+  workflow_dispatch:
+    inputs:
+      fase:
+        description: "Fase a ejecutar"
+        type: choice
+        default: preflight
+        options: [preflight, w0, migraciones, auth, desplegar, validar, sondas, rendimiento, retirar, todo]
+      confirmar:
+        description: "Para toda fase que escribe (migraciones, auth, desplegar, validar, sondas, rendimiento, todo) escribe ENSAYAR-EN-NEXA-FEL-TEST; para retirar, RETIRAR-NEXA-FEL-TEST"
+        type: string
+        default: ""
+      r2_esperado:
+        description: "Estado esperado de la sonda R2 en validar: abierto (hoy) o cerrado (tras W6 y M-W)"
+        type: choice
+        default: abierto
+        options: [abierto, cerrado]
+permissions:
+  contents: read
+concurrency:
+  group: fel-hospedado
+  cancel-in-progress: false
+jobs:
+  hospedado:
+    name: Fase hospedada (nexa-fel-test)
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/fel-finalizacion-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: fel-test
+    steps:
+      - name: Confirmación explícita
+        env:
+          FASE: ${{ inputs.fase }}
+          CONFIRMAR: ${{ inputs.confirmar }}
+        run: |
+          case "$FASE" in
+            preflight|w0) exit 0;;
+            retirar) [ "$CONFIRMAR" = "RETIRAR-NEXA-FEL-TEST" ] || { echo "Para retirar escribe RETIRAR-NEXA-FEL-TEST en «confirmar»."; exit 1; };;
+            migraciones|auth|desplegar|validar|sondas|rendimiento|todo) [ "$CONFIRMAR" = "ENSAYAR-EN-NEXA-FEL-TEST" ] || { echo "Para esta fase escribe ENSAYAR-EN-NEXA-FEL-TEST en «confirmar»."; exit 1; };;
+            *) echo "Fase no válida"; exit 2;;
+          esac
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Cliente de PostgreSQL 17 (instalación verificada)
+        uses: ./.github/actions/postgresql-17
+        with:
+          servidor: "false"
+      - uses: denoland/setup-deno@v2
+        if: inputs.fase == 'desplegar' || inputs.fase == 'sondas' || inputs.fase == 'rendimiento' || inputs.fase == 'todo'
+        with:
+          deno-version: v2.x
+      - uses: ./.github/actions/supabase-cli
+        if: inputs.fase == 'desplegar' || inputs.fase == 'retirar' || inputs.fase == 'todo'
+      # los secretos solo existen en ESTE paso (no en las acciones de arriba)
+      - name: Ejecutar la fase (${{ inputs.fase }})
+        env:
+          FASE: ${{ inputs.fase }}
+          FEL_TEST_CONFIRMO: nexa-fel-test
+          FEL_R2_ESPERADO: ${{ inputs.r2_esperado }}
+          FEL_RETIRAR_CONFIRMO: ${{ inputs.fase == 'retirar' && inputs.confirmar || '' }}
+          FEL_TEST_REFS_PROHIBIDOS: ${{ vars.FEL_TEST_REFS_PROHIBIDOS }}
+          FEL_TEST_APP_URL: ${{ vars.FEL_TEST_APP_URL }}
+          FEL_TEST_HOSTS: ${{ vars.FEL_TEST_HOSTS }}
+          FEL_TEST_URL_PAGINA: ${{ vars.FEL_TEST_URL_PAGINA }}
+          FEL_TEST_REF: ${{ secrets.FEL_TEST_REF }}
+          FEL_TEST_URL_ADMIN: ${{ secrets.FEL_TEST_URL_ADMIN }}
+          FEL_TEST_ACCESS_TOKEN: ${{ secrets.FEL_TEST_ACCESS_TOKEN }}
+          FEL_TEST_SEMILLA: ${{ secrets.FEL_TEST_SEMILLA }}
+          FEL_TEST_PROXY_SECRETO: ${{ secrets.FEL_TEST_PROXY_SECRETO }}   # opcional: el mismo valor que se cargue como secreto en Cloudflare Pages; sin él se deriva de la semilla
+        run: |
+          case "$FASE" in preflight|w0|migraciones|auth|desplegar|validar|sondas|rendimiento|retirar|todo) ;; *) echo "Fase no válida"; exit 2;; esac
+          # enmascarar lo que se deriva de la semilla (GitHub solo conoce los secretos tal como se guardaron)
+          if [ -n "$FEL_TEST_SEMILLA" ] && [ "${#FEL_TEST_SEMILLA}" -ge 32 ]; then
+            for e in nexa_app nexa_sys tick proxy; do echo "::add-mask::$(bash -c "source fel/tools/hospedado-comun.sh; derivar $e")"; done
+          fi
+          bash fel/tools/hospedado.sh "$FASE"

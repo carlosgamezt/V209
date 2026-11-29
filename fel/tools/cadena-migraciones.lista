@@ -3,42 +3,43 @@
 #   P|orden|id|aplicar|requiere (ids separados por coma)|opcional(0/1)|flags|nota        ← un paso de aplicación (UNA transacción, salvo `base`: una por archivo)
 #   R|id|reversión|cubre (ids, en el orden de aplicación)|modo|nota                     ← un paso de reversión (se ejecutan de arriba abajo; modo `estricta` = la huella queda IGUAL a la del paso anterior a lo que cubre; `final` = solo cuenta al llegar a `base`)
 # flags: respaldo (psql -v respaldo=confirmado), corte (solo cuando la ruta del agente ya usa nexa-sys; se omite con FEL_CADENA_SIN_MP=1)
-# NOTA de orden: mig32 va DESPUÉS de M-E (ver su nota).
+# NOTA de orden: mig32 va DESPUÉS de M-E (ver su nota) y el plazo de anulación DESPUÉS de M-R.
 # opcional=1: si el archivo aún no existe (otro trabajo en curso) el paso se OMITE con aviso; cuando exista, entra en ESTE punto (su autor confirma el requisito real en su cabecera).
-P|00|base|supabase/migrations/*.sql|-|0|-|Migraciones 1–30 del proyecto (proyecto vacío). La 28 (endurecimiento), la 29 (digifact_operaciones) y la 30 (fel_tipos_dte) son prerrequisito de correo, mig31 y mig32.
-P|01|correo|docs/migracion-correo/20261121000100_fel_correo_envios.sql|base|0|-|Historial de envíos (envios_correo). ANTES de M-X (estado de entrega) y de M-V1 (privilegios de nexa_sys sobre envios_correo).
-P|02|mig31|docs/migracion-31/20261125000100_fel_certificacion_test_tipos.sql|base|0|-|Certificación de NCRE en Digifact TEST (fel_tipos_dte.certificacion_test). Requiere migraciones 29 y 30.
-P|03|M-D|docs/multiempresa/propuesta/M-D_permisos.sql|base|0|-|Permisos de configuración fiscal y Digifact por empresa.
-P|04|M-A|docs/multiempresa/propuesta/M-A_emisor_fiscal.sql|M-D|0|-|Emisor fiscal versionado.
-P|05|M-B|docs/multiempresa/propuesta/M-B_digifact_config.sql|M-A,M-D|0|-|Conexión con Digifact por empresa.
-P|06|M-C|docs/multiempresa/propuesta/M-C_acceso_maestro.sql|M-A,M-B|0|-|Acceso excepcional del administrador maestro.
-P|07|M-F|docs/multiempresa/propuesta/M-F_establecimientos_usuario.sql|M-D,M-A,M-B,M-C|0|-|Establecimiento por usuario.
-P|08|M-G|docs/multiempresa/propuesta/M-G_sesion_admin.sql|M-F,M-C|0|-|Funciones de administración con identidad de sesión (fel__sesion_empresa/maestro con token).
-P|09|M-H|docs/multiempresa/propuesta/M-H_admin_establecimientos.sql|M-F,M-G|0|-|Administración de establecimientos.
-P|10|M-X|docs/multiempresa/propuesta/M-X_correo_destinatarios_prueba.sql|correo,M-D,M-G|0|-|Destinatarios de prueba del correo y proveedor por empresa. DESPUÉS de M-D (y de M-G, para sus envoltorios de transición) y ANTES de M-I (M-I genera fel_ses_correo_* y M-N api.correo_*).
-P|11|M-Z|docs/multiempresa/propuesta/M-Z_logotipo_empresa.sql|M-X|1|-|Logotipo por empresa [otro agente]. Por su cabecera: DESPUÉS de M-X y ANTES de M-I/M-K/M-N (estos generan fel_ses_logotipo_*, fel_ses_sys_logotipo_* y api.logotipo_*).
-P|12|M-I|docs/multiempresa/propuesta/M-I_envoltorios_sesion.sql|M-G,M-X,M-Z|0|-|Envoltorios fel_ses_* de todas las fel_op_* existentes.
-P|13|M-J|docs/multiempresa/propuesta/M-J_plataforma_y_auditoria.sql|M-G,M-I|0|-|Plataforma y auditoría acotada.
-P|14|M-K|docs/multiempresa/propuesta/M-K_sistema_nexa_sys.sql|M-G,M-I|0|-|Rol nexa_sys y envoltorios fel_ses_sys_*.
-P|15|M-L|docs/multiempresa/propuesta/M-L_rls_sesion_viva.sql|base|0|-|Sesión viva y MFA real (fel__sesion_viva, fel__aal2, política restrictiva en tablas de empresa).
-P|16|M-M|docs/multiempresa/propuesta/M-M_identidad_auth.sql|M-F,M-G,M-L|0|-|Identidad de Supabase Auth (fel__ctx).
-P|17|M-N|docs/multiempresa/propuesta/M-N_esquema_api.sql|M-I,M-J,M-M,M-X,M-Z|0|-|Esquema api (genera api.* de las fel_ses_*/fel_adm_*/fel_pla_*).
-P|18|M-O|docs/multiempresa/propuesta/M-O_lecturas_api.sql|M-N|0|-|Lecturas por la Data API.
-P|19|M-Q|docs/multiempresa/propuesta/M-Q_agente_endurecimiento.sql|M-K|0|-|Endurecimiento del protocolo del agente.
-P|20|M-R|docs/multiempresa/propuesta/M-R_parametros_clases.sql|M-M,M-N|0|-|Parámetros por clase.
-P|21|M-S|docs/multiempresa/propuesta/M-S_lecturas_documentos.sql|M-O,M-R|0|-|Lecturas de documentos.
-P|22|M-T|docs/multiempresa/propuesta/M-T_lecturas_restantes.sql|M-O,M-R|0|-|Lecturas restantes.
-P|23|M-U|docs/multiempresa/propuesta/M-U_lecturas_paginadas.sql|M-O|0|-|Lecturas paginadas.
-P|24|M-V1|docs/multiempresa/propuesta/M-V1_lecturas_de_sistema.sql|correo,M-K|0|-|Lecturas de los servicios del sistema y privilegios mínimos de nexa_sys (correo antes: concede sobre envios_correo).
-P|25|M-V|docs/multiempresa/propuesta/M-V_cierre_r3.sql|M-V1,M-N|0|-|Cierre local de R3.
-P|26|M-E|docs/multiempresa/propuesta/M-E_rol_app.sql|M-D,M-A,M-B,M-C,M-V|0|-|Rol nexa_app (concede sobre TODO lo existente: va después de las que crean funciones de sesión).
-P|27|mig32|docs/migracion-32/20261126000100_fel_digifact_anulaciones.sql|base|0|-|Almacén de anulaciones de Digifact TEST (requiere migraciones 28 y 29). DESPUÉS de M-E, no antes: si va antes, M-K genera `fel_ses_sys_digifact_anulacion_*` con p_actor y `prueba-rol-app` (con razón) rechaza que nexa_app ejecute funciones con p_actor. Sus funciones no tienen privilegios para nexa_app ni nexa_sys: la ruta de nexa-sys para anular queda por decidir (hallazgo).
-P|28|M-P|docs/multiempresa/propuesta/M-P_agente_nivel_sistema.sql|M-E|0|corte|Corte del agente a nexa-sys (nexa_app pierde 9 fel_sys_*). Solo con la ruta del agente ya en nexa-sys (W5).
-P|29|M-W0|docs/multiempresa/propuesta/M-W0_persona_auth.sql|M-L,M-M,M-N|0|-|api.mi_persona (aditiva). Antes de activar FEL_AUTH=supabase y de M-W.
-P|30|M-W|docs/multiempresa/propuesta/M-W_retiro_login_demo.sql|M-G,M-N,M-W0|0|respaldo|Retiro de demo_sesiones/demo_credenciales/demo_intentos y de los envoltorios con token (CIERRA R1). Exige respaldo previo.
-P|31|M-Y|docs/multiempresa/propuesta/M-Y_auditar_jwt.sql|M-L,M-M,M-N,M-W0|1|-|Auditoría con JWT y registro de accesos [otro agente]. Por su cabecera: antes o después de M-W.
-P|32|M-Y2|docs/multiempresa/propuesta/M-Y2_cuentas_auth.sql|M-W0,M-N,M-Y|1|-|Cuentas con Supabase Auth: MFA por rol e invitaciones [otro agente]. Redefine api.mi_persona (agrega campos). Antes o después de M-W.
-P|33|M-CORE|docs/multiempresa/propuesta/M-CORE_integracion_core.sql|M-L,M-M,M-N,M-W0,M-E,M-V1,M-W|0|-|FEL como módulo remoto de CORE (sesión real de Supabase Auth + arrendamiento). Redefine fel__sesion_viva. DESPUÉS de M-W (no usa demo_*; la cadena lo ordena así) y de M-Y/M-Y2 (no depende de ellos).
+P|01|base|supabase/migrations/*.sql|-|0|-|Migraciones 1–30 del proyecto (proyecto vacío). La 28 (endurecimiento), la 29 (digifact_operaciones) y la 30 (fel_tipos_dte) son prerrequisito de correo, mig31 y mig32.
+P|02|correo|docs/migracion-correo/20261121000100_fel_correo_envios.sql|base|0|-|Historial de envíos (envios_correo). ANTES de M-X (estado de entrega) y de M-V1 (privilegios de nexa_sys sobre envios_correo).
+P|03|mig31|docs/migracion-31/20261125000100_fel_certificacion_test_tipos.sql|base|0|-|Certificación de NCRE en Digifact TEST (fel_tipos_dte.certificacion_test). Requiere migraciones 29 y 30.
+P|04|M-D|docs/multiempresa/propuesta/M-D_permisos.sql|base|0|-|Permisos de configuración fiscal y Digifact por empresa.
+P|05|M-A|docs/multiempresa/propuesta/M-A_emisor_fiscal.sql|M-D|0|-|Emisor fiscal versionado.
+P|06|M-B|docs/multiempresa/propuesta/M-B_digifact_config.sql|M-A,M-D|0|-|Conexión con Digifact por empresa.
+P|07|M-C|docs/multiempresa/propuesta/M-C_acceso_maestro.sql|M-A,M-B|0|-|Acceso excepcional del administrador maestro.
+P|08|M-F|docs/multiempresa/propuesta/M-F_establecimientos_usuario.sql|M-D,M-A,M-B,M-C|0|-|Establecimiento por usuario.
+P|09|M-G|docs/multiempresa/propuesta/M-G_sesion_admin.sql|M-F,M-C|0|-|Funciones de administración con identidad de sesión (fel__sesion_empresa/maestro con token).
+P|10|M-H|docs/multiempresa/propuesta/M-H_admin_establecimientos.sql|M-F,M-G|0|-|Administración de establecimientos.
+P|11|M-X|docs/multiempresa/propuesta/M-X_correo_destinatarios_prueba.sql|correo,M-D,M-G|0|-|Destinatarios de prueba del correo y proveedor por empresa. DESPUÉS de M-D (y de M-G, para sus envoltorios de transición) y ANTES de M-I (M-I genera fel_ses_correo_* y M-N api.correo_*).
+P|12|M-Z|docs/multiempresa/propuesta/M-Z_logotipo_empresa.sql|M-X|1|-|Logotipo por empresa [otro agente]. Por su cabecera: DESPUÉS de M-X y ANTES de M-I/M-K/M-N (estos generan fel_ses_logotipo_*, fel_ses_sys_logotipo_* y api.logotipo_*).
+P|13|M-I|docs/multiempresa/propuesta/M-I_envoltorios_sesion.sql|M-G,M-X,M-Z|0|-|Envoltorios fel_ses_* de todas las fel_op_* existentes.
+P|14|M-J|docs/multiempresa/propuesta/M-J_plataforma_y_auditoria.sql|M-G,M-I|0|-|Plataforma y auditoría acotada.
+P|15|M-K|docs/multiempresa/propuesta/M-K_sistema_nexa_sys.sql|M-G,M-I|0|-|Rol nexa_sys y envoltorios fel_ses_sys_*.
+P|16|M-L|docs/multiempresa/propuesta/M-L_rls_sesion_viva.sql|base|0|-|Sesión viva y MFA real (fel__sesion_viva, fel__aal2, política restrictiva en tablas de empresa).
+P|17|M-M|docs/multiempresa/propuesta/M-M_identidad_auth.sql|M-F,M-G,M-L|0|-|Identidad de Supabase Auth (fel__ctx).
+P|18|M-N|docs/multiempresa/propuesta/M-N_esquema_api.sql|M-I,M-J,M-M,M-X,M-Z|0|-|Esquema api (genera api.* de las fel_ses_*/fel_adm_*/fel_pla_*).
+P|19|M-O|docs/multiempresa/propuesta/M-O_lecturas_api.sql|M-N|0|-|Lecturas por la Data API.
+P|20|M-Q|docs/multiempresa/propuesta/M-Q_agente_endurecimiento.sql|M-K|0|-|Endurecimiento del protocolo del agente.
+P|21|M-R|docs/multiempresa/propuesta/M-R_parametros_clases.sql|M-M,M-N|0|-|Parámetros por clase.
+P|22|plazo|docs/migracion-plazo-anulacion/20261129000100_fel_parametros_plazo_anulacion.sql|base,M-R|0|-|Parámetros de plataforma del plazo de anulación (5 filas; internos: sin clase en M-R, no salen de la base). Solo inserta filas, idempotente. Después de M-R (la prueba de parámetros los admite como internos).
+P|23|M-S|docs/multiempresa/propuesta/M-S_lecturas_documentos.sql|M-O,M-R|0|-|Lecturas de documentos.
+P|24|M-T|docs/multiempresa/propuesta/M-T_lecturas_restantes.sql|M-O,M-R|0|-|Lecturas restantes.
+P|25|M-U|docs/multiempresa/propuesta/M-U_lecturas_paginadas.sql|M-O|0|-|Lecturas paginadas.
+P|26|M-V1|docs/multiempresa/propuesta/M-V1_lecturas_de_sistema.sql|correo,M-K|0|-|Lecturas de los servicios del sistema y privilegios mínimos de nexa_sys (correo antes: concede sobre envios_correo).
+P|27|M-V|docs/multiempresa/propuesta/M-V_cierre_r3.sql|M-V1,M-N|0|-|Cierre local de R3.
+P|28|M-E|docs/multiempresa/propuesta/M-E_rol_app.sql|M-D,M-A,M-B,M-C,M-V|0|-|Rol nexa_app (concede sobre TODO lo existente: va después de las que crean funciones de sesión).
+P|29|mig32|docs/migracion-32/20261126000100_fel_digifact_anulaciones.sql|base,M-E,plazo|0|-|Almacén de anulaciones de Digifact TEST (requiere migraciones 28 y 29). DESPUÉS de M-E, no antes: si va antes, M-K genera `fel_ses_sys_digifact_anulacion_*` con p_actor y `prueba-rol-app` (con razón) rechaza que nexa_app ejecute funciones con p_actor. PRIVILEGIOS (resuelto): nexa_sys EJECUTA fel_sys_digifact_anulacion_{iniciar,cerrar} (delegables: nexa-sys fija la empresa y el actor desde el JWT); nexa_app solo LEE la tabla (SELECT + política, como digifact_operaciones) y no ejecuta nada. Prueba: docs/migracion-32/prueba-32.sql.
+P|30|M-P|docs/multiempresa/propuesta/M-P_agente_nivel_sistema.sql|M-E|0|corte|Corte del agente a nexa-sys (nexa_app pierde 9 fel_sys_*). Solo con la ruta del agente ya en nexa-sys (W5).
+P|31|M-W0|docs/multiempresa/propuesta/M-W0_persona_auth.sql|M-L,M-M,M-N|0|-|api.mi_persona (aditiva). Antes de activar FEL_AUTH=supabase y de M-W.
+P|32|M-W|docs/multiempresa/propuesta/M-W_retiro_login_demo.sql|M-G,M-N,M-W0|0|respaldo|Retiro de demo_sesiones/demo_credenciales/demo_intentos y de los envoltorios con token (CIERRA R1). Exige respaldo previo.
+P|33|M-Y|docs/multiempresa/propuesta/M-Y_auditar_jwt.sql|M-L,M-M,M-N,M-W0|1|-|Auditoría con JWT y registro de accesos [otro agente]. Por su cabecera: antes o después de M-W.
+P|34|M-Y2|docs/multiempresa/propuesta/M-Y2_cuentas_auth.sql|M-W0,M-N,M-Y|1|-|Cuentas con Supabase Auth: MFA por rol e invitaciones [otro agente]. Redefine api.mi_persona (agrega campos). Antes o después de M-W.
+P|35|M-CORE|docs/multiempresa/propuesta/M-CORE_integracion_core.sql|M-L,M-M,M-N,M-W0,M-E,M-V1,M-W|0|-|FEL como módulo remoto de CORE (sesión real de Supabase Auth + arrendamiento). Redefine fel__sesion_viva. DESPUÉS de M-W (no usa demo_*; la cadena lo ordena así) y de M-Y/M-Y2 (no depende de ellos).
 R|M-CORE|docs/multiempresa/propuesta/M-CORE_reversion.sql|M-CORE|estricta|Corta las sesiones de CORE, restaura fel__sesion_viva exacta y retira lo suyo. Conserva empresas, personas, membresías (inactivas), bolsón y auditoría.
 R|M-Y2|docs/multiempresa/propuesta/reversion-M-Y2.sql|M-Y2|estricta|[otro agente]
 R|M-Y|docs/multiempresa/propuesta/reversion-M-Y.sql|M-Y|estricta|[otro agente]
@@ -51,6 +52,7 @@ R|M-V|docs/multiempresa/propuesta/reversion-M-V.sql|M-V1,M-V|estricta|M-V1 y M-V
 R|M-U|docs/multiempresa/propuesta/reversion-M-U.sql|M-U|estricta|-
 R|M-T|docs/multiempresa/propuesta/reversion-M-T.sql|M-T|estricta|-
 R|M-S|docs/multiempresa/propuesta/reversion-M-S.sql|M-S|estricta|-
+R|plazo|docs/migracion-plazo-anulacion/reversion.sql|plazo|estricta|Quita solo las cinco filas que agregó (conserva cualquier otra).
 R|M-R|docs/multiempresa/propuesta/reversion-M-R.sql|M-R|estricta|-
 R|M-Q|docs/multiempresa/propuesta/reversion-M-Q.sql|M-Q|estricta|-
 R|M-M-N-O|docs/multiempresa/propuesta/reversion-M-M-N-O.sql|M-M,M-N,M-O|estricta|Una sola reversión para M-M, M-N y M-O (el esquema api depende de los tres).

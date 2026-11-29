@@ -56,11 +56,16 @@ function comoPooler(nombrePooler: string, j: unknown): unknown {
 /** Lecturas del piloto W4 (M-O): RPC SECURITY INVOKER; la RLS y la empresa de la sesión deciden las filas. */
 export const LECTURAS_API: ReadonlySet<string> = new Set(["clientes_listar", "conceptos_listar", "establecimientos_listar", "estado_catalogos", "documentos_listar", "documento_detalle", "panel_resumen", "reporte_documentos", "artefacto_descargar", "clientes_pagina", "conceptos_pagina", "documento_ref", "cliente_ref", "referencia", "empresa_contexto", "documento_cobertura", "plan_resumen", "reporte_consumos", "usuarios_resumen", "pla_lectura_resumen", "pla_lectura_planes", "pla_lectura_plan_empresa", "pla_lectura_bolson", "pla_lectura_conciliaciones", "pla_lectura_verificacion"]);
 
+const memoEmpresa = new WeakMap<ContextoPeticion, Promise<unknown>>();   // por petición: el objeto de contexto es nuevo en cada una
+function crearRpcData(o: OpcionesDataApi, contexto: () => ContextoPeticion | undefined) { return crearRpcDataApi(o, () => contexto()?.jwt); }
 export function conDataApi(bd: BdDemo, o: OpcionesDataApi, contexto: () => ContextoPeticion | undefined = contextoActual): BdDemo {
-  const cliente = crearRpcDataApi(o, () => contexto()?.jwt);
-  return { ...bd, lecturaApi: async (nombre: string, args: Record<string, unknown> = {}) => { if (!LECTURAS_API.has(nombre)) throw new Error(`lectura no permitida: ${nombre}`); if (!contexto()?.jwt) throw new ErrorIdentidad("Sesión no válida"); return await cliente(nombre, args); }, rpc: async (fn: string, args: Record<string, unknown> = {}) => {
+  const cliente = crearRpcData(o, contexto);
+  return { ...bd, lecturaApi: async (nombre: string, args: Record<string, unknown> = {}) => { if (!LECTURAS_API.has(nombre)) throw new Error(`lectura no permitida: ${nombre}`); const c = contexto(); if (!c?.jwt) throw new ErrorIdentidad("Sesión no válida");
+    // MEDIDO (tests/medir_consultas_flujo.ts): «/api/estado» pedía `empresa_contexto` TRES veces en la misma petición (empresa, catálogos y canales). Dentro de UNA petición se pide una sola vez; cualquier escritura por la Data API de esa petición la invalida.
+    if (nombre === "empresa_contexto" && Object.keys(args).length === 0) { let p = memoEmpresa.get(c); if (!p) { p = cliente(nombre, args); memoEmpresa.set(c, p); p.catch(() => { if (memoEmpresa.get(c) === p) memoEmpresa.delete(c); }); } return await p; }
+    return await cliente(nombre, args); }, rpc: async (fn: string, args: Record<string, unknown> = {}) => {
     const dest = nombreApi(fn); if (!dest) return bd.rpc(fn, args);
-    const c = contexto(); if (!c?.jwt) throw new ErrorIdentidad("Sesión no válida");
+    const c = contexto(); if (!c?.jwt) throw new ErrorIdentidad("Sesión no válida"); memoEmpresa.delete(c);   // una escritura de la petición invalida lo leído antes en ella
     const { p_sesion: _s, p_actor, p_empresa, ...resto } = args as Record<string, unknown>;
     if (c.actor && p_actor !== undefined && p_actor !== c.actor) throw new ErrorIdentidad("La persona de la llamada no es la de la sesión", "identidad_distinta");
     const objetivo = dest.startsWith("pla_");   // en plataforma `p_empresa` es la empresa OBJETIVO y se conserva; en empresa es la propia y la fija la base

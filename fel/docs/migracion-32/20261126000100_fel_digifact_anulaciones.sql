@@ -5,8 +5,10 @@
 --  · el documento pasa a «anulacion_solicitada» en el MISMO paso que se escribe «anulando» (escritura previa), y solo por la ruta de estados existente (fel__fiscal_cambiar);
 --  · «anulada» ⇒ documento ANULADO; «rechazada» / «no_enviada» ⇒ vuelve a CERTIFICADO (con el motivo del rechazo en su historial); «desconocida» ⇒ sigue bloqueado hasta conciliar;
 --  · la identidad de la anulación no cambia, nada se borra, y una anulación cerrada (anulada / rechazada / no_enviada) ya no se modifica;
---  · aislamiento por empresa: claves foráneas compuestas con empresa_id. Sin privilegios para anon, authenticated ni service_role (solo el rol propietario, el del servidor de NEXA FEL).
--- No guarda credenciales ni tokens. Reversión: reversion-32.sql (se niega si ya hay anulaciones).
+--  · aislamiento por empresa: claves foráneas compuestas con empresa_id. Sin privilegios para anon, authenticated ni service_role.
+-- PRIVILEGIOS (modelo vigente R2/R3; ver el bloque final): nexa_sys EJECUTA las dos funciones fel_sys_* (la empresa llega ya verificada por nexa-sys desde el JWT de la persona y el actor sale del `sub` de ese JWT: la delegación lo inyecta);
+-- nexa_app solo LEE la tabla (como digifact_operaciones: el servicio la lee con SQL acotado por empresa) y no ejecuta ninguna función de esta migración. Los privilegios solo se conceden si el rol existe: ORDEN DE LA CADENA = después de M-E (M-E no conoce esta tabla).
+-- No guarda credenciales ni tokens. Reversión: reversion-32.sql (se niega si ya hay anulaciones). Prueba: prueba-32.sql (estructura, privilegios por rol y recorrido como nexa_sys).
 do $$ begin
   if to_regclass('public.digifact_operaciones') is null then raise exception 'PRECONDICIÓN 32: falta la migración 29 (digifact_operaciones)' using errcode = 'P0001'; end if;
   if to_regclass('public.digifact_anulaciones') is not null or exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname in ('fel_digifact_anul_guarda', 'fel_sys_digifact_anulacion_iniciar', 'fel_sys_digifact_anulacion_cerrar')) then
@@ -98,3 +100,16 @@ begin
   return true;
 end $$;
 revoke all on function public.fel_sys_digifact_anulacion_cerrar(uuid, uuid, text[], text, jsonb, bigint, integer) from public, anon, authenticated, service_role;
+
+-- PRIVILEGIOS (solo si el rol existe; en una base sin los roles de la aplicación —p. ej. la de la demostración actual— no se concede nada y el propietario sigue siendo el único con acceso).
+--  · nexa_sys: EXECUTE de las dos funciones (solo funciones fel_sys_*; sin privilegios de tabla: la prueba de nexa_sys sigue exigiendo la lista cerrada de tablas de servicio).
+--  · nexa_app: SELECT de la tabla con la política de lectura de las demás tablas de servicio (RLS activa: sin política vería 0 filas). NINGUNA escritura y NINGUNA función: escribir una anulación solo se puede por nexa-sys.
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'nexa_sys') then
+    grant execute on function public.fel_sys_digifact_anulacion_iniciar(uuid, uuid, uuid, uuid, text, text, text, text, uuid, bigint), public.fel_sys_digifact_anulacion_cerrar(uuid, uuid, text[], text, jsonb, bigint, integer) to nexa_sys;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'nexa_app') then
+    grant select on public.digifact_anulaciones to nexa_app;
+    create policy nexa_app_leer on public.digifact_anulaciones for select to nexa_app using (true);
+  end if;
+end $$;

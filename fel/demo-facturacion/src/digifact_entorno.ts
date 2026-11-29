@@ -59,7 +59,7 @@ export async function crearDigifactDesdeEntorno(env: Entorno, o: { almacen?: Alm
 export async function crearDigifactParaBd(env: Entorno, bd: BdDemo, fetchImpl?: typeof fetch, ahora?: () => Date): Promise<ResultadoEntorno & { almacenPersistente: boolean }> {
   const persistente = bd.tipo === "pg" && (await bd.filas<{ ok: boolean }>("select to_regclass('public.digifact_operaciones') is not null as ok"))[0]?.ok === true;
   const conAnulaciones = persistente && (await bd.filas<{ ok: boolean }>("select to_regclass('public.digifact_anulaciones') is not null as ok"))[0]?.ok === true;   // migración 32 aplicada
-  const r = await crearDigifactDesdeEntorno(env, { almacen: persistente ? new AlmacenGtPg(bd.filas) : undefined, almacenAnulacion: conAnulaciones ? new AlmacenAnulacionPg(bd.filas) : undefined, fetchImpl, ahora, parametrosPlazoAnulacion: () => leerParametrosPlazo(bd, env),
+  const r = await crearDigifactDesdeEntorno(env, { almacen: persistente ? new AlmacenGtPg(bd.filas, bd.rpc) : undefined, almacenAnulacion: conAnulaciones ? new AlmacenAnulacionPg(bd.filas, bd.rpc) : undefined, fetchImpl, ahora, parametrosPlazoAnulacion: () => leerParametrosPlazo(bd, env),
     // «$5::text::jsonb»: con PostgreSQL REAL el parámetro de un «::jsonb» directo viaja como cadena JSON y la auditoría quedaba guardada como TEXTO (no como objeto); pasando por text se guarda el objeto
     auditar: async (evento, ctx, d) => { await bd.rpc("fel_auditar", { p_empresa: ctx.empresaId, p_actor: ctx.actorId, p_accion: evento, p_entidad: "documento", p_entidad_id: String(d.documento ?? d.operacion ?? ""), p_datos: JSON.stringify(d) }); } });
   return { ...r, almacenPersistente: persistente };

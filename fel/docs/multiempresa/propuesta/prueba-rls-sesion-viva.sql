@@ -41,11 +41,11 @@ select pg_temp.root(); select pg_temp.como('00000000-0000-0000-0000-0000000000d1
 do $$ begin assert not public.fel__aal2(), 'el token dice aal1: no vale'; end $$;
 select pg_temp.root(); select pg_temp.como('00000000-0000-0000-0000-0000000000c1', '90000000-0000-0000-0000-00000000000c', 'aal2');
 do $$ begin assert not public.fel__aal2(), 'el token dice aal2 pero la sesión guardada es aal1 (claims desactualizados o falsificados): no vale'; end $$;
--- 7) cobertura: toda tabla de datos de empresa tiene la política de sesión viva
+-- 7) cobertura: toda tabla de datos de empresa ALCANZABLE por la Data API (con SELECT para `authenticated`) tiene la política de sesión viva; las tablas cerradas a `authenticated` (RLS sin política ni privilegios: digifact_anulaciones, core_*, invitaciones_establecimiento…) no se alcanzan por ahí
 select pg_temp.root();
 do $$ declare faltan text; begin
   select string_agg(c.relname, ',') into faltan from pg_class c join pg_namespace s on s.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attname = 'empresa_id' and not a.attisdropped
-   where s.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity and c.relname not like 'zz\_%' and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname and p.policyname = 'sesion_viva' and p.permissive = 'RESTRICTIVE');
+   where s.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity and c.relname not like 'zz\_%' and has_table_privilege('authenticated', c.oid, 'select') and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname and p.policyname = 'sesion_viva' and p.permissive = 'RESTRICTIVE');
   assert faltan is null, 'tablas sin política de sesión viva: ' || coalesce(faltan, '');
 end $$;
 select 'PRUEBAS RLS DE SESIÓN VIVA OK';

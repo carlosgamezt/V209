@@ -1,4 +1,4 @@
--- Reversión de la PROPUESTA 32. Se NIEGA si ya existe alguna anulación (no se pierde historia fiscal): en ese caso conservar la tabla y desactivar el interruptor FEL_DIGIFACT_ANULACION.
+-- Reversión de la PROPUESTA 32 (los privilegios y la política de nexa_app/nexa_sys desaparecen con las funciones y la tabla). Se NIEGA si ya existe alguna anulación (no se pierde historia fiscal): en ese caso conservar la tabla y desactivar el interruptor FEL_DIGIFACT_ANULACION.
 do $$ begin
   if to_regclass('public.digifact_anulaciones') is not null and exists (select 1 from public.digifact_anulaciones) then
     raise exception 'REVERSIÓN 32 NEGADA: hay anulaciones registradas; no se borra historia fiscal' using errcode = 'P0001'; end if;
