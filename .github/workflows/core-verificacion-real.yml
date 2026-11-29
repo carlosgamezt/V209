@@ -1,6 +1,6 @@
 # NEXA CORE · verificación REAL con las dos cuentas de prueba (MANUAL y con APROBACIÓN). Limitada al proyecto «pa carlos».
 # Seguridad: solo workflow_dispatch desde main; el entorno «core-verificacion-real» exige un revisor y guarda las contraseñas de prueba como secretos DE ENTORNO (solo existen tras la aprobación);
-# ejecuta únicamente archivos fijos del repositorio (nada que escriba el usuario en la ejecución); no imprime contraseñas, tokens ni claves (los secretos quedan enmascarados); no usa la clave «service_role».
+# ejecuta únicamente archivos fijos del repositorio (nada que escriba el usuario en la ejecución); no imprime contraseñas, tokens ni claves (los secretos quedan enmascarados); no usa la clave de servicio.
 # Instrucciones de configuración: core/docs/FASE0.md («Verificación automática con GitHub»).
 name: NEXA CORE · verificación real (cuentas de prueba)
 

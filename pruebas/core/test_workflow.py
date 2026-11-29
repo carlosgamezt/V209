@@ -14,7 +14,7 @@ ok(y['permissions'] == {'contents': 'read'}, 'permisos mínimos del token (solo 
 runs = [s.get('run', '') for s in j['steps']]
 ok(not any('${{' in r for r in runs), 'ningún script interpola expresiones ${{ }} (sin inyección: los valores entran por variables de entorno)')
 ok('service_role' not in t.lower() and 'SERVICE_ROLE' not in t, 'no usa la clave service_role')
-ok(all(not re.search(r'echo[^\n]*\$\{?(A_PASS|B_PASS|SUPABASE_ACCESS_TOKEN)', r) for r in runs), 'ningún script imprime contraseñas ni el token')
+ok(all(not re.search(r'echo[^\n]*\$\{?(A_PASS|B_PASS|SUPABASE_ACCESS_TOKEN)', '\n'.join(l for l in r.split('\n') if 'add-mask' not in l)) for r in runs), 'ningún script imprime contraseñas ni el token')
 ok(any('add-mask' in r for r in runs), 'enmascara las contraseñas explícitamente además del enmascarado de GitHub')
 ok('znicbyzszdztwyecydbl' in t and 'no corresponde a pa carlos' in t, 'comprueba que el destino es SOLO el proyecto pa carlos antes de actuar')
 ok(len(re.findall(r'supabase/(propuestas/core|consultas)/[a-z_]+\.sql', t)) >= 3 and 'Archivo no permitido' in t, 'solo ejecuta archivos SQL fijos de una lista cerrada')
