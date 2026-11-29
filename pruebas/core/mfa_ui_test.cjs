@@ -5,11 +5,12 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ?
 const ROOT = path.resolve(arg('root', path.join(__dirname, '../../nexa'))), FAKE = fs.readFileSync(path.join(__dirname, '../egress/fake_supabase.js'), 'utf8');
 const DATA = { maxPlans: 6, acts: 2, thumbs: 2, notifs: 10, arqueos: 5, descargas: 5, mensual: 5, caps: {} };
 let fallos = 0; const ok = (c, m) => { if (!c) { fallos++; console.log('FALLO ' + m) } else console.log('OK    ' + m) };
-const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html'; if (p === '/version.json') { r.writeHead(200); return r.end('{"v":"v518"}') } const f = path.join(ROOT, p); if (!fs.existsSync(f)) { r.writeHead(404); return r.end() } r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : p.endsWith('.html') ? 'text/html' : 'application/octet-stream' }); r.end(fs.readFileSync(f)) });
+const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html'; if (p === '/version.json') { r.writeHead(200); return r.end('{"v":"v519"}') } const f = path.join(ROOT, p); if (!fs.existsSync(f)) { r.writeHead(404); return r.end() } r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : p.endsWith('.html') ? 'text/html' : 'application/octet-stream' }); r.end(fs.readFileSync(f)) });
 const MFA_FAKE = () => {
   const orig = window.supabase.createClient;
   window.supabase.createClient = (...a) => {
     const c = orig(...a), st = window.__MFA = { factors: [], aal: 'aal1', code: '123456', n: 0 };
+    c.schema = () => ({ rpc: async () => ({ data: { plataforma: true }, error: null }) });
     c.auth.mfa = {
       async listFactors() { return { data: { all: st.factors.map(f => ({ ...f })), totp: st.factors.filter(f => f.status === 'verified').map(f => ({ ...f })) }, error: null } },
       async getAuthenticatorAssuranceLevel() { return { data: { currentLevel: st.aal, nextLevel: st.factors.some(f => f.status === 'verified') ? 'aal2' : 'aal1' }, error: null } },
@@ -38,6 +39,7 @@ const btn = 'button[title^="Seguridad de la cuenta"]';
     ok(await page.locator(btn).count() === 1 && await page.locator('button.hout').count() === 1, `${D}: el administrador ve el botón 🔐 y el botón Salir sigue ahí`);
     await page.locator(btn).click(); await page.clock.runFor(500);
     ok((await tx('#mfab')).includes('no activada') && (await tx('#mfab')).includes('Activar verificación en dos pasos'), `${D}: estado inicial «no activada»`);
+    await page.waitForSelector('#mfapl'); ok((await page.locator('#mfapl').getAttribute('href')) === 'core.html', `${D}: el administrador de plataforma ve el enlace «Abrir el panel maestro de NEXA CORE»`);
     await page.locator('#mfa1').click(); await page.clock.runFor(500);
     const link = await page.locator('#mfab a').getAttribute('href'), src = await page.locator('#mfab img').getAttribute('src');
     ok(/^otpauth:\/\/totp\//.test(link) && /^data:image\/svg/.test(src) && (await page.locator('#mfas').textContent()) === 'JBSWY3DPEHPK3PXP', `${D}: muestra el QR, el enlace «Abrir en mi app autenticadora» (otpauth://) y la clave manual`);

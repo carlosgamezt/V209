@@ -68,4 +68,14 @@ do $$ declare e5 uuid; inv uuid; r jsonb; u4 uuid := '00000000-0000-0000-0000-00
   perform t.ok(t.q(format('select count(*) from core.auditoria where empresa_id = %L and origen = ''plataforma'' and accion in (''miembro_roles_cambiados'', ''miembro_estado_cambiado'', ''invitacion_creada'')', e5))::int >= 4, 'auditoría: las escrituras del panel quedan registradas con origen «plataforma»');
   perform t.ok(t.q('select count(*) from core.auditoria where accion = ''persona_estado_cambiado''')::int >= 2, 'auditoría: desactivar y reactivar personas queda registrado');
   r := api.pla_auditoria_listar(e5, null, 100); perform t.ok(jsonb_array_length(r) >= 5, 'pla_auditoria_listar: la auditoría de la empresa es legible desde la plataforma');
+  -- 8. acciones de plataforma sobre módulos y empresas (C15)
+  perform t.como('admin@t.co', 'aal2'); perform api.pla_modulo_activar_manual(e5, 'hotel');
+  perform t.ok(t.vigente(e5, 'hotel'), 'hotel activo para E5 (módulo local, inmediato)');
+  perform api.pla_modulo_desactivar(e5, 'hotel');
+  perform t.ok(not t.vigente(e5, 'hotel') and t.q(format('select estado from core.empresa_modulos where empresa_id = %L and modulo = ''hotel''', e5)) in ('suspendido', 'desactivado'), 'pla_modulo_desactivar: el módulo queda desactivado y deja de estar vigente');
+  perform t.ok(t.esperar(format('select api.pla_modulo_desactivar(%L, ''core'')', e5), 'CORE_MODULO_NO_DESACTIVABLE'), 'el módulo core no se puede desactivar');
+  perform t.como('soporte@t.co', 'aal2'); perform t.ok(t.esperar(format('select api.pla_modulo_desactivar(%L, ''hotel'')', e5), 'CORE_PLATAFORMA_REQUERIDA'), 'soporte no desactiva módulos');
+  perform t.como('admin@t.co', 'aal2'); perform api.pla_empresa_actualizar(e5, 'Panel Cinco Editada', 'Cinco Editada, S.A.', '5555555-5');
+  perform t.ok(t.q(format('select nombre_comercial from core.empresas where id = %L', e5)) = 'Panel Cinco Editada', 'pla_empresa_actualizar: edita los datos de la empresa');
+  perform t.ok(t.q(format('select count(*) from core.auditoria where empresa_id = %L and accion = ''empresa_actualizada'' and origen = ''plataforma''', e5)) = '1', 'la edición queda auditada con su valor anterior');
 end $$;

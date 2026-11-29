@@ -42,7 +42,7 @@ end $f$;
 """
 def panel():
     s = cabecera("PANEL MAESTRO: API de plataforma (C13) y funciones de privilegios mínimos (C14, sin aplicarlos)", "Agrega solo funciones api.pla_* (lecturas agregadas y escrituras auditadas de plataforma) y la tabla de respaldo de privilegios; no concede permisos nuevos a nadie.", HUELLA)
-    s += f"-- ====== C13 ======\n{cuerpo('C13_panel_maestro')}\n-- ====== C14 (solo funciones; no se aplican aquí) ======\n{cuerpo('C14_privilegios_minimos')}\n"
+    s += f"-- ====== C13 ======\n{cuerpo('C13_panel_maestro')}\n-- ====== C14 (solo funciones; no se aplican aquí) ======\n{cuerpo('C14_privilegios_minimos')}\n-- ====== C15 ======\n{cuerpo('C15_panel_acciones')}\n"
     s += verificacion("huella")
     s += """do $h$ begin
   if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;

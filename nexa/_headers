@@ -14,6 +14,9 @@
 /index.html
   Cache-Control: no-cache
 
+/core.html
+  Cache-Control: no-cache
+
 /config.js
   Cache-Control: no-cache
 

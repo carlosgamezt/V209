@@ -15,29 +15,32 @@ export const ANON = "anon-fake-publishable-key";
 export async function arrancar(cfg: { host: string; port: number; user: string; database: string }) {
   const sql = postgres({ host: cfg.host, port: cfg.port, user: cfg.user, database: cfg.database, max: 6, prepare: false, onnotice: () => {} }) as any;
   const factores = new Map<string, { user: string; secret: string; verificado: boolean }>();
-  const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
+  const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS", "access-control-expose-headers": "*" };
+  const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", ...CORS } });
   const gw = crearManejadorHttp(crearDb(sql));
   const tokenDe = async (u: { id: string; email: string }, sid: string, aal: string) => firmar({ sub: u.id, email: u.email, role: "authenticated", aal, session_id: sid, aud: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 });
   const srv = Deno.serve({ port: 0, onListen: () => {} }, async (req) => {
     const u = new URL(req.url), p = u.pathname;
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if (p === "/functions/v1/core-modulos") return gw(req);
     const auth = (req.headers.get("authorization") ?? "").replace("Bearer ", ""), cuerpo = req.method === "POST" ? await req.json().catch(() => ({})) : {};
     if (p === "/auth/v1/token") {
       const [us] = await sql`select id, email, encrypted_password from auth.users where lower(email) = lower(${cuerpo.email ?? ""})`;
       if (!us || us.encrypted_password !== "h:" + cuerpo.password) return json({ error: "invalid_grant" }, 400);
       const [s] = await sql`insert into auth.sessions (user_id, aal) values (${us.id}, 'aal1'::auth.aal_level) returning id`;
-      return json({ access_token: await tokenDe(us, s.id, "aal1"), token_type: "bearer", expires_in: 3600 });
+      return json({ access_token: await tokenDe(us, s.id, "aal1"), refresh_token: "r-" + s.id, token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: us.id, email: us.email, aud: "authenticated" } });
     }
     const cl = auth === ANON ? { role: "anon" } : await leer(auth);
     if (p.startsWith("/auth/v1/")) {
       if (!cl || cl.role !== "authenticated") return json({ message: "JWT invalid" }, 401);
+      if (p === "/auth/v1/user" && req.method === "GET") { const fs = await sql`select id, factor_type, status, friendly_name from auth.mfa_factors where user_id = ${cl.sub}`; return json({ id: cl.sub, email: cl.email, aud: "authenticated", factors: fs.map((x: any) => ({ id: x.id, factor_type: x.factor_type, status: x.status, friendly_name: x.friendly_name })) }); }
       if (p === "/auth/v1/logout") { await sql`delete from auth.sessions where id = ${cl.session_id}`; return new Response(null, { status: 204 }); }
       if (p === "/auth/v1/factors" && req.method === "POST") { const sec = Array.from(crypto.getRandomValues(new Uint8Array(20)), (x) => A32[x % 32]).join(""), id = crypto.randomUUID(); factores.set(id, { user: cl.sub, secret: sec, verificado: false }); await sql`insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status) values (${id}, ${cl.sub}, ${cuerpo.friendly_name}, 'totp', 'unverified')`; return json({ id, type: "totp", totp: { secret: sec, uri: "otpauth://totp/x?secret=" + sec, qr_code: "data:image/svg+xml;utf-8,<svg/>" } }); }
       const m = p.match(/^\/auth\/v1\/factors\/([0-9a-f-]{36})(\/challenge|\/verify)?$/); const f = m ? factores.get(m[1]) : undefined;
       if (m && !f) return json({ message: "factor no encontrado" }, 404);
       if (m && f && f.user !== cl.sub) return json({ message: "no autorizado" }, 403);
       if (m && m[2] === "/challenge") return json({ id: "ch-" + crypto.randomUUID() });
-      if (m && m[2] === "/verify") { const ok = [-1, 0, 1].some(async () => false); const codigos = await Promise.all([-1, 0, 1].map((d) => totp(f!.secret, d))); if (!codigos.includes(cuerpo.code)) return json({ message: "Invalid TOTP code entered" }, 422); f!.verificado = true; await sql`update auth.mfa_factors set status = 'verified' where id = ${m[1]}`; await sql`update auth.sessions set aal = 'aal2'::auth.aal_level where id = ${cl.session_id}`; void ok; return json({ access_token: await tokenDe({ id: cl.sub, email: cl.email }, cl.session_id, "aal2"), token_type: "bearer" }); }
+      if (m && m[2] === "/verify") { const ok = [-1, 0, 1].some(async () => false); const codigos = await Promise.all([-1, 0, 1].map((d) => totp(f!.secret, d))); if (!codigos.includes(cuerpo.code)) return json({ message: "Invalid TOTP code entered" }, 422); f!.verificado = true; await sql`update auth.mfa_factors set status = 'verified' where id = ${m[1]}`; await sql`update auth.sessions set aal = 'aal2'::auth.aal_level where id = ${cl.session_id}`; void ok; return json({ access_token: await tokenDe({ id: cl.sub, email: cl.email }, cl.session_id, "aal2"), refresh_token: "r-" + cl.session_id, token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: cl.sub, email: cl.email, aud: "authenticated" } }); }
       if (m && req.method === "DELETE") { if (cl.aal !== "aal2") return json({ message: "AAL2 required" }, 422); factores.delete(m[1]); await sql`delete from auth.mfa_factors where id = ${m[1]}`; return json({ id: m[1] }); }
       return json({ message: "no implementado" }, 404);
     }
