@@ -361,7 +361,7 @@ export function pantallaFactura(ctx, id) {
     const correoFacNotaEl = h("small", { class: "campo-ayuda", id: "correo-fac-nota", role: "status" });
     const correoFacCampo = h("div", { class: "form", hidden: true }, campo("Correo del destinatario", correoFacEntrada), correoFacNotaEl);
     const correoFacChk = h("input", { type: "checkbox", id: "correo-fac-chk", onchange: (e) => { correoFac.activo = e.target.checked; correoFacCampo.hidden = !correoFac.activo; correoFacNota(); } });
-    const correoCaja = h("div", { class: "correo-fac", id: "correo-fac", hidden: true }, h("label", { class: "chk-correo" }, correoFacChk, h("span", {}, h("b", {}, "Enviar factura por correo"), h("small", {}, "Digifact envía el correo al certificar, con su plantilla (PDF y XML) y solo se puede pedir ahora. Después puedes enviarla tú desde el documento."))), correoFacCampo);
+    const correoCaja = h("div", { class: "correo-fac", id: "correo-fac", hidden: true }, h("label", { class: "chk-correo" }, correoFacChk, h("span", {}, h("b", {}, "Enviar factura por correo"), h("small", {}, "Digifact envía el correo al certificar, con su plantilla (PDF y XML). Solo se puede pedir ahora: para otro destinatario después, consulta con soporte."))), correoFacCampo);
     function correoFacNota() {
       const t = correoFac.texto.trim(); correoFacNotaEl.className = !correoFac.activo || correoFacOk() ? "campo-ayuda" : "err";
       const cd = dg.correoDigifact ?? {}, enTest = cd.ambiente !== "PRODUCCION";   // el ambiente lo informa el servidor (falla cerrado: sin dato = pruebas)
@@ -512,8 +512,8 @@ export function pantallaFactura(ctx, id) {
     const avisoSalir = (e) => { if (!document.body.contains(raiz)) { window.removeEventListener("beforeunload", avisoSalir); return; } if (sucio && editable()) { e.preventDefault(); e.returnValue = ""; } };
     window.addEventListener("beforeunload", avisoSalir);
     if (doc.id && previaPendiente === doc.id) { previaPendiente = null; setTimeout(mostrarPrevia, 0); }   // venía de «Vista previa» con un documento nuevo: ya está guardado
-    if (doc.id && globalThis.__felCorreo === doc.id) {   // viene del atajo «Correo» del historial: se abre el panel de envío cuando el botón esté listo
-      globalThis.__felCorreo = null; let intentos = 0; const t = setInterval(() => { const b = document.getElementById("emitido-correo-btn"); if (b && !b.disabled) { clearInterval(t); b.click(); } else if (++intentos > 40) clearInterval(t); }, 150);
+    if (doc.id && globalThis.__felCorreo === doc.id) {   // viene del atajo «Correo» del historial: se lleva al campo del destinatario del bloque de correo cuando esté listo
+      globalThis.__felCorreo = null; let intentos = 0; const t = setInterval(() => { const b = document.getElementById("correo-posterior-destinatario"); if (b) { clearInterval(t); b.scrollIntoView?.({ block: "center" }); b.focus(); } else if (++intentos > 40) clearInterval(t); }, 150);
     }
     if (doc.id && certificarPendiente === doc.id) {
       certificarPendiente = null;

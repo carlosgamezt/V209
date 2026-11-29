@@ -30,8 +30,8 @@ export function pantallaLista(ctx) {
   let categoria = "emitidos", busqueda = "", pagina = 1, filtroTipo = "", filtroEstado = "", desde = "", hasta = "", nit = "", datos = { items: [], total: 0, paginas: 1, conteos: {} }, tiposDoc = null, peticion = 0, temporizador = null;
   const lista = h("div", { class: "lista", "aria-live": "polite" }), resumen = h("span", { class: "mut resumen-lista" }), pestanas = h("div", { class: "pestanas", role: "tablist", "aria-label": "Categorías de documentos" }), pager = h("div", { class: "barra barra-compacta pager", role: "navigation", "aria-label": "Páginas de documentos" });
   const puedeCrear = ctx.tiene("borradores.crear");
-  let correoOk = false;   // el envío por correo está habilitado en el servidor y la persona puede enviar (si no, no se ofrece el atajo «Correo»)
-  api.correoEstado().then((e) => { correoOk = !!(e.habilitado && e.puedeEnviar); if (datos.items.length) pintar(); }).catch(() => {});
+  let correoOk = false;   // el atajo «Correo» solo existe si Digifact declara el envío posterior (capacidad) y la persona puede enviar o reenviar; si no, el detalle explica «pendiente de habilitar con Digifact»
+  api.digifactEstado().then((e) => { correoOk = !!e.correoPosterior?.disponible && (ctx.tiene("correos.enviar") || ctx.tiene("correos.reenviar")); if (datos.items.length) pintar(); }).catch(() => {});
   const selEstado = h("select", { "aria-label": "Estado de los documentos", class: "sel-tipo", onchange: (e) => { filtroEstado = e.target.value; pagina = 1; cargar(); } }, ...ESTADOS.map(([v, t]) => h("option", { value: v }, t)));
   const selTipo = h("select", { "aria-label": "Tipo de documento", class: "sel-tipo", id: "filtro-tipo", onchange: (e) => { filtroTipo = e.target.value; pagina = 1; cargar(); } });
   const campoFecha = (etiqueta, set) => h("label", { class: "campo-fecha" }, h("span", { class: "mut" }, etiqueta), h("input", { type: "date", "aria-label": etiqueta, onchange: (e) => { set(e.target.value); pagina = 1; cargar(); } }));

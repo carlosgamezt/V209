@@ -25,6 +25,7 @@ import { rutasLogotipo } from "./api_logotipo.ts";
 import type { ServicioCorreo } from "./correo/servicio.ts";
 import type { PoliticaCorreoDigifact } from "./digifact_correo_entorno.ts";
 import type { ReglaDestinatarios } from "./correo/destinatarios.ts";
+import type { PuertoCorreoDigifact } from "../../proveedores/src/correo_digifact_posterior.ts";
 
 export class ErrorPr extends Error { constructor(public status: number, mensaje: string, public codigo = "error") { super(mensaje); } }
 type Obj = Record<string, unknown>;
@@ -33,7 +34,7 @@ const RE_MONTO = /^\d{1,12}(\.\d{1,6})?$/;
 const texto = (x: unknown, min: number, max: number, campo: string): string => { if (typeof x !== "string" || x.trim().length < min || x.length > max) throw new ErrorPr(400, `${campo}: texto de ${min} a ${max} caracteres`, "entrada_invalida"); return x.trim(); };
 const monto = (x: unknown, campo: string): string => { if (typeof x !== "string" || !RE_MONTO.test(x)) throw new ErrorPr(400, `${campo}: número con hasta 6 decimales`, "entrada_invalida"); return x; };
 
-interface Deps { /** Regla única de destinatarios del correo y administración de la lista de pruebas */ reglaDestinatarios?: ReglaDestinatarios; /** W6 · la persona de la petición cuando el acceso es por Supabase Auth (no hay `sesiones`) */ persona?: () => Promise<Persona | undefined>; mock: MockProvider; emp: () => string; identidadSesion?: boolean; sesiones?: Sesiones; mfa?: Map<string, string>; digifact?: ServicioFelGt; digifactNit?: ConsultorNit; digifactCui?: ConsultorCui; digifactCorreo?: PoliticaCorreoDigifact; correo?: ServicioCorreo; /** Reloj del servidor para el plazo de anulación (por omisión, la hora actual) */ ahora?: () => Date }
+interface Deps { /** Puerto del envío posterior por Digifact */ correoDigifactPosterior?: PuertoCorreoDigifact; /** Regla única de destinatarios del correo y administración de la lista de pruebas */ reglaDestinatarios?: ReglaDestinatarios; /** W6 · la persona de la petición cuando el acceso es por Supabase Auth (no hay `sesiones`) */ persona?: () => Promise<Persona | undefined>; mock: MockProvider; emp: () => string; identidadSesion?: boolean; sesiones?: Sesiones; mfa?: Map<string, string>; digifact?: ServicioFelGt; digifactNit?: ConsultorNit; digifactCui?: ConsultorCui; digifactCorreo?: PoliticaCorreoDigifact; correo?: ServicioCorreo; /** Reloj del servidor para el plazo de anulación (por omisión, la hora actual) */ ahora?: () => Date }
 interface CtxEmpresa { req: Request; url: URL; a: { clave: string; id: string }; ruta: string; m: string; cuerpo: () => Promise<Obj>; id: (x: string) => string;
   json: (x: unknown, s?: number) => Response; canalDe: (p: string) => Promise<string>; detalle: (id: string) => Promise<unknown>; permisos: () => Promise<string[]>; revisar: (id: string, version: number) => Promise<void>; alcance?: Alcance | null }
 
@@ -148,7 +149,7 @@ export function crearPractico(bd: BdDemo, d: Deps) {
     // ---------------------------------------------------------------- rutas de una empresa
     async rutasEmpresa(c: CtxEmpresa): Promise<Response | null> {
       const { m, ruta, a } = c; let r: RegExpExecArray | null; const E = d.emp();
-      { const x = await rutasDigifact({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos, detalle: c.detalle, revisar: c.revisar, alcance: c.alcance }, bd, d.digifact, d.digifactNit, d.digifactCui, d.digifactCorreo); if (x) return x; }
+      { const x = await rutasDigifact({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos, detalle: c.detalle, revisar: c.revisar, alcance: c.alcance }, bd, d.digifact, d.digifactNit, d.digifactCui, d.digifactCorreo, d.correoDigifactPosterior); if (x) return x; }
       { const x = await rutasCorreo({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos }, d.correo, { bd, regla: d.reglaDestinatarios }); if (x) return x; }   // envío de facturas por correo (nuestro propio servicio; Digifact solo certifica)   // Digifact TEST: solo desde el servidor, con la empresa de la sesión
       { const x = await rutasLogotipo({ req: c.req, m, ruta, a, empresa: E, json: c.json, permisos: c.permisos }, bd); if (x) return x; }   // logotipo de la empresa (PNG/JPEG/WebP; subir, reemplazar, quitar, leer con ETag)
       if (m === "POST" && ruta === "/api/cuenta/clave") {   // «Mi cuenta»: cambiar la propia contraseña; cierra todas las sesiones de la persona

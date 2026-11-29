@@ -1,5 +1,9 @@
 # Correo de facturas · evaluación de proveedores y guion de prueba controlada
 
+> ## DECISIÓN OFICIAL (29-nov-2026): proveedor A (Digifact) único; B (Resend) futuro y DESACTIVADO; C (híbrido) descartado por ahora
+> Ver la sección «Decisión oficial vigente» de `CORREO-DESTINATARIOS-TEST-Y-PRODUCCION.md` (puerto del envío posterior, bloque único de correo, reglas y pruebas). La recomendación C de abajo queda **archivada**: no se desarrolló el enrutador multi-proveedor ni el remitente centralizado. Corrección importante a este comparativo: la celda «solo al certificar; no se puede reenviar por API» (respuesta de soporte, 19/11/2026) está **en revisión**: el propietario comprobó en el portal Digifact TEST que sí se puede enviar una factura ya certificada; el servicio oficial se está investigando (`digifact/REENVIO-Y-CORRECCION-DE-CORREO.md`) y mientras tanto la interfaz muestra «Envío posterior pendiente de habilitar con Digifact».
+
+
 Complementa `CORREO-DESTINATARIOS-TEST-Y-PRODUCCION.md`. **Las cifras de costo no están respaldadas por ningún documento del repositorio: se marcan «a verificar» y no se inventan.** Lo que sí consta (decisiones y hechos) viene de `docs/CORREO-POR-DIGIFACT.md`, `docs/CORREO-FACTURAS.md`, `docs/CORREO-PRIMERA-PRUEBA-REAL.md` y `docs/digifact/*`.
 
 ## 1. Comparativo
@@ -7,7 +11,7 @@ Complementa `CORREO-DESTINATARIOS-TEST-Y-PRODUCCION.md`. **Las cifras de costo n
 |---|---|---|---|
 | Quién envía | Digifact, al certificar, con su plantilla (se elige en su portal) | NEXA FEL por la API de Resend | La empresa elige: `digifact` \| `resend` \| `ninguno` (\| `ambos` confirmado) |
 | Costo | Incluido en el servicio de certificación según lo hablado; personalización a medida: **a verificar** (consulta enviada, sin respuesta registrada: `digifact/borrador-consulta-plantilla-correo.md`) | **a verificar** (plan, límites diarios/mensuales y precio de Resend: no hay cifras en el repo; el repo solo dice «plan gratuito basta para pruebas») | Suma de los dos según uso; **a verificar** |
-| Límites | Solo al certificar; **no se puede reenviar** por API; no se cambian asunto ni remitente (confirmado por escrito por Digifact) | Tope propio: 30/min por empresa, 10/min por persona, tope diario configurable (50 por defecto con envío real), 5 reenvíos/factura/24 h; los de Resend: **a verificar** | Los de cada uno |
+| Límites | Al certificar (implementado); envío posterior/reenvío: **en revisión** (el portal TEST sí lo permite; servicio oficial por documentar); no se cambian asunto ni remitente (respuesta de soporte del 19/11/2026, a reconfirmar) | Tope propio: 30/min por empresa, 10/min por persona, tope diario configurable (50 por defecto con envío real), 5 reenvíos/factura/24 h; los de Resend: **a verificar** | Los de cada uno |
 | Personalización | Casi nula: la plantilla de Digifact (el 21/11 el correo llegó con el nombre del emisor TEST y, según lo observado, con logotipo ajeno: asunto pendiente con Digifact) | Total: plantilla NEXA (nombre comercial, **logotipo de la empresa como imagen en línea**, datos de la factura, «Certificado por Digifact», rótulo de prueba, reply-to por empresa; ver `CORREO-LOGOTIPO-Y-PERSONALIZACION.md`) | Por empresa |
 | Reenvío / corrección de destinatario | No | Sí (con permiso y confirmación; el correo del envío no toca el DTE) | Sí, solo con `resend`/`ambos` |
 | Estado de entrega | **Nunca** confirma (NEXA muestra «solicitado») | `entregado`/`rebotado` solo con el webhook firmado (pendiente de conectar en hospedado) | Cada camino con su verdad |

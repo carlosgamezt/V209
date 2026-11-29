@@ -31,7 +31,7 @@ async function arrancar() {
       if (c.documento?.estado_fiscal !== "certificado") throw new Error("no se certificó: " + JSON.stringify(c).slice(0, 200));
       return { id: d.documento.id, doc: c.documento, borrador: (await post("/api/documentos", { cliente_id: cli.id, establecimiento_id: es.id, fecha: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guatemala" }).format(new Date()), lineas: [{ descripcion: "Borrador", cantidad: "1", precio_unitario: "10" }] })).documento.id };
     }, n);
-    const IDS = ["emitido-correo-btn", "emitido-pdf", "emitido-imprimir", "emitido-ticket", "emitido-compartir", "emitido-nueva"];
+    const IDS = ["emitido-pdf", "emitido-imprimir", "emitido-ticket", "emitido-compartir", "emitido-nueva"];
 
     // ================= Ana (propietaria) a seis anchos
     const base = await ctxMovil(390); await entrar(base.p, "ana"); const cert = await certificado(base.p, "a");
@@ -50,9 +50,8 @@ async function arrancar() {
       await sinDesborde(p, `pantalla emitida ${w}px`); if (process.env.FEL_FOTOS) await p.screenshot({ path: path.join(process.env.FEL_FOTOS, `emitido-${w}.png`), fullPage: false });
       // sin API de compartir del navegador: deshabilitado y explica por qué (no simula nada)
       if (!(await p.evaluate(() => typeof navigator.share === "function"))) { assert.equal(await p.locator("#emitido-compartir").isDisabled(), true, `${w}: Compartir deshabilitado sin API nativa`); assert.ok((await p.locator("#emitido-compartir").getAttribute("title")).length > 5); }
-      // correo: el servidor de esta prueba no lo habilita → deshabilitado con motivo (nunca finge enviar)
-      await p.locator('#emitido-correo-btn:not([title="Comprobando…"])').waitFor({ state: "attached", timeout: 8000 }).catch(() => {});
-      if (await p.locator("#emitido-correo-btn").isDisabled()) { assert.match((await p.locator("#emitido-correo-btn").getAttribute("title")) ?? "", /no disponible|comprobar/i); await p.locator("#emitido-correo-nota").waitFor({ state: "attached" }); assert.match(await p.locator("#emitido-correo-nota").innerText(), /Correo no disponible: .+/, `${w}: la razón del correo bloqueado se ve en pantalla`); }
+      // correo: DECISIÓN OFICIAL (Digifact único) — la pantalla emitida no ofrece enviar/reenviar por un módulo propio (ni botón, ni segundo panel); el estado y las acciones, si el proveedor las declara, están en el bloque de correo de Digifact
+      assert.equal(await p.locator("#emitido-correo-btn").count(), 0, `${w}: sin botón «Enviar por correo» propio`); assert.equal(await p.locator('[data-panel="correo"]').count(), 0, `${w}: sin segundo panel de correo`); assert.equal(await p.locator("#correo-enviar, #correo-reenviar").count(), 0);
       if (w === 390) {
         // descargas reales: PDF carta y ticket
         for (const [id, fmt] of [["emitido-pdf", "CARTA"], ["emitido-ticket", "TICKET"]]) {
@@ -82,6 +81,6 @@ async function arrancar() {
       assert.equal(await p.locator("#emitido-pdf").count(), 1, `${u}: puede descargar el PDF`); await sinDesborde(p, `emitido ${u}`); await c.close();
     }
     assert.deepEqual(errores, [], "sin errores de JavaScript en la página: " + errores.join(" | "));
-    console.log("OK e2e_emitido: pantalla de documento emitido (320/360/390/412/768/1440 px), descargas PDF carta y ticket, imprimir, compartir con y sin API nativa, correo deshabilitado con motivo, permisos y sin desbordes");
+    console.log("OK e2e_emitido: pantalla de documento emitido (320/360/390/412/768/1440 px), descargas PDF carta y ticket, imprimir, compartir con y sin API nativa, sin envío de correo propio (decisión oficial), permisos y sin desbordes");
   } finally { await nav.close(); srv.parar(); }
 })().catch((e) => { console.error(e); process.exit(1); });

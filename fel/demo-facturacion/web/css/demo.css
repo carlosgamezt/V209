@@ -558,3 +558,6 @@ input[readonly]{background:var(--soft);color:var(--mut)}
 .mfa-secreto{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:6px}
 .mfa-secreto code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;letter-spacing:.06em;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--sup);overflow-wrap:anywhere}
 .ok-msg{color:var(--ok);font-weight:600;margin:0}
+/* Bloque único «Correo de la factura» (envío posterior por Digifact): columna, sin desbordes, objetivos táctiles */
+#digifact-correo-posterior{flex-direction:column;align-items:stretch;gap:8px;min-width:0}#digifact-correo-posterior .datos-sim dd{word-break:normal;overflow-wrap:anywhere}#digifact-correo-posterior .form{width:100%}#digifact-correo-posterior input{width:100%;box-sizing:border-box;min-height:44px}#digifact-correo-posterior .acciones-fila .btn{flex:1 1 140px;min-height:44px}#digifact-correo-posterior #digifact-correo-limite{margin:0}
+#digifact-correo-posterior .correo-sub{display:flex;flex-direction:column;gap:6px}#digifact-correo-posterior .correo-sub .datos-sim{margin:2px 0}#digifact-correo-posterior .correo-sub dd{word-break:normal;overflow-wrap:anywhere}#digifact-correo-posterior .correo-sub small,#digifact-correo-posterior>small{margin-top:0}

@@ -113,6 +113,8 @@ export const api = {
   digifactPreparar: (id, extra = {}) => llamar("POST", `/api/documentos/${id}/digifact/preparar`, extra),
   digifactCertificarTodo: (id, c) => llamar("POST", `/api/documentos/${id}/digifact/certificar-todo`, c),
   digifactCertificar: (id, c, extra = {}) => llamar("POST", `/api/documentos/${id}/digifact/certificar`, { ...c, ...extra }),
+  // envío POSTERIOR por Digifact (factura ya certificada): enviar, reenviar (REENVIAR) o corregir el destinatario; sin recertificar
+  enviarCorreoPosterior: (id, cuerpo) => llamar("POST", `/api/documentos/${id}/digifact/correo-posterior`, cuerpo),
   correoDeDigifact: (id) => llamar("GET", `/api/documentos/${id}/digifact/correo`),
   // el correo REGISTRADO del cliente de este documento (solo de la empresa de la sesión): prellena la casilla «Enviar factura por correo»
   destinatarioDigifact: (id) => llamar("GET", `/api/documentos/${id}/digifact/destinatario`),

@@ -1,5 +1,7 @@
 # Correo de la factura enviado por Digifact (decisión vigente)
 
+> **Actualización 29-nov-2026:** lo que dice este documento sobre «solo al certificar / no se puede reenviar» es la respuesta de soporte del 19/11/2026 y está **en revisión** (el propietario comprobó en el portal Digifact TEST que se puede enviar una factura ya certificada). Decisión vigente y arquitectura del envío posterior (puerto, pendiente de documentación del proveedor): `multiempresa/CORREO-DESTINATARIOS-TEST-Y-PRODUCCION.md`.
+
 **Decisión:** Digifact es el certificador **y** el responsable de enviar el correo de la factura, con **su plantilla** (configurada en su portal). NEXA solo indica el destinatario al certificar. El módulo de correo propio (Resend, [`CORREO-FACTURAS.md`](CORREO-FACTURAS.md)) se **conserva, apagado y sin uso**.
 
 ## Qué dijo Digifact (confirmado por escrito)

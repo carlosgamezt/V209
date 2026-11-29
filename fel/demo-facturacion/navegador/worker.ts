@@ -3,6 +3,7 @@
 // Protocolo:  pagina → worker {t:"iniciar", persistente, wasmUrl, dataUrl} | {t:"req", id, method, url, headers:[[k,v]], body:ArrayBuffer|null}
 //             worker → pagina {t:"progreso", texto} | {t:"listo", modo} | {t:"fallo", mensaje} | {t:"res", id, status, statusText, headers:[[k,v]], setCookie:[…], body:ArrayBuffer}
 // Las peticiones se atienden UNA A UNA (cola): el contexto de peticion (AsyncLocalStorage) es un reemplazo sin aislamiento por tarea; la cola es lo que lo hace correcto.
+import { EnvioPosteriorSimulado } from "../../proveedores/src/correo_digifact_posterior.ts";
 import "./shims/deno.js";                     // PRIMERO: define Deno.env antes de evaluar los modulos de la API
 import { setCookiesDe } from "./shims/response_cookies.js";
 import { crearBdNavegador, VERSION_ESQUEMA } from "./bd_navegador.ts";
@@ -18,8 +19,6 @@ import { leerParametrosPlazo } from "../src/anulacion_plazo.ts";
 import { huellaEmisor } from "../../proveedores/src/datos_emisor.ts";
 import { EMPRESA, USUARIOS } from "../src/mundo_demo.ts";
 import { crearFetchDigifactSimulado, prepararTablaSimulador } from "./digifact_http_simulado.ts";
-import { ServicioCorreo } from "../src/correo/servicio.ts";
-import { CorreoSimulado } from "../src/correo/proveedor.ts";
 import { crearReglaDesdeEntorno } from "../src/correo/destinatarios.ts";
 import { crearPoliticaCorreoDigifactDesdeEntorno } from "../src/digifact_correo_entorno.ts";
 
@@ -51,8 +50,8 @@ async function iniciar(m: { persistente: boolean; wasmUrl: string; dataUrl: stri
   envolverAmbiente(bd);
   let mundo;
   if (nueva) { progreso("Sembrando los datos de ejemplo (empresa, clientes, productos)…"); mundo = await sembrar(bd); await sembrarPractico(bd); await bd.ejecutar("insert into public.demo_entorno default values");
-    // correo de la empresa: «ambos» (Digifact al certificar + módulo propio para corregir el destinatario y REENVIAR desde «Facturas emitidas»), confirmado; se guarda una vez al sembrar
-    await bd.filas("select public.fel_op_correo_config_guardar($1, $2, 'ambos', null, false, true)", [USUARIOS.ana.id, EMPRESA]); }
+    // correo de la empresa: Digifact (único proveedor; al certificar y, con el adaptador SIMULADO del envío posterior, enviar/reenviar/corregir); se guarda una vez al sembrar
+    await bd.filas("select public.fel_op_correo_config_guardar($1, $2, 'digifact', null, false)", [USUARIOS.ana.id, EMPRESA]); }
   else mundo = await mundoExistente(bd);
   progreso("Preparando el inicio de sesión de demostración…");
   // Cuentas de demostracion (contraseña visible a proposito: TODO es simulado). En modo persistente las cuentas y sesiones viven en la base; en memoria, en el worker.
@@ -72,8 +71,8 @@ async function iniciar(m: { persistente: boolean; wasmUrl: string; dataUrl: stri
   const reglaDest = crearReglaDesdeEntorno(env, bd);
   const correoDg = crearPoliticaCorreoDigifactDesdeEntorno(envDemo, reglaDest);   // correo de la factura por Digifact AL CERTIFICAR (simulado): habilitado para la empresa de la demostracion
   cfgCorreo.regla = reglaDest; fijarModoCorreo(m.modoCorreo ?? "simulado");
-  const correo = { servicio: new ServicioCorreo(bd, new CorreoSimulado(), cfgCorreo as never), motivo: "Correo SIMULADO: no se envía nada real." };   // equivale a crearCorreoDesdeEntorno con FEL_CORREO=simulado, pero con la configuracion en un objeto que los modos pueden cambiar
-  api = crearApi(bd, mundo, { sesiones, practico: true, mfa: new Map(), digifact: digifact.servicio, digifactCorreo: correoDg.politica, correo: correo.servicio, reglaDestinatarios: reglaDest });
+  const correo = { motivo: "Correo de la factura por DIGIFACT SIMULADO (módulo propio de correo/Resend APAGADO: DECISIÓN OFICIAL)" };   // el módulo propio no se crea: ninguna pantalla ni ruta de envío propio en la demostración
+  api = crearApi(bd, mundo, { sesiones, practico: true, mfa: new Map(), digifact: digifact.servicio, digifactCorreo: correoDg.politica, reglaDestinatarios: reglaDest, correoDigifactPosterior: new EnvioPosteriorSimulado() });   // DEMO: adaptador SIMULADO del envío posterior por Digifact (el servicio oficial aún no está documentado; el producto usa «no disponible»)
   aPagina({ t: "listo", modo: m.persistente ? "idb" : "memoria", version: VERSION_ESQUEMA, correo: correo.motivo });
   ok();
 }

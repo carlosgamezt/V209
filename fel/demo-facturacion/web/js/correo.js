@@ -15,7 +15,11 @@ const RE_CORREO = /^[^\s@<>,;]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 const clave = (p) => `${p}-${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
 
 /** Tarjeta «Enviar por correo». Devuelve null si no aplica (no es la versión práctica o el documento no es una factura certificada/anulada). */
+// DECISIÓN OFICIAL: todos los correos de facturación salen por DIGIFACT (al certificar; el estado se ve en el panel de Digifact). El panel de envío/reenvío por el módulo propio (Resend) queda DESACTIVADO:
+// no se ofrece en ninguna pantalla mientras esta bandera sea falsa (el código se conserva para un futuro proveedor propio).
+export const PANEL_ENVIO_PROPIO_VISIBLE = false;
 export function panelCorreo({ ctx, doc, mostrarError, avisar }) {
+  if (!PANEL_ENVIO_PROPIO_VISIBLE) return null;
   if (!ctx.estado.practico || !["certificado", "anulado", "anulacion_solicitada"].includes(doc.estado_fiscal)) return null;
   const certificado = doc.estado_fiscal === "certificado";
   const cuerpo = h("div", { class: "correo-cuerpo" }), raiz = h("div", { class: "card card-correo", "data-panel": "correo", hidden: true }, h("h2", { class: "card-t" }, "Enviar por correo"), cuerpo);

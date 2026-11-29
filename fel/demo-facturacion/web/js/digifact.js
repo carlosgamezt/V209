@@ -1,11 +1,12 @@
 // Panel «Digifact TEST» de una factura. El navegador SOLO habla con la API de NEXA (misma sesión); jamás con Digifact, y nunca recibe credenciales ni tokens.
 // Certificar exige tres pasos manuales: Validar → Preparar (muestra referencia y huella) → escribir la confirmación y repetir referencia y huella.
-import { h, boton, insignia, campo, mensajeError, poner } from "/app/js/ui.js";
+import { h, boton, insignia, campo, mensajeError, poner, modal, toast } from "/app/js/ui.js";
 import { icono } from "/app/js/icons.js";
 import { api } from "./api.js";
 import { descargarArchivo } from "./descarga.js";
 import { bloquePlazo, confirmarAnulacion, plazoBloquea } from "./anular.js";
 
+const MOTIVO_POST = { http_503: "Digifact no respondió a tiempo.", tiempo_agotado: "Digifact no respondió a tiempo.", red: "No hubo conexión con Digifact.", direccion_invalida: "Digifact no aceptó la dirección." };
 const TONO = { preparada: "azul", enviando: "ambar", certificada: "verde", rechazada: "rojo", desconocida: "ambar", no_enviada: "gris" };
 const NOMBRE = { preparada: "Preparada (nada enviado)", enviando: "Enviando", certificada: "Certificada en TEST", rechazada: "Rechazada (confirmado)", desconocida: "Por verificar", no_enviada: "No enviada" };
 
@@ -39,7 +40,7 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
     const pintarNota = () => { const t = correo.texto.trim(); nota.className = correoOk() ? "campo-ayuda" : "err"; nota.textContent = !t ? (origen?.consumidorFinal ? "Consumidor Final: el correo es opcional. Escríbelo si quieres enviar la factura." : origen?.registradoNoValido ? "El correo registrado del cliente no es válido: escribe otro." : "El cliente no tiene correo registrado: escríbelo.") : !correoOk() ? "Escribe un correo válido (hasta 50 caracteres)." : !correo.editado && origen?.correo && t === origen.correo ? "Tomado del cliente: puedes editarlo." : "Correo escrito por ti."; };
     entrada.addEventListener("input", () => { correo.texto = entrada.value; correo.editado = correo.texto.trim() !== (origen?.correo ?? ""); pintarNota(); refrescarReglas(); });
     const chk = h("input", { type: "checkbox", id: "digifact-correo-chk", checked: correo.activo, onchange: (e) => { correo.activo = e.target.checked; bloque.hidden = !correo.activo; chkCaja.classList.toggle("on", correo.activo); pintarNota(); refrescarReglas(); } });
-    const chkCaja = h("label", { class: `chk-correo${correo.activo ? " on" : ""}` }, chk, h("span", {}, h("b", {}, "Enviar factura por correo"), h("small", {}, "Digifact envía el correo al certificar, con su plantilla. Solo se puede pedir ahora: después no se puede reenviar desde NEXA. En pruebas solo a correos autorizados.")));
+    const chkCaja = h("label", { class: `chk-correo${correo.activo ? " on" : ""}` }, chk, h("span", {}, h("b", {}, "Enviar factura por correo"), h("small", {}, "Digifact envía el correo al certificar, con su plantilla (PDF y XML). En pruebas solo a correos autorizados.")));
     pintarNota();
     return h("div", { class: "correo-dg" }, chkCaja, bloque);
   };
@@ -49,6 +50,45 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
     try { await f(); } catch (e) { mostrarError(e); aviso = mensajeError(e); if (e?.detalle?.errores) resultadoValidar = { ok: false, errores: e.detalle.errores }; }
     finally { ocupado = false; await pintar(); }
   };
+
+  // ENVÍO POSTERIOR por Digifact (factura ya certificada). Las acciones existen solo si el proveedor declara la capacidad `envioPosterior`; si no, una línea: «Envío posterior pendiente de habilitar con Digifact».
+  // Nunca recertifica; el servidor valida permiso, formato, lista de pruebas (solo TEST), anti-duplicados (documento + destinatario; REENVIAR), límites y auditoría. Digifact no confirma entrega: nunca «entregado».
+  const ESTADO_POST = { solicitado: ["Envío posterior solicitado a Digifact", "azul"], fallido: ["Envío posterior · falló (reintenta)", "ambar"], rechazado: ["Envío posterior · rechazado por Digifact", "rojo"] };
+  function bloqueEnvioPosterior(cs, est, subCert) {
+    const disp = est?.correoPosterior?.disponible === true, p = cs?.posterior ?? null, yaPedido = !!cs?.solicitado || !!p || (cs?.solicitudesPosteriores ?? 0) > 0;
+    const puedeEnviar = ctx.tiene("correos.enviar"), puedeReenviar = ctx.tiene("correos.reenviar");
+    const hijos = []; if (subCert) hijos.push(subCert);
+    if (p) hijos.push(h("div", { class: "celda-tags" }, insignia(ESTADO_POST[p.estado]?.[0] ?? p.estado, ESTADO_POST[p.estado]?.[1] ?? "gris")),
+      h("dl", { class: "datos-sim" }, h("dt", {}, "Para"), h("dd", {}, p.destinatario || "—"), h("dt", {}, "Cuándo"), h("dd", {}, cuandoGt(p.cuando)), p.codigo ? h("dt", {}, "Motivo") : null, p.codigo ? h("dd", {}, MOTIVO_POST[p.codigo] ?? "El proveedor no pudo completar la solicitud.") : null),
+      h("small", { class: "mut" }, "Digifact no confirma la entrega: revisa el buzón."));
+    if (!disp) hijos.push(h("p", { class: "mut", id: "digifact-correo-limite" }, est?.correoPosterior?.mensaje ?? "Envío posterior pendiente de habilitar con Digifact"));
+    else if (!puedeEnviar && !puedeReenviar) hijos.push(h("p", { class: "mut", id: "digifact-correo-limite" }, "Tu rol no puede enviar ni reenviar facturas por correo."));
+    else {
+      const entrada = h("input", { type: "email", inputmode: "email", autocomplete: "off", autocapitalize: "none", spellcheck: "false", maxlength: 50, id: "correo-posterior-destinatario", "aria-label": "Correo del destinatario", placeholder: "correo@ejemplo.com" });
+      const nota = h("small", { class: "campo-ayuda", id: "correo-posterior-nota", role: "status" });
+      const valido = () => entrada.value.trim().length <= 50 && RE_CORREO.test(entrada.value.trim());
+      const pedir = async (extra = {}) => {
+        if (ocupado) return; if (!valido()) { nota.className = "err"; nota.textContent = "Escribe un correo válido (hasta 50 caracteres)."; entrada.focus(); return; }
+        ocupado = true; mostrarError(""); nota.className = "campo-ayuda"; nota.textContent = "Solicitando el envío a Digifact…";
+        try { const r = await api.enviarCorreoPosterior(doc.id, { destinatario: entrada.value.trim(), ...extra }); toast(r.reenvio ? "Reenvío solicitado a Digifact" : r.correccion ? "Envío a otro destinatario solicitado a Digifact" : "Envío solicitado a Digifact"); }
+        catch (e) { mostrarError(e); aviso = mensajeError(e); } finally { ocupado = false; await pintar(); }
+      };
+      const reenviar = () => {
+        if (!valido()) { nota.className = "err"; nota.textContent = "Escribe el correo al que se reenviará."; entrada.focus(); return; }
+        const palabra = h("input", { "aria-label": "Escribe REENVIAR para confirmar", placeholder: "REENVIAR", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", id: "correo-palabra" }); let m;
+        const ok = boton("Reenviar factura", { tipo: "pri", id: "correo-reenviar-ok", disabled: true, onclick: () => { m.cerrar(); pedir({ reenvio: true, confirmacion: "REENVIAR" }); } });
+        palabra.addEventListener("input", () => { ok.disabled = palabra.value.trim() !== "REENVIAR"; });
+        m = modal({ titulo: "Reenviar factura por correo", ancho: "sm", contenido: [h("p", { class: "mut" }, "Ya se pidió el envío de esta factura. Se pedirá a Digifact enviarla de nuevo a esa dirección; el documento no se vuelve a certificar."), campo("Para confirmar, escribe REENVIAR", palabra)],
+          pie: [boton("Cancelar", { tipo: "sec", id: "correo-reenviar-cancelar", onclick: () => m.cerrar() }), ok] });
+      };
+      hijos.push(h("div", { class: "form" }, campo("Correo del destinatario", entrada), nota,
+        h("div", { class: "acciones-fila" },
+          !yaPedido && puedeEnviar ? boton("Enviar por correo", { tipo: "pri", id: "correo-posterior-enviar", disabled: ocupado, onclick: () => pedir() }) : null,
+          yaPedido && puedeEnviar ? boton("Corregir destinatario", { tipo: "sec", id: "correo-posterior-corregir", disabled: ocupado, onclick: () => pedir() }) : null,
+          yaPedido && puedeReenviar ? boton("Reenviar", { tipo: "sec", id: "correo-posterior-reenviar", disabled: ocupado, onclick: reenviar }) : null)));
+    }
+    return h("div", { class: "bloqueo bloqueo-azul", id: "digifact-correo-posterior", "data-posterior": p?.estado ?? "ninguno", "data-disponible": String(disp) }, h("strong", {}, "Correo de la factura"), ...hijos);
+  }
 
   async function pintar() {
     let est, ops = [], anuls = [], plazoAn = null;
@@ -117,12 +157,14 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
           await recargar?.(); }) })));
     }
     // qué sabe NEXA del correo: «envío solicitado a Digifact», nunca «entregado» (Digifact no da confirmación de entrega)
+    let subCert = null;   // lo que NEXA sabe del correo pedido AL CERTIFICAR: va DENTRO del único bloque de correo
     if (cs?.solicitado) {
       const u = [...ops].reverse().find((o) => ["certificada", "desconocida", "rechazada", "enviando"].includes(o.estado));
-      const est2 = u?.estado === "rechazada" ? ["Correo · no se envió", "gris", "Digifact rechazó el documento: no se envió ningún correo."] : u?.estado === "desconocida" || u?.estado === "enviando" ? ["Correo · solicitado, resultado incierto", "ambar", "No se sabe si Digifact certificó el documento; si lo hizo, el correo pudo enviarse. No se reenvía."] : ["Correo · envío solicitado a Digifact", "azul", "Digifact envió o enviará el correo con su plantilla. NEXA no recibe confirmación de entrega: revisa el buzón. No se puede reenviar desde NEXA."];
-      partes.push(h("div", { class: "bloqueo bloqueo-azul", id: "digifact-correo-solicitado", "data-correo": u?.estado ?? "" }, h("div", { class: "celda-tags" }, insignia(est2[0], est2[1])),
+      const est2 = u?.estado === "rechazada" ? ["Correo · no se envió", "gris", "Digifact rechazó el documento: no se envió ningún correo."] : u?.estado === "desconocida" || u?.estado === "enviando" ? ["Correo · solicitado, resultado incierto", "ambar", "No se sabe si Digifact certificó el documento; si lo hizo, el correo pudo enviarse. No se reenvía."] : ["Correo · envío solicitado a Digifact", "azul", "Digifact envió o enviará el correo con su plantilla. NEXA no recibe confirmación de entrega: revisa el buzón."];
+      subCert = (h("div", { class: "correo-sub", id: "digifact-correo-solicitado", "data-correo": u?.estado ?? "" }, h("div", { class: "celda-tags" }, insignia(est2[0], est2[1])),
         u?.estado === "rechazada" ? null : h("dl", { class: "datos-sim" }, h("dt", {}, "Para"), h("dd", {}, cs.destinatario || "—"), h("dt", {}, "Cuándo"), h("dd", {}, cuandoGt(cs.cuando))), h("small", {}, est2[2])));
     }
+    if (certTest || subCert) partes.push(bloqueEnvioPosterior(cs, est, subCert));   // UN solo bloque de correo: estado de la solicitud + Enviar / Reenviar / Corregir destinatario SOLO si Digifact las declara disponibles (capacidad envioPosterior)
     // preparar / certificar (solo si no hay operación que bloquee)
     if (!activa && puedeCert) {
       if (!prep) { const regla = () => ocupado || doc.estado_preparacion !== "revisado" || (puedeElegirCorreo && sinCorreoValido());
