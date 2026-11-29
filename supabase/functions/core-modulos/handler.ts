@@ -40,24 +40,35 @@ async function firmaValida(claveB64u: string, firmaB64u: string, mensaje: string
   } catch { return false; }
 }
 
-export async function manejar(e: Entrada, db: Db, ahoraMs: () => number = Date.now): Promise<Salida> {
+/** Defensa contra abuso: tras demasiados rechazos de autenticación se responde 429 SIN tocar la base, y las claves desconocidas se recuerdan 30 s. */
+export interface Estado { fallos: number[]; desconocidas: Map<string, number> }
+export const estadoNuevo = (): Estado => ({ fallos: [], desconocidas: new Map() });
+export const MAX_FALLOS = 60, VENTANA_FALLOS_MS = 60_000, CACHE_NEGATIVA_MS = 30_000;
+const ESTADO = estadoNuevo();
+export async function manejar(e: Entrada, db: Db, ahoraMs: () => number = Date.now, estado: Estado = ESTADO): Promise<Salida> {
   if (e.cuerpo.length > MAX_CUERPO) return { status: 413, json: { error: "cuerpo_demasiado_grande" } };
   const modulo = e.headers("x-core-modulo"), kid = e.headers("x-core-kid"), ts = e.headers("x-core-ts"), nonce = e.headers("x-core-nonce"), firma = e.headers("x-core-firma");
   if (!modulo || !kid || !ts || !nonce || !firma || !/^[a-z][a-z0-9_]{1,19}$/.test(modulo) || !/^[a-zA-Z0-9_.-]{3,40}$/.test(kid) || !/^\d{10}$/.test(ts) || !/^[A-Za-z0-9_-]{16,80}$/.test(nonce) || firma.length > 120) return RECHAZO;
   const tsN = Number(ts); if (Math.abs(ahoraMs() / 1000 - tsN) > VENTANA_SEGUNDOS) return RECHAZO;
+  const ahora = ahoraMs(); estado.fallos = estado.fallos.filter((t) => ahora - t < VENTANA_FALLOS_MS);
+  if (estado.fallos.length >= MAX_FALLOS) return { status: 429, json: { error: "demasiadas_solicitudes" } };
+  const clk = modulo + "|" + kid; if ((estado.desconocidas.get(clk) ?? 0) > ahora) { estado.fallos.push(ahora); return RECHAZO; }
   let cmd: Record<string, unknown>;
   try { cmd = JSON.parse(e.cuerpo); if (typeof cmd !== "object" || cmd === null || Array.isArray(cmd)) throw 0; } catch { cmd = {}; }
   const accion = typeof cmd.accion === "string" ? cmd.accion : "";
   const def = ACCIONES[accion];
   try {
-    return await db.transaccion(modulo, async (tx) => {
+    const r = await db.transaccion(modulo, async (tx) => {
       const clave = await tx.claveObtener(kid);
-      if (!clave || !(await firmaValida(clave, firma, await cadenaAFirmar(modulo, kid, ts, nonce, e.cuerpo)))) return RECHAZO;
+      if (!clave) { estado.desconocidas.set(clk, ahora + CACHE_NEGATIVA_MS); return RECHAZO; }
+      if ( !(await firmaValida(clave, firma, await cadenaAFirmar(modulo, kid, ts, nonce, e.cuerpo)))) return RECHAZO;
       if (!(await tx.nonceUsar(kid, nonce, tsN))) return RECHAZO;   // repetición (replay) o reloj fuera de ventana
       if (!def) return { status: 400, json: { error: "accion_desconocida" } };
       const args = def.args(cmd);
       if (!args) return { status: 400, json: { error: "parametros_invalidos" } };
       return { status: 200, json: await tx.llamar(def.fn, args) };
     });
+    if (r.status === 401) estado.fallos.push(ahora);
+    return r;
   } catch { return { status: 500, json: { error: "error_interno" } }; }   // sin detalles
 }

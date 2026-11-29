@@ -1,8 +1,8 @@
 // Extremo a extremo: navegador simulado → pase (PostgreSQL real, sesión real) → módulo remoto simulado → pasarela HTTP real (firma Ed25519) → core_sys.* reales.
 // Requiere la base preparada por test_core.sh (empresa «Hotel Tres» con FEL activo, m1 con rol FEL administrador). Variables: PGSOCK, PGPORT.
 import postgres from "npm:postgres@3.4.5";
-import { crearManejadorHttp } from "../../core/supabase/functions/core-modulos/app.ts";
-import { crearDb } from "../../core/supabase/functions/core-modulos/db.ts";
+import { crearManejadorHttp } from "../../supabase/functions/core-modulos/app.ts";
+import { crearDb } from "../../supabase/functions/core-modulos/db.ts";
 import { ClienteCore, crearDesafio, generarClavesModulo } from "../../core/sdk/core-modulo-sdk.ts";
 import { ModuloSimulado } from "../../core/sdk/modulo_simulado.ts";
 let fallos = 0; const ok = (c: unknown, m: string) => { if (!c) { fallos++; console.log("FALLO " + m); } else console.log("OK    " + m); };

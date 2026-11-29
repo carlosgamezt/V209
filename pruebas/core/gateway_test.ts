@@ -1,5 +1,5 @@
 // Pruebas del manejador de la pasarela core-modulos con una base FALSA (sin red): firma, fecha, nonce, lista cerrada de acciones, límites y ausencia de detalles internos.
-import { cadenaAFirmar, type Db, manejar, MAX_CUERPO, type Tx } from "../../core/supabase/functions/core-modulos/handler.ts";
+import { cadenaAFirmar, type Db, estadoNuevo, manejar, MAX_CUERPO, MAX_FALLOS, type Tx } from "../../supabase/functions/core-modulos/handler.ts";
 import { b64u, ClienteCore, crearDesafio, generarClavesModulo } from "../../core/sdk/core-modulo-sdk.ts";
 let fallos = 0; const ok = (c: unknown, m: string) => { if (!c) { fallos++; console.log("FALLO " + m); } else console.log("OK    " + m); };
 const k = await generarClavesModulo(), otra = await generarClavesModulo();
@@ -51,5 +51,16 @@ r = await firmarCrudo(JSON.stringify({ accion: "concesion_verificar", concesion:
 r = await firmarCrudo("no es json"); ok(r.status === 400, "cuerpo no JSON (con firma válida): 400, sin ejecutar");
 r = await firmarCrudo(JSON.stringify({ accion: "aprov_tomar", max: 9999 })); ok(r.status === 200 && llamadas.at(-1)[2][0] === 20, "los límites numéricos se acotan (máx. 20)");
 explota = true; r = await cliente().eventosLeer(); ok(r.status === 500 && !JSON.stringify(r.json).includes("SECRETO"), "error interno: respuesta genérica sin detalles ni cadenas de conexión"); explota = false;
+// defensa contra abuso: clave desconocida recordada y límite de rechazos (sin tocar la base)
+{ const est = estadoNuevo(); let consultas = 0; const dbc: Db = { transaccion: async (m, fn) => { consultas++; return await db.transaccion(m, fn) } };
+  const hdr = async (kid: string) => { const ts = String(Math.floor(ahora / 1000)), nonce = b64u(crypto.getRandomValues(new Uint8Array(18))); return { "x-core-modulo": "fel", "x-core-kid": kid, "x-core-ts": ts, "x-core-nonce": nonce, "x-core-firma": "AAAA" + "A".repeat(80) } as Record<string, string> };
+  const h1 = await hdr("kid-nuevo"); await manejar({ headers: (n) => h1[n] ?? null, cuerpo: "{}" }, dbc, () => ahora, est); const c1 = consultas;
+  const h2 = await hdr("kid-nuevo"); const r2 = await manejar({ headers: (n) => h2[n] ?? null, cuerpo: "{}" }, dbc, () => ahora, est);
+  ok(c1 === 1 && consultas === 1 && r2.status === 401, "clave desconocida: la segunda petición se rechaza sin consultar la base (caché negativa de 30 s)");
+  for (let i = 0; i < MAX_FALLOS + 5; i++) { const h = await hdr("kid-x" + i); await manejar({ headers: (n) => h[n] ?? null, cuerpo: "{}" }, dbc, () => ahora, est) }
+  const antes = consultas; const h3 = await hdr("kid-otro"); const r3 = await manejar({ headers: (n) => h3[n] ?? null, cuerpo: "{}" }, dbc, () => ahora, est);
+  ok(r3.status === 429 && consultas === antes, "tras " + MAX_FALLOS + " rechazos por minuto responde 429 sin tocar la base (protege la conexión de CORE)");
+  const h4 = await hdr("kid-otro2"); const r4 = await manejar({ headers: (n) => h4[n] ?? null, cuerpo: "{}" }, dbc, () => ahora + 61_000, est);
+  ok(r4.status === 401, "pasada la ventana de un minuto vuelve a atender (no bloquea a los módulos legítimos de forma permanente)"); }
 const d = await crearDesafio(); ok(d.desafio.length === 64 && /^[0-9a-f]+$/.test(d.desafio) && d.verificador.length >= 40, "SDK: verificador y desafío PKCE (SHA-256 hex)");
 console.log(fallos ? "GATEWAY (unidad) FALLO " + fallos : "GATEWAY (unidad) OK"); Deno.exit(fallos ? 1 : 0);

@@ -2,7 +2,7 @@
 # Prueba LOCAL de NEXA CORE (PostgreSQL efímero + simulación mínima de Supabase). Nunca toca un proyecto real.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-PGBIN=${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)}; D=/tmp/core-pg-$$; PORT=$((58100 + RANDOM % 300)); M=${MIGDIR:-core/supabase/migraciones}; MIGS="C00_roles C01_base_empresas_identidad C02_catalogos_roles_permisos C03_planes_suscripciones_modulos C04_eventos_aprovisionamiento_auditoria C05_funciones_internas C06_api C07_semillas C08_acceso_local_rls C09_pase_de_modulo C10_integracion_operaciones C11_privilegios C12_integracion_exclusiones"
+PGBIN=${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)}; D=/tmp/core-pg-$$; PORT=$((58100 + RANDOM % 300)); M=${MIGDIR:-core/supabase/migraciones}; MIGS="C00_roles C01_base_empresas_identidad C02_catalogos_roles_permisos C03_planes_suscripciones_modulos C04_eventos_aprovisionamiento_auditoria C05_funciones_internas C06_api C07_semillas C08_acceso_local_rls C09_pase_de_modulo C10_integracion_operaciones C11_privilegios C12_integracion_exclusiones C13_panel_maestro"
 id pgtest >/dev/null 2>&1 || useradd -m pgtest
 su pgtest -s /bin/bash -c "mkdir -p '$D' && '$PGBIN/initdb' -D '$D' -A trust -U postgres >/dev/null && '$PGBIN/pg_ctl' -D '$D' -o '-p $PORT -k /tmp -c listen_addresses=' -w -l '$D/log' start >/dev/null"
 trap 'su pgtest -s /bin/bash -c "'"$PGBIN"'/pg_ctl -D '"$D"' -m immediate stop >/dev/null" || true; rm -rf "$D"' EXIT
@@ -22,6 +22,8 @@ Q -At -f pruebas/core/prueba_pase.sql 2>$D/e3.txt >$D/o3.txt || { grep -E -A4 "E
 { grep -E "NOTICE:  (OK|FALLO)" $D/e3.txt || true; } | sed "s/^.*NOTICE:  //"; ok "pruebas del pase de módulo: $(grep -c "NOTICE:  OK" $D/e3.txt) comprobaciones"
 Q -At -f pruebas/core/prueba_operaciones.sql 2>$D/e4.txt >$D/o4.txt || { grep -E -A4 "ERROR" $D/e4.txt | head -8; fallo "pruebas de Operaciones"; }
 { grep -E "NOTICE:  (OK|FALLO)" $D/e4.txt || true; } | sed "s/^.*NOTICE:  //"; ok "pruebas de integración de Operaciones: $(grep -c "NOTICE:  OK" $D/e4.txt) comprobaciones"
+Q -At -f pruebas/core/prueba_panel.sql 2>$D/e7.txt >$D/o7.txt || { grep -E -A4 "ERROR" $D/e7.txt | head -8; fallo "pruebas del panel maestro"; }
+{ grep -E "NOTICE:  (OK|FALLO)" $D/e7.txt || true; } | sed "s/^.*NOTICE:  //"; ok "API del panel maestro: $(grep -c "NOTICE:  OK" $D/e7.txt) comprobaciones"
 sed 's/__MOD__/demo/g; s/__ESQ__/dem/g' core/plantilla-modulo/modulo.sql | Q >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no carga la plantilla de módulo"; }
 sed 's/__MOD__/demo/g; s/__ESQ__/dem/g' core/plantilla-modulo/modulo.sql | Q >/dev/null 2>$D/err.txt || fallo "la plantilla de módulo no es idempotente"
 MP=$(sed 's/__MOD__/demo/g; s/__ESQ__/dem/g' core/plantilla-modulo/manifiesto.json | tr -d '\n')

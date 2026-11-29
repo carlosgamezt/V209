@@ -16,9 +16,9 @@ PY
   rm -rf $T
 }
 mutd() { # mutación del manejador de la pasarela: la prueba unitaria DEBE fallar
-  total=$((total+1)); local T=/tmp/core-mutd-$$-$1; rm -rf $T; mkdir -p $T/core/supabase/functions $T/core/sdk $T/pruebas/core
-  cp -r core/supabase/functions/core-modulos $T/core/supabase/functions/; cp core/sdk/*.ts $T/core/sdk/; cp pruebas/core/gateway_test.ts $T/pruebas/core/
-  python3 - "$T/core/supabase/functions/core-modulos/handler.ts" "$2" "$3" <<'PY' || { echo "FALLO la mutación «$1» no se pudo aplicar"; fallos=$((fallos+1)); return; }
+  total=$((total+1)); local T=/tmp/core-mutd-$$-$1; rm -rf $T; mkdir -p $T/supabase/functions $T/core/sdk $T/pruebas/core
+  cp -r supabase/functions/core-modulos $T/supabase/functions/; cp core/sdk/*.ts $T/core/sdk/; cp pruebas/core/gateway_test.ts $T/pruebas/core/
+  python3 - "$T/supabase/functions/core-modulos/handler.ts" "$2" "$3" <<'PY' || { echo "FALLO la mutación «$1» no se pudo aplicar"; fallos=$((fallos+1)); return; }
 import sys; p, a, b = sys.argv[1:4]; s = open(p).read()
 assert a in s, 'patrón no encontrado'; open(p, 'w').write(s.replace(a, b, 1))
 PY
@@ -47,6 +47,8 @@ mut rls_sin_sesion C08_acceso_local_rls.sql "select case when not core_rls.sesio
 mut emision_real_libre C06_api.sql "if protegida then u := core.exigir_plataforma(true);" "if false then u := core.exigir_plataforma(true);"
 mut ensayo_escribe C12_integracion_exclusiones.sql "if not p_aplicar then return rs; end if;" ""
 mut exclusion_ignorada C12_integracion_exclusiones.sql "if core.operaciones_excluido(r.rol, r.user_id) then exc := exc + 1; continue; end if;" ""
+mutd gw_sin_limite "if (estado.fallos.length >= MAX_FALLOS) return" "if (false) return"
+mutd gw_sin_cache_negativa "if ((estado.desconocidas.get(clk) ?? 0) > ahora) {" "if (false) {"
 mutd gw_sin_firma "if (!clave || !(await firmaValida(clave, firma, await cadenaAFirmar(modulo, kid, ts, nonce, e.cuerpo)))) return RECHAZO;" "if (!clave) return RECHAZO;"
 mutd gw_sin_nonce "if (!(await tx.nonceUsar(kid, nonce, tsN))) return RECHAZO;" ""
 mutd gw_sin_fecha "if (Math.abs(ahoraMs() / 1000 - tsN) > VENTANA_SEGUNDOS) return RECHAZO;" ""

@@ -13,3 +13,7 @@ verify_jwt = true
 # super-api se llama desde el navegador (con su propia comprobación de sesión en el código) y tiene la acción 'setup' sin sesión: igual que en producción, sin verificación JWT de la puerta.
 [functions.super-api]
 verify_jwt = false
+
+# Pasarela firmada de NEXA CORE para módulos REMOTOS (p. ej. FEL). La autenticación es la firma Ed25519 del módulo, no un JWT de usuario.
+[functions.core-modulos]
+verify_jwt = false

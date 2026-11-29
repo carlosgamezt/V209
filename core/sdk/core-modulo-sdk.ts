@@ -1,5 +1,5 @@
 // NEXA CORE · SDK mínimo para el SERVIDOR de un módulo remoto (FEL, etc.). Nunca para el navegador: aquí vive la clave privada Ed25519 del módulo.
-import { cadenaAFirmar } from "../supabase/functions/core-modulos/handler.ts";
+import { cadenaAFirmar } from "../../supabase/functions/core-modulos/handler.ts";
 
 const enc = new TextEncoder();
 export const b64u = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
