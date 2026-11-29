@@ -58,7 +58,7 @@ else: mal("[digifact-test] el CUI de prueba debe venir solo del secreto DEMO_DIG
 _cnp = open("fel/proveedores/src/consulta_nit_privada.ts", encoding="utf-8").read()
 if "console." not in _cnp and "hacia producción" not in _cnp and 'ambiente: "test"' in _cnp and "esquemaAutorizacion: \"raw\"" in _cnp: ok("[consulta_nit_privada] ambiente fijo TEST, un solo esquema (sin segundo intento) y el módulo no imprime nada")
 else: mal("[consulta_nit_privada] debe fijar TEST, un solo esquema y no imprimir")
-RB = ".github/workflows/respaldo-nube.yml"; PERMITIDOS = {R, DF, MG, RB}   # RB: respaldo (solo lectura; guardianes propios más abajo)
+RB = ".github/workflows/respaldo-nube.yml"; DN = ".github/workflows/fel-demo-navegador.yml"; PERMITIDOS = {R, DF, MG, RB, DN}   # RB: respaldo (solo lectura; guardianes propios más abajo); DN: vista previa de la demostración en el navegador (guardianes propios más abajo)
 for f in glob.glob(".github/workflows/*.yml"):
     if f not in PERMITIDOS and re.search(r"secrets\.DEMO_", open(f, encoding="utf-8").read()): mal(f"{f} usa secretos DEMO_")
 else: ok("ningún otro flujo de trabajo usa los secretos DEMO_")
@@ -478,4 +478,24 @@ if os.path.exists(EN):
     if "set -x" not in sh and not re.search(r'echo[^\n]*\$\{?ENSAYO_(URL|CLAVE)', sh) and "FEL_DEMO_PROYECTO_REF" in sh: ok("[ensayo-1e] el script no imprime cadenas de conexión ni contraseñas y se niega ante el proyecto de la demostración")
     else: mal("[ensayo-1e] el script podría imprimir secretos o no se protege de nexa-demo")
 else: mal("[ensayo-1e] falta el flujo")
+# ---- fel-demo-navegador.yml: vista previa SIMULADA en Cloudflare Pages (solo manual; el despliegue exige confirmación literal, entorno protegido y rama que no sea la de producción)
+_dn = open(DN, encoding="utf-8").read(); _y = yaml.safe_load(_dn) if "yaml" in globals() else None
+import re as _re
+_on = (_y or {}).get(True, (_y or {}).get("on", {})) if _y else {}
+if _y and set(_on.keys()) <= {"workflow_dispatch", "push"} and "workflow_dispatch" in _on and (_on.get("push", {}).get("paths") in (None, [".github/workflows/fel-demo-navegador.yml"])): ok("[demo-navegador] solo manual (el único push es de registro, limitado a este archivo)")
+else: mal("[demo-navegador] solo debe ser manual (push únicamente de registro, limitado a su archivo)")
+_jd = (_y or {}).get("jobs", {}).get("desplegar", {}) if _y else {}
+if _jd.get("environment") == "demo-privada" and "PUBLICAR-VISTA-PREVIA" in str(_jd.get("if", "")): ok("[demo-navegador] el despliegue exige el entorno protegido demo-privada y la confirmación literal")
+else: mal("[demo-navegador] «desplegar» debe exigir environment demo-privada y PUBLICAR-VISTA-PREVIA")
+if (_y or {}).get("permissions") == {"contents": "read"}: ok("[demo-navegador] permisos mínimos: solo contents: read")
+else: mal("[demo-navegador] permisos mínimos: solo contents: read")
+_cons = (_y or {}).get("jobs", {}).get("construir", {}) if _y else {}
+if "DEMO_" not in str(_cons): ok("[demo-navegador] el trabajo de construcción y pruebas no recibe ningún secreto DEMO_")
+else: mal("[demo-navegador] «construir» no debe usar secretos DEMO_")
+if _re.search(r"main|master|production", _dn) and "se niega" in _dn: ok("[demo-navegador] se niega a publicar en la rama de producción del proyecto (y en main/master/production)")
+else: mal("[demo-navegador] debe negarse a publicar en la rama de producción")
+if "supabase" not in _dn.lower().replace("sin supabase", ""): ok("[demo-navegador] no usa Supabase ni nexa-demo")
+else: mal("[demo-navegador] no debe usar Supabase")
+
 sys.exit(1 if fallos else 0)
+

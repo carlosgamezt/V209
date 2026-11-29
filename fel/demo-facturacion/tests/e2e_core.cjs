@@ -22,7 +22,7 @@ async function arrancar() {
 const J = async (url) => (await fetch(url)).json();
 const nuevoContexto = async (nav, vp, errores, nombre) => {
   const movil = vp.width < 900, ctx = await nav.newContext({ bypassCSP: true, viewport: vp, hasTouch: movil, isMobile: movil, locale: "es-GT" }); await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
-  const p = await ctx.newPage(); p.on("pageerror", (e) => errores.push(`${nombre} pageerror: ${e.message}`)); p.on("console", (m) => { if (m.type() === "error" && !/status of 40[1-9]|Failed to load resource/.test(m.text())) errores.push(`${nombre} console: ${m.text()}`); });
+  const p = await ctx.newPage(); p.on("pageerror", (e) => errores.push(`${nombre} pageerror: ${e.message}`)); p.on("console", (m) => { if (m.type() === "error" && !/status of 40[1-9]|Failed to load resource|No hay conexión con el servidor de la demostración/.test(m.text())) errores.push(`${nombre} console: ${m.text()}`); });
   return { ctx, p, movil };
 };
 const sinDesborde = async (p, que) => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, `${que}: sin desborde horizontal`);

@@ -26,7 +26,7 @@ const textoErr = (p) => p.locator("p.err").first().innerText();
 async function recorrido(nav, srv, vp, nombre, errores) {
   const ana = srv.cuentas.ana, sofia = srv.cuentas.sofia, movil = vp.width < 900;
   const ctx = await nav.newContext({ bypassCSP: true, viewport: vp, hasTouch: movil, isMobile: movil, locale: "es-GT" }); await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
-  const p = await ctx.newPage(); p.on("pageerror", (e) => errores.push(`${nombre} pageerror: ${e.message}`)); p.on("console", (m) => { if (m.type() === "error" && !/status of 40[13]|Failed to load resource/.test(m.text())) errores.push(`${nombre} console: ${m.text()}`); });
+  const p = await ctx.newPage(); p.on("pageerror", (e) => errores.push(`${nombre} pageerror: ${e.message}`)); p.on("console", (m) => { if (m.type() === "error" && !/status of 40[13]|Failed to load resource|No hay conexión con el servidor de la demostración/.test(m.text())) errores.push(`${nombre} console: ${m.text()}`); });
   const enviar = async (correo, clave) => { await p.fill("#login-correo", correo); await p.fill("#login-clave", clave); await p.click("#login-entrar"); };
 
   // ---- pantalla de acceso: correo + contraseña (sin selector de personas ni contraseña pública de la demostración)

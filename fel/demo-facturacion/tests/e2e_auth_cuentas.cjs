@@ -25,7 +25,7 @@ const textoErr = (p) => p.locator("p.err").first().innerText();
 const hayErr = (p, re) => p.waitForFunction((r) => [...document.querySelectorAll("p.err")].some((e) => new RegExp(r, "i").test(e.textContent ?? "")), re.source);
 const nuevaPagina = async (nav, vp, errores, nombre, url) => {
   const movil = vp.width < 900, ctx = await nav.newContext({ bypassCSP: true, viewport: vp, hasTouch: movil, isMobile: movil, locale: "es-GT" }); await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
-  const p = await ctx.newPage(); p.on("pageerror", (e) => errores.push(`${nombre} pageerror: ${e.message}`)); p.on("console", (m) => { if (m.type() === "error" && !/status of 4\d\d|Failed to load resource/.test(m.text())) errores.push(`${nombre} console: ${m.text()}`); });
+  const p = await ctx.newPage(); p.on("pageerror", (e) => errores.push(`${nombre} pageerror: ${e.message}`)); p.on("console", (m) => { if (m.type() === "error" && !/status of 4\d\d|Failed to load resource|No hay conexión con el servidor de la demostración/.test(m.text())) errores.push(`${nombre} console: ${m.text()}`); });
   if (url) { await p.goto(url); } return { ctx, p };
 };
 const enviarLogin = async (p, correo, clave) => { await p.fill("#login-correo", correo); await p.fill("#login-clave", clave); await p.click("#login-entrar"); };

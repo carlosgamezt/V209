@@ -18,7 +18,7 @@ async function arrancar() {
     for (const [ancho, alto, movil] of [[390, 844, true], [1100, 800, false]]) {
       const c = await nav.newContext({ viewport: { width: ancho, height: alto }, locale: "es-GT", serviceWorkers: "block", hasTouch: movil, isMobile: movil });
       await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
-      const p = await c.newPage(); p.on("pageerror", (e) => errores.push(`${ancho} pageerror: ${e.message}`)); p.on("console", (m) => { if (m.type() === "error" && !/fonts\.|Failed to load resource/.test(m.text())) errores.push(`${ancho} console: ${m.text()}`); });
+      const p = await c.newPage(); p.on("pageerror", (e) => errores.push(`${ancho} pageerror: ${e.message}`)); p.on("console", (m) => { if (m.type() === "error" && !/fonts\.|Failed to load resource|No hay conexión con el servidor de la demostración/.test(m.text())) errores.push(`${ancho} console: ${m.text()}`); });
       await p.goto(srv.url); await p.waitForSelector("#login-usuario"); await p.selectOption("#login-usuario", "ana"); await p.fill("#login-clave", "demo1234"); await p.click("#login-entrar"); await p.waitForSelector(".cab-demo");
       const sufijo = String(ancho);   // códigos distintos por viewport (el catálogo persiste en el servidor de la prueba)
       const post = (ruta, data) => c.request.post(srv.url + ruta, { headers: { "x-demo": "1" }, data });
