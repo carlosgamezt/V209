@@ -4,6 +4,9 @@ cd "$(dirname "$0")/../.."; fall=0; T=/tmp/suite_core_$$; mkdir -p $T
 run() { local n="$1"; shift; if "$@" > $T/$n.txt 2>&1; then echo "OK    $n ($(grep -c '^OK' $T/$n.txt) comprobaciones)"; else echo "FALLO $n"; grep -E "^FALLO" $T/$n.txt | head -5; fall=1; fi; }
 run comportamiento pruebas/core/test_core.sh
 run fase0_generada python3 core/herramientas/generar_fase0.py --verificar
+run auto_generado python3 core/herramientas/generar_auto.py --verificar
+run auto_incremental pruebas/core/test_auto_incremental.sh
+run endurecimiento pruebas/core/test_endurecimiento.sh
 run fase0_instalacion pruebas/core/test_fase0.sh
 run integracion_nexa pruebas/core/test_integracion_nexa.sh
 run herramientas_cliente deno run -A pruebas/core/herramientas_cliente_test.ts

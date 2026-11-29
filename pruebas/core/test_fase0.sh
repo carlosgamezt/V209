@@ -57,10 +57,13 @@ S -d nexa1 -At -f supabase/consultas/core_ensayo_operaciones.sql >$D/ens.txt 2>$
 grep -q 'perfiles_en_nexa": 11' $D/ens.txt && grep -q 'integrables": 11' $D/ens.txt && ok "ensayo de Operaciones (solo lectura): 11 perfiles de NEXA, 11 integrables (todos con rol de fábrica y usuario en Auth)" || { grep -E "perfiles_en_nexa|integrables|sin_usuario" $D/ens.txt; fallo "contenido del ensayo"; }
 [ "$(H nexa1)" = "$H0" ] && [ "$(P -d nexa1 -At -c "select count(*) from core.integraciones")" = 0 ] && [ "$(P -d nexa1 -At -c "select count(*) from core.membresias")" = 0 ] && ok "el ensayo no escribió nada (CORE sin membresías ni integración; NEXA intacto)" || fallo "el ensayo escribió"
 AID=$(P -d nexa1 -At -c "select auth_id from public.pa_profiles where user_id = 'admin'")
-sed "s/4049acab-9e63-4b37-8fa7-ae40d26fbdc3/$AID/g; s/carlosgamez/admin/g" supabase/propuestas/core/registrar_admin_maestro.sql > $D/adm.sql
+sed "s/4049acab-9e63-4b37-8fa7-ae40d26fbdc3/$AID/g; s/carlosgamez/admin/g" supabase/auto/core_admin_maestro.sql > $D/adm.sql
 S -d nexa1 -At -f $D/adm.sql >$D/adm.txt 2>$D/err.txt || { head -4 $D/err.txt; fallo "el registro del administrador falla"; }
 S -d nexa1 -At -f $D/adm.sql >/dev/null 2>&1 && [ "$(P -d nexa1 -At -c "select count(*) from core.plataforma_admins where nivel='maestro' and activo")" = 1 ] && ok "registro del primer administrador maestro: correcto, idempotente y auditado (ensayo con la persona admin de la réplica)" || fallo "registro del administrador"
-sed "s/4049acab-9e63-4b37-8fa7-ae40d26fbdc3/00000000-0000-0000-0000-000000000bad/g" supabase/propuestas/core/registrar_admin_maestro.sql > $D/adm2.sql
+sed "s/4049acab-9e63-4b37-8fa7-ae40d26fbdc3/00000000-0000-0000-0000-000000000bad/g" supabase/auto/core_admin_maestro.sql > $D/adm2.sql
+VID=$(P -d nexa1 -At -c "select auth_id from public.pa_profiles where user_id = 'vis'")
+sed "s/4049acab-9e63-4b37-8fa7-ae40d26fbdc3/$VID/g; s/carlosgamez/vis/g" supabase/auto/core_admin_maestro.sql > $D/adm3.sql
+if S -d nexa1 -At -f $D/adm3.sql >/dev/null 2>$D/err.txt; then fallo "debía rechazar a quien no es admin de NEXA"; fi; grep -q "no conserva el rol administrativo" $D/err.txt && ok "el registro rechaza a una persona que no conserva el rol «admin» de NEXA" || fallo "validación del rol"
 if S -d nexa1 -At -f $D/adm2.sql >/dev/null 2>$D/err.txt; then fallo "debía rechazar un identificador inexistente"; fi; grep -q "no existe en Auth" $D/err.txt && ok "el registro rechaza un identificador que no es una persona de Auth y NEXA" || fallo "validación del identificador"
 S -d nexa1 -At -f supabase/propuestas/core/datos_de_prueba.sql >$D/dp0.txt 2>&1 && [ "$(P -d nexa1 -At -c "select count(*) from core.empresas where nombre_comercial like 'PRUEBA-%'")" = 0 ] && ok "datos de prueba sin las cuentas creadas: no hacen nada" || fallo "datos de prueba sin cuentas"
 P -d nexa1 -c "update auth.users set email = 'core.prueba.a@example.com' where email = 'extra1@planes.sistegua.test'; update auth.users set email = 'core.prueba.b@example.com' where email = 'extra2@planes.sistegua.test'" >/dev/null
