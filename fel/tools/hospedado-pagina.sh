@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# PÁGINA WEB de pruebas de NEXA FEL: la interfaz autorizada (sin cambios visuales) en Cloudflare Pages, con un intermediario que reenvía /api/* a la función hospedada `nexa-api` (la única que habla con la base y con Digifact).
+#   bash tools/hospedado-pagina.sh proyecto [--simulado]   crea o reutiliza el proyecto de Pages «nexa-fel-test-web» (nombre FIJO: nunca el de la DEMO ni los principales) e imprime HOST=<subdominio>.pages.dev
+#   bash tools/hospedado-pagina.sh publicar [--simulado]   construye la página, fija los secretos DE PAGES (FUNCION_URL, PROXY_SECRETO) por entrada estándar, la despliega y hace una comprobación HTTP (sin iniciar sesión)
+#   bash tools/hospedado-pagina.sh retirar  [--simulado]   borra el proyecto de Pages de pruebas (solo ese nombre)
+# Secretos del entorno protegido `fel-test` (prefijo FEL_TEST_): FEL_TEST_CF_API_TOKEN (permiso «Cloudflare Pages: Edit» únicamente) y FEL_TEST_CF_ACCOUNT_ID. El navegador no recibe credenciales: solo habla con el mismo sitio (/api/*); el secreto del intermediario
+# (derivado de la semilla, o FEL_TEST_PROXY_SECRETO) vive en Cloudflare y en la función, jamás en el navegador. Sin costos: Pages Free.
+set -uo pipefail
+cd "$(dirname "$0")/.."; source tools/hospedado-comun.sh
+MODO=${1:-}; shift || true
+guardas_destino; requerir FEL_TEST_CF_API_TOKEN FEL_TEST_CF_ACCOUNT_ID
+[[ "$FEL_TEST_CF_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]] || fallo "FEL_TEST_CF_ACCOUNT_ID no tiene la forma esperada (32 caracteres hexadecimales)"
+export PAGES_PROYECTO="$PAGES_PROYECTO_TEST" CLOUDFLARE_ACCOUNT_ID="$FEL_TEST_CF_ACCOUNT_ID" CLOUDFLARE_API_TOKEN="$FEL_TEST_CF_API_TOKEN"
+if simulado; then es_local "${CLOUDFLARE_API_BASE:-}" || fallo "con --simulado la API de Cloudflare debe ser local"; else
+  [ -z "${CLOUDFLARE_API_BASE:-}" ] || fallo "CLOUDFLARE_API_BASE solo se admite con --simulado"; [ -z "${WRANGLER_CMD:-}" ] || fallo "WRANGLER_CMD solo se admite con --simulado"; fi
+read -r -a WR <<< "${WRANGLER_CMD:-npx --yes wrangler@4}"
+case "$MODO" in
+  proyecto) bash tools/pages-proyecto.sh;;
+  publicar)
+    HOST=${FEL_TEST_PAGES_HOST:-}; [[ "$HOST" =~ ^[a-z0-9-]+\.pages\.dev$ ]] || fallo "falta el subdominio de Pages (fase «proyecto» primero)"
+    (cd demo-facturacion && deno run -A nube/construir_pagina_test.ts) || exit 1
+    PUB="https://$FEL_TEST_REF.supabase.co"; [ -z "${FEL_TEST_PROYECTO_URL:-}" ] || PUB=$FEL_TEST_PROYECTO_URL
+    PROXY=${FEL_TEST_PROXY_SECRETO:-$(derivar proxy)}
+    printf '%s' "$PUB/functions/v1/nexa-api" | "${WR[@]}" pages secret put FUNCION_URL --project-name "$PAGES_PROYECTO" >/dev/null || fallo "no se fijó FUNCION_URL en Pages"
+    printf '%s' "$PROXY" | "${WR[@]}" pages secret put PROXY_SECRETO --project-name "$PAGES_PROYECTO" >/dev/null || fallo "no se fijó PROXY_SECRETO en Pages"
+    ok "secretos de Pages fijados (FUNCION_URL, PROXY_SECRETO; valores no impresos)"
+    "${WR[@]}" pages deploy dist/hospedado/pagina --project-name "$PAGES_PROYECTO" --branch main --commit-dirty=true >/dev/null || fallo "no se desplegó la página"
+    ok "página desplegada en https://$HOST"
+    if simulado; then ok "(simulado) sin comprobación HTTP contra Cloudflare"; exit 0; fi
+    sleep 10; H=$(mktemp); code=$(curl -sS -D "$H" -o /dev/null -w '%{http_code}' --max-time 30 "https://$HOST/") || code=000
+    [ "$code" = 200 ] && grep -qi "^content-security-policy:.*connect-src 'self'" "$H" && ok "la página responde 200 con su CSP" || { echo "FALLO la página no responde como se espera (HTTP $code)"; rm -f "$H"; exit 1; }; rm -f "$H"
+    code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -H 'x-demo: 1' "https://$HOST/api/sesion") || code=000
+    [ "$code" = 200 ] && ok "intermediario → nexa-api: /api/sesion responde 200 (sin iniciar sesión)" || { echo "FALLO intermediario → nexa-api (HTTP $code): revisa que nexa-api esté desplegada y que FEL_DEMO_HOSTS incluya el subdominio de la página"; exit 1; }
+    code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "https://$HOST/functions/v1/nexa-api/api/sesion") || code=000
+    [ "$code" != 200 ] && ok "la función no se alcanza por una ruta ajena de la página (HTTP $code)" || { echo "FALLO una ruta ajena de la página llegó a la función"; exit 1; };;
+  retirar)
+    # el proyecto de pruebas se borra con la API de Cloudflare (solo ese nombre); no hay datos reales en la página
+    base=${CLOUDFLARE_API_BASE:-https://api.cloudflare.com/client/v4}
+    code=$(printf 'header = "Authorization: Bearer %s"\n' "$FEL_TEST_CF_API_TOKEN" | curl -sS -K - -o /dev/null -w '%{http_code}' --max-time 60 -X DELETE "$base/accounts/$FEL_TEST_CF_ACCOUNT_ID/pages/projects/$PAGES_PROYECTO") || code=000
+    case "$code" in 200) ok "proyecto de Pages $PAGES_PROYECTO retirado";; 404) aviso "el proyecto de Pages $PAGES_PROYECTO no existía";; *) echo "FALLO no se retiró la página (HTTP $code)"; exit 1;; esac;;
+  *) fallo "uso: proyecto | publicar | retirar";;
+esac

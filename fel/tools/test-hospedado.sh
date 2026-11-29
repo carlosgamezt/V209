@@ -31,6 +31,59 @@ chk "migraciones: segunda ejecución idempotente (todo ya registrado)" "$H migra
 chk "desplegar simulado: construye, genera env-files sin FEL_SYS_ en nexa-api" "$H desplegar --simulado"
 chk "validar: pruebas como nexa_app y nexa_sys (incluye mig32 y plazo)" "$H validar --simulado"
 chk "sondas R1/R2/R3" "$H sondas --simulado"
+tiene() { grep -e "$1" >/dev/null; }; tienex() { grep -x -e "$1" >/dev/null; }   # sin «grep -q»: con pipefail, un lector que sale antes de tiempo rompería el emisor
+# ---- Digifact TEST, página web y cuenta (todo APAGADO por defecto). Valores FALSOS; nunca se llama a Digifact, a Cloudflare ni a Supabase reales.
+DG_EMISOR='{"nombre":"EMISOR DE PRUEBA","nombreComercial":"EP","afiliacionIva":"GEN","codigoEstablecimiento":"1","correo":"","direccion":{"direccion":"3a Calle #5 zona 1","codigoPostal":"01001","municipio":"GUATEMALA","departamento":"GUATEMALA","pais":"GT"},"frases":[{"tipo":1,"escenario":1}]}'
+DG_PASS="PASS-FALSA-DIGIFACT-#9 con espacio"; DG_USER="USUARIO-FALSO-DG"; DG_NIT=5888492
+DG_HUELLA=$(deno eval "import { huellaEmisor } from 'file://$PWD/proveedores/src/datos_emisor.ts'; const d = JSON.parse(Deno.args[0]); d.nit = '$DG_NIT'; console.log(await huellaEmisor(d));" "$DG_EMISOR" 2>/dev/null)
+DGE="FEL_TEST_DIGIFACT=habilitado FEL_TEST_DIGIFACT_USERNAME=$DG_USER FEL_TEST_DIGIFACT_NIT=$DG_NIT FEL_TEST_DIGIFACT_HUELLA=$DG_HUELLA"
+export FEL_TEST_DIGIFACT_PASSWORD="$DG_PASS" FEL_TEST_DIGIFACT_EMISOR="$DG_EMISOR"
+chk "huella de prueba calculada" "[[ \"$DG_HUELLA\" =~ ^[0-9a-f]{16}\$ ]]"
+chk "preflight con digifact=habilitado y los cinco secretos: forma válida" "env $DGE $H preflight --simulado | tiene 'los cinco secretos están'"
+nega "preflight con digifact=habilitado sin secretos: reporta TODO lo que falta" "env -u FEL_TEST_DIGIFACT_PASSWORD -u FEL_TEST_DIGIFACT_EMISOR FEL_TEST_DIGIFACT=habilitado FEL_TEST_DIGIFACT_USERNAME=x FEL_TEST_DIGIFACT_NIT=1 FEL_TEST_DIGIFACT_HUELLA=0123456789abcdef $H preflight --simulado" "FALTAN.*FEL_TEST_DIGIFACT_PASSWORD.*FEL_TEST_DIGIFACT_EMISOR"
+nega "preflight: una huella mal formada se rechaza" "env $DGE FEL_TEST_DIGIFACT_HUELLA=xyz $H preflight --simulado" "16 caracteres"
+nega "preflight: un emisor que no es JSON se rechaza" "env $DGE FEL_TEST_DIGIFACT_EMISOR=no-es-json $H preflight --simulado" "no es un JSON"
+nega "preflight: una referencia de autorización inválida se rechaza" "env $DGE FEL_TEST_DIGIFACT_REFERENCIA=cualquiera $H preflight --simulado" "CICLO-TEST o un GUID"
+nega "preflight: correo por Digifact sin Digifact se rechaza" "env FEL_TEST_DIGIFACT_CORREO=habilitado $H preflight --simulado" "exige digifact=habilitado"
+chk "preflight con Digifact APAGADO no carga ni exige secretos" "env -u FEL_TEST_DIGIFACT_PASSWORD -u FEL_TEST_DIGIFACT_EMISOR $H preflight --simulado | tiene 'Digifact TEST APAGADO'"
+chk "preflight informa PRESENCIA (sin valores) cuando el flujo la comunica" "env -u FEL_TEST_DIGIFACT_PASSWORD -u FEL_TEST_DIGIFACT_EMISOR PRESENTE_FEL_TEST_DIGIFACT_USERNAME=true $H preflight --simulado | tiene 'para activarlo faltaría crear.*FEL_TEST_DIGIFACT_PASSWORD'"
+T=$(mktemp -d)
+chk "env-file de nexa-api con Digifact (todo o nada, comillas simples, emisor en base64)" "env $DGE FEL_TEST_DIGIFACT_CORREO=habilitado bash tools/hospedado-secretos.sh generar $T/a.env && grep -qx \"FEL_DIGIFACT_TEST='habilitado'\" $T/a.env && grep -qx \"FEL_DIGIFACT_TEST_EMPRESA='10000000-0000-0000-0000-00000000000a'\" $T/a.env && grep -qF \"DIGIFACT_TEST_PASSWORD='$DG_PASS'\" $T/a.env && grep -qx \"FEL_DIGIFACT_AUTORIZA_REFERENCIA='CICLO-TEST'\" $T/a.env && grep -qx \"FEL_DIGIFACT_CORREO='habilitado'\" $T/a.env && ! grep -qF 'EMISOR DE PRUEBA' $T/a.env && ! grep -q DIGIFACT $T/a.env.sys && ! grep -q FEL_SYS_ $T/a.env"
+chk "correo por Digifact: SIN lista de destinatarios ni secreto por destinatario" "! grep -qE 'DESTINATARIOS|FEL_CORREO|RESEND' $T/a.env"
+chk "con Digifact apagado el env-file no lleva nada de Digifact" "bash tools/hospedado-secretos.sh generar $T/b.env && ! grep -q DIGIFACT $T/b.env"
+nega "el correo por Digifact sin Digifact se niega al generar" "FEL_TEST_DIGIFACT_CORREO=habilitado bash tools/hospedado-secretos.sh generar $T/c.env" "exige digifact=habilitado"
+nega "un secreto con comilla simple se rechaza" "env $DGE FEL_TEST_DIGIFACT_USERNAME=\"o'malley\" bash tools/hospedado-secretos.sh generar $T/d.env" "comilla simple"
+chk "ni los env-files ni la salida imprimen valores de Digifact" "! { env $DGE bash tools/hospedado-secretos.sh generar $T/e.env; bash tools/hospedado-secretos.sh nombres; } 2>&1 | grep -F -e \"$DG_PASS\" -e \"$DG_USER\""
+chk "desplegar simulado CON Digifact (construye y verifica sin imprimir valores)" "env $DGE FEL_TEST_DIGIFACT_CORREO=habilitado $H desplegar --simulado 2>&1 | tee $T/desp.txt | tiene 'Digifact TEST incluido' && ! grep -qF \"$DG_PASS\" $T/desp.txt"
+api_falsa() { curl -sS -H 'Authorization: Bearer x' -X "$1" "http://127.0.0.1:$APIP/v1/projects/$REF/secrets" ${2:+--data "$2"}; }
+api_falsa POST '[{"name":"DIGIFACT_TEST_PASSWORD","value":"x"},{"name":"FEL_DIGIFACT_TEST","value":"x"},{"name":"FEL_PROXY_SECRETO","value":"x"}]' >/dev/null
+chk "desplegar con Digifact APAGADO retira de la función sus secretos (y solo esos)" "$H desplegar --simulado | tiene 'secretos de Digifact retirados' && ! api_falsa GET | tiene DIGIFACT && api_falsa GET | tiene FEL_PROXY_SECRETO"
+chk "fase digifact (simulada): reglas de la función + huella aprobada, sin Digifact real" "env $DGE $H digifact --simulado | tiene 'OMITIDO' && env $DGE $H digifact --simulado | tiene 'RESULTADO: configuración COMPLETA'"
+nega "fase digifact: la huella equivocada NO habilita" "env $DGE FEL_TEST_DIGIFACT_HUELLA=0000000000000000 $H digifact --simulado" "no coincide\\|NO "
+nega "fase digifact exige digifact=habilitado" "$H digifact --simulado" "exige digifact=habilitado"
+# página web: Cloudflare falso y wrangler falso (solo registra los argumentos; los valores secretos llegan por entrada estándar y no se guardan)
+CFE="FEL_TEST_CF_API_TOKEN=cf-token-falso FEL_TEST_CF_ACCOUNT_ID=$(printf 'b%.0s' $(seq 32)) CLOUDFLARE_API_BASE=http://127.0.0.1:$APIP WRANGLER_CMD=$T/wrangler"
+printf '#!/usr/bin/env bash\necho "$*" >> %s/wr.txt; case "$*" in *secret*) cat >/dev/null;; esac\n' "$T" > "$T/wrangler"; chmod +x "$T/wrangler"
+chk "pagina: proyecto de Pages de pruebas (nombre fijo) y su subdominio" "env $CFE bash tools/hospedado-pagina.sh proyecto --simulado | tienex 'HOST=nexa-fel-test-web.pages.dev'"
+chk "pagina: el nombre del proyecto no se puede cambiar por entorno (siempre nexa-fel-test-web)" "env $CFE PAGES_PROYECTO=nexa-fel-demo bash tools/hospedado-pagina.sh proyecto --simulado | tienex 'HOST=nexa-fel-test-web.pages.dev'"
+nega "pagina: sin secretos de Cloudflare se niega" "bash tools/hospedado-pagina.sh proyecto --simulado" "falta FEL_TEST_CF_API_TOKEN"
+nega "pagina: una API de Cloudflare propia solo se admite con --simulado" "env $CFE FEL_HOSP_SIMULADO=0 FEL_TEST_URL_ADMIN=postgres://postgres.$REF:x@aws-0-us.pooler.supabase.com:5432/postgres bash tools/hospedado-pagina.sh proyecto" "CLOUDFLARE_API_BASE solo se admite"
+chk "pagina: construye (sin credenciales ni Supabase en el navegador), fija los dos secretos de Pages y despliega" "env $CFE FEL_TEST_PAGES_HOST=nexa-fel-test-web.pages.dev bash tools/hospedado-pagina.sh publicar --simulado && grep -q 'pages secret put FUNCION_URL --project-name nexa-fel-test-web' $T/wr.txt && grep -q 'pages secret put PROXY_SECRETO --project-name nexa-fel-test-web' $T/wr.txt && grep -q 'pages deploy dist/hospedado/pagina --project-name nexa-fel-test-web' $T/wr.txt && ! grep -qE 'cf-token-falso|semilla' $T/wr.txt"
+chk "pagina: el navegador no recibe credenciales (la página construida no nombra Supabase, Digifact ni claves)" "! grep -rEl 'supabase\.co|testnucgt|DIGIFACT_TEST|service_role' dist/hospedado/pagina --include=*.html --include=*.js --include=*.css --exclude=_worker.js"
+chk "pagina: la CSP de la página no se amplió (solo mismo sitio)" "grep -q \"connect-src 'self';\" dist/hospedado/pagina/_headers && grep -q \"frame-ancestors 'none'\" dist/hospedado/pagina/_headers"
+chk "pagina: retirar borra solo el proyecto de pruebas" "env $CFE bash tools/hospedado-pagina.sh retirar --simulado | tiene 'nexa-fel-test-web retirado'"
+chk "fase pagina completa (proyecto → Auth con su URL → desplegar con sus nombres → publicar)" "env $CFE $H pagina --simulado | tiene 'página desplegada en https://nexa-fel-test-web.pages.dev'"
+chk "la función recibe FEL_DEMO_HOSTS y FEL_AUTH_APP_URL de la página" "env $CFE FEL_TEST_HOSTS=nexa-fel-test-web.pages.dev FEL_TEST_APP_URL=https://nexa-fel-test-web.pages.dev bash tools/hospedado-secretos.sh generar $T/f.env && grep -qx 'FEL_DEMO_HOSTS=nexa-fel-test-web.pages.dev' $T/f.env && grep -qx 'FEL_AUTH_APP_URL=https://nexa-fel-test-web.pages.dev' $T/f.env"
+# el flujo completo parte de una base NUEVA (las pruebas de SQL de «validar» no son repetibles sobre la misma base)
+chk "base de ensayo reiniciada para el flujo completo" "\"$PGBIN/psql\" -h /tmp -p $PORT -U postgres -q -X -c 'drop database nexafeltest with (force)' -c 'create database nexafeltest' && \"$PGBIN/psql\" -h /tmp -p $PORT -U postgres -d nexafeltest -q -X -f tools/shim_supabase.sql >/dev/null"
+psql "$FEL_TEST_URL_ADMIN" -q -X -c "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000e1', 'duena@ejemplo.test') on conflict do nothing" >/dev/null 2>&1
+chk "todo simulado con digifact, correo, página y cuenta (orden y exportaciones entre fases)" "env $CFE $DGE FEL_TEST_DIGIFACT_CORREO=habilitado FEL_TEST_PAGINA=si FEL_TEST_CUENTA_CORREO=duena@ejemplo.test $H todo --simulado > $T/todo.txt 2>&1; grep -q 'TODO OK (hasta sondas); página: https://nexa-fel-test-web.pages.dev' $T/todo.txt && [ \"\$(grep -n -E 'FASE: (migraciones|auth|desplegar|digifact|pagina|validar|sondas|cuenta)' $T/todo.txt | sed -E 's/.*FASE: ([a-z]+).*/\\1/' | tr '\\n' ' ')\" = 'migraciones auth desplegar digifact pagina validar sondas cuenta ' ] || { tail -15 $T/todo.txt; false; }"
+# cuenta: la persona la crea el propietario en Supabase Auth; aquí solo se vincula
+nega "cuenta: sin correo se niega" "$H cuenta --simulado" "cuenta_correo"
+nega "cuenta: si la cuenta de Auth no existe, lo dice" "FEL_TEST_CUENTA_CORREO=nadie@ejemplo.test $H cuenta --simulado" "no existe una cuenta de Auth"
+chk "cuenta: vincula la cuenta de Auth como propietaria de la empresa simulada (idempotente)" "FEL_TEST_CUENTA_CORREO=Duena@Ejemplo.test $H cuenta --simulado && FEL_TEST_CUENTA_CORREO=duena@ejemplo.test $H cuenta --simulado && [ \"\$(psql \"$FEL_TEST_URL_ADMIN\" -At -X -c \"select rol from public.miembros where user_id = '00000000-0000-0000-0000-0000000000e1' and empresa_id = '10000000-0000-0000-0000-00000000000a'\")\" = propietario ]"
+chk "retirar quita también los secretos de Digifact y la página" "api_falsa POST '[{\"name\":\"DIGIFACT_TEST_NIT\",\"value\":\"x\"}]' >/dev/null; env $CFE FEL_RETIRAR_CONFIRMO=RETIRAR-NEXA-FEL-TEST $H retirar --simulado | tee $T/ret.txt | tiene 'secretos de Digifact retirados' && grep -q 'nexa-fel-test-web retirado' $T/ret.txt"
+rm -rf "$T"
 nega "retirar exige confirmación" "$H retirar --simulado" "RETIRAR-NEXA-FEL-TEST"
 chk "retirar con confirmación" "FEL_RETIRAR_CONFIRMO=RETIRAR-NEXA-FEL-TEST $H retirar --simulado"
 # mutaciones del entorno

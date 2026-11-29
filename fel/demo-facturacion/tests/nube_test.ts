@@ -37,6 +37,9 @@ Deno.test({ name: "nube: intermediario → función → base; secreto compartido
     // 1) puerta cerrada para quien no pasa por el intermediario
     const sinSecreto = await funcion(new Request("http://127.0.0.1/nexa-demo/api/sesion", { headers: { "x-nexa-host": HOST } })); assert.equal(sinSecreto.status, 403);
     assert.equal((await funcion(new Request("http://127.0.0.1/nexa-demo/api/sesion", { headers: { "x-nexa-proxy": "x".repeat(SECRETO.length), "x-nexa-host": HOST } }))).status, 403);
+    // 1b) el nombre de la función hospedada de pruebas («nexa-api») y la ruta completa de Supabase se descuentan igual que «nexa-demo»; un prefijo ajeno NO llega a la API
+    for (const pre of ["/nexa-api", "/functions/v1/nexa-api", "/nexa-demo"]) { const r = await funcion(new Request(`http://127.0.0.1${pre}/api/sesion`, { headers: { "x-nexa-proxy": SECRETO, "x-nexa-host": HOST, "x-nexa-ip": "1.1.1.1" } })); assert.equal(r.status, 200, `prefijo ${pre}`); }
+    assert.equal((await funcion(new Request("http://127.0.0.1/otra-funcion/api/sesion", { headers: { "x-nexa-proxy": SECRETO, "x-nexa-host": HOST, "x-nexa-ip": "1.1.1.1" } }))).status, 404, "un prefijo ajeno no se acepta");
     // 2) estado de sesión: no revela contraseñas públicas; cabeceras de seguridad; sin CORS
     const c0 = new Cli(); const est = await c0.ll("GET", "/api/sesion"); assert.equal(est.status, 200); assert.equal(est.json.autenticado, false); assert.equal(est.json.clave_demo ?? null, null, "no hay contraseña pública");
     assert.ok(est.r.headers.get("strict-transport-security")); assert.match(est.r.headers.get("x-robots-tag") ?? "", /noindex/); assert.equal(est.r.headers.get("access-control-allow-origin"), null);

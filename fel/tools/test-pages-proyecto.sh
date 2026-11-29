@@ -33,6 +33,8 @@ S1=$(base nexa-fel-demo 2>&1); R=$?; [ $R = 0 ] && [ "$(tail -1 <<<"$S1")" = "HO
 rm -f "$LLAMADAS"; S2=$(base nexa-fel-demo 2>&1); R=$?; [ $R = 0 ] && [ ! -e "$LLAMADAS" ] && ok "ya existe → se reutiliza sin crear nada" || mal "reutilización"
 rm -f "$MARCA" "$LLAMADAS"; echo '{"subdominio":"nexa-fel-demo-x7q"}' > "$CTL"; S3=$(base nexa-fel-demo 2>&1); [ "$(tail -1 <<<"$S3")" = "HOST=nexa-fel-demo-x7q.pages.dev" ] && ok "subdominio con sufijo (nombre ocupado en pages.dev): se usa el real" || { mal "subdominio"; echo "$S3"; }
 rm -f "$MARCA" "$LLAMADAS"; echo '{}' > "$CTL"
+rm -f "$MARCA" "$LLAMADAS"; S4=$(base nexa-fel-test-web 2>&1); [ "$(tail -1 <<<"$S4")" = "HOST=nexa-fel-test-web.pages.dev" ] && grep -q "pages project create nexa-fel-test-web" "$LLAMADAS" && ok "el proyecto de PRUEBAS hospedado (nexa-fel-test-web) también se crea/reutiliza" || mal "nexa-fel-test-web"
+rm -f "$MARCA" "$LLAMADAS"; echo '{}' > "$CTL"
 for n in nexa nexacorp; do base $n >/dev/null 2>&1; [ $? = 2 ] && [ ! -e "$LLAMADAS" ] && ok "«$n» (proyecto principal) rechazado antes de cualquier llamada" || mal "$n aceptado"; done
 for n in otro-proyecto nexa-fel-demo2 nexa-fel-demo-x7q "NEXA-FEL-DEMO" "nexa-fel-demo/../nexa"; do base "$n" >/dev/null 2>&1; [ $? = 2 ] && ok "nombre «$n» rechazado" || mal "nombre «$n» aceptado"; done
 echo '{"forzar":403}' > "$CTL"; rm -f "$LLAMADAS"; base nexa-fel-demo >/dev/null 2>&1; [ $? = 1 ] && [ ! -e "$LLAMADAS" ] && ok "token rechazado (403) → se detiene sin crear" || mal "403"

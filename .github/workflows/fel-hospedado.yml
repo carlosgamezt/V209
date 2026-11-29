@@ -7,7 +7,14 @@
 #   desplegar   · construye y despliega nexa-api y nexa-sys con sus secretos                              validar · pruebas como nexa_app y nexa_sys, y nexa-sys /tick
 #   sondas      · R1, R2 y R3 con criterios de «cerrado»                                                 rendimiento · comparación con #55 (si hay URL y claves)
 #   retirar     · sin inicio de sesión de los roles, funciones y registro retirados (exige RETIRAR-NEXA-FEL-TEST)
-# Digifact TEST real (digifact-test.yml, con su propio entorno protegido) y CORE real NO se ejecutan aquí.
+# OPCIONAL y APAGADO por defecto (entradas explícitas de ESTA ejecución):
+#   digifact=habilitado        carga los cinco secretos FEL_TEST_DIGIFACT_* (USERNAME, PASSWORD, NIT, EMISOR, HUELLA; son los mismos valores que ya existen para Digifact TEST) y los fija SOLO como secretos de la función nexa-api; con «apagado» ni siquiera llegan al paso
+#                              y el despliegue los RETIRA de la función. Solo ambiente TEST (el cliente bloquea producción); sin valor fiscal.
+#   digifact_correo=habilitado Digifact envía el PDF y el XML a la dirección escrita en la pantalla de facturación al certificar. Sin lista de destinatarios ni secreto por correo: rige el consentimiento TEST (M-X2). Sin Resend.
+#   con_pagina=si              publica la interfaz en Cloudflare Pages (proyecto propio «nexa-fel-test-web», jamás el de la DEMO) con intermediario hacia nexa-api; usa FEL_TEST_CF_API_TOKEN y FEL_TEST_CF_ACCOUNT_ID.
+#   cuenta_correo=<correo>     vincula la cuenta de Auth (creada por el propietario en Supabase → Authentication → Users) como propietaria de la empresa SIMULADA de pruebas.
+# Fases nuevas: digifact (verificación en seco + función cerrada sin sesión), pagina (proyecto → Auth → función → publicación), cuenta. «todo» las encadena según lo pedido.
+# Digifact TEST «a mano» (digifact-test.yml, con su propio entorno protegido) y CORE real NO se ejecutan aquí.
 name: NEXA FEL · hospedado (nexa-fel-test)
 on:
   workflow_dispatch:
@@ -16,9 +23,32 @@ on:
         description: "Fase a ejecutar"
         type: choice
         default: preflight
-        options: [preflight, w0, migraciones, auth, desplegar, validar, sondas, rendimiento, retirar, todo]
+        options: [preflight, w0, migraciones, auth, desplegar, digifact, pagina, cuenta, validar, sondas, rendimiento, retirar, todo]
       confirmar:
         description: "Para toda fase que escribe (migraciones, auth, desplegar, validar, sondas, rendimiento, todo) escribe ENSAYAR-EN-NEXA-FEL-TEST; para retirar, RETIRAR-NEXA-FEL-TEST"
+        type: string
+        default: ""
+      digifact:
+        description: "Digifact TEST en la función nexa-api (solo TEST; sin valor fiscal): apagado (por defecto: sus secretos no se cargan y se retiran de la función) o habilitado"
+        type: choice
+        default: apagado
+        options: [apagado, habilitado]
+      digifact_correo:
+        description: "Digifact envía el PDF y el XML al correo escrito en la pantalla (consentimiento TEST, sin lista ni secreto por destinatario). Exige digifact=habilitado"
+        type: choice
+        default: apagado
+        options: [apagado, habilitado]
+      digifact_referencia:
+        description: "Solo con digifact=habilitado: CICLO-TEST (autoriza el ciclo de pruebas en TEST) o el GUID de UNA referencia"
+        type: string
+        default: CICLO-TEST
+      con_pagina:
+        description: "Publicar la interfaz en Cloudflare Pages (proyecto nexa-fel-test-web) con intermediario hacia nexa-api"
+        type: choice
+        default: "no"
+        options: ["no", "si"]
+      cuenta_correo:
+        description: "Correo de la cuenta de Auth (creada por ti en Supabase → Authentication → Users) que será propietaria de la empresa simulada de pruebas. Vacío = no se vincula ninguna"
         type: string
         default: ""
       r2_esperado:
@@ -47,7 +77,7 @@ jobs:
           case "$FASE" in
             preflight|w0) exit 0;;
             retirar) [ "$CONFIRMAR" = "RETIRAR-NEXA-FEL-TEST" ] || { echo "Para retirar escribe RETIRAR-NEXA-FEL-TEST en «confirmar»."; exit 1; };;
-            migraciones|auth|desplegar|validar|sondas|rendimiento|todo) [ "$CONFIRMAR" = "ENSAYAR-EN-NEXA-FEL-TEST" ] || { echo "Para esta fase escribe ENSAYAR-EN-NEXA-FEL-TEST en «confirmar»."; exit 1; };;
+            migraciones|auth|desplegar|digifact|pagina|cuenta|validar|sondas|rendimiento|todo) [ "$CONFIRMAR" = "ENSAYAR-EN-NEXA-FEL-TEST" ] || { echo "Para esta fase escribe ENSAYAR-EN-NEXA-FEL-TEST en «confirmar»."; exit 1; };;
             *) echo "Fase no válida"; exit 2;;
           esac
       - uses: actions/checkout@v4
@@ -58,11 +88,11 @@ jobs:
         with:
           servidor: "false"
       - uses: denoland/setup-deno@v2
-        if: inputs.fase == 'desplegar' || inputs.fase == 'sondas' || inputs.fase == 'rendimiento' || inputs.fase == 'todo'
+        if: inputs.fase == 'desplegar' || inputs.fase == 'digifact' || inputs.fase == 'pagina' || inputs.fase == 'sondas' || inputs.fase == 'rendimiento' || inputs.fase == 'todo'
         with:
           deno-version: v2.x
       - uses: ./.github/actions/supabase-cli
-        if: inputs.fase == 'desplegar' || inputs.fase == 'retirar' || inputs.fase == 'todo'
+        if: inputs.fase == 'desplegar' || inputs.fase == 'pagina' || inputs.fase == 'retirar' || inputs.fase == 'todo'
       # los secretos solo existen en ESTE paso (no en las acciones de arriba)
       - name: Ejecutar la fase (${{ inputs.fase }})
         env:
@@ -78,9 +108,31 @@ jobs:
           FEL_TEST_URL_ADMIN: ${{ secrets.FEL_TEST_URL_ADMIN }}
           FEL_TEST_ACCESS_TOKEN: ${{ secrets.FEL_TEST_ACCESS_TOKEN }}
           FEL_TEST_SEMILLA: ${{ secrets.FEL_TEST_SEMILLA }}
+          # Digifact TEST: los valores SOLO llegan con digifact=habilitado y en las fases que los usan; apagado, solo se comunica PRESENCIA (booleano de GitHub, nunca el valor)
+          FEL_TEST_DIGIFACT: ${{ inputs.digifact }}
+          FEL_TEST_DIGIFACT_CORREO: ${{ inputs.digifact_correo }}
+          FEL_TEST_DIGIFACT_REFERENCIA: ${{ inputs.digifact == 'habilitado' && inputs.digifact_referencia || '' }}
+          FEL_TEST_DIGIFACT_EMPRESA: ${{ vars.FEL_TEST_DIGIFACT_EMPRESA }}   # opcional (no secreta): por omisión la «Empresa A» de los datos simulados
+          FEL_TEST_DIGIFACT_USERNAME: ${{ inputs.digifact == 'habilitado' && contains(fromJSON('["preflight","desplegar","digifact","pagina","todo"]'), inputs.fase) && secrets.FEL_TEST_DIGIFACT_USERNAME || '' }}
+          FEL_TEST_DIGIFACT_PASSWORD: ${{ inputs.digifact == 'habilitado' && contains(fromJSON('["preflight","desplegar","digifact","pagina","todo"]'), inputs.fase) && secrets.FEL_TEST_DIGIFACT_PASSWORD || '' }}
+          FEL_TEST_DIGIFACT_NIT: ${{ inputs.digifact == 'habilitado' && contains(fromJSON('["preflight","desplegar","digifact","pagina","todo"]'), inputs.fase) && secrets.FEL_TEST_DIGIFACT_NIT || '' }}
+          FEL_TEST_DIGIFACT_EMISOR: ${{ inputs.digifact == 'habilitado' && contains(fromJSON('["preflight","desplegar","digifact","pagina","todo"]'), inputs.fase) && secrets.FEL_TEST_DIGIFACT_EMISOR || '' }}
+          FEL_TEST_DIGIFACT_HUELLA: ${{ inputs.digifact == 'habilitado' && contains(fromJSON('["preflight","desplegar","digifact","pagina","todo"]'), inputs.fase) && secrets.FEL_TEST_DIGIFACT_HUELLA || '' }}
+          PRESENTE_FEL_TEST_DIGIFACT_USERNAME: ${{ secrets.FEL_TEST_DIGIFACT_USERNAME != '' }}
+          PRESENTE_FEL_TEST_DIGIFACT_PASSWORD: ${{ secrets.FEL_TEST_DIGIFACT_PASSWORD != '' }}
+          PRESENTE_FEL_TEST_DIGIFACT_NIT: ${{ secrets.FEL_TEST_DIGIFACT_NIT != '' }}
+          PRESENTE_FEL_TEST_DIGIFACT_EMISOR: ${{ secrets.FEL_TEST_DIGIFACT_EMISOR != '' }}
+          PRESENTE_FEL_TEST_DIGIFACT_HUELLA: ${{ secrets.FEL_TEST_DIGIFACT_HUELLA != '' }}
+          # Página web de pruebas (Cloudflare Pages): el token solo llega cuando se publica o se retira la página
+          FEL_TEST_PAGINA: ${{ (inputs.fase == 'pagina' || inputs.con_pagina == 'si') && 'si' || 'no' }}
+          FEL_TEST_CF_API_TOKEN: ${{ (inputs.fase == 'pagina' || inputs.fase == 'retirar' || inputs.con_pagina == 'si') && contains(fromJSON('["preflight","pagina","retirar","todo"]'), inputs.fase) && secrets.FEL_TEST_CF_API_TOKEN || '' }}
+          FEL_TEST_CF_ACCOUNT_ID: ${{ (inputs.fase == 'pagina' || inputs.fase == 'retirar' || inputs.con_pagina == 'si') && contains(fromJSON('["preflight","pagina","retirar","todo"]'), inputs.fase) && secrets.FEL_TEST_CF_ACCOUNT_ID || '' }}
+          PRESENTE_FEL_TEST_CF_API_TOKEN: ${{ secrets.FEL_TEST_CF_API_TOKEN != '' }}
+          PRESENTE_FEL_TEST_CF_ACCOUNT_ID: ${{ secrets.FEL_TEST_CF_ACCOUNT_ID != '' }}
+          FEL_TEST_CUENTA_CORREO: ${{ inputs.cuenta_correo }}
           FEL_TEST_PROXY_SECRETO: ${{ secrets.FEL_TEST_PROXY_SECRETO }}   # opcional: el mismo valor que se cargue como secreto en Cloudflare Pages; sin él se deriva de la semilla
         run: |
-          case "$FASE" in preflight|w0|migraciones|auth|desplegar|validar|sondas|rendimiento|retirar|todo) ;; *) echo "Fase no válida"; exit 2;; esac
+          case "$FASE" in preflight|w0|migraciones|auth|desplegar|digifact|pagina|cuenta|validar|sondas|rendimiento|retirar|todo) ;; *) echo "Fase no válida"; exit 2;; esac
           # enmascarar lo que se deriva de la semilla (GitHub solo conoce los secretos tal como se guardaron)
           if [ -n "$FEL_TEST_SEMILLA" ] && [ "${#FEL_TEST_SEMILLA}" -ge 32 ]; then
             for e in nexa_app nexa_sys tick proxy; do echo "::add-mask::$(bash -c "source fel/tools/hospedado-comun.sh; derivar $e")"; done

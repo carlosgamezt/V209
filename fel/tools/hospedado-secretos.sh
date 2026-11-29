@@ -5,10 +5,10 @@
 # Supabase guarda los secretos de funciones POR PROYECTO (todas las funciones los ven): la separación nexa-api / nexa-sys es de CÓDIGO (guarda estática) y de rol de base de datos, no de almacén; ver el procedimiento (riesgo residual declarado).
 set -uo pipefail
 cd "$(dirname "$0")/.."; source tools/hospedado-comun.sh
-API=(FEL_DATOS FEL_DATA_API_URL FEL_DATA_API_KEY FEL_JWKS_URL FEL_JWT_EMISOR FEL_AUTH FEL_IDENTIDAD_SESION FEL_DEMO_BD_URL FEL_SISTEMA_URL FEL_DEMO_HOSTS FEL_PROXY_SECRETO)
+API=(FEL_AUTH_APP_URL FEL_DATOS FEL_DATA_API_URL FEL_DATA_API_KEY FEL_JWKS_URL FEL_JWT_EMISOR FEL_AUTH FEL_IDENTIDAD_SESION FEL_DEMO_BD_URL FEL_SISTEMA_URL FEL_DEMO_HOSTS FEL_PROXY_SECRETO)
 SYS=(FEL_SYS_BD_URL FEL_SYS_SECRETO FEL_SYS_FISCAL FEL_AGENTE_EN_SISTEMA FEL_DATA_API_URL FEL_DATA_API_KEY FEL_JWKS_URL FEL_JWT_EMISOR)
 case "${1:-}" in
-  nombres) echo "nexa-api: ${API[*]}"; echo "nexa-sys: ${SYS[*]}";;
+  nombres) echo "nexa-api: ${API[*]}"; echo "nexa-sys: ${SYS[*]}"; echo "nexa-api (solo con digifact=habilitado): ${DIGIFACT_NOMBRES_FUNCION[*]}";;
   generar) guardas_destino; out=${2:?archivo}; umask 077
     PUB="https://$FEL_TEST_REF.supabase.co"; [ -z "${FEL_TEST_PROYECTO_URL:-}" ] || PUB=$FEL_TEST_PROYECTO_URL
     ANON=${FEL_TEST_ANON_KEY:-}; [ -n "$ANON" ] || ANON=$(api GET "/v1/projects/$FEL_TEST_REF/api-keys" | python3 -c 'import sys,json; print(next(k["api_key"] for k in json.load(sys.stdin) if k["name"]=="anon"))') || fallo "no se pudo leer la llave pública"
@@ -16,8 +16,16 @@ case "${1:-}" in
 FEL_DATA_API_KEY=$ANON
 FEL_JWKS_URL=$PUB/auth/v1/.well-known/jwks.json
 FEL_JWT_EMISOR=$PUB/auth/v1"
-    { echo "$comun"; echo "FEL_DATOS=dataapi"; echo "FEL_IDENTIDAD_SESION=1"; echo "FEL_AUTH=supabase"; echo "FEL_DEMO_BD_URL=$(url_de_rol nexa_app 6543 nexa_app)"; echo "FEL_SISTEMA_URL=$PUB/functions/v1/nexa-sys"; echo "FEL_PROXY_SECRETO=${FEL_TEST_PROXY_SECRETO:-$(derivar proxy)}"; [ -z "${FEL_TEST_HOSTS:-}" ] || echo "FEL_DEMO_HOSTS=$FEL_TEST_HOSTS"; } > "$out"
+    { echo "$comun"; echo "FEL_DATOS=dataapi"; echo "FEL_IDENTIDAD_SESION=1"; echo "FEL_AUTH=supabase"; echo "FEL_DEMO_BD_URL=$(url_de_rol nexa_app 6543 nexa_app)"; echo "FEL_SISTEMA_URL=$PUB/functions/v1/nexa-sys"; echo "FEL_PROXY_SECRETO=${FEL_TEST_PROXY_SECRETO:-$(derivar proxy)}"; [ -z "${FEL_TEST_HOSTS:-}" ] || echo "FEL_DEMO_HOSTS=$FEL_TEST_HOSTS"; [ -z "${FEL_TEST_APP_URL:-}" ] || echo "FEL_AUTH_APP_URL=$FEL_TEST_APP_URL"; } > "$out"
     { echo "$comun"; echo "FEL_SYS_BD_URL=$(url_de_rol nexa_sys 6543 nexa_sys)"; echo "FEL_SYS_SECRETO=$(derivar tick)"; echo "FEL_SYS_FISCAL=1"; echo "FEL_AGENTE_EN_SISTEMA=1"; } > "$out.sys"
-    grep -q "FEL_SYS_" "$out" && fallo "el archivo de nexa-api contiene FEL_SYS_*: se niega"; ok "env-files generados (valores no impresos): $(wc -l < "$out") líneas nexa-api, $(wc -l < "$out.sys") nexa-sys";;
+    if digifact_pedido; then   # Digifact TEST: SOLO en el archivo de nexa-api (la pasarela de personas); jamás en el de nexa-sys. Todo o nada; comillas simples (la contraseña puede traer espacios o #).
+      p=$(digifact_problemas); [ -z "$p" ] || { printf 'FALLO Digifact TEST: %s\n' "$p" >&2; exit 1; }
+      emisor=$(printf '%s' "$FEL_TEST_DIGIFACT_EMISOR" | python3 -c 'import sys,base64; t=sys.stdin.read().strip(); print(t if not t.startswith("{") else base64.b64encode(t.encode()).decode())')
+      { printf "FEL_DIGIFACT_TEST='habilitado'\n"; printf "FEL_DIGIFACT_TEST_EMPRESA='%s'\n" "$(digifact_empresa)"; printf "DIGIFACT_TEST_USERNAME='%s'\n" "$FEL_TEST_DIGIFACT_USERNAME"; printf "DIGIFACT_TEST_PASSWORD='%s'\n" "$FEL_TEST_DIGIFACT_PASSWORD"
+        printf "DIGIFACT_TEST_NIT='%s'\n" "$FEL_TEST_DIGIFACT_NIT"; printf "FEL_DIGIFACT_TEST_EMISOR='%s'\n" "$emisor"; printf "FEL_DIGIFACT_TEST_HUELLA='%s'\n" "$FEL_TEST_DIGIFACT_HUELLA"; printf "FEL_DIGIFACT_AUTORIZA_REFERENCIA='%s'\n" "$(digifact_referencia)"
+        if correo_pedido; then printf "FEL_DIGIFACT_CORREO='habilitado'\n"; printf "FEL_DIGIFACT_CORREO_EMPRESA='%s'\n" "$(digifact_empresa)"; fi; } >> "$out"   # sin lista de destinatarios: rige el consentimiento TEST de la base (M-X2)
+      ok "Digifact TEST incluido en nexa-api (valores no impresos)$(correo_pedido && echo '; correo de la factura por Digifact con consentimiento TEST')"
+    elif correo_pedido; then fallo "digifact_correo=habilitado exige digifact=habilitado"; fi
+    grep -q "FEL_SYS_" "$out" && fallo "el archivo de nexa-api contiene FEL_SYS_*: se niega"; grep -qE "DIGIFACT" "$out.sys" && fallo "el archivo de nexa-sys contiene secretos de Digifact: se niega"; ok "env-files generados (valores no impresos): $(wc -l < "$out") líneas nexa-api, $(wc -l < "$out.sys") nexa-sys";;
   *) fallo "uso: nombres | generar ARCHIVO";;
 esac

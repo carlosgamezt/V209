@@ -223,8 +223,8 @@ jobs:
           for s in multiempresa rol-app retiro-login-demo auth-cuentas correo-destinatarios correo-m-x-m-z migracion-31; do
             echo "== test-$s.sh"; bash "fel/tools/test-$s.sh"
           done
-      - name: Fases hospedadas en modo SIMULADO (PostgreSQL local + API de gestión falsa; guardas de destino, W0, Auth, cadena remota, validar, sondas; sin red ni proyectos)
-        timeout-minutes: 10
+      - name: Fases hospedadas en modo SIMULADO (PostgreSQL local + API de gestión falsa; guardas de destino, W0, Auth, cadena remota, validar, sondas, Digifact TEST, página y cuenta; sin red ni proyectos)
+        timeout-minutes: 20
         run: bash fel/tools/test-hospedado.sh
 
   base-de-datos:

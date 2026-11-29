@@ -7,7 +7,8 @@ set -euo pipefail
 NOMBRE="${PAGES_PROYECTO:-}"; BASE="${CLOUDFLARE_API_BASE:-https://api.cloudflare.com/client/v4}"; RAMA="${RAMA_PRODUCCION:-main}"
 read -r -a WR <<< "${WRANGLER_CMD:-npx --yes wrangler@4}"
 case "$NOMBRE" in nexa|nexacorp) echo "PROHIBIDO: «$NOMBRE» es un proyecto principal de NEXA; la demostración usa nexa-fel-demo."; exit 2;; esac
-[ "$NOMBRE" = "nexa-fel-demo" ] || { echo "Nombre no permitido («$NOMBRE»): debe ser exactamente nexa-fel-demo."; exit 2; }
+# solo dos nombres existen: el de la DEMOSTRACIÓN y el del proyecto de PRUEBAS hospedado (flujo fel-hospedado); nunca uno cualquiera
+case "$NOMBRE" in nexa-fel-demo|nexa-fel-test-web) ;; *) echo "Nombre no permitido («$NOMBRE»): debe ser exactamente nexa-fel-demo o nexa-fel-test-web."; exit 2;; esac
 for v in CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN; do [ -n "${!v:-}" ] || { echo "Falta $v"; exit 2; }; done
 [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]] || { echo "CLOUDFLARE_ACCOUNT_ID no tiene el formato esperado (32 caracteres hexadecimales)"; exit 2; }
 URL="$BASE/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$NOMBRE"

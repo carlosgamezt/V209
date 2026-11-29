@@ -46,3 +46,36 @@ api() {   # api METHOD /ruta [cuerpo-json]  → imprime el cuerpo; falla si HTTP
   if [ "$code" -ge 400 ]; then rm -f "$tmp"; fallo "la API de gestión respondió HTTP $code ($m ${r//$FEL_TEST_REF/<ref>})"; fi
   cat "$tmp"; rm -f "$tmp"
 }
+
+# ---- Digifact TEST, correo por Digifact y página web de pruebas (TODO APAGADO por defecto; se piden con entradas explícitas del flujo)
+# FEL_TEST_DIGIFACT=habilitado         el flujo carga los secretos FEL_TEST_DIGIFACT_* (solo entonces; apagado = ni siquiera llegan al paso) y los fija como secretos de la función nexa-api
+# FEL_TEST_DIGIFACT_CORREO=habilitado  pide a Digifact el envío de la factura (PDF y XML) a la dirección escrita en la pantalla de facturación; el destinatario NUNCA es un secreto ni una lista: rige el consentimiento TEST (M-X2)
+# FEL_TEST_PAGINA=si                   publica la interfaz en Cloudflare Pages (proyecto propio de pruebas) con intermediario hacia nexa-api
+PAGES_PROYECTO_TEST="nexa-fel-test-web"                       # nombre FIJO: jamás el de la DEMO (nexa-fel-demo) ni los principales (nexa, nexacorp)
+EMPRESA_FIXTURE_A="10000000-0000-0000-0000-00000000000a"      # «Empresa A» de los datos SIMULADOS (establecimientos 2 y 67, los de Digifact TEST)
+DIGIFACT_SECRETOS=(FEL_TEST_DIGIFACT_USERNAME FEL_TEST_DIGIFACT_PASSWORD FEL_TEST_DIGIFACT_NIT FEL_TEST_DIGIFACT_EMISOR FEL_TEST_DIGIFACT_HUELLA)
+DIGIFACT_NOMBRES_FUNCION=(FEL_DIGIFACT_TEST FEL_DIGIFACT_TEST_EMPRESA DIGIFACT_TEST_USERNAME DIGIFACT_TEST_PASSWORD DIGIFACT_TEST_NIT FEL_DIGIFACT_TEST_EMISOR FEL_DIGIFACT_TEST_HUELLA FEL_DIGIFACT_AUTORIZA_REFERENCIA FEL_DIGIFACT_CORREO FEL_DIGIFACT_CORREO_EMPRESA)
+CF_SECRETOS=(FEL_TEST_CF_API_TOKEN FEL_TEST_CF_ACCOUNT_ID)
+UUID_RE='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+digifact_pedido() { [ "${FEL_TEST_DIGIFACT:-}" = habilitado ]; }
+correo_pedido() { [ "${FEL_TEST_DIGIFACT_CORREO:-}" = habilitado ]; }
+pagina_pedida() { [ "${FEL_TEST_PAGINA:-}" = si ]; }
+digifact_empresa() { echo "${FEL_TEST_DIGIFACT_EMPRESA:-$EMPRESA_FIXTURE_A}"; }
+digifact_referencia() { echo "${FEL_TEST_DIGIFACT_REFERENCIA:-CICLO-TEST}"; }
+# Forma (nunca valores) de la configuración pedida: imprime una línea por problema. Todo o nada: con «habilitado» deben estar los cinco secretos.
+digifact_problemas() {
+  local v
+  digifact_pedido || { correo_pedido && echo "digifact_correo=habilitado exige digifact=habilitado (el correo lo envía Digifact al certificar)"; return 0; }
+  for v in "${DIGIFACT_SECRETOS[@]}"; do [ -n "${!v:-}" ] || echo "falta el secreto $v"; done
+  [[ "$(digifact_empresa)" =~ $UUID_RE ]] || echo "FEL_TEST_DIGIFACT_EMPRESA (variable) no es un UUID"
+  [ "$(digifact_referencia)" = CICLO-TEST ] || [[ "$(digifact_referencia)" =~ $UUID_RE ]] || echo "digifact_referencia debe ser CICLO-TEST o un GUID"
+  [ -z "${FEL_TEST_DIGIFACT_HUELLA:-}" ] || [[ "$FEL_TEST_DIGIFACT_HUELLA" =~ ^[0-9a-f]{16}$ ]] || echo "FEL_TEST_DIGIFACT_HUELLA no tiene 16 caracteres hexadecimales"
+  for v in FEL_TEST_DIGIFACT_USERNAME FEL_TEST_DIGIFACT_PASSWORD FEL_TEST_DIGIFACT_NIT FEL_TEST_DIGIFACT_HUELLA; do case "${!v:-}" in *"'"*|*$'\n'*|*$'\r'*) echo "$v contiene una comilla simple o un salto de línea (no se admite)";; esac; done
+  if [ -n "${FEL_TEST_DIGIFACT_EMISOR:-}" ]; then printf '%s' "$FEL_TEST_DIGIFACT_EMISOR" | python3 -c '
+import sys, json, base64
+t = sys.stdin.read().strip()
+try: d = json.loads(t if t.startswith("{") else base64.b64decode(t).decode())
+except Exception: print("FEL_TEST_DIGIFACT_EMISOR no es un JSON (ni base64 de un JSON)"); sys.exit(0)
+if not (isinstance(d, dict) and d.get("nombre") and isinstance(d.get("direccion"), dict) and isinstance(d.get("frases"), list)): print("FEL_TEST_DIGIFACT_EMISOR no trae nombre, dirección y frases del emisor")'; fi
+  return 0
+}

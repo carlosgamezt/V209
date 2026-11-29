@@ -41,6 +41,12 @@ Deno.test({ name: "P8 estático: la web estática y los flujos de publicación d
       assert.ok(!/upload-artifact|actions\/cache|persist-credentials:\s*true/.test(t), "sin artefactos ni cachés (nada con secretos sale del ejecutor)");
       const secretos = [...t.matchAll(/secrets\.([A-Za-z0-9_]+)/g)].map((m) => m[1]); assert.ok(secretos.length > 0 && secretos.every((s) => s.startsWith("FEL_TEST_")), `solo secretos FEL_TEST_ (propios): ${secretos}`);
       assert.ok(!secretos.some((s) => /SYS|DEMO_|ENSAYO_/.test(s)), "ni la credencial de sistema directa ni los secretos de la demostración o del ensayo");
+      // Digifact TEST y Cloudflare: apagados por defecto; sus VALORES solo llegan con la entrada explícita de la ejecución (apagado solo comunica PRESENCIA con «!= ''»); jamás a nexa-sys ni al navegador
+      assert.match(t, /\n      digifact:\n(?:        [^\n]*\n)*?        default: apagado\n/, "digifact apagado por defecto"); assert.match(t, /\n      digifact_correo:\n(?:        [^\n]*\n)*?        default: apagado\n/, "el correo por Digifact apagado por defecto"); assert.match(t, /\n      con_pagina:\n(?:        [^\n]*\n)*?        default: "no"\n/, "la página apagada por defecto");
+      for (const m of t.matchAll(/^\s*([A-Z0-9_]+):\s*\$\{\{([^\n]*?secrets\.(?:FEL_TEST_DIGIFACT_\w+|FEL_TEST_CF_\w+)[^\n]*?)\}\}/gm)) {
+        if (m[1].startsWith("PRESENTE_")) assert.match(m[2], /^\s*secrets\.\w+ != ''\s*$/, `${m[1]}: solo presencia`); else assert.match(m[2], /inputs\.(digifact == 'habilitado'|fase == 'pagina')/, `${m[1]}: el valor solo llega con la entrada explícita`);
+      }
+      assert.ok(!/FEL_SYS|nexa-sys/.test(t.split("\n").filter((l) => /DIGIFACT|FEL_TEST_CF_/.test(l) && !l.trim().startsWith("#")).join("\n")), "Digifact y Cloudflare no se mezclan con la credencial de sistema");
       const pasos = t.split(/\n      - (?=name:|uses:)/).slice(1); assert.equal(pasos.filter((s) => /\$\{\{\s*secrets\./.test(s.replace(/^\s*#.*$/gm, ""))).length, 1, "los secretos se inyectan en UN solo paso (run)"); assert.equal((t.match(/\n  [a-z-]+:\n    name:/g) ?? []).length, 1, "un solo trabajo");
       assert.ok(!/echo[^\n]*\$\{\{\s*secrets|set -x/.test(t), "ningún paso imprime secretos");
       continue;

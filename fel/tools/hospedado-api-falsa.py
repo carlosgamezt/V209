@@ -21,6 +21,9 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == f"/v1/projects/{ref}/api-keys": return self._r(200, [{"name": "anon", "api_key": "anon-publica-falsa"}, {"name": "service_role", "api_key": "NO-SE-USA"}])
         if p == f"/v1/projects/{ref}/secrets": return self._r(200, [{"name": n} for n in sorted(secretos)])
         if p == f"/v1/projects/{ref}/functions": return self._r(200, [{"slug": s, "status": "ACTIVE"} for s in sorted(funciones)])
+        if p.startswith("/accounts/") and "/pages/projects/" in p:   # API de Cloudflare Pages FALSA: el proyecto «existe» (el subdominio es su nombre); exige el token de prueba
+            if self.headers.get("authorization") != "Bearer cf-token-falso": return self._r(403, {"success": False})
+            n = p.rsplit("/", 1)[1]; return self._r(200, {"success": True, "result": {"name": n, "subdomain": n + ".pages.dev"}})
         if p == "/auth/v1/.well-known/jwks.json": return self._r(200, {"keys": [{"kty": "EC", "crv": "P-256", "alg": "ES256", "kid": "k1", "x": "x", "y": "y"}] if asim else [{"kty": "oct", "alg": "HS256", "kid": "h1"}]})
         self._r(404)
     def do_PATCH(self):
@@ -32,6 +35,7 @@ class H(http.server.BaseHTTPRequestHandler):
             return self._r(201)
         self._r(404)
     def do_DELETE(self):
+        if self.path.startswith("/accounts/") and "/pages/projects/" in self.path: return self._r(200, {"success": True})
         if self.path == f"/v1/projects/{ref}/secrets":
             for n in self._cuerpo(): secretos.discard(n)
             return self._r(200)
