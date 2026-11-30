@@ -21,7 +21,10 @@ PY
 }
 case "$MODO" in
   leer) api GET "/v1/projects/$FEL_TEST_REF/config/auth" | python3 -c 'import sys,json; c=json.load(sys.stdin); [print(k,"=",c.get(k)) for k in ("jwt_exp","mfa_totp_enroll_enabled","mfa_totp_verify_enabled","disable_signup","refresh_token_rotation_enabled","security_refresh_token_reuse_interval","password_min_length","security_update_password_require_reauthentication","external_email_enabled")]';;
-  aplicar) api PATCH "/v1/projects/$FEL_TEST_REF/config/auth" "$(cuerpo_deseado)" >/dev/null && ok "configuración de Auth enviada (sin SMTP ni plantillas)"
+  aplicar) if (api PATCH "/v1/projects/$FEL_TEST_REF/config/auth" "$(cuerpo_deseado)" >/dev/null); then ok "configuración de Auth enviada (sin SMTP ni plantillas)"
+    else aviso "el PATCH completo fue rechazado: se reintenta ajuste por ajuste para saber cuál (solo nombres y códigos, sin valores)"
+      while IFS= read -r campo; do if (api PATCH "/v1/projects/$FEL_TEST_REF/config/auth" "$(cuerpo_deseado | python3 -c 'import sys,json; d=json.load(sys.stdin); print(json.dumps({sys.argv[1]: d[sys.argv[1]]}))' "$campo")" >/dev/null) 2>/tmp/fel-auth-campo.err; then ok "ajuste $campo aplicado"; else aviso "ajuste $campo RECHAZADO: $(sed 's/^FALLO: //' /tmp/fel-auth-campo.err | head -1)"; fi; done < <(cuerpo_deseado | python3 -c 'import sys,json; print("\n".join(json.load(sys.stdin)))'); rm -f /tmp/fel-auth-campo.err
+    fi
     # Data API: SOLO el esquema api (lo exige W0·8). Solo si las migraciones ya lo crearon (PostgREST se rompe si se le pide un esquema inexistente); se conserva max_rows y se verifica.
     if [ "$(psql_admin -At -c "select count(*) from pg_namespace where nspname='api'" 2>/dev/null | tail -1)" -ge 1 ] 2>/dev/null; then
       mr=$(api GET "/v1/projects/$FEL_TEST_REF/postgrest" | python3 -c 'import sys,json; print(int(json.load(sys.stdin).get("max_rows") or 1000))')

@@ -43,7 +43,10 @@ api() {   # api METHOD /ruta [cuerpo-json]  → imprime el cuerpo; falla si HTTP
   [[ "$r" == /v1/projects/$FEL_TEST_REF || "$r" == /v1/projects/$FEL_TEST_REF/* ]] || fallo "ruta de API fuera del proyecto fijo: se niega"
   local tmp; tmp=$(mktemp); local code
   code=$(printf 'header = "Authorization: Bearer %s"\nheader = "Content-Type: application/json"\n' "${FEL_TEST_ACCESS_TOKEN:-simulado}" | curl -sS -K - -o "$tmp" -w '%{http_code}' --max-time 60 -X "$m" "$base$r" ${cuerpo:+--data "$cuerpo"}) || { rm -f "$tmp"; fallo "la API de gestión no respondió ($m ${r//$FEL_TEST_REF/<ref>})"; }
-  if [ "$code" -ge 400 ]; then rm -f "$tmp"; fallo "la API de gestión respondió HTTP $code ($m ${r//$FEL_TEST_REF/<ref>})"; fi
+  if [ "$code" -ge 400 ]; then local msg; msg=$(python3 -c 'import sys,json,re
+try: m=str(json.load(open(sys.argv[1])).get("message") or "")
+except Exception: m=""
+print(re.sub(r"[^\w .,:;()/\-áéíóúñ¿?¡!]","",m)[:160])' "$tmp" 2>/dev/null); rm -f "$tmp"; fallo "la API de gestión respondió HTTP $code ($m ${r//$FEL_TEST_REF/<ref>})${msg:+ · mensaje: $msg}"; fi
   cat "$tmp"; rm -f "$tmp"
 }
 
