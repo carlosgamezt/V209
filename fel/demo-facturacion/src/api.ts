@@ -539,7 +539,10 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       }
       console.error("error interno:", e);
       // «detalle»: solo el CÓDIGO de la causa (p. ej. SQL_42501 o el nombre de la clase de error), nunca el mensaje, la consulta ni datos: permite diagnosticar un 500 sin abrir los registros de la función
-      const detalle = e instanceof ErrorBd ? e.codigo : (e instanceof Error && /^[A-Za-z0-9_]{1,40}$/.test(e.name) ? e.name : "desconocido");
+      const x = e as { code?: unknown; routine?: unknown; table_name?: unknown; tablas?: unknown }, seguro = (v: unknown) => typeof v === "string" && /^[A-Za-z0-9_.]{1,60}$/.test(v) ? v : "";
+      // además del nombre de la clase: el código SQLSTATE y nombres de objetos de esquema (rutina/tabla), o las tablas que el cerrojo de acceso directo rechazó; NUNCA el mensaje, la consulta ni datos
+      const extra = [seguro(x.code), seguro(x.routine), seguro(x.table_name), Array.isArray(x.tablas) ? x.tablas.map(seguro).filter(Boolean).slice(0, 4).join("+") : ""].filter(Boolean).join(":");
+      const detalle0 = e instanceof ErrorBd ? e.codigo : (e instanceof Error && /^[A-Za-z0-9_]{1,40}$/.test(e.name) ? e.name : "desconocido"), detalle = extra && !(e instanceof ErrorBd) ? `${detalle0}:${extra}` : detalle0;
       return new Response(JSON.stringify({ codigo: "interno", mensaje: "Error interno de la demostración", detalle }), { status: 500, headers: cab });
     }
   };

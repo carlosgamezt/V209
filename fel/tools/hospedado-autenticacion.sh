@@ -20,6 +20,7 @@ politica() {
     revertir)
       [ "$(psql_admin -At -c "select to_regprocedure('public.fel__exigir_nivel(text)') is not null" | tail -1)" = t ] || fallo "M-Z2 no está aplicada: no hay nada que revertir"
       psql_admin --single-transaction -f "$PROP/desactivacion-M-Z2-emisor.sql" >/dev/null || fallo "no se pudo desactivar la excepción del emisor"
+      if [ "$(psql_admin -At -c "select count(*) from public.zz_cadena_registro where id = 'M-Z6'" | tail -1)" = 1 ]; then psql_admin --single-transaction -f "$PROP/reversion-M-Z6.sql" >/dev/null && psql_admin -c "delete from public.zz_cadena_registro where id = 'M-Z6'" >/dev/null && ok "M-Z6 revertida (el emisor vuelve a no revisar ni reenviar)"; fi
       [ "$(param auth_emisor_certifica_aal1)" = 0 ] && ok "excepción del emisor DESACTIVADA (auth_emisor_certifica_aal1=0; fiscal.certificar retirado del rol emisor)" || fallo "el parámetro no quedó en 0"
       return 0;;
     habilitado) ;;
@@ -40,6 +41,11 @@ politica() {
     psql_admin --single-transaction -f "$PROP/M-Z5_resolver_aal2.sql" >/dev/null || fallo "no se pudo aplicar M-Z5"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z5') on conflict do nothing" >/dev/null; fi
   [ "$(psql_admin -At -c "select count(*) from pg_proc where pronamespace = 'api'::regnamespace and proname in ('operacion_resolver', 'operacion_desconocida') and pg_get_functiondef(oid) like '%fel__exigir_nivel(''aal2'')%'" | tail -1)" = 2 ] || fallo "M-Z5: operacion_resolver y operacion_desconocida no quedaron en aal2 real"
   ok "M-Z5: operacion_resolver y operacion_desconocida exigen aal2 REAL para todos los roles (impacto fiscal)"
+  # M-Z6: el emisor completa TODO el ciclo (revisar y reenviar por correo además de lo que ya tenía); sin administración. Dos filas de rol_permisos; registrada como paso propio.
+  if [ "$(psql_admin -At -c "select count(*) from public.zz_cadena_registro where id = 'M-Z6'" | tail -1)" = 0 ]; then
+    psql_admin --single-transaction -f "$PROP/M-Z6_emisor_ciclo_completo.sql" >/dev/null || fallo "no se pudo aplicar M-Z6"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z6') on conflict do nothing" >/dev/null; fi
+  psql_admin -f "$PROP/prueba-emisor-ciclo.sql" 2>&1 | grep -q "PRUEBAS DE M-Z6 OK" || fallo "M-Z6: el emisor no tiene exactamente los permisos del ciclo (ver prueba-emisor-ciclo.sql)"
+  ok "M-Z6: el emisor completa el ciclo (crear, editar, revisar, preparar, certificar, enviar y reenviar por correo, descargar e imprimir) y NO tiene ningún permiso de administración"
   limites_consumo
 }
 
@@ -171,12 +177,12 @@ SQL
 emisor_aal1() {
   guardas_destino; simulado || requerir FEL_TEST_ACCESS_TOKEN
   [ "$(param auth_emisor_certifica_aal1)" = 1 ] || fallo "la excepción del emisor no está activa: ejecuta antes la fase politica con politica=habilitado"
+  [ "$(psql_admin -At -c "select count(*) from public.rol_permisos where rol = 'emisor' and permiso = 'borradores.revisar'" | tail -1)" = 1 ] || fallo "M-Z6 no está aplicada (el emisor no revisa): ejecuta la fase politica"
   llave_servicio; ANON=$(anon_key) || fallo "no se pudo leer la llave pública"
   local ue ua ub; ue=$(asegurar_persona prueba-emisor-a "$EMPRESA_FIXTURE_A" emisor) || return 1; ua=$(asegurar_persona prueba-admin-a "$EMPRESA_FIXTURE_A" administrador) || return 1; ub=$(asegurar_persona prueba-emisor-b "$EMPRESA_B" emisor) || return 1
-  # HALLAZGO: el rol emisor NO tiene «borradores.revisar» (solo crear/editar): quien emite no revisa su propio borrador; la revisión la hace otra persona. Para que ESTA prueba recorra el flujo completo con una sola persona se le concede ese permiso EXTRA a la persona de prueba
-  # (mecanismo ya existente, por persona; el rol no cambia): decisión del propietario si quiere que los emisores revisen sus propios borradores.
-  psql_admin -v u="$ue" -v e="$EMPRESA_FIXTURE_A" >/dev/null <<'SQL' || fallo "no se pudo conceder el permiso extra de revisión a la persona de prueba"
-update public.miembros set permisos_extra = array(select distinct unnest(coalesce(permisos_extra, '{}') || array['borradores.revisar'])) where empresa_id = :'e'::uuid and user_id = :'u'::uuid;
+  # (M-Z6 ya da al rol emisor «borradores.revisar» y «correos.reenviar»: se QUITA el permiso extra de revisión que una versión anterior de esta prueba le dio a la persona de prueba)
+  psql_admin -v u="$ue" -v e="$EMPRESA_FIXTURE_A" >/dev/null <<'SQL' || fallo "no se pudo limpiar el permiso extra de la persona de prueba"
+update public.miembros set permisos_extra = array_remove(coalesce(permisos_extra, '{}'), 'borradores.revisar') where empresa_id = :'e'::uuid and user_id = :'u'::uuid;
 SQL
   asignar_establecimiento "$ue" "$EMPRESA_FIXTURE_A" e10; asignar_establecimiento "$ub" "$EMPRESA_B" eb
   # la aplicación exige canales SIMULADOS habilitados en la empresa (mock, digifact, certificador_b: los mismos que siembra la demostración); los crea el propietario simulado, idempotente. Digifact TEST real se activa por la función (secretos), no por el ambiente del canal
