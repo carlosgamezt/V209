@@ -66,10 +66,22 @@ Deno.test({ name: "cuentas · MFA: primer ingreso sin factor (rol administrativo
   const [sid] = sesionesDe(e, "luis"), jwtAntes = c.jarra.get("fel_at")!;
   // inscribir: el secreto y el QR salen UNA vez
   const ins = await c.pedir("POST", "/api/auth/mfa/inscribir", {}, {}, { exento: true }); assert.equal(ins.status, 200, ins.texto);
-  const { factor_id, secreto, uri, qr } = ins.cuerpo as { factor_id: string; secreto: string; uri: string; qr: string }; secretos.add(secreto);
+  const { uri, qr } = ins.cuerpo as { uri: string; qr: string }; let { factor_id, secreto } = ins.cuerpo as { factor_id: string; secreto: string }; secretos.add(secreto);
   assert.match(secreto, /^[A-Z2-7]{16,64}$/); assert.ok(uri.startsWith("otpauth://totp/") && uri.includes(secreto)); assert.ok(qr.startsWith("data:image/svg+xml"), "el QR es una imagen SVG en data:"); assert.match(factor_id, /^[0-9a-f-]{36}$/);
   assert.equal((await e.bd.filas<{ status: string }>("select status::text from auth.mfa_factors where id = $1", [factor_id]))[0].status, "unverified", "aún sin verificar");
   const cu = await c.get("/api/auth/cuenta"); assert.equal(cu.status, 200); assert.ok(!cu.texto.includes(secreto) && !cu.texto.includes("otpauth"), "el secreto NO vuelve a salir"); assert.deepEqual((cu.cuerpo.mfa as { factores: unknown[]; inscrito: boolean; requerida: boolean }), { inscrito: false, aal2: false, requerida: true, factores: [] });
+  // cancelar una inscripción pendiente: se borra de Supabase Auth; regenerar da otra clave; un factor ajeno o inexistente no rompe nada; las rutas rechazan lo raro
+  { const cuenta0 = (await e.bd.filas<{ n: number }>("select count(*)::int as n from auth.mfa_factors where id = $1", [factor_id]))[0].n; assert.equal(cuenta0, 1);
+    assert.equal((await c.post("/api/auth/mfa/cancelar", { factor_id: "no-es-uuid" })).status, 400, "entrada inválida");
+    assert.equal((await c.post("/api/auth/mfa/cancelar", { factor_id: crypto.randomUUID() })).status, 200, "un factor inexistente es idempotente");
+    const can = await c.post("/api/auth/mfa/cancelar", { factor_id }); assert.equal(can.status, 200, can.texto); assert.equal(can.cuerpo.ok, true);
+    assert.equal((await e.bd.filas<{ n: number }>("select count(*)::int as n from auth.mfa_factors where id = $1", [factor_id]))[0].n, 0, "la inscripción pendiente desapareció de Supabase Auth");
+    assert.equal((await c.post("/api/auth/mfa/activar", { factor_id, codigo: "123456" })).status, 404, "ya no se puede activar lo cancelado");
+    const otra = await c.pedir("POST", "/api/auth/mfa/inscribir", {}, {}, { exento: true }); assert.equal(otra.status, 200, otra.texto); const o2 = otra.cuerpo as { factor_id: string; secreto: string }; secretos.add(o2.secreto);
+    assert.notEqual(o2.secreto, secreto, "regenerar da una clave distinta"); assert.notEqual(o2.factor_id, factor_id);
+    assert.equal((await e.bd.filas<{ n: number }>("select count(*)::int as n from auth.mfa_factors where user_id = (select user_id from auth.sessions where id = $1)", [sid]))[0].n, 1, "queda UNA sola inscripción pendiente");
+    // el resto del recorrido sigue con la inscripción regenerada
+    factor_id = o2.factor_id; secreto = o2.secreto; }
   // código malo: la sesión no sube y el factor sigue sin verificar
   const real = await codigoTotp(secreto, e.ahora()), mal = real === "123456" ? "654321" : "123456";
   const m1 = await c.post("/api/auth/mfa/activar", { factor_id, codigo: mal }); assert.equal(m1.status, 401); assert.equal(m1.cuerpo.codigo, "mfa_incorrecto"); assert.equal(await aalBd(e, sid), "aal1");

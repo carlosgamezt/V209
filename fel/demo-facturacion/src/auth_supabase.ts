@@ -69,7 +69,7 @@ export function crearClienteGoTrue(o: { url: string; apikey: string; fetch?: typ
       const r = await pedir("POST", "/factors", { factor_type: "totp", friendly_name: nombre, issuer: emisor }, acceso); if (!r.ok) return r;
       const t = (r.v.totp ?? {}) as { secret?: unknown; uri?: unknown; qr_code?: unknown };
       if (typeof r.v.id !== "string" || typeof t.secret !== "string" || typeof t.uri !== "string") return { ok: false, estado: 502, codigo: "respuesta_invalida" };
-      const qr = typeof t.qr_code === "string" && /^data:image\/svg\+xml[;,]/.test(t.qr_code) && t.qr_code.length <= 20_000 ? t.qr_code : "";   // solo una imagen SVG en data: (se muestra con <img>, donde no ejecuta scripts)
+      const qr = typeof t.qr_code === "string" && /^data:image\/svg\+xml[;,]/.test(t.qr_code) && t.qr_code.length <= 250_000 ? t.qr_code : "";   // solo una imagen SVG en data: (se muestra con <img>, donde no ejecuta scripts; el SVG real de Supabase pesa decenas de KB: el tope anterior de 20 KB lo descartaba y solo quedaba la clave escrita), donde no ejecuta scripts)
       return { ok: true, v: { id: r.v.id, secreto: t.secret, uri: t.uri, qr } };
     },
     borrarFactor: async (acceso: string, factor: string) => await pedir("DELETE", `/factors/${encodeURIComponent(factor)}`, undefined, acceso),

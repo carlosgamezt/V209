@@ -132,6 +132,7 @@ export const api = {
   // Cuenta con Supabase Auth: verificación en dos pasos, contraseña, recuperación e invitaciones (W6 · cuentas)
   cuentaAuth: () => llamar("GET", "/api/auth/cuenta"),
   mfaInscribir: () => llamar("POST", "/api/auth/mfa/inscribir", {}),
+  mfaCancelar: (factor_id) => llamar("POST", "/api/auth/mfa/cancelar", { factor_id }),
   mfaActivar: (factor_id, codigo) => llamar("POST", "/api/auth/mfa/activar", { factor_id, codigo }),
   mfaBaja: (factor_id) => llamar("POST", "/api/auth/mfa/baja", { factor_id }),
   claveAuth: (actual, nueva) => llamar("POST", "/api/auth/clave/cambiar", { actual, nueva }),

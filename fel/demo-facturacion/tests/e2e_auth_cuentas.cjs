@@ -38,9 +38,15 @@ async function inscribir(p, nombre, { codigoMalo = false } = {}) {
   const semilla = (await p.locator("#mfa-secreto").innerText()).replace(/\s/g, ""); assert.match(semilla, /^[A-Z2-7]{16,64}$/, `${nombre}: secreto legible`);
   const qr = await p.locator("#mfa-qr"); assert.ok((await qr.getAttribute("src")).startsWith("data:image/svg+xml"), `${nombre}: el QR es una imagen`); assert.equal(await qr.evaluate((i) => i.naturalWidth > 0), true, `${nombre}: el QR se pinta`);
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, `${nombre}: sin desborde horizontal en la inscripción`);
-  if (codigoMalo) { const bueno = totp(semilla), malo = bueno === "000000" ? "111111" : "000000"; await p.fill("#mfa-codigo", malo); await p.click("#mfa-activar"); await hayErr(p, /no es correcto/); assert.equal(await p.locator("#mfa-secreto").count(), 1, `${nombre}: tras un código malo sigue el mismo intento`); }
-  await p.fill("#mfa-codigo", totp(semilla)); await p.click("#mfa-activar");
-  return semilla;
+  if (codigoMalo) { // (solo en la primera inscripción de cada recorrido: el servidor limita a 5 inscripciones por minuto) regenerar y cancelar una inscripción NO activada: «otra clave» da un secreto distinto; «cancelar» vuelve al inicio y se puede empezar de nuevo; el texto guía a quien nunca lo usó
+    assert.match(await p.locator("#mfa-ayuda").innerText(), /Google Authenticator|Microsoft Authenticator/, `${nombre}: explica qué aplicación hace falta`);
+    await p.click("#mfa-otra"); await p.waitForFunction((s) => { const e = document.querySelector("#mfa-secreto"); return e && e.textContent.replace(/\s/g, "") !== s; }, semilla); const otra = (await p.locator("#mfa-secreto").innerText()).replace(/\s/g, ""); assert.notEqual(otra, semilla, `${nombre}: otra clave distinta`);
+    await p.click("#mfa-cancelar"); await p.waitForSelector("#mfa-iniciar"); assert.equal(await p.locator("#mfa-secreto").count(), 0, `${nombre}: tras cancelar no queda el secreto en pantalla`);
+    await p.click("#mfa-iniciar"); await p.waitForSelector("#mfa-secreto"); await p.waitForSelector("#mfa-qr"); }
+  const semilla2 = (await p.locator("#mfa-secreto").innerText()).replace(/\s/g, "");
+  if (codigoMalo) { const bueno = totp(semilla2), malo = bueno === "000000" ? "111111" : "000000"; await p.fill("#mfa-codigo", malo); await p.click("#mfa-activar"); await hayErr(p, /no es correcto/); assert.equal(await p.locator("#mfa-secreto").count(), 1, `${nombre}: tras un código malo sigue el mismo intento`); }
+  await p.fill("#mfa-codigo", totp(semilla2)); await p.click("#mfa-activar");
+  return semilla2;
 }
 async function sinSecretos(p, ctx, secretos, nombre) {
   const cuerpo = await p.locator("body").innerText(), html = await p.content(), alm = await p.evaluate(() => JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]));

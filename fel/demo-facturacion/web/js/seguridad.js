@@ -13,28 +13,49 @@ const claveInput = (id, et, auto = "new-password") => h("input", { id, type: "pa
 export function bloqueInscripcion({ alListo, textoIniciar = "Configurar verificación en dos pasos" }) {
   const cont = h("div", { class: "mfa-ins" }), err = h("p", { class: "err", role: "alert", "aria-live": "assertive" });
   let factor = null, ocupado = false;
-  const inicio = () => poner(cont, h("p", { class: "mut" }, "Usa una aplicación de autenticación (Google Authenticator, Microsoft Authenticator, Aegis…). Cada vez que entres te pedirá un código de 6 dígitos."), boton(textoIniciar, { id: "mfa-iniciar", icon: "shield", onclick: iniciar }), err);
+  const inicio = () => poner(cont, h("p", { class: "mut" }, "La verificación en dos pasos protege tu cuenta: además de la contraseña, cada vez que entres escribirás un código de 6 dígitos que muestra una aplicación de tu teléfono (Google Authenticator, Microsoft Authenticator, Aegis…). Ahora la vincularás: tarda un minuto."), boton(textoIniciar, { id: "mfa-iniciar", icon: "shield", onclick: iniciar }), err);
   async function iniciar() {
     if (ocupado) return; ocupado = true; err.textContent = "";
     try { const r = await api.mfaInscribir(); factor = r.factor_id; mostrar(r); } catch (e) { err.textContent = mensajeError(e); } finally { ocupado = false; }
   }
+  /** El QR llega como `data:image/svg+xml…` (Supabase). Se reconstruye con el SVG codificado: un «#» sin codificar (colores) cortaría la dirección y el QR no se vería. Solo imágenes SVG; en <img> no ejecutan scripts. */
+  function srcQr(qr) {
+    const m = typeof qr === "string" ? /^data:image\/svg\+xml[^,]*,([\s\S]*)$/.exec(qr) : null; if (!m) return null;
+    let svg = m[1]; try { if (/^%3C/i.test(svg)) svg = decodeURIComponent(svg); } catch { return null; }
+    return /^\s*<svg[\s>]/i.test(svg) ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg) : null;
+  }
   function mostrar(r) {
-    const codigo = h("input", { id: "mfa-codigo", inputmode: "numeric", autocomplete: "one-time-code", maxlength: 6, placeholder: "000000", "aria-label": "Código de 6 dígitos" });
+    const codigo = h("input", { id: "mfa-codigo", inputmode: "numeric", pattern: "[0-9]*", autocomplete: "one-time-code", maxlength: 6, placeholder: "000000", "aria-label": "Código de 6 dígitos" });
     const activar = async (ev) => {
       ev?.preventDefault(); if (ocupado) return; err.textContent = "";
-      if (!/^\d{6}$/.test(codigo.value.trim())) { err.textContent = "Escribe el código de 6 dígitos."; codigo.focus(); return; }
+      if (!/^\d{6}$/.test(codigo.value.trim())) { err.textContent = "Escribe los 6 dígitos que muestra la aplicación (sin espacios)."; codigo.focus(); return; }
       ocupado = true; b.disabled = true;
       try { const x = await api.mfaActivar(factor, codigo.value.trim()); poner(cont, h("p", { class: "ok-msg", role: "status", id: "mfa-listo" }, "Verificación en dos pasos activada.")); factor = null; await alListo(x); }   // el secreto y el QR ya no están en el DOM
       catch (e) { err.textContent = mensajeError(e); codigo.select(); } finally { ocupado = false; b.disabled = false; }
     };
     const b = boton("Activar", { id: "mfa-activar", icon: "check", onclick: activar });
+    // cancelar borra la inscripción pendiente en Supabase Auth (nunca un factor ya activo); «otra clave» la cancela y genera una nueva
+    const cancelar = async (volverAEmpezar) => {
+      if (ocupado) return; ocupado = true; err.textContent = ""; const f = factor;
+      try { if (f) await api.mfaCancelar(f); factor = null; ocupado = false; if (volverAEmpezar) await iniciar(); else inicio(); }
+      catch (e) { err.textContent = mensajeError(e); ocupado = false; }
+    };
+    const src = srcQr(r.qr), esAndroid = /android/i.test(navigator.userAgent);
+    const abrir = r.uri && /^otpauth:\/\/totp\//.test(r.uri) ? h("a", { class: "btn btn-sec", id: "mfa-abrir", href: r.uri, rel: "noopener" }, icono("shield"), h("span", {}, "Abrir en mi aplicación de autenticación")) : null;
     poner(cont,
+      h("p", { class: "mut", id: "mfa-ayuda" }, "Necesitas una aplicación gratuita en tu teléfono: Google Authenticator o Microsoft Authenticator (instálala desde Play Store o App Store). Sirve cualquier aplicación TOTP."),
       h("ol", { class: "mfa-pasos" },
-        h("li", {}, "Escanea este código con tu aplicación de autenticación.", r.qr && /^data:image\/svg\+xml/.test(r.qr) ? h("img", { class: "mfa-qr", id: "mfa-qr", alt: "Código QR para tu aplicación de autenticación", src: r.qr, width: 168, height: 168 }) : null),
-        h("li", {}, "¿No puedes escanearlo? Escribe esta clave en la aplicación:", h("div", { class: "mfa-secreto" }, h("code", { id: "mfa-secreto" }, agrupar(r.secreto)), h("button", { type: "button", class: "btn btn-sec", id: "mfa-copiar", onclick: async () => toast((await copiar(r.secreto)) ? "Clave copiada" : "No se pudo copiar; escríbela a mano.") }, icono("copy"), h("span", {}, "Copiar")))),
-        h("li", {}, "Escribe el código de 6 dígitos que muestra la aplicación.", campo("Código de verificación", codigo))),
-      h("p", { class: "mut" }, r.aviso ?? "Esta clave no volverá a mostrarse."), err, b);
+        h("li", {}, esAndroid && abrir ? "En este teléfono: pulsa el botón para abrir tu aplicación y añadir la cuenta; si no abre, escanea el QR desde otro dispositivo o usa la clave." : "En la aplicación elige «Añadir cuenta» → «Escanear código QR» y apunta la cámara a este código.",
+          src ? h("img", { class: "mfa-qr", id: "mfa-qr", alt: "Código QR para tu aplicación de autenticación", src, width: 168, height: 168 }) : h("p", { class: "err", id: "mfa-sinqr" }, "No se pudo mostrar el código QR. Usa el botón o la clave de abajo, o pulsa «Generar otra clave»."),
+          abrir),
+        h("li", {}, "¿No puedes escanearlo? En la aplicación elige «Ingresar una clave de configuración» y escribe esta clave (la hora de tu teléfono debe ser automática):", h("div", { class: "mfa-secreto" }, h("code", { id: "mfa-secreto" }, agrupar(r.secreto)), h("button", { type: "button", class: "btn btn-sec", id: "mfa-copiar", onclick: async () => toast((await copiar(r.secreto)) ? "Clave copiada" : "No se pudo copiar; escríbela a mano.") }, icono("copy"), h("span", {}, "Copiar")))),
+        h("li", {}, "Escribe aquí el código de 6 dígitos que muestra la aplicación para NEXA FEL (cambia cada 30 segundos).", campo("Código de verificación", codigo))),
+      h("p", { class: "mut" }, r.aviso ?? "Esta clave no volverá a mostrarse."), err, b,
+      h("div", { class: "mfa-otras" },
+        h("button", { type: "button", class: "btn btn-sec", id: "mfa-otra", onclick: () => cancelar(true) }, "Generar otra clave"),
+        h("button", { type: "button", class: "btn btn-sec", id: "mfa-cancelar", onclick: () => cancelar(false) }, "Cancelar")));
     codigo.addEventListener("keydown", (ev) => { if (ev.key === "Enter") activar(ev); });
+    codigo.addEventListener("input", () => { codigo.value = codigo.value.replace(/\D/g, "").slice(0, 6); });
     codigo.focus();
   }
   inicio(); return cont;

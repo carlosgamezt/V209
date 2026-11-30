@@ -2,6 +2,7 @@
 //   · GET  cuenta                 estado de seguridad de la persona (factores sin secretos, política de MFA)
 //   · POST mfa/inscribir          GoTrue `POST /factors` → secreto y QR UNA sola vez (jamás guardados ni registrados); un solo factor: para cambiarlo, primero la baja (aal2)
 //   · POST mfa/activar            verifica el primer código (challenge + verify) → la sesión pasa a `aal2` y se reemiten las cookies
+//   · POST mfa/cancelar           cancela una inscripción TOTP todavía NO activada (nunca borra un factor verificado)
 //   · POST mfa/baja               baja del factor: exige `aal2` (lo exige la base y GoTrue); si la política del rol lo obliga, el siguiente paso es REINSCRIBIR
 //   · POST clave/cambiar          exige la contraseña actual (se comprueba contra GoTrue), política de longitud/comunes, límite de intentos, y revoca las DEMÁS sesiones
 //   · POST recuperar              correo de recuperación (lo envía Supabase Auth); respuesta GENÉRICA exista o no la cuenta; límites por correo y por IP
@@ -85,6 +86,19 @@ export function crearCuentas(d: DepsCuentas) {
     const r = await d.go.inscribirTotp(s.jwt, `nexa-${d.ahora().toString(36)}`, "Nexa FEL"); if (!r.ok) return errorGo(r, s.cookies);
     await d.auditar({ evento: "mfa_inscripcion_iniciada", jwt: s.jwt, datos: { factor: "totp" } });
     return d.json({ factor_id: r.v.id, secreto: r.v.secreto, uri: r.v.uri, qr: r.v.qr, aviso: "Guarda este secreto solo en tu aplicación de autenticación: no volverá a mostrarse." }, 200, s.cookies);   // ÚNICA vez que el secreto sale del servidor
+  }
+  /** Cancela una inscripción TOTP todavía NO activada (el QR se escaneó mal, se perdió la pantalla…). Nunca borra un factor verificado: para quitar uno activo está «baja» (exige el código). */
+  async function cancelar(req: Request): Promise<Response> {
+    const s = await sesion(req, "inscripcion"); if (s instanceof Response) return s;
+    const b = await d.cuerpo(req); const factor = typeof b?.factor_id === "string" ? b.factor_id : ""; if (!b || !UUID.test(factor)) return d.entradaInvalida();
+    const l = await d.limites.mfa.permitir(`mfa-can:${s.claims.sub}`); if (!l.ok) { d.reg("mfa_can_limitado"); return d.limitado(l.reintentarEnS); }
+    const pf = await d.go.perfil(s.jwt); if (!pf.ok) return errorGo(pf, s.cookies);
+    const f = pf.v.factores.find((x) => x.id === factor);
+    if (!f) return d.json({ ok: true, mensaje: "Esa inscripción ya no existe." }, 200, s.cookies);   // idempotente
+    if (f.estado === "verified") return d.json({ codigo: "mfa_ya_activo", mensaje: "Ese factor ya está activo. Para quitarlo, usa «Quitar» con tu código de la aplicación." }, 409, s.cookies);
+    const r = await d.go.borrarFactor(s.jwt, factor); if (!r.ok) return r.estado === 401 ? d.sinSesion() : errorGo(r, s.cookies);
+    await d.auditar({ evento: "mfa_baja", jwt: s.jwt, datos: { factor: "totp", motivo: "inscripcion_cancelada" } });   // evento ya permitido por la base (sin migración nueva); el motivo distingue la baja de un factor activo
+    return d.json({ ok: true, mensaje: "Inscripción cancelada. Puedes empezar de nuevo cuando quieras." }, 200, s.cookies);
   }
   async function activar(req: Request): Promise<Response> {
     const s = await sesion(req, "inscripcion"); if (s instanceof Response) return s;
@@ -225,7 +239,7 @@ export function crearCuentas(d: DepsCuentas) {
 
   return {
     /** Rutas bajo `/api/auth/` (sin el prefijo) → manejador. `GET` solo para `cuenta`. */
-    post: { "mfa/inscribir": inscribir, "mfa/activar": activar, "mfa/baja": baja, "clave/cambiar": cambiarClave, "recuperar": recuperar, "recuperar/restablecer": restablecer, "invitaciones": invitar, "invitaciones/revocar": revocarInvitacion, "invitacion/aceptar": aceptarInvitacion } as Record<string, (req: Request) => Promise<Response>>,
+    post: { "mfa/inscribir": inscribir, "mfa/cancelar": cancelar, "mfa/activar": activar, "mfa/baja": baja, "clave/cambiar": cambiarClave, "recuperar": recuperar, "recuperar/restablecer": restablecer, "invitaciones": invitar, "invitaciones/revocar": revocarInvitacion, "invitacion/aceptar": aceptarInvitacion } as Record<string, (req: Request) => Promise<Response>>,
     get: { "cuenta": cuenta } as Record<string, (req: Request) => Promise<Response>>,
   };
 }
