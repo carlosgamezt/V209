@@ -31,8 +31,9 @@ case "$MODO" in
     [ "$code" = 200 ] && grep -qi "^content-security-policy:.*connect-src 'self'" "$H" && ok "la página responde 200 con su CSP" || { echo "FALLO la página no responde como se espera (HTTP $code)"; rm -f "$H"; exit 1; }; rm -f "$H"
     code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -H 'x-demo: 1' "https://$HOST/api/sesion") || code=000
     [ "$code" = 200 ] && ok "intermediario → nexa-api: /api/sesion responde 200 (sin iniciar sesión)" || { echo "FALLO intermediario → nexa-api (HTTP $code): revisa que nexa-api esté desplegada y que FEL_DEMO_HOSTS incluya el subdominio de la página"; exit 1; }
-    code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "https://$HOST/functions/v1/nexa-api/api/sesion") || code=000
-    [ "$code" != 200 ] && ok "la función no se alcanza por una ruta ajena de la página (HTTP $code)" || { echo "FALLO una ruta ajena de la página llegó a la función"; exit 1; };;
+    # Fuera de /api/* Pages sirve archivos estáticos (con «index.html» como respaldo, HTTP 200): lo que importa es que NO sea la respuesta de la función (JSON de sesión).
+    B=$(mktemp); code=$(curl -sS -o "$B" -w '%{http_code}' --max-time 30 "https://$HOST/functions/v1/nexa-api/api/sesion") || code=000
+    if grep -q '"autenticado"' "$B" 2>/dev/null || [ "$(head -c1 "$B" 2>/dev/null)" = "{" ]; then rm -f "$B"; echo "FALLO una ruta ajena de la página llegó a la función (HTTP $code)"; exit 1; fi; rm -f "$B"; ok "la función no se alcanza por una ruta ajena de la página (HTTP $code, contenido estático)";;
   retirar)
     # el proyecto de pruebas se borra con la API de Cloudflare (solo ese nombre); no hay datos reales en la página
     base=${CLOUDFLARE_API_BASE:-https://api.cloudflare.com/client/v4}
