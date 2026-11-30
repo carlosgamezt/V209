@@ -80,14 +80,31 @@ try:
         conservado = c1b.get("amr") == c1.get("amr"); HECHOS["amr_conservado"] = conservado
         ok(conservado, "RENOVAR EL TOKEN NO RENUEVA el instante de `amr` (se conserva el original)" if conservado else "renovar el token CAMBIÓ `amr`: hay que mitigar (ver informe)")
 
-    # (c) código de correo (generate_link: NO envía correo)
-    s, g = http("POST", "/auth/v1/admin/generate_link", {"type": "magiclink", "email": C1}, admin=True)
-    codigo = g.get("email_otp") if s == 200 else None; ok(s == 200 and bool(codigo), f"código de correo generado por la API de administración, sin enviar correo (HTTP {s})")
-    if not codigo: raise SystemExit(1)
-    t_otp = None; tipo_ok = None
-    for tipo in ("email", "magiclink"):
-        s, v = http("POST", "/auth/v1/verify", {"type": tipo, "email": C1, "token": codigo})
-        if s == 200 and v.get("access_token"): t_otp, tipo_ok = v["access_token"], tipo; break
+    # (c) código de correo SIN enviar correo. Con llave de servicio: generate_link (API de administración). Sin ella (el token de gestión no puede leerla): se escribe en la base de pruebas la fila del código de un solo uso con la misma forma
+    #     que guarda GoTrue (auth.one_time_tokens: recovery_token, huella del correo+código) y se canjea por el /verify REAL; la verificación y el amr los emite GoTrue, no este script.
+    import secrets
+    t_otp = None; tipo_ok = None; origen = ""
+    if SK:
+        s, g = http("POST", "/auth/v1/admin/generate_link", {"type": "magiclink", "email": C1}, admin=True)
+        codigo = g.get("email_otp") if s == 200 else None; origen = "generate_link (API de administración)"
+        ok(s == 200 and bool(codigo), f"código de correo generado por la API de administración, sin enviar correo (HTTP {s})")
+        candidatos = [(codigo, None)] if codigo else []
+    else:
+        origen = "fila de código en la base de pruebas (sin llave de servicio)"
+        uid = psql(f"select id from auth.users where lower(email) = lower('{C1}')"); ok(bool(uid), "cuenta de la persona A localizada")
+        candidatos = []
+        for alg in ("sha224", "sha256"):
+            codigo = "%06d" % secrets.randbelow(10**6)
+            candidatos.append((codigo, alg))
+    for codigo, alg in candidatos:
+        if alg:   # insertar el código de un solo uso con el algoritmo candidato
+            psql("delete from auth.one_time_tokens where user_id = '%s' and token_type = 'recovery_token'" % uid)
+            psql("insert into auth.one_time_tokens (id, user_id, token_type, token_hash, relates_to) values (gen_random_uuid(), '%s', 'recovery_token', encode(%s(convert_to('%s%s', 'UTF8')), 'hex'), '%s')" % (uid, alg, C1, codigo, C1))
+        for tipo in ("email", "magiclink"):
+            s, v = http("POST", "/auth/v1/verify", {"type": tipo, "email": C1, "token": codigo})
+            if s == 200 and v.get("access_token"): t_otp, tipo_ok = v["access_token"], tipo; break
+        if t_otp: break
+    print(f"EVIDENCIA (c) origen del código: {origen}; canje en /verify type={tipo_ok}")
     ok(bool(t_otp), f"canje del código en /verify (type={tipo_ok or 'ninguno'})")
     if not t_otp: raise SystemExit(1)
     c2 = claims(t_otp); print("EVIDENCIA (c) tras canjear el código:", json.dumps({"amr": c2.get("amr"), "aal": c2.get("aal"), "session_id_distinta_de_la_del_login": c2.get("session_id") != c1.get("session_id"), "sub_igual": c2.get("sub") == c1.get("sub")}))

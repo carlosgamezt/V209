@@ -54,12 +54,12 @@ limites_consumo() {
 # ---- personas de prueba (Supabase Auth REAL) -----------------------------------------------------------------------------------------------------------------------------
 clave_de() { echo "Aa1-$(derivar "persona:$1" | cut -c1-32)"; }     # minúsculas + mayúsculas + dígitos, 36 caracteres: cumple la política de contraseñas; derivada de la semilla, nunca impresa
 correo_de() { echo "$1@nexa-test.example"; }                         # dominio reservado (RFC 2606): nunca recibe correo
-SK=""
-llave_servicio() {
+SK=""; SIN_LLAVE=0
+llave_servicio() {   # la llave de servicio SOLO se lee si el token de gestión lo permite; si no, se usa el camino por SQL (cuentas) y por una fila de token en la base (código de correo): ver asegurar_persona y hospedado_amr.py
   [ -z "$SK" ] || return 0
   if simulado; then SK="simulado"; return 0; fi
-  SK=$(api GET "/v1/projects/$FEL_TEST_REF/api-keys?reveal=true" | python3 -c 'import sys,json; print(next(k["api_key"] for k in json.load(sys.stdin) if k["name"]=="service_role"))') || fallo "no se pudo leer la llave de servicio (el token necesita permiso de lectura de llaves)"
-  [ -n "$SK" ] || fallo "llave de servicio vacía"; echo "::add-mask::$SK"
+  SK=$( (api GET "/v1/projects/$FEL_TEST_REF/api-keys?reveal=true") 2>/dev/null | python3 -c 'import sys,json; print(next(k["api_key"] for k in json.load(sys.stdin) if k["name"]=="service_role"))' 2>/dev/null) || SK=""; SIN_LLAVE=0
+  if [ -n "$SK" ]; then echo "::add-mask::$SK"; else SK=""; aviso "el token de gestión no puede leer la llave de servicio (falta el permiso de lectura de secretos/llaves): las personas de prueba y el código de correo se crean por SQL; ver el informe"; SIN_LLAVE=1; fi
 }
 anon_key() { api GET "/v1/projects/$FEL_TEST_REF/api-keys" | python3 -c 'import sys,json; print(next(k["api_key"] for k in json.load(sys.stdin) if k["name"]=="anon"))'; }
 auth_admin() {   # auth_admin METODO ruta [cuerpo] → cuerpo de la respuesta; la llave viaja por stdin
@@ -71,6 +71,27 @@ auth_admin() {   # auth_admin METODO ruta [cuerpo] → cuerpo de la respuesta; l
 asegurar_persona() {
   local nombre=$1 empresa=$2 rol=$3 correo clave uid cuerpo
   correo=$(correo_de "$nombre"); clave=$(clave_de "$nombre")
+  if [ "$SIN_LLAVE" = 1 ] && ! simulado; then   # Supabase Auth REAL sin llave de servicio: la cuenta se inserta en auth.users/identities con contraseña bcrypt (pgcrypto), como la guarda GoTrue
+    uid=$(psql_admin -At -v c="$correo" -v p="$clave" 2>&1 <<'SQL' | tail -1
+with u as (
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+                          confirmation_token, recovery_token, email_change_token_new, email_change, email_change_token_current, phone_change, phone_change_token, reauthentication_token, is_sso_user, is_anonymous)
+  select '00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated', :'c', extensions.crypt(:'p', extensions.gen_salt('bf', 10)), now(),
+         '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now(), '', '', '', '', '', '', '', '', false, false
+   where not exists (select 1 from auth.users where lower(email) = lower(:'c')) returning id)
+insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+select u.id::text, u.id, jsonb_build_object('sub', u.id::text, 'email', :'c', 'email_verified', true, 'phone_verified', false), 'email', now(), now(), now() from u;
+update auth.users set encrypted_password = extensions.crypt(:'p', extensions.gen_salt('bf', 10)), email_confirmed_at = coalesce(email_confirmed_at, now()), updated_at = now() where lower(email) = lower(:'c');
+select id from auth.users where lower(email) = lower(:'c');
+SQL
+)
+    [[ "$uid" =~ ^[0-9a-f-]{36}$ ]] || fallo "no se pudo crear la cuenta de $nombre por SQL"
+    psql_admin -v u="$uid" -v e="$empresa" -v r="$rol" >/dev/null <<'SQL' || fallo "no se pudo vincular a $nombre"
+insert into public.perfiles (user_id, activo) values (:'u'::uuid, true) on conflict (user_id) do update set activo = true;
+insert into public.miembros (empresa_id, user_id, rol) values (:'e'::uuid, :'u'::uuid, :'r') on conflict (empresa_id, user_id) do update set rol = :'r', activo = true, actualizado_en = now();
+SQL
+    echo "$uid"; return 0
+  fi
   if simulado; then   # solo PostgreSQL local (sin Auth): la cuenta se inserta como lo hace la fixture
     uid=$(psql_admin -At -v c="$correo" <<<"insert into auth.users (id, email) select gen_random_uuid(), :'c' where not exists (select 1 from auth.users where email = :'c'); select id from auth.users where email = :'c'" | tail -1)
     psql_admin -v u="$uid" -v e="$empresa" -v r="$rol" >/dev/null <<'SQL' || fallo "no se pudo vincular a $nombre"
@@ -190,7 +211,7 @@ amr() {
   [ "$(psql_admin -At -c "select to_regprocedure('public.fel__reforzada()') is not null" | tail -1)" = t ] || fallo "M-Z2 no está aplicada: ejecuta antes la fase politica"
   llave_servicio; ANON=$(anon_key) || fallo "no se pudo leer la llave pública"
   asegurar_persona prueba-admin-a "$EMPRESA_FIXTURE_A" administrador >/dev/null || return 1; asegurar_persona prueba-emisor-b "$EMPRESA_B" emisor >/dev/null || return 1
-  PUB="$PUB" ANON="$ANON" SK="$SK" AMR_CORREO1="$(correo_de prueba-admin-a)" AMR_CLAVE1="$(clave_de prueba-admin-a)" AMR_CORREO2="$(correo_de prueba-emisor-b)" AMR_CLAVE2="$(clave_de prueba-emisor-b)" python3 tools/hospedado_amr.py
+  PUB="$PUB" ANON="$ANON" SK="${SK:-}" AMR_CORREO1="$(correo_de prueba-admin-a)" AMR_CLAVE1="$(clave_de prueba-admin-a)" AMR_CORREO2="$(correo_de prueba-emisor-b)" AMR_CLAVE2="$(clave_de prueba-emisor-b)" python3 tools/hospedado_amr.py
 }
 
 # ---- Brevo (u otro SMTP) como proveedor intercambiable del correo de AUTENTICACIÓN (APAGADO por defecto; nada se contrata aquí) ----------------------------------------------------
