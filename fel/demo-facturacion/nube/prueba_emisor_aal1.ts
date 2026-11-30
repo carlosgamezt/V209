@@ -25,7 +25,7 @@ if (!(le.status === 200 && le.json.autenticado === true)) { console.error("No se
 // ---- 2) alcance: solo su empresa
 const est = (await e.ll("GET", "/api/estado")); ok(est.status === 200, `emisor: /api/estado responde 200 (HTTP ${est.status}${est.status === 200 ? "" : ` · ${String(est.json.codigo ?? "").slice(0, 40)} · ${String(est.json.mensaje ?? "").slice(0, 120)}`})`);
 const estab = (est.json.establecimientos ?? []) as J[]; ok(estab.length >= 1 && estab.every((x) => !/Sucursal B/i.test(String(x.nombre))), `emisor: ve solo los establecimientos de su empresa (${estab.length})`);
-{ const x = await e.ll("GET", "/api/documentos/00000000-0000-4000-8000-0000000000ff"); ok(x.status !== 200 && !x.json.documento, `emisor: un documento inexistente/ajeno NO devuelve datos (HTTP ${x.status}${x.status === 404 ? "" : " — HALLAZGO: debería ser 404"} ${String(x.json.codigo ?? "").slice(0, 40)})`); }
+{ const x = await e.ll("GET", "/api/documentos/00000000-0000-4000-8000-0000000000ff"); ok(x.status !== 200 && !x.json.documento, `emisor: un documento inexistente/ajeno NO devuelve datos (HTTP ${x.status}${x.status === 404 ? "" : " — HALLAZGO: debería ser 404"} ${String(x.json.codigo ?? "").slice(0, 40)} detalle ${String(x.json.detalle ?? "-").slice(0, 40)})`); }
 const dg = (await e.ll("GET", "/api/digifact/estado")).json;
 ok(dg.habilitado === true && dg.ambiente === "TEST" && dg.produccion === "bloqueada" && dg.certificacion === true, "Digifact: habilitado SOLO en TEST, producción bloqueada");
 if (fallos.length) { console.error(`\nNo se continúa: ${fallos.length} condición(es) previas fallaron.`, fallos); Deno.exit(1); }
@@ -36,7 +36,7 @@ ok(d.status === 200, `emisor: crea el borrador de PRUEBA (HTTP ${d.status}${d.st
 if (d.status === 200) {
   const id = d.json.documento.id as string;
   { const r = await e.ll("POST", `/api/documentos/${id}/estado`, { estado: "revisado", version: d.json.documento.version }); ok(r.status === 200, `emisor: lo marca como revisado (HTTP ${r.status}${r.status === 200 ? "" : ` · ${String(r.json.codigo ?? "").slice(0, 40)} · ${String(r.json.mensaje ?? "").slice(0, 140)}`})`); }
-  const prep = await e.ll("POST", `/api/documentos/${id}/digifact/preparar`, {}); ok(prep.status === 200 && !!prep.json.referencia, `emisor: lo prepara (HTTP ${prep.status}; no se envía nada${prep.status === 200 ? "" : ` · ${String(prep.json.codigo ?? "").slice(0, 40)} · ${String(prep.json.mensaje ?? "").slice(0, 140)}`})`);
+  const prep = await e.ll("POST", `/api/documentos/${id}/digifact/preparar`, {}); ok(prep.status === 200 && !!prep.json.referencia, `emisor: lo prepara (HTTP ${prep.status}; no se envía nada${prep.status === 200 ? "" : ` · ${String(prep.json.codigo ?? "").slice(0, 40)} · ${String(prep.json.mensaje ?? "").slice(0, 140)} · detalle ${String(prep.json.detalle ?? "-").slice(0, 40)}`})`);
   if (prep.status === 200) {
     const cer = await e.ll("POST", `/api/documentos/${id}/digifact/certificar`, { operacionId: prep.json.operacionId, confirmacion: "CERTIFICAR-TEST", referencia: prep.json.referencia, huellaEmisor: prep.json.huellaEmisor });
     const op = cer.json.operacion ?? {}, res = op.resultado ?? {};
