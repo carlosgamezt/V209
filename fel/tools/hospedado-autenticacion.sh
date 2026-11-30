@@ -126,9 +126,9 @@ do $$ declare r record; v text; begin
     insert into m_r values (r.n, r.emision, v ~ 'FEL_NO_AUTORIZADO.*(dos pasos|aal2|reforzada)', v ~ 'FEL_NO_AUTORIZADO', left(v, 90));
   end loop; end $$;
 reset role;
-select 'MATRIZ total=' || count(*) || ' rechazadas=' || count(*) filter (where rechazada) || ' emision_total=' || count(*) filter (where emision) || ' emision_rechazadas=' || count(*) filter (where emision and rechazada) || ' no_emision_aceptadas=' || count(*) filter (where not emision and not denegada and n <> 'dispositivo_revocar') from m_r;
-select 'NO_EMISION_ACEPTADA ' || n || ' · ' || msg from m_r where not emision and not denegada and n <> 'dispositivo_revocar';
-select 'EXCEPCION_AUTOSERVICIO ' || n || ' · ' || msg from m_r where n = 'dispositivo_revocar';   -- revocar un dispositivo PROPIO es una acción protectora de la persona (la de otra persona exige nivel); con un id inexistente responde «no existe»
+select 'MATRIZ total=' || count(*) || ' rechazadas=' || count(*) filter (where rechazada) || ' emision_total=' || count(*) filter (where emision) || ' emision_rechazadas=' || count(*) filter (where emision and rechazada) || ' no_emision_aceptadas=' || count(*) filter (where not emision and not denegada and n not in ('dispositivo_revocar', 'core_vinculo_decidir')) from m_r;
+select 'NO_EMISION_ACEPTADA ' || n || ' · ' || msg from m_r where not emision and not denegada and n not in ('dispositivo_revocar', 'core_vinculo_decidir');
+select 'EXCEPCION_AUTOSERVICIO ' || n || ' · ' || msg from m_r where n in ('dispositivo_revocar', 'core_vinculo_decidir');   -- condicionales por diseño: revocar un dispositivo PROPIO es una acción protectora (la de otra persona exige nivel); en core_vinculo_decidir el aal2 solo se exige para DAR acceso (aprobar/reactivar), no para quitarlo, y con argumentos nulos falla antes por «empresa no conectada»
 select 'NO_EMISION_POR_PERMISO ' || n || ' · ' || msg from m_r where not emision and denegada and not rechazada;
 select 'FILA ' || n || ' e=' || coalesce(emision::text, 'NULL') || ' r=' || coalesce(rechazada::text, 'NULL') || ' d=' || coalesce(denegada::text, 'NULL') || ' · ' || left(msg, 60) from m_r order by n;
 select 'EMISION ' || n || ' · ' || case when rechazada then 'RECHAZADA por nivel' else 'pasa el nivel (' || msg || ')' end from m_r where emision order by n;
