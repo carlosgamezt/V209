@@ -46,6 +46,11 @@ politica() {
     psql_admin --single-transaction -f "$PROP/M-Z6_emisor_ciclo_completo.sql" >/dev/null || fallo "no se pudo aplicar M-Z6"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z6') on conflict do nothing" >/dev/null; fi
   psql_admin -f "$PROP/prueba-emisor-ciclo.sql" 2>&1 | grep -q "PRUEBAS DE M-Z6 OK" || fallo "M-Z6: el emisor no tiene exactamente los permisos del ciclo (ver prueba-emisor-ciclo.sql)"
   ok "M-Z6: el emisor completa el ciclo (crear, editar, revisar, preparar, certificar, enviar y reenviar por correo, descargar e imprimir) y NO tiene ningún permiso de administración"
+  # M-Z7: PREPARAR daba 500 (42501 sobre fel_tipos_dte): el disparador de tipos lee ese catálogo con los privilegios de nexa_app. Un SELECT y su política de lectura, nada más.
+  if [ "$(psql_admin -At -c "select count(*) from public.zz_cadena_registro where id = 'M-Z7'" | tail -1)" = 0 ]; then
+    psql_admin --single-transaction -f "$PROP/M-Z7_catalogo_tipos_nexa_app.sql" >/dev/null || fallo "no se pudo aplicar M-Z7"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z7') on conflict do nothing" >/dev/null; fi
+  psql_admin -f "$PROP/prueba-catalogo-tipos.sql" 2>&1 | grep -q "PRUEBAS DE M-Z7 OK" || fallo "M-Z7: la prueba del catálogo de tipos no pasó"
+  ok "M-Z7: nexa_app lee el catálogo de tipos (solo SELECT con política propia): PREPARAR ya no choca con el privilegio"
   limites_consumo
 }
 
@@ -234,6 +239,21 @@ totp_aal2() {
   ok "persona de prueba propietaria lista (sin TOTP); la cuenta real del propietario no se usa ni se toca"
   simulado && { ok "(simulado) sin recorrido HTTP contra la página ni Digifact"; return 0; }
   command -v deno >/dev/null || fallo "falta Deno"
+  # DIAGNÓSTICO del QR contra Supabase Auth REAL (sin pasar por la aplicación): forma y tamaño de `qr_code`; el factor de prueba se borra enseguida
+  local tq; ANON=$(anon_key) || true; tq=$(token_de "$(correo_de prueba-propietario-a)" "$(clave_de prueba-propietario-a)") || true
+  if [ -n "$tq" ]; then PUB="$PUB" ANON="$ANON" TOK="$tq" python3 - <<'PY'
+import os, json, urllib.request, urllib.error
+def llama(m, ruta, cuerpo=None):
+    r = urllib.request.Request(os.environ["PUB"] + ruta, data=None if cuerpo is None else json.dumps(cuerpo).encode(), method=m, headers={"apikey": os.environ["ANON"], "Authorization": "Bearer " + os.environ["TOK"], "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(r, timeout=40) as x: t = x.read().decode(); return x.status, (json.loads(t) if t else {})
+    except urllib.error.HTTPError as e: return e.code, {}
+s, j = llama("POST", "/auth/v1/factors", {"factor_type": "totp", "friendly_name": "diag-qr", "issuer": "NEXA FEL diag"})
+t = j.get("totp") or {}; q = t.get("qr_code")
+print("INFO  QR real de Supabase: HTTP", s, "· claves", sorted(j.keys()), "· totp", sorted(t.keys()), "· qr_code", type(q).__name__, "longitud", len(q) if isinstance(q, str) else "-", "· comienza con", (q[:34] if isinstance(q, str) else "-"))
+if j.get("id"): llama("DELETE", "/auth/v1/factors/" + j["id"])
+PY
+  fi
   local rc=0; ( cd demo-facturacion && FEL_PRUEBA_URL="$PAGINA" FEL_PRUEBA_PROPIETARIO="$(correo_de prueba-propietario-a)|$(clave_de prueba-propietario-a)" deno run -A nube/prueba_totp_aal2.ts ) || rc=$?
   psql_admin -v u="$up" -c "delete from auth.mfa_factors where user_id = :'u'::uuid" >/dev/null 2>&1 || true   # sin factores sobrantes de la persona de prueba, pase lo que pase
   return $rc

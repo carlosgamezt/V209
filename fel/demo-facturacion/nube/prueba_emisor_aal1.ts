@@ -48,7 +48,7 @@ ok(d.status === 200, `emisor: crea el borrador de PRUEBA (HTTP ${d.status}${d.st
 if (d.status === 200) {
   const id = d.json.documento.id as string;
   { const r = await e.ll("POST", `/api/documentos/${id}/estado`, { estado: "revisado", version: d.json.documento.version }); ok(r.status === 200, `emisor: lo marca como revisado (HTTP ${r.status}${r.status === 200 ? "" : ` · ${String(r.json.codigo ?? "").slice(0, 40)} · ${String(r.json.mensaje ?? "").slice(0, 140)}`})`); }
-  const prep = await e.ll("POST", `/api/documentos/${id}/digifact/preparar`, {}); ok(prep.status === 200 && !!prep.json.referencia, `emisor: lo prepara (HTTP ${prep.status}; no se envía nada${prep.status === 200 ? "" : ` · ${String(prep.json.codigo ?? "").slice(0, 40)} · ${String(prep.json.mensaje ?? "").slice(0, 140)} · detalle ${String(prep.json.detalle ?? "-").slice(0, 40)}`})`);
+  const prep = await e.ll("POST", `/api/documentos/${id}/digifact/preparar`, {}); ok(prep.status === 200 && !!prep.json.referencia, `emisor: lo prepara (HTTP ${prep.status}; no se envía nada${prep.status === 200 ? "" : ` · ${String(prep.json.codigo ?? "").slice(0, 40)} · ${String(prep.json.mensaje ?? "").slice(0, 140)} · detalle ${String(prep.json.detalle ?? "-").slice(0, 120)}`})`);
   if (prep.status === 200) {
     const cer = await e.ll("POST", `/api/documentos/${id}/digifact/certificar`, { operacionId: prep.json.operacionId, confirmacion: "CERTIFICAR-TEST", referencia: prep.json.referencia, huellaEmisor: prep.json.huellaEmisor });
     const op = cer.json.operacion ?? {}, res = op.resultado ?? {};
