@@ -99,7 +99,10 @@ export function crearManejador(env: EntornoFuncion, bdExterna?: BdDemo): (req: R
     if (!igualesSeguro(req.headers.get("x-nexa-proxy") ?? "", secreto)) return new Response("Prohibido", { status: 403 });
     const u = new URL(req.url), ruta = u.pathname.replace(/^(?:\/functions\/v1)?\/(?:nexa-demo|nexa-api)(?=\/|$)/, "") || "/";   // Supabase antepone el nombre de la función («nexa-demo» en la demostración, «nexa-api» en el proyecto de pruebas hospedado)
     if (ruta !== "/salud" && !ruta.startsWith("/api/")) return new Response("No encontrado", { status: 404 });
-    let app; try { app = await iniciar(); } catch (e) { listo = null; console.error("inicio de la función:", (e as Error).message.slice(0, 200)); return generico(503, "Servicio no disponible"); }
+    let app; try { app = await iniciar(); } catch (e) { listo = null; console.error("inicio de la función:", (e as Error).message.slice(0, 200));
+      // Diagnóstico SOLO para quien ya presentó el secreto del intermediario Y pide «x-nexa-diag: 1» (la comprobación del despliegue): causa del arranque con URL, tokens y claves ocultos. Los navegadores nunca lo reciben.
+      if (req.headers.get("x-nexa-diag") === "1") { const d = (e as Error).message.slice(0, 200).replace(/postgres(?:ql)?:\/\/\S+/gi, "<url>").replace(/eyJ[\w.-]+|sb_[\w-]+/g, "<token>"); return new Response(JSON.stringify({ codigo: "no_disponible", mensaje: "Servicio no disponible", detalle: d }), { status: 503, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } }); }
+      return generico(503, "Servicio no disponible"); }
     const interna = new Request(new URL(ruta + u.search, u.origin), req);
     const previo = await app.endurecer.previo(interna); if (previo) return previo;
     if (ruta === "/api/diag/latencia" && req.method === "GET") {   // diagnóstico de rendimiento: SOLO números y nombres de región (nunca direcciones, usuarios ni contraseñas)

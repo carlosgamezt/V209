@@ -6,17 +6,6 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."; source tools/hospedado-comun.sh
 
-# Diagnóstico del arranque de nexa-api: lee de la API de gestión SOLO las líneas «inicio de la función:» de los registros recientes (sin cadenas de conexión ni valores); no escribe nada.
-diagnostico_arranque() {
-  local ini fin q out; ini=$(date -u -d '-30 minutes' +%Y-%m-%dT%H:%M:%SZ 2>/dev/null) || return 0; fin=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-  q="select%20timestamp%2C%20event_message%20from%20function_logs%20where%20event_message%20like%20'%25inicio%20de%20la%20funci%25'%20order%20by%20timestamp%20desc%20limit%205"
-  out=$( (api GET "/v1/projects/$FEL_TEST_REF/analytics/endpoints/logs.all?sql=$q&iso_timestamp_start=$ini&iso_timestamp_end=$fin") 2>&1) || { echo "AVISO no se pudieron leer los registros de la función por API ($(printf '%s' "$out" | head -1 | cut -c1-200)); ábrelos en Supabase → Edge Functions → nexa-api → Logs y busca «inicio de la función»"; return 0; }
-  printf '%s' "$out" | python3 -c 'import sys,json,re
-try: r=json.load(sys.stdin).get("result") or []
-except Exception: r=[]
-if not r: print("AVISO los registros no traen ninguna línea «inicio de la función» (¿la función ni siquiera arrancó? mira Edge Functions → nexa-api → Logs)")
-for x in r[:5]: print("DIAGNÓSTICO", re.sub(r"(postgres(ql)?://\S+|eyJ[\w.-]+|sb_[\w-]+)", "<oculto>", str(x.get("event_message")))[:260])'
-}
 FASE=${1:-}; shift || true
 # Secretos de Digifact de la función: si la ejecución NO los pide, se RETIRAN de la función (apagado = apagado de verdad, también tras un despliegue anterior con Digifact). Por la API de gestión; solo los nombres que existan.
 retirar_secretos_digifact() {
@@ -64,8 +53,8 @@ ejecutar() { echo; echo "######## FASE: $1"; case "$1" in
     if simulado; then ok "(simulado) sin llamadas a la función ni a Digifact"; else
       PUB="https://$FEL_TEST_REF.supabase.co"; H1=${FEL_TEST_HOSTS%%,*}; [ -n "$H1" ] || fallo "sin FEL_TEST_HOSTS ni página: la función no sabe qué nombre público atender"
       code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 60 "$PUB/functions/v1/nexa-api/api/sesion") || code=000; [ "$code" = 403 ] && ok "nexa-api sin el secreto del intermediario responde 403" || { echo "FALLO nexa-api sin secreto (HTTP $code)"; return 1; }
-      code=$(printf 'header = "x-nexa-proxy: %s"\nheader = "x-nexa-host: %s"\nheader = "x-nexa-ip: 203.0.113.1"\nheader = "x-demo: 1"\n' "${FEL_TEST_PROXY_SECRETO:-$(derivar proxy)}" "$H1" | curl -sS -K - -o /dev/null -w '%{http_code}' --max-time 60 "$PUB/functions/v1/nexa-api/api/sesion") || code=000
-      [ "$code" = 200 ] && ok "nexa-api arranca con la configuración (con el secreto del intermediario responde 200)" || { echo "FALLO nexa-api con el secreto del intermediario (HTTP $code): ¿desplegada? ¿FEL_DEMO_HOSTS incluye $H1?"; diagnostico_arranque; return 1; }
+      ARR=$(mktemp); code=$(printf 'header = "x-nexa-proxy: %s"\nheader = "x-nexa-host: %s"\nheader = "x-nexa-ip: 203.0.113.1"\nheader = "x-demo: 1"\nheader = "x-nexa-diag: 1"\n' "${FEL_TEST_PROXY_SECRETO:-$(derivar proxy)}" "$H1" | curl -sS -K - -o "$ARR" -w '%{http_code}' --max-time 60 "$PUB/functions/v1/nexa-api/api/sesion") || code=000
+      [ "$code" = 200 ] && ok "nexa-api arranca con la configuración (con el secreto del intermediario responde 200)" || { echo "FALLO nexa-api con el secreto del intermediario (HTTP $code): ¿desplegada? ¿FEL_DEMO_HOSTS incluye $H1?"; [ -s "$ARR" ] && python3 -c 'import sys,json; d=json.load(open(sys.argv[1])); print("DIAGNÓSTICO", str(d.get("detalle") or d.get("mensaje"))[:260])' "$ARR" 2>/dev/null; return 1; }
     fi
     echo "PENDIENTE (lo hace una persona): iniciar sesión con TOTP, crear una factura de PRUEBA, escribir el correo, confirmar el consentimiento TEST y certificar; comprobar el buzón (Digifact no confirma la entrega: «solicitado» no es «entregado»).";;
   pagina) guardas_destino; pagina_pedida || export FEL_TEST_PAGINA=si
