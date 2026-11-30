@@ -39,8 +39,10 @@ export async function crearDigifactDesdeEntorno(env: Entorno, o: { almacen?: Alm
   if (!datos?.nombre || !datos.direccion || !Array.isArray(datos.frases)) return { motivo: "FEL_DIGIFACT_TEST_EMISOR no trae los datos del emisor." };
   // FUENTE ÚNICA del NIT: DIGIFACT_TEST_NIT. El NIT del emisor NO se duplica en el JSON (si el JSON trae «nit», se IGNORA). La huella aprobada incluye ese NIT: si no es el del emisor del DTE aceptado por Digifact TEST del que se
   // leyeron estos datos («datos-emisor»), la huella no coincide y no se habilita. Así el NIT de las credenciales y el del emisor no pueden divergir, y un NIT ajeno se rechaza igual que antes.
-  datos = { ...datos, nit: nit.trim() };
-  const huella = await huellaEmisor(datos); if (huella !== env("FEL_DIGIFACT_TEST_HUELLA")) return { motivo: "La huella aprobada de los datos del emisor no coincide: no se habilita." };
+  // El NIT puede venir con o sin ceros a la izquierda (el usuario de Digifact lo exige de 12 dígitos; el DTE lo trae sin relleno): se prueba tal cual y sin ceros a la izquierda, y vale el que reproduce la huella aprobada. Es el MISMO NIT; ninguna otra variante se acepta.
+  const aprobada = env("FEL_DIGIFACT_TEST_HUELLA"); let huella = "";
+  for (const cand of [...new Set([nit.trim(), nit.trim().replace(/^0+(?=\d)/, "")])]) { const d = { ...datos, nit: cand }; const h = await huellaEmisor(d); if (h === aprobada) { datos = d; huella = h; break; } }
+  if (!huella) return { motivo: "La huella aprobada de los datos del emisor no coincide con el NIT de las credenciales ni con el resto de los datos del emisor: no se habilita." };
   const anulacion = env("FEL_DIGIFACT_ANULACION") === "test";   // interruptor EXPLÍCITO y exacto; nada más lo enciende
   let cliente; try { cliente = crearDigifactGt({ ambiente: "test", nit, usuario, obtenerClave: () => env("DIGIFACT_TEST_PASSWORD") ?? "", fetchImpl: o.fetchImpl, ...(anulacion ? { permitirAnulacion: true } : {}) }); } catch (e) { return { motivo: `No se pudo crear el cliente de Digifact: ${(e as Error).message}` }; }
   const emisor = { emisor: emisorDeDatos(datos), huella };
