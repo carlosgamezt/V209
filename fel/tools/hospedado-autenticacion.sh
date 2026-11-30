@@ -174,6 +174,14 @@ emisor_aal1() {
   llave_servicio; ANON=$(anon_key) || fallo "no se pudo leer la llave pública"
   local ue ua ub; ue=$(asegurar_persona prueba-emisor-a "$EMPRESA_FIXTURE_A" emisor) || return 1; ua=$(asegurar_persona prueba-admin-a "$EMPRESA_FIXTURE_A" administrador) || return 1; ub=$(asegurar_persona prueba-emisor-b "$EMPRESA_B" emisor) || return 1
   asignar_establecimiento "$ue" "$EMPRESA_FIXTURE_A" e10; asignar_establecimiento "$ub" "$EMPRESA_B" eb
+  # la aplicación exige canales SIMULADOS habilitados en la empresa (mock, digifact, certificador_b: los mismos que siembra la demostración); los crea el propietario simulado, idempotente. Digifact TEST real se activa por la función (secretos), no por el ambiente del canal
+  local emp; for emp in "$EMPRESA_FIXTURE_A" "$EMPRESA_B"; do
+    psql_admin -v e="$emp" >/dev/null <<'SQL' || fallo "no se pudieron preparar los canales simulados de la empresa de pruebas"
+select public.fel_op_canal_configurar(a.p, :'e'::uuid, null, v.prov, 'simulado', true)
+  from (select user_id p from public.miembros where empresa_id = :'e'::uuid and rol = 'propietario' and activo limit 1) a, (values ('mock'), ('digifact'), ('certificador_b')) v(prov)
+ where not exists (select 1 from public.empresa_canales c where c.empresa_id = :'e'::uuid and c.proveedor_id = v.prov and c.ambiente = 'simulado');
+SQL
+  done
   ok "personas de prueba listas en Auth real (correos @nexa-test.example, contraseñas derivadas de la semilla, nunca impresas): emisor A, administrador A, emisor B"
   # 1) matriz por función de la base con los claims REALES de cada sesión
   local te ta ce ca
