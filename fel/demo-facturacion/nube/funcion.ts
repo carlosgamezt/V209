@@ -35,6 +35,8 @@ const igualesSeguro = (a: string, b: string) => { if (a.length !== b.length) ret
 const generico = (s: number, m: string) => new Response(JSON.stringify({ codigo: "no_disponible", mensaje: m }), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
 export interface EntornoFuncion { get(k: string): string | undefined }
+let ultimoRechazo = "";
+try { globalThis.addEventListener("unhandledrejection", (e) => { e.preventDefault(); ultimoRechazo = String((e as PromiseRejectionEvent).reason?.message ?? (e as PromiseRejectionEvent).reason).slice(0, 200); console.error("rechazo no manejado:", ultimoRechazo); }); } catch { /* entorno sin eventos globales */ }
 export function crearManejador(env: EntornoFuncion, bdExterna?: BdDemo): (req: Request) => Promise<Response> {
   const secreto = env.get("FEL_PROXY_SECRETO") ?? "", url = env.get("FEL_DEMO_BD_URL");
   let listo: Promise<{ api: (r: Request) => Promise<Response>; endurecer: ReturnType<typeof crearEndurecimiento>; bd: BdDemo }> | null = null;
@@ -107,6 +109,14 @@ export function crearManejador(env: EntornoFuncion, bdExterna?: BdDemo): (req: R
       if (req.headers.get("x-nexa-diag") === "1") { const d = (e as Error).message.slice(0, 200).replace(/postgres(?:ql)?:\/\/\S+/gi, "<url>").replace(/eyJ[\w.-]+|sb_[\w-]+/g, "<token>"); return new Response(JSON.stringify({ codigo: "no_disponible", mensaje: "Servicio no disponible", detalle: d }), { status: 503, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } }); }
       return generico(503, "Servicio no disponible"); }
     const interna = new Request(new URL(ruta + u.search, u.origin), req);
+    // Una excepción NO prevista después del arranque nunca debe tumbar el trabajador (la plataforma respondería 503 vacío): se registra y se responde genérico (con detalle saneado solo con «x-nexa-diag: 1» y el secreto del intermediario).
+    try { return await atenderInterna(app, interna, ruta, req); } catch (e) {
+      const m = String((e as Error)?.message ?? e).slice(0, 200); console.error("error en la petición:", m);
+      if (req.headers.get("x-nexa-diag") === "1") return new Response(JSON.stringify({ codigo: "no_disponible", mensaje: "Servicio no disponible", detalle: "petición: " + m.replace(/postgres(?:ql)?:\/\/\S+/gi, "<url>").replace(/eyJ[\w.-]+|sb_[\w-]+/g, "<token>") }), { status: 503, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+      return generico(503, "Servicio no disponible");
+    }
+  };
+  const atenderInterna = async (app: Awaited<ReturnType<typeof iniciar>>, interna: Request, ruta: string, req: Request): Promise<Response> => {
     const previo = await app.endurecer.previo(interna); if (previo) return previo;
     if (ruta === "/api/diag/latencia" && req.method === "GET") {   // diagnóstico de rendimiento: SOLO números y nombres de región (nunca direcciones, usuarios ni contraseñas)
       const rtt: number[] = []; for (let i = 0; i < 4; i++) { const t0 = performance.now(); await app.bd.filas("select 1"); rtt.push(Math.round(performance.now() - t0)); }
