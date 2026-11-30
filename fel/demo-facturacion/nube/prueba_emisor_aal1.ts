@@ -23,9 +23,9 @@ ok(le.status === 200 && le.json.autenticado === true, "emisor: entra con correo 
 ok(!le.json.mfa_inscripcion && !le.json.mfa_requerido, "emisor: NO se le pide inscribir ni usar TOTP");
 if (!(le.status === 200 && le.json.autenticado === true)) { console.error("No se continúa: el emisor no pudo entrar.", { status: le.status, codigo: le.json.codigo }); Deno.exit(1); }
 // ---- 2) alcance: solo su empresa
-const est = (await e.ll("GET", "/api/estado")); ok(est.status === 200, "emisor: /api/estado responde 200");
+const est = (await e.ll("GET", "/api/estado")); ok(est.status === 200, `emisor: /api/estado responde 200 (HTTP ${est.status}${est.status === 200 ? "" : ` · ${String(est.json.codigo ?? "").slice(0, 40)} · ${String(est.json.mensaje ?? "").slice(0, 120)}`})`);
 const estab = (est.json.establecimientos ?? []) as J[]; ok(estab.length >= 1 && estab.every((x) => !/Sucursal B/i.test(String(x.nombre))), `emisor: ve solo los establecimientos de su empresa (${estab.length})`);
-ok((await e.ll("GET", "/api/documentos/00000000-0000-4000-8000-0000000000ff")).status === 404, "emisor: un documento inexistente/ajeno responde 404 (no filtra otras empresas)");
+{ const x = await e.ll("GET", "/api/documentos/00000000-0000-4000-8000-0000000000ff"); ok(x.status === 404, `emisor: un documento inexistente/ajeno responde 404 (no filtra otras empresas) (HTTP ${x.status} ${String(x.json.codigo ?? "").slice(0, 40)})`); }
 const dg = (await e.ll("GET", "/api/digifact/estado")).json;
 ok(dg.habilitado === true && dg.ambiente === "TEST" && dg.produccion === "bloqueada" && dg.certificacion === true, "Digifact: habilitado SOLO en TEST, producción bloqueada");
 if (fallos.length) { console.error(`\nNo se continúa: ${fallos.length} condición(es) previas fallaron.`, fallos); Deno.exit(1); }
