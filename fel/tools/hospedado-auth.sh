@@ -27,9 +27,13 @@ case "$MODO" in
     fi
     # Data API: SOLO el esquema api (lo exige W0·8). Solo si las migraciones ya lo crearon (PostgREST se rompe si se le pide un esquema inexistente); se conserva max_rows y se verifica.
     if [ "$(psql_admin -At -c "select count(*) from pg_namespace where nspname='api'" 2>/dev/null | tail -1)" -ge 1 ] 2>/dev/null; then
-      mr=$(api GET "/v1/projects/$FEL_TEST_REF/postgrest" | python3 -c 'import sys,json; print(int(json.load(sys.stdin).get("max_rows") or 1000))')
-      api PATCH "/v1/projects/$FEL_TEST_REF/postgrest" "{\"db_schema\":\"api\",\"db_extra_search_path\":\"\",\"max_rows\":$mr}" >/dev/null
-      api GET "/v1/projects/$FEL_TEST_REF/postgrest" | python3 -c 'import sys,json; s=[x.strip() for x in (json.load(sys.stdin).get("db_schema") or "").split(",") if x.strip()]; sys.exit(0 if s==["api"] else 1)' && ok "Data API: expone SOLO el esquema api" || fallo "la Data API no quedó con solo el esquema api"
+      es_api() { api GET "/v1/projects/$FEL_TEST_REF/postgrest" | python3 -c 'import sys,json; s=[x.strip() for x in (json.load(sys.stdin).get("db_schema") or "").split(",") if x.strip()]; sys.exit(0 if s==["api"] else 1)'; }
+      if es_api; then ok "Data API: ya expone SOLO el esquema api (sin cambios)"
+      else
+        mr=$(api GET "/v1/projects/$FEL_TEST_REF/postgrest" | python3 -c 'import sys,json; print(int(json.load(sys.stdin).get("max_rows") or 1000))')
+        for _i in 1 2 3; do (api PATCH "/v1/projects/$FEL_TEST_REF/postgrest" "{\"db_schema\":\"api\",\"db_extra_search_path\":\"\",\"max_rows\":$mr}" >/dev/null) 2>/dev/null; sleep 5; es_api && break; done   # la API de gestión a veces tarda más de lo previsto y responde 500 aunque aplique el cambio: se reintenta y se verifica
+        es_api && ok "Data API: expone SOLO el esquema api" || fallo "la Data API no quedó con solo el esquema api"
+      fi
     else aviso "Data API: el esquema api aún no existe (¿migraciones sin aplicar?); no se tocó"; fi
     "$0" verificar ${FEL_HOSP_SIMULADO:+--simulado};;
   verificar) api GET "/v1/projects/$FEL_TEST_REF/config/auth" > "${TMPDIR:-/tmp}/fel-auth-$$.json" || exit 1
