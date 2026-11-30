@@ -53,8 +53,16 @@ ejecutar() { echo; echo "######## FASE: $1"; case "$1" in
     if simulado; then ok "(simulado) sin llamadas a la función ni a Digifact"; else
       PUB="https://$FEL_TEST_REF.supabase.co"; H1=${FEL_TEST_HOSTS%%,*}; [ -n "$H1" ] || fallo "sin FEL_TEST_HOSTS ni página: la función no sabe qué nombre público atender"
       code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 60 "$PUB/functions/v1/nexa-api/api/sesion") || code=000; [ "$code" = 403 ] && ok "nexa-api sin el secreto del intermediario responde 403" || { echo "FALLO nexa-api sin secreto (HTTP $code)"; return 1; }
-      ARR=$(mktemp); code=$(printf 'header = "x-nexa-proxy: %s"\nheader = "x-nexa-host: %s"\nheader = "x-nexa-ip: 203.0.113.1"\nheader = "x-demo: 1"\nheader = "x-nexa-diag: 1"\n' "${FEL_TEST_PROXY_SECRETO:-$(derivar proxy)}" "$H1" | curl -sS -K - -o "$ARR" -w '%{http_code}' --max-time 60 "$PUB/functions/v1/nexa-api/api/sesion") || code=000
-      [ "$code" = 200 ] && ok "nexa-api arranca con la configuración (con el secreto del intermediario responde 200)" || { echo "FALLO nexa-api con el secreto del intermediario (HTTP $code): ¿desplegada? ¿FEL_DEMO_HOSTS incluye $H1?"; [ -s "$ARR" ] && python3 -c 'import sys,json; d=json.load(open(sys.argv[1])); print("DIAGNÓSTICO", str(d.get("detalle") or d.get("mensaje"))[:260])' "$ARR" 2>/dev/null; return 1; }
+      ARR=$(mktemp); code=$(printf 'header = "x-nexa-proxy: %s"\nheader = "x-nexa-host: %s"\nheader = "x-nexa-ip: 203.0.113.1"\nheader = "x-demo: 1"\nheader = "x-nexa-diag: 1"\n' "${FEL_TEST_PROXY_SECRETO:-$(derivar proxy)}" "$H1" | curl -sS -K - -D "$ARR.h" -o "$ARR" -w '%{http_code}' --max-time 60 "$PUB/functions/v1/nexa-api/api/sesion") || code=000
+      [ "$code" = 200 ] && ok "nexa-api arranca con la configuración (con el secreto del intermediario responde 200)" || { echo "FALLO nexa-api con el secreto del intermediario (HTTP $code): ¿desplegada? ¿FEL_DEMO_HOSTS incluye $H1?"; python3 - "$ARR" <<'PY'
+import sys,re
+c=open(sys.argv[1],"rb").read(400).decode("utf-8","replace"); h=open(sys.argv[1]+".h","rb").read().decode("utf-8","replace")
+c=re.sub(r"(postgres(?:ql)?://\S+|eyJ[\w.-]+|sb_[\w-]+)","<oculto>",c)
+print("DIAGNÓSTICO cuerpo (%d bytes): %s" % (len(c), c.replace("\n"," ")[:300]))
+for l in h.splitlines():
+    if re.match(r"(?i)(HTTP/|content-type|server|x-sb-|sb-|x-deno|x-served-by|x-error|retry-after)",l): print("DIAGNÓSTICO cabecera:", re.sub(r"(?i)(set-cookie|authorization).*","",l)[:160])
+PY
+return 1; }
     fi
     echo "PENDIENTE (lo hace una persona): iniciar sesión con TOTP, crear una factura de PRUEBA, escribir el correo, confirmar el consentimiento TEST y certificar; comprobar el buzón (Digifact no confirma la entrega: «solicitado» no es «entregado»).";;
   pagina) guardas_destino; pagina_pedida || export FEL_TEST_PAGINA=si
