@@ -173,6 +173,11 @@ emisor_aal1() {
   [ "$(param auth_emisor_certifica_aal1)" = 1 ] || fallo "la excepción del emisor no está activa: ejecuta antes la fase politica con politica=habilitado"
   llave_servicio; ANON=$(anon_key) || fallo "no se pudo leer la llave pública"
   local ue ua ub; ue=$(asegurar_persona prueba-emisor-a "$EMPRESA_FIXTURE_A" emisor) || return 1; ua=$(asegurar_persona prueba-admin-a "$EMPRESA_FIXTURE_A" administrador) || return 1; ub=$(asegurar_persona prueba-emisor-b "$EMPRESA_B" emisor) || return 1
+  # HALLAZGO: el rol emisor NO tiene «borradores.revisar» (solo crear/editar): quien emite no revisa su propio borrador; la revisión la hace otra persona. Para que ESTA prueba recorra el flujo completo con una sola persona se le concede ese permiso EXTRA a la persona de prueba
+  # (mecanismo ya existente, por persona; el rol no cambia): decisión del propietario si quiere que los emisores revisen sus propios borradores.
+  psql_admin -v u="$ue" -v e="$EMPRESA_FIXTURE_A" >/dev/null <<'SQL' || fallo "no se pudo conceder el permiso extra de revisión a la persona de prueba"
+update public.miembros set permisos_extra = array(select distinct unnest(coalesce(permisos_extra, '{}') || array['borradores.revisar'])) where empresa_id = :'e'::uuid and user_id = :'u'::uuid;
+SQL
   asignar_establecimiento "$ue" "$EMPRESA_FIXTURE_A" e10; asignar_establecimiento "$ub" "$EMPRESA_B" eb
   # la aplicación exige canales SIMULADOS habilitados en la empresa (mock, digifact, certificador_b: los mismos que siembra la demostración); los crea el propietario simulado, idempotente. Digifact TEST real se activa por la función (secretos), no por el ambiente del canal
   local emp; for emp in "$EMPRESA_FIXTURE_A" "$EMPRESA_B"; do
