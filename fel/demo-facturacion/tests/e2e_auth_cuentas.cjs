@@ -101,6 +101,19 @@ async function recorrido(nav, vp, nombre, errores) {
       const { ctx: c3, p: p3 } = await nuevaPagina(nav, vp, errores, nombre, mail.enlace); await p3.waitForSelector("#rst-clave"); await p3.fill("#rst-clave", CLAVE_B); await p3.fill("#rst-repetir", CLAVE_B); await p3.click("#rst-enviar"); await hayErr(p3, /no es válido o ya venció/);
       const { ctx: c4, p: p4 } = await nuevaPagina(nav, vp, errores, nombre, `${srv.url}/#/recuperar?token_hash=inventado-0123456789abcdef`); await p4.waitForSelector("#rst-clave"); await p4.fill("#rst-clave", CLAVE_B); await p4.fill("#rst-repetir", CLAVE_B); await p4.click("#rst-enviar"); await hayErr(p4, /no es válido o ya venció/);
       for (const c of [ctx, c2, c3, c4]) await c.close(); }
+    // ======================================================================= B2) enlace PREDETERMINADO de Supabase (#access_token=…&type=recovery) y enlace vencido (#error_code=otp_expired)
+    { const CLAVE_ACC = "Acceso-Directo-Zq9-2026!";
+      const { ctx: c1, p: p1 } = await nuevaPagina(nav, vp, errores, nombre, srv.url + "/"); await p1.waitForSelector("#login-correo"); await enviarLogin(p1, pedro.correo, CLAVE_NUEVA); await adentro(p1, movil);
+      const at = (await c1.cookies()).find((c) => c.name === "fel_at"); assert.ok(at && at.value, `${nombre}: hay un access token para simular el regreso de Supabase`);
+      const { ctx: c2, p: p2 } = await nuevaPagina(nav, vp, errores, nombre, `${srv.url}/#access_token=${at.value}&refresh_token=x&expires_in=3600&token_type=bearer&type=recovery`); await p2.waitForSelector("#rst-clave");
+      assert.equal(await p2.evaluate(() => location.hash), "#/recuperar", `${nombre}: el token se quitó de la barra de direcciones`); assert.ok(!(await p2.content()).includes(at.value), "el token no está en el DOM");
+      await p2.fill("#rst-clave", CLAVE_ACC); await p2.fill("#rst-repetir", CLAVE_B); await p2.click("#rst-enviar"); await hayErr(p2, /no coinciden/);
+      await p2.fill("#rst-repetir", CLAVE_ACC); await p2.click("#rst-enviar"); await p2.waitForSelector("#rst-ok"); assert.match(await p2.locator("#rst-ok").innerText(), /Contraseña cambiada/);
+      await p2.click("#pub-volver"); await p2.waitForSelector("#login-correo"); await enviarLogin(p2, pedro.correo, CLAVE_NUEVA); await p2.waitForFunction(() => /incorrectos/i.test(document.querySelector("p.err")?.textContent ?? ""));
+      await enviarLogin(p2, pedro.correo, CLAVE_ACC); await adentro(p2, movil);
+      const { ctx: c3, p: p3 } = await nuevaPagina(nav, vp, errores, nombre, `${srv.url}/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired`); await p3.waitForSelector("#pub-volver");
+      assert.match(await p3.locator("body").innerText(), /no es válido|ya se usó/i, `${nombre}: el enlace vencido muestra un mensaje claro`); assert.equal(await p3.evaluate(() => location.hash), "#/recuperar");
+      for (const c of [c1, c2, c3]) await c.close(); }
     // ======================================================================= C) invitación (ana, propietaria con factor, invita a un administrador)
     { const { ctx, p } = await nuevaPagina(nav, vp, errores, nombre, srv.url + "/"); await p.waitForSelector("#login-correo");
       await enviarLogin(p, ana.correo, ana.clave); await p.waitForSelector("#login-codigo", { state: "visible" }); await p.fill("#login-codigo", totp(ana.semilla)); await p.click("#login-entrar"); await adentro(p, movil);

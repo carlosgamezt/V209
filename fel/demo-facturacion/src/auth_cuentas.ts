@@ -155,13 +155,17 @@ export function crearCuentas(d: DepsCuentas) {
     return d.json({ ok: true, mensaje: MSG_RECUPERAR });   // GENÉRICA: misma respuesta, mismo estado, exista o no la cuenta (y aunque GoTrue limite el envío)
   }
   async function restablecer(req: Request): Promise<Response> {
-    const b = await d.cuerpo(req); const token = typeof b?.token === "string" ? b.token : "", nueva = typeof b?.nueva === "string" ? b.nueva : "";
-    if (!b || !TOKEN.test(token)) return d.json({ codigo: "enlace_invalido", mensaje: MSG_ENLACE }, 410);
+    const b = await d.cuerpo(req); const nueva = typeof b?.nueva === "string" ? b.nueva : "";
+    // Dos formas de llegar: «token» (token_hash de la plantilla propia) o «acceso» (el enlace PREDETERMINADO de Supabase Auth: tras /verify regresa a la aplicación con la sesión de recuperación en el fragmento; plan Free sin SMTP propio no permite cambiar la plantilla).
+    // «acceso» se valida con el propio Supabase Auth (GET /user): no se confía en nada de lo que traiga; solo permite cambiar la contraseña de SU dueño, igual que si llamara a Supabase directamente.
+    const JWT = /^[A-Za-z0-9_-]{10,4000}\.[A-Za-z0-9_-]{10,4000}\.[A-Za-z0-9_-]{10,4000}$/;
+    const acceso = typeof b?.acceso === "string" && JWT.test(b.acceso) ? b.acceso : "", token = acceso ? acceso.slice(-64).replace(/[^A-Za-z0-9_-]/g, "x").padEnd(16, "x") : (typeof b?.token === "string" ? b.token : "");
+    if (!b || (!acceso && !TOKEN.test(token))) return d.json({ codigo: "enlace_invalido", mensaje: MSG_ENLACE }, 410);
     const malo = validarClave(nueva); if (malo) return d.json({ codigo: malo.codigo, mensaje: malo.mensaje }, 422);   // ANTES de gastar el enlace de un solo uso
     const ip = await huellaIp(req), ht = (await d.huella(token)).slice(0, 16);
     const li = await d.limites.enlaceIp.permitir(`enl-ip:${d.ipDe(req)}`), lt = await d.limites.enlace.permitir(`enl:${token}`);
     if (!li.ok || !lt.ok) { await d.auditar({ evento: "recuperacion_bloqueada", datos: { huella: ht, ip, motivo: "enlace" } }); return d.limitado(Math.max(li.reintentarEnS, lt.reintentarEnS)); }
-    const v = await d.go.verificarEnlace("recovery", token);
+    const v = acceso ? await (async () => { const pf0 = await d.go.perfil(acceso); return pf0.ok ? { ok: true as const, v: { acceso } } : { ok: false as const, estado: pf0.estado }; })() : await d.go.verificarEnlace("recovery", token);
     if (!v.ok) { if (v.estado === 0 || v.estado >= 500) return noDisponible(); await d.auditar({ evento: "recuperacion_invalida", datos: { huella: ht, ip } }); return d.json({ codigo: "enlace_invalido", mensaje: MSG_ENLACE }, 410, d.borrar()); }   // vencido, ya usado o inventado: el mismo mensaje
     const cerrarTodo = async () => { const g = await d.go.cerrarAlcance(v.v.acceso, "global"); return g.ok || g.estado === 401; };
     const pf = await d.go.perfil(v.v.acceso);

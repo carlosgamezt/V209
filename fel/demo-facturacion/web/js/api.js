@@ -136,7 +136,7 @@ export const api = {
   mfaBaja: (factor_id) => llamar("POST", "/api/auth/mfa/baja", { factor_id }),
   claveAuth: (actual, nueva) => llamar("POST", "/api/auth/clave/cambiar", { actual, nueva }),
   recuperarClave: (correo) => llamar("POST", "/api/auth/recuperar", { correo }),
-  restablecerClave: (token, nueva) => llamar("POST", "/api/auth/recuperar/restablecer", { token, nueva }),
+  restablecerClave: (token, nueva, esAcceso = false) => llamar("POST", "/api/auth/recuperar/restablecer", esAcceso ? { acceso: token, nueva } : { token, nueva }),
   invitarAuth: (correo, rol, establecimiento_id) => llamar("POST", "/api/auth/invitaciones", { correo, rol, ...(establecimiento_id ? { establecimiento_id } : {}) }),
   revocarInvitacion: (id) => llamar("POST", "/api/auth/invitaciones/revocar", { id }),
   aceptarInvitacion: (token, clave, nombre) => llamar("POST", "/api/auth/invitacion/aceptar", { token, clave, nombre }),

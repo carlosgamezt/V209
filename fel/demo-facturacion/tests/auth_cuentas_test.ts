@@ -203,6 +203,18 @@ Deno.test({ name: "cuentas · recuperación: respuesta GENÉRICA (exista o no), 
   const inv = await rest("inventado-0123456789abcdef", claveNueva2); assert.equal(inv.status, 410); assert.deepEqual(inv.cuerpo, reuso.cuerpo, "inventado: el mismo mensaje");
   assert.equal((await rest("corto", claveNueva2)).status, 410); assert.equal((await new Cliente(e).post("/api/auth/recuperar/restablecer", { nueva: claveNueva2 })).status, 410);
   const ev = (await accesos(e, null)).map((x) => x.accion); assert.ok(ev.includes("acceso.recuperacion_invalida")); assert.ok((await accesos(e, PERSONAS.ana.id)).some((x) => x.accion === "acceso.clave_restablecida"), "el restablecimiento se firma con la identidad de la sesión de recuperación");
+  // enlace PREDETERMINADO de Supabase (plan Free sin SMTP propio): regresa con la sesión de recuperación («acceso»); Supabase Auth la valida y solo permite cambiar la contraseña de SU dueño
+  t.avanzar(61_000);
+  { const dueno = new Cliente(e); assert.equal((await dueno.login("pedro")).status, 200); const acceso = dueno.jarra.get("fel_at"); assert.ok(acceso, "hay un access token de la sesión");
+    const viaAcceso = (a: string, nueva: string) => new Cliente(e).post("/api/auth/recuperar/restablecer", { acceso: a, nueva });
+    assert.equal((await viaAcceso("no-es-un-jwt", claveNueva2)).status, 410, "algo que no parece un JWT: mismo mensaje");
+    assert.equal((await viaAcceso("aaaaaaaaaaaa.bbbbbbbbbbbb.cccccccccccc", claveNueva2)).status, 410, "un JWT inventado lo rechaza Supabase Auth: mismo mensaje");
+    assert.equal((await viaAcceso(acceso!, "corta1")).status, 422, "la política de contraseñas rige igual");
+    const okA = await viaAcceso(acceso!, claveNueva2); assert.equal(okA.status, 200, okA.texto); assert.equal(okA.cuerpo.ok, true);
+    secretos.add(claveNueva2);
+    assert.equal((await new Cliente(e).login("pedro")).status, 401, "la contraseña de siempre ya no sirve");
+    const nuevo = await new Cliente(e).loginCon(e.correos.pedro, claveNueva2); assert.equal(nuevo.status, 200, "con la contraseña nueva entra"); assert.equal(nuevo.cuerpo.autenticado, true);
+    assert.equal((await dueno.get("/api/estado")).status, 401, "la sesión usada para restablecer quedó revocada"); }
   // fuerza bruta de tokens: 5 por minuto el MISMO token; 10 por minuto por IP en total
   t.avanzar(61_000); for (let i = 0; i < 5; i++) assert.equal((await rest("adivinando-el-mismo-token-01", claveNueva2)).status, 410);
   assert.equal((await rest("adivinando-el-mismo-token-01", claveNueva2)).status, 429, "el 6.º intento con el mismo token se frena");

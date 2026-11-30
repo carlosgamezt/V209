@@ -98,7 +98,7 @@ export function pantallaRecuperar(raiz) {
 }
 
 /** Fija la contraseña con el enlace de recuperación (un solo uso). No inicia sesión: se entra por el acceso normal (contraseña y, si la tienes, el código). */
-export function pantallaRestablecer(raiz, token) {
+export function pantallaRestablecer(raiz, token, esAcceso = false) {
   if (!token) { poner(raiz, tarjetaPublica("Enlace no válido", "Recuperar contraseña", h("p", { class: "mut" }, "El enlace ya se usó o no es válido. Pide uno nuevo desde «¿Olvidaste tu contraseña?»."), volver(raiz))); return; }
   const f = { nueva: "", repetir: "" }, err = h("p", { class: "err", role: "alert" });
   const nueva = claveInput("rst-clave", "Contraseña nueva (12 o más)"), repetir = claveInput("rst-repetir", "Repite la contraseña nueva");
@@ -106,7 +106,7 @@ export function pantallaRestablecer(raiz, token) {
   const enviar = async (ev) => {
     ev?.preventDefault(); err.textContent = ""; if (f.nueva.length < 12) { err.textContent = "La contraseña debe tener 12 caracteres o más."; return; } if (f.nueva !== f.repetir) { err.textContent = "Las contraseñas no coinciden."; return; }
     b.disabled = true;
-    try { const r = await api.restablecerClave(token, f.nueva); poner(raiz, tarjetaPublica("Contraseña cambiada", "Recuperar contraseña", h("p", { role: "status", id: "rst-ok" }, r.mensaje), volver(raiz))); }
+    try { const r = await api.restablecerClave(token, f.nueva, esAcceso); poner(raiz, tarjetaPublica("Contraseña cambiada", "Recuperar contraseña", h("p", { role: "status", id: "rst-ok" }, r.mensaje), volver(raiz))); }
     catch (e) { err.textContent = mensajeError(e); b.disabled = false; if (e.codigo === "enlace_invalido") token = null; }
   };
   const b = boton("Cambiar contraseña", { id: "rst-enviar", icon: "lock", onclick: enviar });

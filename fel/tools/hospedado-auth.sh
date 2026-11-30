@@ -15,11 +15,7 @@ app = sys.argv[1]
 d = {"mfa_totp_enroll_enabled": True, "mfa_totp_verify_enabled": True, "disable_signup": True, "refresh_token_rotation_enabled": True, "security_refresh_token_reuse_interval": 10,
      "password_min_length": 12, "password_required_characters": "abcdefghijklmnopqrstuvwxyz:ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789", "security_update_password_require_reauthentication": True, "jwt_exp": 3600, "mailer_autoconfirm": False,
      "external_google_enabled": False}
-# Plantillas de correo de Auth: el enlace lleva a la APLICACIÓN con el token de un solo uso en el FRAGMENTO (#/recuperar?token_hash=…), que es lo que lee la pantalla «Nueva contraseña» (main.js → seguridad.js). Con la plantilla por omisión el enlace pasa por Supabase y regresa al inicio de sesión sin formulario.
-d["mailer_subjects_recovery"] = "Restablece tu contraseña de NEXA FEL"
-d["mailer_templates_recovery_content"] = '<h2>Restablecer contraseña</h2><p>Para elegir una nueva contraseña de NEXA FEL abre este enlace (de un solo uso):</p><p><a href="{{ .RedirectTo }}#/recuperar?token_hash={{ .TokenHash }}&type=recovery">Restablecer contraseña</a></p><p>Si no lo pediste, ignora este correo.</p>'
-d["mailer_subjects_invite"] = "Invitación a NEXA FEL"
-d["mailer_templates_invite_content"] = '<h2>Invitación a NEXA FEL</h2><p>Abre este enlace (de un solo uso) para crear tu contraseña y entrar:</p><p><a href="{{ .RedirectTo }}#/invitacion?token_hash={{ .TokenHash }}&type=invite">Aceptar invitación</a></p>'
+# Las plantillas de correo NO se cambian: el plan Free con el correo predeterminado de Supabase no lo permite (HTTP 400). La aplicación lee el enlace predeterminado (#access_token=…&type=recovery) y el de plantilla propia (#/recuperar?token_hash=…).
 if app: d["site_url"] = app; d["uri_allow_list"] = app.rstrip("/") + "/**"
 print(json.dumps(d))
 PY

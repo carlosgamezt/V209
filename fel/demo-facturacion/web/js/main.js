@@ -189,6 +189,12 @@ arrancar().catch(mostrar); }); }
   const pc = /^#\/core\?(.*)$/.exec(location.hash);   // entrada desde NEXA CORE: pase y verificador viajan en el FRAGMENTO (no llegan al servidor) y se quitan de la barra de direcciones al leerlos (web/js/core_pase.js)
   if (pc && sesion?.modo === "supabase") return (await import("./core_pase.js")).pantallaPaseCore(raiz, new URLSearchParams(pc[1]), alEntrar, () => { history.replaceState(null, "", "#/"); return arrancar(); });
   if (sesion?.modo === "supabase") {   // pantallas SIN sesión de la cuenta: recuperar contraseña e invitación. El token viene en el fragmento del enlace del correo: se lee, se quita de la barra de direcciones y solo vive en memoria
+    // Enlace PREDETERMINADO de Supabase Auth: tras /verify regresa con la sesión de recuperación en el fragmento («#access_token=…&type=recovery») o con el error («#error_code=otp_expired»). Se lee, se quita de la barra y solo vive en memoria.
+    if (/^#(?!\/)/.test(location.hash)) {
+      const hp = new URLSearchParams(location.hash.slice(1)), seg0 = await import("./seguridad.js");
+      if (hp.get("type") === "recovery" && hp.get("access_token")) { const t = hp.get("access_token"); history.replaceState(null, "", "#/recuperar"); return seg0.pantallaRestablecer(raiz, t, true); }
+      if (hp.get("error_code") || hp.get("error")) { history.replaceState(null, "", "#/recuperar"); return seg0.pantallaRestablecer(raiz, null); }   // enlace vencido o ya usado: mensaje claro y vuelta a pedir uno nuevo
+    }
     const m = /^#\/(recuperar|invitacion)(?:\?(.*))?$/.exec(location.hash);
     if (m) {
       const token = new URLSearchParams(m[2] ?? "").get("token_hash"), seg = await import("./seguridad.js"); history.replaceState(null, "", `#/${m[1]}`);
