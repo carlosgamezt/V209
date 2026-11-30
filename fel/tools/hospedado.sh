@@ -54,7 +54,7 @@ ejecutar() { echo; echo "######## FASE: $1"; case "$1" in
     cat "$T/api.env" "$T/api.env.sys" | LC_ALL=C sort -u -t '=' -k1,1 > "$T/todo.env"; chmod 600 "$T/todo.env"
     supabase secrets set --env-file "$T/todo.env" --remote="$FEL_TEST_REF" --yes >/dev/null || fallo "no se fijaron los secretos"; ok "secretos fijados (solo nombres: $(cut -d= -f1 "$T/todo.env" | tr '\n' ' '))"
     for f in nexa-sys nexa-api; do supabase functions deploy "$f" --remote="$FEL_TEST_REF" --yes --no-verify-jwt --workdir dist/hospedado >/dev/null || fallo "no se desplegó $f"; ok "función $f desplegada"; done;;
-  digifact) guardas_destino; digifact_pedido || fallo "la fase digifact exige digifact=habilitado (con apagado no se cargan los secretos)"
+  digifact) guardas_destino; if pagina_pedida && [ -z "${FEL_TEST_HOSTS:-}" ]; then pagina_proyecto "$@" || return 1; fi; digifact_pedido || fallo "la fase digifact exige digifact=habilitado (con apagado no se cargan los secretos)"
     p=$(digifact_problemas); [ -z "$p" ] || { printf 'FALLO %s\n' "$p"; return 1; }
     # 1) EN SECO y contra Digifact TEST (solo lectura: un inicio de sesión; el ambiente lo fija el cliente y bloquea producción): mismas reglas que aplicará la función; solo SI/NO, nunca valores
     ( export FEL_DIGIFACT_TEST=habilitado FEL_DIGIFACT_TEST_EMPRESA="$(digifact_empresa)" DIGIFACT_TEST_USERNAME="$FEL_TEST_DIGIFACT_USERNAME" DIGIFACT_TEST_PASSWORD="$FEL_TEST_DIGIFACT_PASSWORD" DIGIFACT_TEST_NIT="$FEL_TEST_DIGIFACT_NIT" \
