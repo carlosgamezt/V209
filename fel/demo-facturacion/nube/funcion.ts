@@ -4,6 +4,7 @@
 import type { BdDemo } from "../src/bd.ts";
 import { bdDeEntorno } from "./bd_entorno.ts";
 import { AlmacenPg } from "../src/almacen.ts";
+import { mundoExistente } from "../src/mundo_demo.ts";
 import { prepararBase } from "../src/aprovisionar.ts";
 import { PERSONAS } from "../src/mundo_practico.ts";
 import { Sesiones } from "../src/sesiones.ts";
@@ -49,7 +50,9 @@ export function crearManejador(env: EntornoFuncion, bdExterna?: BdDemo): (req: R
     const urlSistema = env.get("FEL_SISTEMA_URL"); if (urlSistema && env.get("FEL_DATOS") !== "dataapi") throw new Error("FEL_SISTEMA_URL exige FEL_DATOS=dataapi");
     const delegar = urlSistema ? crearClienteDelegacion({ url: urlSistema, apikey: env.get("FEL_DATA_API_KEY") }) : undefined;
     const bdApp = identidadSesion ? conIdentidadDeSesion(bd, undefined, { delegar, ...(authSb ? { auditarJwt: crearAuditorDataApi({ url: env.get("FEL_DATA_API_URL") ?? "", apikey: env.get("FEL_DATA_API_KEY") ?? "", fetch: fetchMedido() }) } : {}) }) : bd;   // los servicios (Digifact, correo) usan la MISMA capa de identidad: sus auditorías las firma la sesión de la petición
-    const mundo = await prepararBase(bd, { sembrar: false });
+    // Con Supabase Auth (W6, modo hospedado multiempresa) NO existe el marcador de «base de demostración»: las empresas son las reales del proyecto y la función nunca siembra. El marcador y la negativa por «empresas ajenas» son de la demostración
+    // con login propio (donde sí protegen de apuntar la demo a una base ajena); aquí solo se leen los datos del mundo de referencia, con el rol limitado de la aplicación, y si no existen el mundo queda vacío (el modo práctico usa el de la empresa de cada petición).
+    const mundo = authSb ? await mundoExistente(bd).catch(() => ({ empresa: "", canal: "", establecimientos: [] })) : await prepararBase(bd, { sembrar: false });
     const sesiones = authSb ? undefined : new Sesiones(undefined, new AlmacenPg(bd)); if (sesiones) { sesiones.claveDemoPublica = null; sesiones.forzarSeguro = true; }   // con Supabase Auth no existe el almacén de sesiones propio
     if (sesiones) sesiones.auditar = async (evento, usuario, detalle = {}) => { try { const c = await sesiones.almacen.cuenta(usuario); if (IDENTIDAD_SESION) await bd.rpc("fel_aud_acceso", { p_evento: evento, p_usuario: usuario, p_datos: detalle }); else await bd.filas("select public.fel_auditar($1, $2, $3, $4, $5, $6)", [c?.persona.empresa ?? null, c?.persona.id ?? null, `demo.${evento}`, "sesion", usuario, { ...detalle, existe: !!c }]); } catch { /* la auditoría no debe tumbar la petición */ } };
     const digifact = await crearDigifactParaBd((k) => env.get(k), bdApp, fetchMedido());   // sin FEL_DIGIFACT_* no existe; sin la tabla de la migración 29 prepara y valida pero NO envía nada real
