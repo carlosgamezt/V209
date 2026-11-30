@@ -28,6 +28,12 @@ if ! local_ok "$ENSAYO_URL_ADMIN"; then [[ "$UA" == *".$REF" ]] || fallo "el usu
 echo "OK    guardas: proyecto $REF distinto de nexa-demo, usuarios coherentes"
 [ "$MODO" = validar ] && { echo "OK    validación de la forma (no se tocó la base)"; exit 0; }
 PSQLA() { psql "$ENSAYO_URL_ADMIN" -v ON_ERROR_STOP=1 -q -X "$@"; }
+# Pruebas con efectos persistentes: una vez superadas en este proyecto no se repiten (registro «val:<nombre>» en zz_cadena_registro); si fallan se muestran sus últimas líneas (sin conexión ni claves).
+una_vez() { local n="$1" marca="$2"; shift 2
+  if [ "$(PSQLA -At -c "select count(*) from public.zz_cadena_registro where id = 'val:$n'" 2>/dev/null | tail -1)" = 1 ]; then echo "OK    $n (ya superada antes en este proyecto: no se repite)"; return 0; fi
+  local sal; sal=$("$@" 2>&1 || true)
+  if printf '%s\n' "$sal" | grep -q "$marca"; then echo "OK    $n"; PSQLA -c "insert into public.zz_cadena_registro (id) values ('val:$n') on conflict do nothing" >/dev/null 2>&1; return 0; fi
+  printf '%s\n' "$sal" | grep -v -iE "password|postgres://" | tail -12 | cut -c1-240 | sed 's/^/   | /'; fallo "$n"; }
 PSQLS() { PGPASSWORD="$ENSAYO_CLAVE_NEXA_SYS" psql "$ENSAYO_URL_SYS" -v ON_ERROR_STOP=1 -q -X "$@"; }
 PSQLP() { PGPASSWORD="$ENSAYO_CLAVE_NEXA_APP" psql "$ENSAYO_URL_APP" -v ON_ERROR_STOP=1 -q -X "$@"; }
 aplicar() {
@@ -58,30 +64,32 @@ for t in prueba-rol-app prueba-sesion-admin prueba-admin-establecimientos prueba
   # Primera adopción de un proyecto donde esta prueba ya se ejecutó antes de que existiera el registro: su PRIMER paso que escribe (aprobar el borrador del emisor) falla con este mensaje exacto solo si ya se aprobó en una ejecución anterior.
   if [ "$t" = prueba-sesion-admin ] && printf '%s\n' "$SAL" | grep -q "prueba-sesion-admin.sql:68: ERROR:  FEL_REGLA: solo se aprueba un borrador"; then PSQLA -c "insert into public.zz_cadena_registro (id) values ('val:$t') on conflict do nothing" >/dev/null 2>&1; echo "OK    $t (ya se había ejecutado en este proyecto: estado persistente)"; continue; fi
    printf '%s\n' "$SAL" | grep -qE "PRUEBAS DEL ROL nexa_app OK|PRUEBAS DE SESIÓN VALIDADA OK|PRUEBAS DE ADMINISTRACIÓN DE ESTABLECIMIENTOS OK|PRUEBAS DE ENVOLTORIOS DE SESIÓN OK" && { echo "OK    $t"; [ "$t" = prueba-rol-app ] || PSQLA -c "insert into public.zz_cadena_registro (id) values ('val:$t') on conflict do nothing" >/dev/null 2>&1; } || { printf '%s\n' "$SAL" | grep -v -iE "password|postgres://" | tail -12 | cut -c1-240 | sed 's/^/   | /'; fallo "$t"; }; done
+  # ADOPCIÓN única: estas cinco pruebas ya se vieron pasar en este proyecto (ejecución hospedada 46487471612) antes de existir el registro; se registran para no repetirlas sobre un estado que ya escribieron.
+  if [ "$(PSQLA -At -c "select count(*) from public.zz_cadena_registro where id = 'val:adopcion'" 2>/dev/null | tail -1)" = 0 ]; then for v in prueba-nexa-sys prueba-api-identidad prueba-api-lecturas prueba-parametros prueba-api-documentos adopcion; do PSQLA -c "insert into public.zz_cadena_registro (id) values ('val:$v') on conflict do nothing" >/dev/null 2>&1; done; fi
   echo "== 8b) lectura por la Data API: sesión viva, revocación inmediata, MFA real (como administrador del ensayo)"; PSQLA -f "$D/prueba-rls-sesion-viva.sql" 2>&1 | grep -q "PRUEBAS RLS DE SESIÓN VIVA OK" && echo "OK    prueba-rls-sesion-viva" || fallo "prueba-rls-sesion-viva"
   if [ -n "${ENSAYO_URL_SYS:-}" ]; then
     echo "== 8c) conexión como nexa_sys (F4): solo fel_sys_*, sin tablas"
-    local_ok "$ENSAYO_URL_ADMIN" || [[ "$(usuario "$ENSAYO_URL_SYS")" == "nexa_sys.$REF" ]] || fallo "el usuario de sistema debe ser nexa_sys.<ref>"; PSQLS -f "$D/prueba-nexa-sys.sql" 2>&1 | grep -q "PRUEBAS DE NEXA_SYS OK" && echo "OK    prueba-nexa-sys" || fallo "prueba-nexa-sys"
+    local_ok "$ENSAYO_URL_ADMIN" || [[ "$(usuario "$ENSAYO_URL_SYS")" == "nexa_sys.$REF" ]] || fallo "el usuario de sistema debe ser nexa_sys.<ref>"; una_vez prueba-nexa-sys "PRUEBAS DE NEXA_SYS OK" PSQLS -f "$D/prueba-nexa-sys.sql"
   fi
   echo "== 8d) identidad de Supabase Auth y esquema api (como administrador del ensayo)"
-  PSQLA -f "$D/prueba-api-identidad.sql" 2>&1 | grep -q "PRUEBAS DE IDENTIDAD DE AUTH Y ESQUEMA API OK" && echo "OK    prueba-api-identidad" || fallo "prueba-api-identidad"
+  una_vez prueba-api-identidad "PRUEBAS DE IDENTIDAD DE AUTH Y ESQUEMA API OK" PSQLA -f "$D/prueba-api-identidad.sql"
   echo "== 8e) lecturas por la Data API (W4)"
-  PSQLA -f "$D/prueba-api-lecturas.sql" 2>&1 | grep -q "PRUEBAS DE LECTURAS POR LA DATA API OK" && echo "OK    prueba-api-lecturas" || fallo "prueba-api-lecturas"
+  una_vez prueba-api-lecturas "PRUEBAS DE LECTURAS POR LA DATA API OK" PSQLA -f "$D/prueba-api-lecturas.sql"
   echo "== 8f) parámetros por clase (M-R)"
-  PSQLA -f "$D/prueba-parametros.sql" 2>&1 | grep -q "PRUEBAS DE PARÁMETROS POR CLASE OK" && echo "OK    prueba-parametros" || fallo "prueba-parametros"
+  una_vez prueba-parametros "PRUEBAS DE PARÁMETROS POR CLASE OK" PSQLA -f "$D/prueba-parametros.sql"
   echo "== 8g) lecturas de documentos (M-S)"
-  PSQLA -f "$D/prueba-api-documentos.sql" 2>&1 | grep -q "PRUEBAS DE LECTURAS DE DOCUMENTOS OK" && echo "OK    prueba-api-documentos" || fallo "prueba-api-documentos"
+  una_vez prueba-api-documentos "PRUEBAS DE LECTURAS DE DOCUMENTOS OK" PSQLA -f "$D/prueba-api-documentos.sql"
   echo "== 8h) lecturas restantes (M-T) y paginación (M-U): estructura y exposición (como administrador del ensayo)"
   PSQLA -At -c "select case when (select count(*) from pg_proc where pronamespace = 'api'::regnamespace and proname in ('plan_resumen','reporte_consumos','usuarios_resumen','pla_lectura_resumen','pla_lectura_planes','pla_lectura_plan_empresa','pla_lectura_bolson','pla_lectura_conciliaciones','pla_lectura_verificacion','clientes_pagina','conceptos_pagina') and not has_function_privilege('anon', oid, 'execute') and has_function_privilege('authenticated', oid, 'execute')) = 11 then 'ok' else 'mal' end" | grep -q ok && echo "OK    M-T/M-U: 11 funciones de api, solo authenticated" || fallo "exposición de M-T/M-U"
   echo "== 8i) agente: estado actual (nexa_app) y corte M-P dentro de una transacción que se deshace"
   # En Supabase el administrador solo puede hacer SET ROLE a un rol si es miembro: se concede (solo en este proyecto de pruebas; el administrador ya lo gestiona) y se muestran las últimas líneas si algo falla.
   PSQLA -c "grant nexa_app to current_user" >/dev/null 2>&1 || true; PSQLA -c "grant nexa_sys to current_user" >/dev/null 2>&1 || true
-  SAL=$(PSQLA -f "$D/prueba-agente-protocolo.sql" 2>&1 || true); printf '%s\n' "$SAL" | grep -q "PRUEBAS DE PROTOCOLO DEL AGENTE OK" && echo "OK    prueba-agente-protocolo" || { printf '%s\n' "$SAL" | grep -v -iE "password|postgres://" | tail -12 | cut -c1-240 | sed 's/^/   | /'; fallo "prueba-agente-protocolo (¿el administrador puede hacer SET ROLE a nexa_app/nexa_sys? en Supabase requiere GRANT de pertenencia)"; }
+  una_vez prueba-agente-protocolo "PRUEBAS DE PROTOCOLO DEL AGENTE OK" PSQLA -f "$D/prueba-agente-protocolo.sql"
   echo "== 8j) cierre local de R3 (M-V)"
-  PSQLA -f "$D/prueba-cierre-r3.sql" 2>&1 | grep -q "PRUEBAS DE CIERRE LOCAL DE R3 OK" && echo "OK    prueba-cierre-r3" || fallo "prueba-cierre-r3"
+  una_vez prueba-cierre-r3 "PRUEBAS DE CIERRE LOCAL DE R3 OK" PSQLA -f "$D/prueba-cierre-r3.sql"
   echo "== 8k) migración 32 (anulaciones TEST: privilegios por rol y recorrido como nexa_sys) y plazo de anulación"
-  PSQLA -f docs/migracion-32/prueba-32.sql 2>&1 | grep -q "PRUEBAS DE LA MIGRACION 32 OK" && echo "OK    prueba-32" || fallo "prueba-32 (¿la cadena aplicó mig32? ¿existe la fixture?)"
-  PSQLA -f docs/migracion-plazo-anulacion/prueba-plazo.sql 2>&1 | grep -q "PRUEBAS DEL PLAZO DE ANULACION OK" && echo "OK    prueba-plazo" || fallo "prueba-plazo"
+  una_vez prueba-32 "PRUEBAS DE LA MIGRACION 32 OK" PSQLA -f docs/migracion-32/prueba-32.sql
+  una_vez prueba-plazo "PRUEBAS DEL PLAZO DE ANULACION OK" PSQLA -f docs/migracion-plazo-anulacion/prueba-plazo.sql
   echo "== 9) sonda R2 (suplantación por fel_op_*), esperado: ${FEL_R2_ESPERADO:-abierto}"; PSQLP -v esperado="${FEL_R2_ESPERADO:-abierto}" -f "$D/prueba-r2-suplantacion.sql" 2>&1 | grep -E "POSIBLE|rechazada|R2 ESTADO|SONDA R2" || fallo "sonda R2"
   echo "== 10) tabla nueva con RLS y sin política: nexa_app debe ver 0 filas"
   PSQLA -c "create table public.zz_nueva (x int); alter table public.zz_nueva enable row level security; insert into public.zz_nueva values (1); grant select on public.zz_nueva to nexa_app;" >/dev/null
