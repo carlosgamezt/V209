@@ -39,7 +39,7 @@ ejecutar() { echo; echo "######## FASE: $1"; case "$1" in
     command -v supabase >/dev/null || fallo "falta la CLI de Supabase (acción .github/actions/supabase-cli)"; export SUPABASE_ACCESS_TOKEN="$FEL_TEST_ACCESS_TOKEN"
     digifact_pedido || retirar_secretos_digifact || return 1
     # los secretos son POR PROYECTO: se fijan los de ambas funciones juntos (nexa-api no los usa: su código no los nombra, lo vigila la guarda estática y el control de construcción)
-    cat "$T/api.env" "$T/api.env.sys" | sort -u -t= -k1,1 > "$T/todo.env"; chmod 600 "$T/todo.env"
+    cat "$T/api.env" "$T/api.env.sys" | LC_ALL=C sort -u -t '=' -k1,1 > "$T/todo.env"; chmod 600 "$T/todo.env"
     supabase secrets set --env-file "$T/todo.env" --remote="$FEL_TEST_REF" --yes >/dev/null || fallo "no se fijaron los secretos"; ok "secretos fijados (solo nombres: $(cut -d= -f1 "$T/todo.env" | tr '\n' ' '))"
     for f in nexa-sys nexa-api; do supabase functions deploy "$f" --remote="$FEL_TEST_REF" --yes --no-verify-jwt --workdir dist/hospedado >/dev/null || fallo "no se desplegó $f"; ok "función $f desplegada"; done;;
   digifact) guardas_destino; digifact_pedido || fallo "la fase digifact exige digifact=habilitado (con apagado no se cargan los secretos)"
