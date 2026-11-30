@@ -27,7 +27,11 @@ local_ok() { [[ "$1" == *"127.0.0.1"* || "$1" == *"localhost"* ]]; }   # solo pa
 if ! local_ok "$ENSAYO_URL_ADMIN"; then [[ "$UA" == *".$REF" ]] || fallo "el usuario administrador no corresponde a ENSAYO_REF"; [[ "$UP" == "nexa_app.$REF" ]] || fallo "el usuario de la aplicación debe ser nexa_app.<ref>"; fi
 echo "OK    guardas: proyecto $REF distinto de nexa-demo, usuarios coherentes"
 [ "$MODO" = validar ] && { echo "OK    validación de la forma (no se tocó la base)"; exit 0; }
-PSQLA() { psql "$ENSAYO_URL_ADMIN" -v ON_ERROR_STOP=1 -q -X "$@"; }
+PSQLA() {   # igual: reintenta solo ante «Failed to connect to database» (transitorio del pooler)
+  local _i o e rc; o=$(mktemp); e=$(mktemp)
+  for _i in 1 2 3 4; do psql "$ENSAYO_URL_ADMIN" -v ON_ERROR_STOP=1 -q -X "$@" >"$o" 2>"$e"; rc=$?
+    if [ $rc -ne 0 ] && grep -q "Failed to connect to database\|econnrefused" "$e" && [ $_i -lt 4 ]; then sleep 6; continue; fi; break; done
+  cat "$o"; cat "$e" >&2; rm -f "$o" "$e"; return $rc; }
 # Pruebas con efectos persistentes: una vez superadas en este proyecto no se repiten (registro «val:<nombre>» en zz_cadena_registro); si fallan se muestran sus últimas líneas (sin conexión ni claves).
 una_vez() { local n="$1" marca="$2"; shift 2
   if [ "$(PSQLA -At -c "select count(*) from public.zz_cadena_registro where id = 'val:$n'" 2>/dev/null | tail -1)" = 1 ]; then echo "OK    $n (ya superada antes en este proyecto: no se repite)"; return 0; fi

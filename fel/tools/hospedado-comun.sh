@@ -34,7 +34,11 @@ derivar() { requerir FEL_TEST_SEMILLA; [ "${#FEL_TEST_SEMILLA}" -ge 32 ] || fall
 url_de_rol() { local rol=$1 puerto=$2 etiqueta=$3 base host; base="${FEL_TEST_URL_ADMIN#*://}"; host="${base##*@}"; host="${host%%/*}"; host="${host%%:*}"
   if es_local "$FEL_TEST_URL_ADMIN"; then local pl="${FEL_TEST_URL_ADMIN##*:}"; pl="${pl%%/*}"; echo "postgres://$rol:$(derivar "$etiqueta")@$host:${FEL_HOSP_PUERTO_LOCAL:-$pl}/${FEL_TEST_URL_ADMIN##*/}"
   else echo "postgres://$rol.$FEL_TEST_REF:$(derivar "$etiqueta")@$host:$puerto/postgres"; fi; }
-psql_admin() { psql "$FEL_TEST_URL_ADMIN" -v ON_ERROR_STOP=1 -q -X "$@"; }
+psql_admin() {   # reintenta hasta 4 veces SOLO si el pooler no pudo conectar con la base (fallo transitorio de la plataforma: «Failed to connect to database»)
+  local _i o e rc; o=$(mktemp); e=$(mktemp)
+  for _i in 1 2 3 4; do psql "$FEL_TEST_URL_ADMIN" -v ON_ERROR_STOP=1 -q -X "$@" >"$o" 2>"$e"; rc=$?
+    if [ $rc -ne 0 ] && grep -q "Failed to connect to database\|econnrefused" "$e" && [ $_i -lt 4 ]; then sleep 6; continue; fi; break; done
+  cat "$o"; cat "$e" >&2; rm -f "$o" "$e"; return $rc; }
 # API de gestión de Supabase (solo el proyecto fijo; el token viaja por stdin de curl, nunca en argumentos ni en el registro). Con --simulado exige un servidor local.
 api_base() { echo "${FEL_API_GESTION:-https://api.supabase.com}"; }
 api() {   # api METHOD /ruta [cuerpo-json]  → imprime el cuerpo; falla si HTTP ≥ 400
