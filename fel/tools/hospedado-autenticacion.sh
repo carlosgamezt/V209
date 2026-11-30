@@ -225,6 +225,20 @@ SQL
   ( cd demo-facturacion && FEL_PRUEBA_URL="$PAGINA" FEL_PRUEBA_EMISOR="$(correo_de prueba-emisor-a)|$(clave_de prueba-emisor-a)" FEL_PRUEBA_ADMIN="$(correo_de prueba-admin-a)|$(clave_de prueba-admin-a)" FEL_PRUEBA_EMISOR_B="$(correo_de prueba-emisor-b)|$(clave_de prueba-emisor-b)" deno run -A nube/prueba_emisor_aal1.ts ) || return 1
 }
 
+# Recorrido con TOTP REAL (propietario de la empresa de pruebas con aal2) con una persona de PRUEBA: contraseña → inscribir (QR + clave) → código calculado desde la clave → aal2 en el JWT real → certificar en Digifact TEST sin correo → quitar el factor. Nunca usa la cuenta del propietario real.
+totp_aal2() {
+  guardas_destino; simulado || requerir FEL_TEST_ACCESS_TOKEN
+  llave_servicio; local up; up=$(asegurar_persona prueba-propietario-a "$EMPRESA_FIXTURE_A" propietario) || return 1
+  asignar_establecimiento "$up" "$EMPRESA_FIXTURE_A" e10
+  psql_admin -v u="$up" -c "delete from auth.mfa_factors where user_id = :'u'::uuid" >/dev/null 2>&1 || true   # parte limpia (solo la persona de prueba)
+  ok "persona de prueba propietaria lista (sin TOTP); la cuenta real del propietario no se usa ni se toca"
+  simulado && { ok "(simulado) sin recorrido HTTP contra la página ni Digifact"; return 0; }
+  command -v deno >/dev/null || fallo "falta Deno"
+  local rc=0; ( cd demo-facturacion && FEL_PRUEBA_URL="$PAGINA" FEL_PRUEBA_PROPIETARIO="$(correo_de prueba-propietario-a)|$(clave_de prueba-propietario-a)" deno run -A nube/prueba_totp_aal2.ts ) || rc=$?
+  psql_admin -v u="$up" -c "delete from auth.mfa_factors where user_id = :'u'::uuid" >/dev/null 2>&1 || true   # sin factores sobrantes de la persona de prueba, pase lo que pase
+  return $rc
+}
+
 amr() {
   guardas_destino; simulado || requerir FEL_TEST_ACCESS_TOKEN
   [ "$(psql_admin -At -c "select to_regprocedure('public.fel__reforzada()') is not null" | tail -1)" = t ] || fallo "M-Z2 no está aplicada: ejecuta antes la fase politica"
@@ -257,6 +271,6 @@ smtp() {
 }
 
 case "${1:-}" in
-  politica) politica;; emisor-aal1) emisor_aal1;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
+  politica) politica;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
   *) echo "uso: hospedado-autenticacion.sh politica|emisor-aal1|amr|smtp|limites"; exit 2;;
 esac

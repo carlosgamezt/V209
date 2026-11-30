@@ -87,6 +87,7 @@ $H emisor-aal1 --simulado > $T/em.txt 2>&1; true
 chk "emisor-aal1 (simulado): el emisor con aal1 solo EMITE; usuarios, credenciales, canales, anulaciones, configuración y resolver los rechaza la base; el administrador aal1 no obtiene nada" "grep -q 'restantes' $T/em.txt && grep -q 'con aal1 la base rechaza las' $T/em.txt && grep -q 'aislamiento multiempresa' $T/em.txt || { grep -E 'MATRIZ|NO_EMISION_ACEPTADA| d=false' $T/em.txt | grep -v 'EMISION certificacion\|EMISION correo' | tail -5 | cut -c1-200; false; }"
 chk "emisor-aal1: ninguna función no emisora es aceptada por el nivel" "grep -q 'no_emision_aceptadas=0' $T/em.txt"
 chk "emisor-aal1: las tres operaciones de emisión pasan el nivel" "[ \"\$(grep -c 'EMISION .*pasa el nivel' $T/em.txt)\" -ge 3 ]"
+chk "totp-aal2 (simulado): persona de prueba propietaria sin TOTP y sin recorrido HTTP" "$H totp-aal2 --simulado | tiene 'persona de prueba propietaria lista'"
 chk "amr (simulado): el contrato real solo se verifica contra Supabase" "$H amr --simulado | tiene 'simulado'"
 chk "limites (simulado): nada se contrata ni se amplía solo" "$H limites --simulado | tiene 'límites de consumo'"
 nega "smtp: sin los secretos se niega" "$H smtp --simulado" "falta FEL_TEST_SMTP_HOST"

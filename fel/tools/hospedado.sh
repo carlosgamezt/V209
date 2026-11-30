@@ -76,6 +76,13 @@ return 1; }
 insert into public.perfiles (user_id, activo) select id, true from auth.users where lower(email) = lower(:'c') on conflict (user_id) do update set activo = true;
 insert into public.miembros (empresa_id, user_id, rol) select :'e'::uuid, id, 'propietario' from auth.users where lower(email) = lower(:'c') on conflict (empresa_id, user_id) do update set rol = 'propietario', activo = true, actualizado_en = now();
 SQL
+    # verificación y limpieza (sin tocar la contraseña): rol/empresa de la cuenta y factores TOTP; los NO verificados (inscripciones rotas) se eliminan para que parta limpia; un factor verificado se conserva
+    psql_admin -At -v c="$c" 2>&1 <<'SQL' | sed 's/^/   /'
+select 'CUENTA rol=' || m.rol || ' · empresa=' || e.nombre_comercial || ' · membresía activa=' || m.activo || ' · perfil activo=' || p.activo
+  from auth.users u join public.miembros m on m.user_id = u.id join public.empresas e on e.id = m.empresa_id join public.perfiles p on p.user_id = u.id where lower(u.email) = lower(:'c');
+select 'FACTORES antes: verificados=' || count(*) filter (where f.status::text = 'verified') || ' · sin verificar=' || count(*) filter (where f.status::text = 'unverified') from auth.mfa_factors f join auth.users u on u.id = f.user_id where lower(u.email) = lower(:'c');
+with b as (delete from auth.mfa_factors f using auth.users u where u.id = f.user_id and lower(u.email) = lower(:'c') and f.status::text = 'unverified' returning 1) select 'FACTORES sin verificar eliminados=' || count(*) from b;
+SQL
     ok "la cuenta quedó vinculada como propietaria de la empresa de pruebas (primer ingreso: pide inscribir TOTP)";;
   validar) guardas_destino; ENSAYO_CONFIRMO=nexa-fel-test ENSAYO_REF="$FEL_TEST_REF" ENSAYO_URL_ADMIN="$FEL_TEST_URL_ADMIN" ENSAYO_URL_APP="$(url_de_rol nexa_app 6543 nexa_app)" ENSAYO_CLAVE_NEXA_APP="$(derivar nexa_app)" \
       ENSAYO_URL_SYS="$(url_de_rol nexa_sys 6543 nexa_sys)" ENSAYO_CLAVE_NEXA_SYS="$(derivar nexa_sys)" FEL_DEMO_PROYECTO_REF="$REF_NEXA_DEMO" FEL_R2_ESPERADO="${FEL_R2_ESPERADO:-abierto}" bash tools/ensayo-1e.sh probar || return 1
@@ -90,7 +97,7 @@ SQL
   politica-revertir) guardas_destino; FEL_TEST_POLITICA=revertir bash tools/hospedado-autenticacion.sh politica;;
   smtp) guardas_destino; FEL_TEST_SMTP=habilitado bash tools/hospedado-autenticacion.sh smtp;;
   smtp-revertir) guardas_destino; FEL_TEST_SMTP=revertir bash tools/hospedado-autenticacion.sh smtp;;
-  emisor-aal1|amr|limites) guardas_destino; bash tools/hospedado-autenticacion.sh "$1";;
+  emisor-aal1|totp-aal2|amr|limites) guardas_destino; bash tools/hospedado-autenticacion.sh "$1";;
   rendimiento) guardas_destino
     if [ -n "${FEL_TEST_URL_PAGINA:-}" ] && [ -n "${FEL_TEST_CLAVES:-}" ] && ! simulado; then FEL_DEMO_URL="$FEL_TEST_URL_PAGINA" FEL_DEMO_CLAVES="$FEL_TEST_CLAVES" deno run -A demo-facturacion/nube/medir_rendimiento.ts
     else echo "PENDIENTE rendimiento: las herramientas de medición (nube/medir_*.ts/.cjs) inician sesión con el modo de demostración (cookie propia); con FEL_AUTH=supabase hay que adaptarlas al inicio de sesión con TOTP o medir con la configuración A (sin Auth). Ver COMPARACION-RENDIMIENTO-55.md y el procedimiento fase 5."; fi;;
