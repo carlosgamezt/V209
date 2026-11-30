@@ -17,7 +17,8 @@ poner() { # nombre, valor por stdin
   gh secret set "$1" --env "$ENTORNO" --repo "$REPO" >/dev/null && echo "  ✓ $1 cargado"; }
 pedir() { local n="$1" v; read -r -s -p "$n (no se muestra; Enter = omitir): " v; echo; [ -z "$v" ] && { echo "  - $n omitido"; return; }; printf '%s' "$v" | poner "$n"; }
 echo "— Supabase nexa-fel-test —"
-pedir FEL_TEST_REF; pedir FEL_TEST_URL_ADMIN; pedir FEL_TEST_ACCESS_TOKEN
+printf '%s' "${FEL_REF:-qqpquwxuercdgspgwink}" | poner FEL_TEST_REF   # Reference ID del proyecto nexa-fel-test ya creado (no es una credencial)
+pedir FEL_TEST_URL_ADMIN; pedir FEL_TEST_ACCESS_TOKEN
 if command -v openssl >/dev/null; then openssl rand -base64 48 | tr -d '\n' | poner FEL_TEST_SEMILLA; else pedir FEL_TEST_SEMILLA; fi
 echo "— Digifact TEST (los mismos valores de demo-privada) —"
 for n in FEL_TEST_DIGIFACT_USERNAME FEL_TEST_DIGIFACT_PASSWORD FEL_TEST_DIGIFACT_NIT FEL_TEST_DIGIFACT_EMISOR FEL_TEST_DIGIFACT_HUELLA; do pedir "$n"; done
