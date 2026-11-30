@@ -17,6 +17,15 @@ class Cli { jarra = new JarraCookies();
   entrar(p: { correo: string; clave: string }) { return this.ll("POST", "/api/auth/login", { correo: p.correo, clave: p.clave }); } }
 const hoyGt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guatemala" }).format(new Date());
 
+// ---- 0) un borrador de la OTRA empresa (lo crea su emisor): el emisor de la primera no debe poder distinguirlo de un documento inexistente
+let docOtraEmpresa = "";
+if (emisorB.correo && emisorB.clave) {
+  const b0 = new Cli(); const l0 = await b0.entrar(emisorB);
+  if (l0.json.autenticado === true) { const e0 = ((await b0.ll("GET", "/api/estado")).json.establecimientos ?? []) as J[];
+    const d0 = await b0.ll("POST", "/api/documentos", { cliente_nuevo: { tipo_identificacion: "CF", numero_identificacion: "CF", nombre: "Consumidor Final" }, establecimiento_id: e0[0]?.id, fecha: hoyGt, observaciones: "PRUEBA otra empresa", lineas: [{ descripcion: "Servicio de la otra empresa", cantidad: "1", precio_unitario: "10.00" }] });
+    docOtraEmpresa = d0.status === 200 ? String(d0.json.documento?.id ?? "") : ""; await b0.ll("POST", "/api/auth/logout", {}); }
+  ok(!!docOtraEmpresa, "se creó un borrador en la OTRA empresa para la prueba de aislamiento");
+}
 // ---- 1) el emisor entra con correo y contraseña, SIN inscripción de TOTP
 const e = new Cli(); const le = await e.entrar(emisor);
 ok(le.status === 200 && le.json.autenticado === true, "emisor: entra con correo y contraseña (aal1)");
@@ -25,7 +34,10 @@ if (!(le.status === 200 && le.json.autenticado === true)) { console.error("No se
 // ---- 2) alcance: solo su empresa
 const est = (await e.ll("GET", "/api/estado")); ok(est.status === 200, `emisor: /api/estado responde 200 (HTTP ${est.status}${est.status === 200 ? "" : ` · ${String(est.json.codigo ?? "").slice(0, 40)} · ${String(est.json.mensaje ?? "").slice(0, 120)}`})`);
 const estab = (est.json.establecimientos ?? []) as J[]; ok(estab.length >= 1 && estab.every((x) => !/Sucursal B/i.test(String(x.nombre))), `emisor: ve solo los establecimientos de su empresa (${estab.length})`);
-{ const x = await e.ll("GET", "/api/documentos/00000000-0000-4000-8000-0000000000ff"); ok(x.status !== 200 && !x.json.documento, `emisor: un documento inexistente/ajeno NO devuelve datos (HTTP ${x.status}${x.status === 404 ? "" : " — HALLAZGO: debería ser 404"} ${String(x.json.codigo ?? "").slice(0, 40)} detalle ${String(x.json.detalle ?? "-").slice(0, 40)})`); }
+{ const inexistente = await e.ll("GET", "/api/documentos/00000000-0000-4000-8000-0000000000ff"); ok(inexistente.status === 404 && !inexistente.json.documento, `emisor: un documento INEXISTENTE responde 404 genérico (HTTP ${inexistente.status} ${String(inexistente.json.codigo ?? "").slice(0, 30)} detalle ${String(inexistente.json.detalle ?? "-").slice(0, 60)})`);
+  if (docOtraEmpresa) { const ajeno = await e.ll("GET", `/api/documentos/${docOtraEmpresa}`); ok(ajeno.status === 404 && !ajeno.json.documento, `emisor: un documento de OTRA empresa responde 404 (HTTP ${ajeno.status})`);
+    ok(JSON.stringify(ajeno.json) === JSON.stringify(inexistente.json), "la respuesta de un documento ajeno es IDÉNTICA a la de uno inexistente (no revela que existe)");
+    ok((await e.ll("POST", `/api/documentos/${docOtraEmpresa}/estado`, { estado: "revisado", version: 1 })).status === 404, "emisor: tampoco puede cambiar el estado de un documento ajeno (404)"); } }
 const dg = (await e.ll("GET", "/api/digifact/estado")).json;
 ok(dg.habilitado === true && dg.ambiente === "TEST" && dg.produccion === "bloqueada" && dg.certificacion === true, "Digifact: habilitado SOLO en TEST, producción bloqueada");
 if (fallos.length) { console.error(`\nNo se continúa: ${fallos.length} condición(es) previas fallaron.`, fallos); Deno.exit(1); }
