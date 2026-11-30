@@ -3,6 +3,7 @@
 Uso: python3 tools/hospedado-api-falsa.py <puerto> <ref> [--sin-asimetricas] [--debil]   (imprime «LISTO» al arrancar; se detiene con SIGTERM)"""
 import json, sys, http.server
 puerto, ref = int(sys.argv[1]), sys.argv[2]; asim = "--sin-asimetricas" not in sys.argv; debil = "--debil" in sys.argv
+pg = {"db_schema": "public,graphql_public", "db_extra_search_path": "public, extensions", "max_rows": 1000}   # proyecto NUEVO: Data API por omisión; la fase auth la fija a api tras las migraciones
 auth = {"site_url": "http://localhost:3000", "uri_allow_list": "", "jwt_exp": 3600, "disable_signup": False if debil else False, "mfa_totp_enroll_enabled": False, "mfa_totp_verify_enabled": False, "refresh_token_rotation_enabled": False,
         "security_refresh_token_reuse_interval": 0, "password_min_length": 6, "password_required_characters": "", "security_update_password_require_reauthentication": False, "mailer_autoconfirm": False, "external_email_enabled": True, "external_google_enabled": False}
 secretos = set(); funciones = {}
@@ -17,7 +18,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if not self.headers.get("authorization", "").startswith("Bearer ") and p.startswith("/v1/"): return self._r(401, {"message": "sin token"})
         if p == f"/v1/projects/{ref}": return self._r(200, {"id": ref, "name": "nexa-fel-test", "status": "ACTIVE_HEALTHY", "region": "us-east-1"})
         if p == f"/v1/projects/{ref}/config/auth": return self._r(200, auth)
-        if p == f"/v1/projects/{ref}/postgrest": return self._r(200, {"db_schema": "api", "db_extra_search_path": "", "max_rows": 1000})
+        if p == f"/v1/projects/{ref}/postgrest": return self._r(200, pg)
         if p == f"/v1/projects/{ref}/api-keys": return self._r(200, [{"name": "anon", "api_key": "anon-publica-falsa"}, {"name": "service_role", "api_key": "NO-SE-USA"}])
         if p == f"/v1/projects/{ref}/secrets": return self._r(200, [{"name": n} for n in sorted(secretos)])
         if p == f"/v1/projects/{ref}/functions": return self._r(200, [{"slug": s, "status": "ACTIVE"} for s in sorted(funciones)])
@@ -27,6 +28,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == "/auth/v1/.well-known/jwks.json": return self._r(200, {"keys": [{"kty": "EC", "crv": "P-256", "alg": "ES256", "kid": "k1", "x": "x", "y": "y"}] if asim else [{"kty": "oct", "alg": "HS256", "kid": "h1"}]})
         self._r(404)
     def do_PATCH(self):
+        if self.path == f"/v1/projects/{ref}/postgrest": pg.update(self._cuerpo()); return self._r(200, pg)
         if self.path == f"/v1/projects/{ref}/config/auth": auth.update(self._cuerpo()); return self._r(200, auth)
         self._r(404)
     def do_POST(self):

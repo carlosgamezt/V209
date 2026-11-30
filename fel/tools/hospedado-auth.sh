@@ -21,7 +21,14 @@ PY
 }
 case "$MODO" in
   leer) api GET "/v1/projects/$FEL_TEST_REF/config/auth" | python3 -c 'import sys,json; c=json.load(sys.stdin); [print(k,"=",c.get(k)) for k in ("jwt_exp","mfa_totp_enroll_enabled","mfa_totp_verify_enabled","disable_signup","refresh_token_rotation_enabled","security_refresh_token_reuse_interval","password_min_length","security_update_password_require_reauthentication","external_email_enabled")]';;
-  aplicar) api PATCH "/v1/projects/$FEL_TEST_REF/config/auth" "$(cuerpo_deseado)" >/dev/null && ok "configuración de Auth enviada (sin SMTP ni plantillas)"; "$0" verificar ${FEL_HOSP_SIMULADO:+--simulado};;
+  aplicar) api PATCH "/v1/projects/$FEL_TEST_REF/config/auth" "$(cuerpo_deseado)" >/dev/null && ok "configuración de Auth enviada (sin SMTP ni plantillas)"
+    # Data API: SOLO el esquema api (lo exige W0·8). Solo si las migraciones ya lo crearon (PostgREST se rompe si se le pide un esquema inexistente); se conserva max_rows y se verifica.
+    if [ "$(psql_admin -At -c "select count(*) from pg_namespace where nspname='api'" 2>/dev/null | tail -1)" -ge 1 ] 2>/dev/null; then
+      mr=$(api GET "/v1/projects/$FEL_TEST_REF/postgrest" | python3 -c 'import sys,json; print(int(json.load(sys.stdin).get("max_rows") or 1000))')
+      api PATCH "/v1/projects/$FEL_TEST_REF/postgrest" "{\"db_schema\":\"api\",\"db_extra_search_path\":\"\",\"max_rows\":$mr}" >/dev/null
+      api GET "/v1/projects/$FEL_TEST_REF/postgrest" | python3 -c 'import sys,json; s=[x.strip() for x in (json.load(sys.stdin).get("db_schema") or "").split(",") if x.strip()]; sys.exit(0 if s==["api"] else 1)' && ok "Data API: expone SOLO el esquema api" || fallo "la Data API no quedó con solo el esquema api"
+    else aviso "Data API: el esquema api aún no existe (¿migraciones sin aplicar?); no se tocó"; fi
+    "$0" verificar ${FEL_HOSP_SIMULADO:+--simulado};;
   verificar) api GET "/v1/projects/$FEL_TEST_REF/config/auth" > "${TMPDIR:-/tmp}/fel-auth-$$.json" || exit 1
     python3 - "${TMPDIR:-/tmp}/fel-auth-$$.json" "$(cuerpo_deseado)" <<'PY'; rc=$?; rm -f "${TMPDIR:-/tmp}/fel-auth-$$.json"; exit $rc
 import json, sys

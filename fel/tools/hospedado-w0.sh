@@ -17,8 +17,12 @@ case "$r" in asim) bien "W0·1 JWKS con llaves asimétricas (ES256/RS256) public
 if C=$(api GET "/v1/projects/$FEL_TEST_REF/config/auth" 2>/dev/null); then
   python3 -c 'import sys,json; c=json.load(sys.stdin); print("jwt_exp=%s mfa_enroll=%s mfa_verify=%s signup_cerrado=%s rotacion=%s" % (c.get("jwt_exp"),c.get("mfa_totp_enroll_enabled"),c.get("mfa_totp_verify_enabled"),c.get("disable_signup"),c.get("refresh_token_rotation_enabled")))' <<< "$C" | sed 's/^/INFO  W0·2 /'; bien "W0·2 configuración de Auth legible (se ajusta en la fase «auth»)"
 else mal "W0·2 no se pudo leer la configuración de Auth"; fi
-# 3) Data API: esquemas expuestos
-if P=$(api GET "/v1/projects/$FEL_TEST_REF/postgrest" 2>/dev/null); then python3 -c 'import sys,json; s=[x.strip() for x in (json.load(sys.stdin).get("db_schema") or "").split(",") if x.strip()]; sys.exit(0 if s==["api"] else 1)' <<< "$P" && bien "W0·8 Data API expone SOLO el esquema api" || mal "W0·8 la Data API expone otros esquemas (debe ser solo api: panel API → Exposed schemas)"; else mal "W0·8 no se pudo leer la configuración de la Data API"; fi
+# 3) Data API: esquemas expuestos. En un proyecto NUEVO la Data API trae «public, graphql_public» y el esquema api aún no existe: eso es PENDIENTE (la fase «auth» lo fija a «api» DESPUÉS de las migraciones y lo verifica). Con api ya creado, exponer otra cosa es FALLO.
+if P=$(api GET "/v1/projects/$FEL_TEST_REF/postgrest" 2>/dev/null); then
+  if python3 -c 'import sys,json; s=[x.strip() for x in (json.load(sys.stdin).get("db_schema") or "").split(",") if x.strip()]; sys.exit(0 if s==["api"] else 1)' <<< "$P"; then bien "W0·8 Data API expone SOLO el esquema api"
+  elif [ "$(psql_admin -At -c "select count(*) from pg_namespace where nspname='api'" 2>/dev/null | tail -1)" = 0 ]; then pend "W0·8 la Data API aún expone el esquema por omisión y api no existe todavía → la fase «auth» la fija a «api» después de las migraciones y lo verifica"
+  else mal "W0·8 la Data API expone otros esquemas y api ya existe (debe ser solo api: se corrige con la fase «auth» o en el panel API → Exposed schemas)"; fi
+else mal "W0·8 no se pudo leer la configuración de la Data API"; fi
 # 4) SQL de solo lectura como el administrador del proyecto
 Q() { psql_admin -At -c "begin transaction read only" -c "$1" -c "rollback" 2>&1 | grep -v -e '^BEGIN$' -e '^ROLLBACK$'; }
 [ "$(Q "select count(*) from information_schema.columns where table_schema='auth' and table_name='sessions' and column_name in ('id','user_id','aal')")" = 3 ] && bien "W0·4 auth.sessions legible con id, user_id y aal" || mal "W0·4 auth.sessions no es legible o le faltan columnas"
