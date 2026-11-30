@@ -28,6 +28,10 @@ else mal "W0·8 no se pudo leer la configuración de la Data API"; fi
 est=$(api GET "/v1/projects/$FEL_TEST_REF" 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin).get("status",""))' 2>/dev/null); echo "INFO  estado del proyecto nexa-fel-test: ${est:-desconocido}"
 case "$est" in INACTIVE|PAUSED) if simulado; then :; else (api POST "/v1/projects/$FEL_TEST_REF/restore" "{}" >/dev/null) 2>&1 | head -2; echo "INFO  reactivación solicitada"; fi;; esac
 if [ "$est" != ACTIVE_HEALTHY ] && ! simulado; then for _i in $(seq 1 30); do sleep 10; est=$(api GET "/v1/projects/$FEL_TEST_REF" 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin).get("status",""))' 2>/dev/null); [ "$est" = ACTIVE_HEALTHY ] && break; done; echo "INFO  estado tras esperar: ${est:-desconocido}"; fi
+if ! simulado && ! psql_admin -At -c "select 1" >/dev/null 2>&1; then   # el proyecto figura sano pero la base no acepta conexiones: se reinicia UNA vez (solo este proyecto; Free, sin costo) y se espera
+  echo "INFO  la base no acepta conexiones: se solicita el reinicio del proyecto nexa-fel-test"; (api POST "/v1/projects/$FEL_TEST_REF/restart" "{}" >/dev/null) 2>&1 | head -2
+  for _i in $(seq 1 36); do sleep 10; psql_admin -At -c "select 1" >/dev/null 2>&1 && { echo "INFO  la base acepta conexiones de nuevo (tras $((_i * 10)) s)"; break; }; done
+fi
 if ! sal=$(psql_admin -At -c "select 1" 2>&1); then echo "INFO  conexión SQL del administrador: $(printf '%s' "$sal" | grep -v -iE 'password|postgres://' | head -2 | cut -c1-240)"; fi
 Q() { psql_admin -At -c "begin transaction read only" -c "$1" -c "rollback" 2>&1 | grep -v -e '^BEGIN$' -e '^ROLLBACK$'; }
 [ "$(Q "select count(*) from information_schema.columns where table_schema='auth' and table_name='sessions' and column_name in ('id','user_id','aal')")" = 3 ] && bien "W0·4 auth.sessions legible con id, user_id y aal" || mal "W0·4 auth.sessions no es legible o le faltan columnas"
