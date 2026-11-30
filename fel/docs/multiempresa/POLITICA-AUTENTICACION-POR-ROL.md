@@ -74,3 +74,75 @@ Reversión de todo: `reversion-M-Z3.sql` (se niega con dispositivos vigentes) y 
 2. Ventana de la reforzada (10 min) y caducidad/cantidad de dispositivos (90 días / 5).
 3. ¿Los administradores de empresa conservarán TOTP **opcional** o se retira la inscripción obligatoria solo cuando exista el flujo del código?
 4. ¿`operacion_resolver` y `operacion_desconocida` deben pasar a `administrativa` en lugar de `aal2`-implícito? (hoy solo se excluye al emisor `aal1`; el resto igual que antes.)
+
+## 11. Verificación hospedada (nexa-fel-test) — procedimiento y estado
+Las fases del flujo `fel-hospedado.yml` (entorno `fel-test`, aprobaciones desactivadas por el propietario; **solo `nexa-fel-test`**, sin costos, sin certificación fiscal de producción, sin correo a terceros):
+
+| Fase | Qué hace | Interruptor / reversión |
+|---|---|---|
+| `politica` | Aplica M-Z2 y M-Z3 en la cadena remota (`FEL_CADENA_REMOTO_POLITICA=1`, idempotente), fija ventana 10 min / dispositivos 90 días y 5 por persona, y ejecuta `activacion-M-Z2-emisor.sql` (el emisor certifica con aal1). La reforzada por correo sigue **apagada**. | `politica-revertir` ejecuta `desactivacion-M-Z2-emisor.sql` |
+| `emisor-aal1` | Crea (idempotente) personas de prueba en Supabase Auth real (`@nexa-test.example`, contraseña derivada de la semilla, nunca impresa): emisor A, administrador A, emisor B. Con los **claims reales** de cada sesión evalúa, por función de la base, qué rechaza el nivel (dentro de una transacción que se deshace) y el aislamiento por RLS; luego recorre la **página real** (BFF): el emisor entra sin TOTP, crea un borrador de PRUEBA, lo revisa, lo prepara y **certifica en Digifact TEST sin correo**; el administrador sin factor no entra. | exige la excepción activa; no cambia nada permanente salvo las personas de prueba |
+| `amr` | Contrato real de Supabase Auth sobre `amr` (ver §11.2). Cambia **temporalmente** `auth_reforzada_correo` y la ventana y los **restaura siempre**. | sin efecto permanente |
+| `smtp` / `smtp-revertir` | Aplica (o retira) un SMTP propio del correo de **autenticación** (p. ej. Brevo) con tope de correos por hora (20 por omisión). **No contrata nada**: usa los secretos opcionales `FEL_TEST_SMTP_*` solo si el propietario los carga. El correo de facturación sigue siendo solo de Digifact. | `smtp-revertir` vuelve al servicio integrado |
+| `limites` | Solo lectura: proyecto, estado y complementos de pago seleccionados (si la API lo permite). | — |
+
+### 11.1 Límites de consumo
+Este flujo **nunca cambia el plan ni contrata complementos**; el plan Free no tiene sobrecargos automáticos. Los límites de correo de Auth son los del servicio integrado hasta que el propietario configure un SMTP propio (fase `smtp`, con tope conservador); las solicitudes repetitivas ya están limitadas por persona y por IP en el servidor (recuperación, MFA, enlaces). La alerta de consumo la define el propietario en el panel de Supabase (no se automatiza ni se amplía sola).
+
+### 11.2 Resultados: REAL vs SIMULADO
+- **SIMULADO / local (`bash fel/tools/test-hospedado.sh`):** las cinco fases corren contra PostgreSQL local y una API de gestión falsa (personas por SQL, sesión viva fabricada en la base local, sin Auth ni Digifact). Comprueban: `politica` aplica y activa con los valores aprobados y es idempotente; la matriz por función (solo la emisión pasa el nivel con aal1; el administrador aal1 no obtiene nada); `smtp` no imprime la clave y rechaza topes absurdos; todo es reversible.
+- **REAL (nexa-fel-test):** ver el informe de la ejecución; esta sección se completa con la evidencia (sin secretos) de cada fase ejecutada. Hasta que una fase figure aquí como ejecutada, **no** está verificada en hospedado.
+
+## 12. Servidor e interfaz: código de correo, dispositivos reconocidos, sesiones y límites del correo de autenticación
+Estado: **código y pruebas LOCALES/SIMULADAS** (Supabase Auth simulado + base PostgreSQL local con M-Z2/M-Z3/M-Z4). **Nada se aplicó ni se ejecutó en `nexa-fel-test`**; todo nace APAGADO. Módulo: `demo-facturacion/src/auth_refuerzo.ts` (reutilizable: no sabe nada de facturación; la política vive en la base) acoplado al BFF de `auth_supabase.ts`/`auth_cuentas.ts` **sin un segundo sistema de autenticación**: usa la misma sesión de Supabase Auth y las mismas rutas `/api/auth/*`.
+
+### 12.1 Interruptores (todos APAGADOS por omisión)
+| Interruptor | Dónde | Efecto |
+|---|---|---|
+| `auth_reforzada_correo` = 1 | base (M-Z2) | la base acepta `amr=otp` reciente para las operaciones administrativas y deja de OBLIGAR a propietario/administrador a inscribir TOTP |
+| `FEL_AUTH_REFUERZO=1` | función `nexa-api` | el servidor ofrece/exige el código del correo (rutas `refuerzo/*`) y el paso del ingreso en dispositivo nuevo |
+| `FEL_AUTH_DISPOSITIVOS=1` | función `nexa-api` | rutas de dispositivos y reconocimiento del dispositivo |
+Con la regla de la base apagada y el servidor encendido (o al revés) no se pide ningún código y todo sigue como antes (se prueba). **Orden de activación:** M-Z2/M-Z3/M-Z4 aplicadas → SMTP propio de Auth (el integrado de Supabase solo manda 2/hora y solo al equipo; ver `AUTH-CORREO-SMTP-BREVO.md`) → `FEL_AUTH_REFUERZO`/`FEL_AUTH_DISPOSITIVOS` → `auth_reforzada_correo = 1`. Hasta que el flujo esté validado con una sesión REAL, **TOTP sigue siendo obligatorio** para los administradores (decisión del propietario): no se enciende `auth_reforzada_correo`.
+
+### 12.2 Política por rol (lo que implementa el servidor)
+| Perfil | Ingreso | Código de correo | Dispositivo reconocido |
+|---|---|---|---|
+| `emisor`, `lector` (operativos) | correo y contraseña | **no aplica** (la ruta responde 403 `sin_refuerzo`) | solo informativo (registrar exige verificación reciente que ellos no tienen) |
+| `propietario`/`administrador` **con TOTP** | contraseña + código de la aplicación | `409 usa_totp`: manda TOTP | opcional tras aal2 |
+| `propietario`/`administrador` **sin TOTP**, regla encendida | contraseña **+ código de correo en dispositivo nuevo** | sí | exime solo el código DEL INGRESO |
+| plataforma / administrador maestro | contraseña + TOTP obligatorio (sin cambios) | `403 sin_refuerzo` | — |
+
+### 12.3 Flujo y contrato con Supabase Auth
+`GET /api/auth/nivel` · `POST refuerzo/solicitar` · `POST refuerzo/verificar` · `GET dispositivos`, `dispositivos/empresa` · `POST dispositivos/registrar`, `dispositivos/revocar` · `POST sesiones/revocar` · `GET correo/estado`.
+1. **Ingreso pendiente.** Administrador sin TOTP, regla encendida, sin `amr=otp` en el JWT y sin dispositivo reconocido ⇒ `login`/`/api/sesion` responden `refuerzo_requerido`; `/api/estado` y **todas** las rutas de cuenta (inscribir TOTP, cambiar contraseña, invitar, registrar dispositivo) responden 403 hasta confirmarlo. Falla CERRADO si la base no contesta.
+2. **Solicitar.** El correo es el de la SESIÓN (se lee de Auth; cualquier dirección que mande el cliente se ignora). **Antes** de pedirlo a Auth se reserva cupo en la base (`api.auth_correo_reservar`, M-Z4). Sin M-Z4 o sin base no se pide nada (falla cerrado). Respuesta genérica sin código.
+3. **Canjear.** `/verify` tipo `email` crea una sesión **NUEVA** del usuario. Antes de aceptarla se comprueba: mismo `sub` que la sesión que pidió el código (si no, se revoca la nueva y el mensaje es el genérico), `amr` con método `otp` y antigüedad ≤ 120 s en el JWT que firmó Auth (si no, `502 refuerzo_no_disponible`, se revoca la nueva y **no se finge nada**), y la base reconoce a la MISMA persona/empresa/rol con esa sesión. Solo entonces se reemplazan las cookies y se **revoca la sesión anterior** (no queda una sesión hermana viva).
+4. **Qué ata el código.** Al **usuario** (el correo de la sesión; un código de otra cuenta no sirve) y a la **sesión** (nace una nueva y la vieja se revoca). **No** se ata a una operación concreta: la base decide por CLASE de operación (`fel__exigir_nivel`) dentro de la ventana de 10 minutos; las anulaciones, canales y credenciales siguen pidiendo `aal2` real aunque haya un código reciente. Esta limitación es deliberada y está documentada.
+5. **Renovar no rejuvenece.** El instante del código vive en `amr` y Auth lo conserva al renovar el token (se prueba en el simulador, que reproduce ese comportamiento); la base compara contra ESE instante y nunca contra la emisión del token. **Debe confirmarse con Supabase real** (ver §12.8).
+6. **No es aal2.** Respuestas y pantallas lo dicen ("no equivale a la verificación en dos pasos con aplicación"), `aal2:false` en `nivel`, y la auditoría usa el evento ya permitido `mfa_ok` con `factor=correo` y `aal=aal1` (sin cambiar la lista de eventos de la base).
+7. **Intentos.** 5 canjes por minuto por persona y por IP; Auth invalida un código tras 5 fallos; un código es de un solo uso; incorrecto/vencido/usado/inventado dan EL MISMO mensaje.
+
+### 12.4 Dispositivos reconocidos
+Cookie `fel_dv` (HttpOnly, SameSite=Strict, Secure, 90 días) con un identificador aleatorio de **256 bits**, nuevo en cada registro (sin fijación); en la base solo el SHA-256. **Nunca sustituye autenticación**: sin sesión de Auth no sirve de nada; reconocido solo exime del código **del ingreso**; la operación sensible sigue pidiendo reforzada/aal2 vigente; registrar exige verificación reciente (lo comprueba la base); máximo 5; caducidad 90 días; revocación inmediata (propia, o por el administrador de la empresa) que además borra la cookie del navegador. Cookie robada sin contraseña, de otra persona o inventada **no se reconoce** (se prueba).
+
+### 12.5 Sesiones
+«Cerrar mis otras sesiones» (Auth `scope=others`). El propietario/administrador cierra **todas** las sesiones y revoca los dispositivos de una persona de **su** empresa (`api.sesiones_revocar`, M-Z3): exige permiso de gestión de usuarios y nivel administrativo vigente; se niega para cuentas de otra empresa, de varias empresas o de la plataforma; el emisor no puede. Efecto inmediato (la sesión viva de la base deja de valer).
+
+### 12.6 Límites y alertas del correo de autenticación (M-Z4)
+Por omisión (conservadores, por debajo de los topes de Supabase 30/hora con SMTP propio y de Brevo 300/día): **3/hora y 10/día por persona, 100/día en todo el proyecto**, espera creciente entre solicitudes (30 s, 60 s, 120 s… tope 15 min). La base cuenta ANTES de pedir (aunque Auth falle: conservador); alerta al **80 %** del tope diario (evento de auditoría una vez al día + estado `alerta` visible para la administración + `authCorreos` en el `tick` de `nexa-sys` con salud «atención» y motivo `correo_autenticacion`); **bloqueo seguro al 100 %** (mensaje «envío en pausa por hoy», sin cifras para el cliente). **No hay ampliaciones automáticas:** nada cambia de plan, de SMTP, de topes ni genera gasto; subir un tope es un `UPDATE` de parámetro o un cambio en el proveedor que decide el propietario. Los parámetros son internos (no salen de la base) y las cifras del proyecto solo las ve la plataforma.
+
+### 12.7 Pruebas (todo SIMULADO/LOCAL)
+- `tests/auth_refuerzo_test.ts` (7 pruebas, Deno): ingreso pendiente y canje; abusos (código incorrecto/de otra persona/reutilizado/vencido, fuerza bruta, sin sesión, espera y límites); contrato con Auth (sin `amr`, sesión de otra cuenta, renovar no rejuvenece, ventana vencida); apagado por omisión, TOTP manda, plataforma/emisor/lector no usan el código; dispositivos (cookie, huella, robada/ajena/inventada/revocada, máximo 5, aislamiento por empresa); sesiones (otras sesiones, administrador, otra empresa, plataforma, rol, verificación vencida); límites M-Z4 (topes, alerta, bloqueo, estado, tick). Verifican además que ningún código, token ni identificador de dispositivo aparece en respuestas de error, registros ni auditoría.
+- `tests/e2e_refuerzo.cjs` (Playwright, PC 1100 y móvil 390): pantalla «Confirma tu ingreso», código malo/bueno, cookie del dispositivo HttpOnly, «Mi cuenta → Seguridad» (nivel, dispositivos, sesiones, empresa), revocación inmediata, ingreso sin código desde el dispositivo reconocido, emisor sin código.
+- `prueba-auth-correos.sql` (M-Z4) dentro de `bash tools/cadena-migraciones.sh todo` (aplica, revierte con huella estricta y reaplica; M-Z4 no cambia ninguna política existente).
+- Se mantienen en verde las pruebas de cuentas y de acceso (`auth_cuentas_test.ts`, `auth_supabase_test.ts`, `e2e_auth_cuentas.cjs`, `e2e_auth_supabase.cjs`).
+
+### 12.8 NO verificado (requiere `nexa-fel-test` con SMTP real)
+1. Que el JWT REAL de Supabase traiga `amr` con `method: "otp"` y su instante tras `/verify` tipo `email`, y que lo **conserve** al renovar el token (la base y el servidor se apoyan en eso; si no se cumple, el servidor responde `502 refuerzo_no_disponible` y la regla debe quedar apagada).
+2. Que `/auth/v1/otp` con `create_user:false` entregue un código de 6 dígitos con la plantilla del proyecto (hoy el plan Free con el correo integrado ni permite editar plantillas ni entrega a usuarios reales) y la vida real del código.
+3. Que `/verify` devuelva una sesión nueva (así lo asume el servidor y lo documenta Supabase) y que revocar la sesión anterior con `/logout` sea suficiente.
+4. Que el rol que ejecuta `api.sesiones_revocar` pueda borrar `auth.sessions` en el proyecto real.
+5. Entregabilidad, tiempos y filtros de spam del SMTP elegido (Brevo no está contratado ni activado).
+
+### 12.9 Decisiones abiertas
+Vida del código (la de Auth, 1 h por omisión: conviene bajarla a 10 min en el panel de Auth cuando haya SMTP), etiqueta/mensaje del correo, si se avisa por correo a la persona de cada dispositivo nuevo (no implementado), y cuándo apagar la obligatoriedad de TOTP para administradores (solo tras validar §12.8).

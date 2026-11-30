@@ -44,6 +44,8 @@ export interface DepsCuentas {
   appUrl: string;
   /** Cliente de la invitación (lado `nexa-sys`); sin él, invitar responde 404 */
   invitar?: ClienteInvitaciones;
+  /** Código de correo del ingreso (auth_refuerzo.ts; apagado por omisión): `true` = a esta sesión le falta confirmarlo; solo las rutas de refuerzo (`exigir: "refuerzo"`) pasan */
+  refuerzoPendiente?: (req: Request, jwt: string, claims: Claims, p: PersonaAuth) => Promise<boolean>;
 }
 
 const TOKEN = /^[A-Za-z0-9_-]{16,200}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, CORREO = /^[^\s@]{1,64}@[^\s@]{1,190}$/;
@@ -57,13 +59,17 @@ export function crearCuentas(d: DepsCuentas) {
   const errorGo = (r: { estado: number }, c: Cookies = []) => r.estado === 401 ? d.sinSesion() : r.estado === 0 || r.estado >= 500 ? noDisponible() : d.json({ codigo: "no_disponible", mensaje: MSG_NO_DISPONIBLE }, 503, c);
 
   /** Sesión + persona de la base. `exigir`: «ok» (la app completa) o «inscripcion» (también vale quien debe inscribir su MFA). Devuelve la respuesta de rechazo si no cumple. */
-  async function sesion(req: Request, exigir: "ok" | "inscripcion"): Promise<{ jwt: string; claims: Claims; cookies: Cookies; p: PersonaAuth } | Response> {
+  async function sesion(req: Request, exigir: "ok" | "inscripcion" | "refuerzo"): Promise<{ jwt: string; claims: Claims; cookies: Cookies; p: PersonaAuth } | Response> {
     const a = await d.autenticar(req); if (!a.ok) return a.respuesta;
     let p: PersonaAuth;
     try { p = await d.persona(a.jwt); } catch (e) { if (d.esRechazoDeSesion(e)) return d.sinSesion(); d.reg("persona_error"); return d.json({ codigo: "no_disponible", mensaje: "El servicio no está disponible." }, 503); }
     const n = d.nivelMfa(p);
     if (n === "requerida") return d.json({ codigo: "mfa_requerido", mensaje: "Escribe el código de 6 dígitos de tu aplicación de autenticación." }, 401, a.cookies);
-    if (n === "inscribir" && exigir === "ok") return d.json({ codigo: "mfa_inscripcion_requerida", mensaje: "Debes configurar la verificación en dos pasos antes de continuar." }, 403, a.cookies);
+    if (n === "inscribir" && exigir !== "inscripcion") return d.json({ codigo: "mfa_inscripcion_requerida", mensaje: "Debes configurar la verificación en dos pasos antes de continuar." }, 403, a.cookies);
+    if (exigir !== "refuerzo" && d.refuerzoPendiente) {   // administrador sin TOTP en un dispositivo nuevo: hasta confirmar el código de correo NINGUNA ruta de cuenta (contraseña, TOTP, invitaciones…) responde
+      let pendiente = false; try { pendiente = await d.refuerzoPendiente(req, a.jwt, a.claims, p); } catch (e) { if (d.esRechazoDeSesion(e)) return d.sinSesion(); pendiente = true; }
+      if (pendiente) return d.json({ codigo: "refuerzo_requerido", mensaje: "Para continuar, confirma el código que te enviamos al correo." }, 403, a.cookies);
+    }
     return { jwt: a.jwt, claims: a.claims, cookies: a.cookies, p };
   }
   const huellaIp = async (req: Request) => (await d.huella(d.ipDe(req))).slice(0, 8);
@@ -241,5 +247,7 @@ export function crearCuentas(d: DepsCuentas) {
     /** Rutas bajo `/api/auth/` (sin el prefijo) → manejador. `GET` solo para `cuenta`. */
     post: { "mfa/inscribir": inscribir, "mfa/cancelar": cancelar, "mfa/activar": activar, "mfa/baja": baja, "clave/cambiar": cambiarClave, "recuperar": recuperar, "recuperar/restablecer": restablecer, "invitaciones": invitar, "invitaciones/revocar": revocarInvitacion, "invitacion/aceptar": aceptarInvitacion } as Record<string, (req: Request) => Promise<Response>>,
     get: { "cuenta": cuenta } as Record<string, (req: Request) => Promise<Response>>,
+    /** La misma sesión de las rutas de cuenta (la reutilizan los módulos que se acoplan, p. ej. auth_refuerzo.ts: una sola autenticación por producto) */
+    sesion,
   };
 }

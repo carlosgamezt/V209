@@ -14,6 +14,7 @@ import { LimiteTasa } from "./limite.ts";
 import { crearRpcDataApi } from "./puerto_datos.ts";
 import type { Claims } from "./verificador_jwt.ts";
 import { crearCuentas, type EventoAcceso, type NivelMfa } from "./auth_cuentas.ts";
+import { crearRefuerzo, type Refuerzo } from "./auth_refuerzo.ts";
 import type { ClienteInvitaciones } from "./auth_invitaciones.ts";
 import type { Persona } from "./almacen.ts";
 
@@ -78,6 +79,10 @@ export function crearClienteGoTrue(o: { url: string; apikey: string; fetch?: typ
     cerrarAlcance: async (acceso: string, alcance: "others" | "global") => await pedir("POST", `/logout?scope=${alcance}`, {}, acceso),
     /** Pide el correo de recuperación (lo envía Supabase Auth con su plantilla). GoTrue responde 200 exista o no la cuenta. */
     recuperar: async (correo: string, redirigir: string) => await pedir("POST", `/recover?redirect_to=${encodeURIComponent(redirigir)}`, { email: correo }),
+    /** Pide a Supabase Auth un código de 6 dígitos para el correo (sin crear cuentas). Responde igual exista o no la cuenta. */
+    codigoCorreo: async (correo: string) => await pedir("POST", "/otp", { email: correo, create_user: false }),
+    /** Canjea el código de 6 dígitos: Auth crea una sesión NUEVA del usuario (`amr` = otp con el instante del canje). Vencido, usado o incorrecto: el mismo error. */
+    verificarCodigo: async (correo: string, codigo: string) => conTokens(await pedir("POST", "/verify", { type: "email", email: correo, token: codigo })),
     /** Canjea el enlace de UN SOLO USO (`token_hash`) del correo de recuperación o de invitación; devuelve una sesión (`aal1`). */
     verificarEnlace: async (tipo: "recovery" | "invite", hash: string) => conTokens(await pedir("POST", "/verify", { type: tipo, token_hash: hash })),
     /** Llamada cruda (para clientes que añaden rutas propias, p. ej. la API de administración de invitaciones). */
@@ -107,6 +112,8 @@ export interface OpcionesAuthSupabase {
   /** Política de MFA por rol (la base la calcula en `api.mi_persona`; requiere M-Y2): con `true` (por omisión) quien tiene un rol administrativo debe inscribir su factor TOTP antes de usar la aplicación. `false` solo la plataforma (`plataforma_mfa_obligatoria`). */ exigirMfaRol?: boolean;
   /** Dirección pública a la que Supabase Auth redirige desde los correos de recuperación e invitación (https). Sin ella, las rutas de recuperación responden 404. */ appUrl?: string;
   /** Invitaciones de usuarios (lado `nexa-api`: reenvía el JWT a `nexa-sys`). Sin él, invitar responde 404. */ invitar?: ClienteInvitaciones;
+  /** Autenticación reforzada por código de correo y dispositivos reconocidos (auth_refuerzo.ts). TODO APAGADO por omisión: FEL_AUTH_REFUERZO=1 y FEL_AUTH_DISPOSITIVOS=1. El código de correo NO es aal2. */
+  refuerzo?: { activo?: boolean; dispositivos?: boolean; dispositivoDias?: number; limiteSolicitarPersona?: Limite; limiteSolicitarIp?: Limite; limiteVerificarPersona?: Limite; limiteVerificarIp?: Limite; limiteDispositivos?: Limite };
   limiteCuenta?: Limite; limiteClave?: Limite; limiteRecuperarCorreo?: Limite; limiteRecuperarIp?: Limite; limiteEnlaceIp?: Limite; limiteEnlace?: Limite;
 }
 interface Ambito { jwt: string; claims: Claims; persona: Promise<PersonaAuth> }
@@ -197,6 +204,7 @@ export function crearAuthSupabase(o: OpcionesAuthSupabase) {
     try {
       const p = await personaEfectiva(a.jwt), n = nivelMfa(p);
       if (n !== "ok") return json({ autenticado: false, modo: "supabase", ...(n === "requerida" ? { mfa_requerido: true } : { mfa_inscripcion: true }) }, 200, a.cookies);
+      if (await refuerzoPendienteDe(req, a.jwt, p, a.claims)) return json({ autenticado: false, modo: "supabase", refuerzo_requerido: true }, 200, a.cookies);
       return json({ autenticado: true, modo: "supabase", nombre: p.nombre, rol: p.rol }, 200, a.cookies);
     } catch (e) { if (esRechazoDeSesion(e)) return json({ autenticado: false, modo: "supabase" }, 200, borrar()); reg("persona_error"); return json({ codigo: "no_disponible", mensaje: "El servicio no está disponible." }, 503); }
   }
@@ -209,15 +217,16 @@ export function crearAuthSupabase(o: OpcionesAuthSupabase) {
     if (!r.ok) { reg("login_fallido", { estado: r.estado }); if (r.estado !== 0 && r.estado < 500) await auditar({ evento: "login_fallido", datos: { huella: (await huella(correo)).slice(0, 16), ip: (await huella(ipDe(req))).slice(0, 8) } }); return r.estado === 0 || r.estado >= 500 ? json({ codigo: "no_disponible", mensaje: "El servicio de acceso no está disponible. Inténtalo de nuevo en un momento." }, 503) : r.estado === 429 ? limitado(60) : json({ codigo: "credenciales", mensaje: MSG_GENERICO }, 401); }
     const claims = await o.verificarJwt(r.v.acceso); if (!claims) { reg("login_token_invalido"); return json({ codigo: "no_disponible", mensaje: "El servicio de acceso no está disponible." }, 503); }
     await auditar({ evento: "login_ok", jwt: r.v.acceso, datos: { aal: "aal1", ip: (await huella(ipDe(req))).slice(0, 8) } });   // contraseña aceptada (si hay factor, falta el código)
-    return await responderSesion(r.v, 200);
+    return await responderSesion(r.v, 200, req);
   }
   /** Pone las cookies de los tokens y responde con el estado (qué sigue: entrar, código TOTP o aviso). */
-  async function responderSesion(t: Tokens, status: number): Promise<Response> {
+  async function responderSesion(t: Tokens, status: number, req?: Request): Promise<Response> {
     const c = poner(t);
     try {
       const p = await personaEfectiva(t.acceso), n = nivelMfa(p);
       if (n === "requerida") return json({ autenticado: false, mfa_requerido: true, modo: "supabase" }, status, c);
       if (n === "inscribir") return json({ autenticado: false, mfa_inscripcion: true, modo: "supabase" }, status, c);   // primer ingreso sin factor: la sesión (aal1) solo sirve para INSCRIBIRLO; el resto de la aplicación responde 403 hasta que lo active
+      if (await refuerzoPendienteDe(req, t.acceso, p)) return json({ autenticado: false, refuerzo_requerido: true, modo: "supabase" }, status, c);   // administrador sin TOTP en un dispositivo no reconocido: falta el código del correo
       if (!p.plataforma && !p.empresa) { await go.cerrar(t.acceso); return json({ codigo: "sin_acceso", mensaje: "Tu cuenta no tiene una empresa asignada (o pertenece a varias y debe elegir una). Contacta al administrador." }, 403, borrar()); }
       return json({ autenticado: true, nombre: p.nombre, rol: p.rol, modo: "supabase" }, status, c);
     } catch (e) { if (esRechazoDeSesion(e)) return json({ codigo: "credenciales", mensaje: MSG_GENERICO }, 401, borrar()); reg("persona_error"); return json({ codigo: "no_disponible", mensaje: "El servicio no está disponible." }, 503); }
@@ -244,9 +253,22 @@ export function crearAuthSupabase(o: OpcionesAuthSupabase) {
     return json(revocada ? { ok: true } : { codigo: "cierre_incompleto", mensaje: "Cerramos tu sesión en este navegador, pero no pudimos confirmar el cierre en el servidor." }, revocada ? 200 : 502, borrar());
   }
 
+  // ---------------------------------------------------------------- refuerzo por código de correo y dispositivos (auth_refuerzo.ts; apagado por omisión)
+  const refuerzoRef: { r?: Refuerzo } = {};
+  async function refuerzoPendienteDe(req: Request | undefined, jwt: string, p: PersonaAuth, claims?: Claims | null): Promise<boolean> {
+    if (!refuerzoRef.r || !o.refuerzo?.activo) return false;
+    const c = claims ?? await o.verificarJwt(jwt); if (!c) return false;
+    return await refuerzoRef.r.pendiente(req, jwt, c, p);   // lanza si la sesión ya no está viva (los llamadores lo tratan como rechazo de sesión)
+  }
   const cuentas = crearCuentas({ go, json, autenticar, persona: leerPersona, personaEfectiva, nivelMfa, esRechazoDeSesion, cuerpo, borrar, responderSesion, sinSesion: () => sinSesion(), limitado, entradaInvalida, ipDe, huella, ahora, auditar, reg, dataApi,
     limites: { cuenta: o.limiteCuenta ?? new LimiteTasa(20, 60_000, ahora), mfa: limMfa, clave: o.limiteClave ?? new LimiteTasa(5, 60_000, ahora), recuperarCorreo: o.limiteRecuperarCorreo ?? new LimiteTasa(3, 3_600_000, ahora), recuperarIp: o.limiteRecuperarIp ?? new LimiteTasa(10, 60_000, ahora),
-      enlaceIp: o.limiteEnlaceIp ?? new LimiteTasa(10, 60_000, ahora), enlace: o.limiteEnlace ?? new LimiteTasa(5, 60_000, ahora) }, appUrl: o.appUrl ?? "", invitar: o.invitar });
+      enlaceIp: o.limiteEnlaceIp ?? new LimiteTasa(10, 60_000, ahora), enlace: o.limiteEnlace ?? new LimiteTasa(5, 60_000, ahora) }, appUrl: o.appUrl ?? "", invitar: o.invitar,
+    refuerzoPendiente: o.refuerzo?.activo ? (req, jwt, claims, p) => refuerzoPendienteDe(req, jwt, p, claims) : undefined });
+  const rf = o.refuerzo ?? {};
+  const refuerzo = crearRefuerzo({ cfg: { activo: rf.activo === true, dispositivos: rf.dispositivos === true, seguro, dispositivoDias: rf.dispositivoDias ?? 90 }, go, json, cuerpo, borrar, cookiesDe: poner, cookieDe, sesion: cuentas.sesion, persona: leerPersona, verificarJwt: o.verificarJwt, dataApi, esRechazoDeSesion,
+    limites: { solicitarPersona: rf.limiteSolicitarPersona ?? new LimiteTasa(3, 3_600_000, ahora), solicitarIp: rf.limiteSolicitarIp ?? new LimiteTasa(20, 60_000, ahora), verificarPersona: rf.limiteVerificarPersona ?? new LimiteTasa(5, 60_000, ahora), verificarIp: rf.limiteVerificarIp ?? new LimiteTasa(30, 60_000, ahora), dispositivos: rf.limiteDispositivos ?? new LimiteTasa(20, 60_000, ahora) },
+    limitado, entradaInvalida, sinSesion: () => sinSesion(), ipDe, huella, ahora, auditar, reg });
+  refuerzoRef.r = refuerzo;
 
   return {
     /** Atiende `/api/auth/*` y `/api/sesion`; deja la petición ya autenticada (con `x-usuario-jwt` interno) para el resto y añade las cookies renovadas. */
@@ -257,10 +279,10 @@ export function crearAuthSupabase(o: OpcionesAuthSupabase) {
       if (ruta.startsWith("/api/auth/")) {
         if (origenInvalido(req)) return json({ codigo: "no_autorizado", mensaje: "Petición no permitida." }, 403);
         const sub = ruta.slice("/api/auth/".length);
-        if (m === "GET") { const g = Object.hasOwn(cuentas.get, sub) ? cuentas.get[sub] : undefined; return g ? await g(req) : json({ codigo: "no_encontrado", mensaje: "Ruta no encontrada" }, 404); }   // lecturas de la cuenta: no cambian estado
+        if (m === "GET") { const g = Object.hasOwn(cuentas.get, sub) ? cuentas.get[sub] : Object.hasOwn(refuerzo.get, sub) ? refuerzo.get[sub] : undefined; return g ? await g(req) : json({ codigo: "no_encontrado", mensaje: "Ruta no encontrada" }, 404); }   // lecturas de la cuenta: no cambian estado
         if (m !== "POST") return json({ codigo: "no_encontrado", mensaje: "Ruta no encontrada" }, 404);
         if (sub === "login" || sub === "mfa" || sub === "logout") return sub === "login" ? await login(req) : sub === "mfa" ? await mfa(req) : await logout(req);
-        const h = Object.hasOwn(cuentas.post, sub) ? cuentas.post[sub] : undefined; return h ? await h(req) : json({ codigo: "no_encontrado", mensaje: "Ruta no encontrada" }, 404);
+        const h = Object.hasOwn(cuentas.post, sub) ? cuentas.post[sub] : Object.hasOwn(refuerzo.post, sub) ? refuerzo.post[sub] : undefined; return h ? await h(req) : json({ codigo: "no_encontrado", mensaje: "Ruta no encontrada" }, 404);
       }
       if (req.headers.has("x-demo-usuario")) return json({ codigo: "entrada_invalida", mensaje: "Cabecera no admitida." }, 400);   // el selector de personas de la demostración no existe con Supabase Auth
       if (origenInvalido(req)) return json({ codigo: "no_autorizado", mensaje: "Petición no permitida." }, 403);
@@ -270,6 +292,7 @@ export function crearAuthSupabase(o: OpcionesAuthSupabase) {
         const p = await persona, n = nivelMfa(p);
         if (n === "requerida") return json({ codigo: "mfa_requerido", mensaje: "Escribe el código de 6 dígitos de tu aplicación de autenticación." }, 401, a.cookies);
         if (n === "inscribir") return json({ codigo: "mfa_inscripcion_requerida", mensaje: "Debes configurar la verificación en dos pasos antes de continuar." }, 403, a.cookies);
+        if (await refuerzoPendienteDe(req, a.jwt, p, a.claims)) return refuerzo.respuestaPendiente(a.cookies);   // administrador sin TOTP en un dispositivo no reconocido: hasta confirmar el código del correo la aplicación no sirve datos
         if (!p.plataforma && !p.empresa) return json({ codigo: "sin_acceso", mensaje: "Tu cuenta no tiene una empresa asignada (o pertenece a varias y debe elegir una)." }, 403, a.cookies);
       } catch (e) { if (esRechazoDeSesion(e)) return sinSesion(); reg("persona_error"); return json({ codigo: "no_disponible", mensaje: "El servicio no está disponible." }, 503); }
       // petición interna: SOLO lo que el servidor verificó (se descartan cookie, authorization y x-usuario-jwt del cliente)

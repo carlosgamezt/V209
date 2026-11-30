@@ -28,11 +28,18 @@ export const totpAhora = (k: string, ms = Date.now()) => codigoTotp(SEMILLAS[k],
 export interface OpcionesEntorno { ahora?: () => number; vidaAccesoS?: number; reusoMs?: number; seguro?: boolean; auth?: Partial<OpcionesAuthSupabase>; sinApi?: boolean;
   /** gestión de cuenta: exige MFA a los roles administrativos (política de la base, M-Y2). Apagado por omisión para no cambiar las pruebas de W6; las de cuentas lo encienden. */ mfaRol?: boolean;
   /** dirección pública de los enlaces de los correos (por omisión, APP_URL) */ appUrl?: string;
+  /** política de autenticación por rol (M-Z2 nivel/reforzada, M-Z3 dispositivos, M-Z4 límites del correo): se aplican sobre la base; `reforzada` enciende la regla `auth_reforzada_correo`, `emisorAal1` el parámetro de la excepción del emisor (M-Z2; sin el permiso de certificar, que concede el script de activación) */ politica?: { reforzada?: boolean; emisorAal1?: boolean; sinLimites?: boolean };
   /** sin invitaciones (nexa-sys no configurado) */ sinInvitaciones?: boolean; cuentasSim?: Partial<OpcionesCuentasSim>; limiteInvitar?: { permitir(c: string): { ok: boolean; reintentarEnS: number } } }
 export async function entornoAuth(op: OpcionesEntorno = {}) {
   const ahora = op.ahora ?? (() => Date.now());
   const bd = await crearBd(); const mundo = await prepararBase(bd, { sembrar: true }); await activarEstablecimientosLocal(bd);
   const db = bd.db!; for (const f of ["M-W0_persona_auth", "M-Y_auditar_jwt", "M-Y2_cuentas_auth"]) await db.exec(await Deno.readTextFile(`${RAIZ}docs/multiempresa/propuesta/${f}.sql`));   // W6 + registro de accesos y auditoría con JWT (M-Y) + cuentas (M-Y2)
+  if (op.politica) {
+    for (const f of ["M-Z2_nivel_autenticacion", "M-Z3_dispositivos", ...(op.politica.sinLimites ? [] : ["M-Z4_limites_correo_autenticacion"])]) await db.exec(await Deno.readTextFile(`${RAIZ}docs/multiempresa/propuesta/${f}.sql`));
+    if (op.politica.reforzada) await db.exec("update public.plataforma_parametros set valor = 1 where clave = 'auth_reforzada_correo'");
+    if (op.politica.emisorAal1) await db.exec("update public.plataforma_parametros set valor = 1 where clave = 'auth_emisor_certifica_aal1'");
+    await db.exec("update public.plataforma_parametros set valor = 0 where clave = 'auth_correos_espera_base_s'");   // las pruebas fijan su propia espera; por omisión sin espera para no depender del reloj
+  }
   const usuarios: UsuarioSim[] = [], correos: Record<string, string> = {};
   for (const [k, p] of Object.entries(PERSONAS)) {
     const correo = await correoDe(bd, k); correos[k] = correo;

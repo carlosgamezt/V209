@@ -168,6 +168,7 @@ jobs:
         run: |
           node fel/demo-facturacion/tests/e2e_anulacion_digifact.cjs
           node fel/demo-facturacion/tests/e2e_auth_cuentas.cjs
+          node fel/demo-facturacion/tests/e2e_refuerzo.cjs
           node fel/demo-facturacion/tests/e2e_auth_supabase.cjs
           node fel/demo-facturacion/tests/e2e_core.cjs
           node fel/demo-facturacion/tests/e2e_correo_destinatarios.cjs

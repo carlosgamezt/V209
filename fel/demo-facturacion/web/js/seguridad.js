@@ -70,6 +70,53 @@ export function pantallaInscripcionMfa(raiz, alListo) {
     h("button", { type: "button", class: "btn btn-sec", id: "mfa-salir", onclick: salir }, "Usar otra cuenta"))));
 }
 
+/** Etiqueta legible del dispositivo para la lista («Android · Chrome»): solo sistema y navegador, sin datos personales. */
+export function etiquetaDispositivo() {
+  const ua = navigator.userAgent || "", so = /Android/i.test(ua) ? "Android" : /iPhone|iPad|iPod/i.test(ua) ? "iPhone/iPad" : /Windows/i.test(ua) ? "Windows" : /Mac OS|Macintosh/i.test(ua) ? "Mac" : /Linux/i.test(ua) ? "Linux" : "Dispositivo";
+  const nav = /Edg\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /Firefox/i.test(ua) ? "Firefox" : /Chrome|CriOS/i.test(ua) ? "Chrome" : /Safari/i.test(ua) ? "Safari" : "navegador";
+  return `${so} · ${nav}`;
+}
+
+/** Pantalla completa del ingreso de un ADMINISTRADOR sin aplicación de autenticación desde un dispositivo que no reconocemos: pide el código de 6 dígitos que llega al correo de la cuenta.
+ *  NO es la verificación en dos pasos con aplicación (aal2): sirve para confirmar el ingreso y para tareas de administración durante unos minutos. El correo es siempre el de la cuenta; aquí no se escribe ninguno. */
+export function pantallaRefuerzo(raiz, alListo) {
+  const salir = async () => { try { await api.salir(); } catch { /* sesión ya cerrada */ } location.hash = ""; location.reload(); };
+  const err = h("p", { class: "err", role: "alert", "aria-live": "assertive" }), ok = h("p", { class: "ok-msg", role: "status", id: "rf-ok" });
+  const codigo = h("input", { id: "rf-codigo", inputmode: "numeric", pattern: "[0-9]*", autocomplete: "one-time-code", maxlength: 6, placeholder: "000000", "aria-label": "Código de 6 dígitos del correo" });
+  codigo.addEventListener("input", () => { codigo.value = codigo.value.replace(/\D/g, "").slice(0, 6); });
+  const recordar = h("input", { type: "checkbox", id: "rf-recordar", checked: true }), cajaRecordar = h("label", { class: "check", hidden: true }, recordar, h("span", {}, "Reconocer este dispositivo (la próxima vez no pediré el código desde aquí). Lo puedes revocar en «Mi cuenta → Seguridad»."));
+  let ocupado = false, hasta = 0, reloj = null;
+  const bEnviar = boton("Enviarme el código", { id: "rf-enviar", icon: "shield", onclick: () => pedir() });
+  const bConfirmar = boton("Confirmar", { id: "rf-confirmar", icon: "check", onclick: (ev) => confirmar(ev) });
+  const pasoCodigo = h("div", { class: "form", hidden: true }, campo("Código del correo", codigo), cajaRecordar, bConfirmar);
+  const esperar = (seg) => { hasta = Date.now() + seg * 1000; clearInterval(reloj); const pintar = () => { const r = Math.ceil((hasta - Date.now()) / 1000); if (r <= 0) { clearInterval(reloj); bEnviar.disabled = false; bEnviar.querySelector("span")?.replaceChildren(document.createTextNode("Enviarme otro código")); return; } bEnviar.disabled = true; bEnviar.querySelector("span")?.replaceChildren(document.createTextNode(`Pedir otro código en ${r} s`)); }; pintar(); reloj = setInterval(pintar, 1000); };
+  async function pedir() {
+    if (ocupado) return; ocupado = true; err.textContent = ""; bEnviar.disabled = true;
+    try { const r = await api.refuerzoSolicitar(); ok.textContent = r.mensaje; pasoCodigo.hidden = false; codigo.value = ""; codigo.focus(); esperar(60); }
+    catch (e) { err.textContent = e.reintentarEn ? e.message : mensajeError(e); if (e.reintentarEn) esperar(e.reintentarEn); else bEnviar.disabled = false; }
+    finally { ocupado = false; }
+  }
+  async function confirmar(ev) {
+    ev?.preventDefault(); if (ocupado) return; err.textContent = "";
+    if (!/^\d{6}$/.test(codigo.value.trim())) { err.textContent = "Escribe los 6 dígitos del código que llegó a tu correo (sin espacios)."; codigo.focus(); return; }
+    ocupado = true; bConfirmar.disabled = true;
+    try {
+      await api.refuerzoVerificar(codigo.value.trim());
+      if (recordar.checked && !cajaRecordar.hidden) { try { await api.dispositivoRegistrar(etiquetaDispositivo()); } catch { /* el dispositivo es opcional: el ingreso ya quedó confirmado */ } }
+      clearInterval(reloj); await alListo();
+    } catch (e) { err.textContent = mensajeError(e); codigo.select(); } finally { ocupado = false; bConfirmar.disabled = false; }
+  }
+  codigo.addEventListener("keydown", (ev) => { if (ev.key === "Enter") confirmar(ev); });
+  // ¿este servidor reconoce dispositivos? (solo entonces se ofrece recordarlo)
+  api.nivelAuth().then((n) => { cajaRecordar.hidden = n?.dispositivos_disponibles !== true; }).catch(() => {});
+  poner(raiz, tarjetaPublica("Confirma tu ingreso", "Entraste desde un dispositivo que no reconocemos",
+    h("div", { class: "form" },
+      h("p", { id: "rf-ayuda" }, "Te enviaremos un código de 6 dígitos al correo de tu cuenta. Escríbelo aquí para continuar."),
+      h("p", { class: "mut" }, "Esto confirma que eres tú; no es la verificación en dos pasos con aplicación. Si prefieres esa opción, puedes configurarla después en «Mi cuenta»."),
+      bEnviar, ok, pasoCodigo, err,
+      h("button", { type: "button", class: "btn btn-sec", id: "rf-salir", onclick: salir }, "Usar otra cuenta"))));
+}
+
 /** «Mi cuenta» con Supabase Auth: verificación en dos pasos y cambio de contraseña. */
 export function panelSeguridad(ctx) {
   const cuerpo = h("div", { class: "plan-col" }, h("p", { class: "cargando" }, "Cargando…"));
@@ -95,15 +142,17 @@ export function panelSeguridad(ctx) {
     const tarjetaClave = h("div", { class: "card", "data-panel": "cuenta" }, h("h2", { class: "card-t" }, "Contraseña"), h("div", { class: "form" },
       inp("clave-actual", "Contraseña actual", "actual", "current-password"), inp("clave-nueva", "Contraseña nueva (12 o más)", "nueva", "new-password"), inp("clave-repetir", "Repite la contraseña nueva", "repetir", "new-password"), errC, bC),
       h("p", { class: "mut" }, "Al cambiarla se cierran tus otras sesiones (también en otros dispositivos); esta sigue abierta."));
-    poner(cuerpo, tarjetaMfa, tarjetaClave);
+    const extra = h("div", { class: "plan-col", id: "tarjetas-refuerzo" });   // nivel actual, dispositivos reconocidos y sesiones (solo si el servidor las ofrece)
+    poner(cuerpo, tarjetaMfa, extra, tarjetaClave);
+    import("./refuerzo.js").then((m) => m.tarjetasRefuerzo(cargar)).then((t) => { if (t.length) poner(extra, t); }).catch(() => {});
   }
   cargar();
   return h("section", { class: "pantalla" }, cabecera({ icon: "lock", titulo: "Mi cuenta", subtitulo: `${ctx.estado.usuario.nombre} · ${ctx.estado.usuario.rol}` }), cuerpo);
 }
 
-const tarjetaPublica = (titulo, subtitulo, ...hijos) => h("main", { class: "login-pagina" }, h("section", { class: "login-tarjeta", "aria-labelledby": "pub-titulo" },
+export const tarjetaPublica = (titulo, subtitulo, ...hijos) => h("main", { class: "login-pagina" }, h("section", { class: "login-tarjeta", "aria-labelledby": "pub-titulo" },
   h("div", { class: "login-marca" }, h("span", { class: "marca-logo" }, "N"), h("div", {}, h("h1", { id: "pub-titulo" }, titulo), h("p", { class: "mut" }, subtitulo))), ...hijos));
-const volver = (raiz) => h("button", { type: "button", class: "btn btn-sec", id: "pub-volver", onclick: () => { history.replaceState(null, "", location.pathname); location.reload(); } }, "Volver a iniciar sesión");
+export const volver = (raiz) => h("button", { type: "button", class: "btn btn-sec", id: "pub-volver", onclick: () => { history.replaceState(null, "", location.pathname); location.reload(); } }, "Volver a iniciar sesión");
 
 /** «¿Olvidaste tu contraseña?»: pide el correo; la respuesta es SIEMPRE la misma exista o no la cuenta. */
 export function pantallaRecuperar(raiz) {

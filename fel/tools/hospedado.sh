@@ -7,6 +7,8 @@ set -uo pipefail
 cd "$(dirname "$0")/.."; source tools/hospedado-comun.sh
 
 FASE=${1:-}; shift || true
+# La política de autenticación (M-Z2/M-Z3) solo se aplica en la cadena remota si la ejecución lo pide (politica=habilitado)
+[ "${FEL_TEST_POLITICA:-}" = habilitado ] && export FEL_CADENA_REMOTO_POLITICA=1   # (la fase «politica» lo exporta por sí misma)
 # Secretos de Digifact de la función: si la ejecución NO los pide, se RETIRAN de la función (apagado = apagado de verdad, también tras un despliegue anterior con Digifact). Por la API de gestión; solo los nombres que existan.
 retirar_secretos_digifact() {
   local existentes borrar
@@ -84,6 +86,11 @@ SQL
       echo "PENDIENTE inicio de sesión real con TOTP, factura y certificación en TEST → los hace el propietario o una prueba con cuentas de prueba (ver procedimiento fase 5)"
     fi;;
   sondas) bash tools/hospedado-sondas.sh todo "$@";;
+  politica) guardas_destino; FEL_TEST_POLITICA=habilitado bash tools/hospedado-autenticacion.sh politica;;
+  politica-revertir) guardas_destino; FEL_TEST_POLITICA=revertir bash tools/hospedado-autenticacion.sh politica;;
+  smtp) guardas_destino; FEL_TEST_SMTP=habilitado bash tools/hospedado-autenticacion.sh smtp;;
+  smtp-revertir) guardas_destino; FEL_TEST_SMTP=revertir bash tools/hospedado-autenticacion.sh smtp;;
+  emisor-aal1|amr|limites) guardas_destino; bash tools/hospedado-autenticacion.sh "$1";;
   rendimiento) guardas_destino
     if [ -n "${FEL_TEST_URL_PAGINA:-}" ] && [ -n "${FEL_TEST_CLAVES:-}" ] && ! simulado; then FEL_DEMO_URL="$FEL_TEST_URL_PAGINA" FEL_DEMO_CLAVES="$FEL_TEST_CLAVES" deno run -A demo-facturacion/nube/medir_rendimiento.ts
     else echo "PENDIENTE rendimiento: las herramientas de medición (nube/medir_*.ts/.cjs) inician sesión con el modo de demostración (cookie propia); con FEL_AUTH=supabase hay que adaptarlas al inicio de sesión con TOTP o medir con la configuración A (sin Auth). Ver COMPARACION-RENDIMIENTO-55.md y el procedimiento fase 5."; fi;;

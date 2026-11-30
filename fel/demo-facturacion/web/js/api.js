@@ -29,7 +29,13 @@ async function pedir(metodo, ruta, cuerpo, opciones) {
   } catch (e) { if (e?.name === "AbortError") throw e; throw new ErrorApi("No hay conexión con el servidor de la demostración.", "red", 0); }
   let datos = null; try { datos = await r.json(); } catch { /* sin cuerpo */ }
   if (r.status === 401 && (datos?.codigo === "no_sesion" || (modoAuth && datos?.codigo === "mfa_requerido"))) document.dispatchEvent(new Event("fel-sesion-vencida"));
-  if (!r.ok) { const err = new ErrorApi(datos?.mensaje || "No se pudo completar la operación.", datos?.codigo || "error", r.status); err.detalle = datos; throw err; }
+  if (r.status === 403 && modoAuth && datos?.codigo === "refuerzo_requerido") document.dispatchEvent(new Event("fel-refuerzo-requerido"));   // el servidor pide confirmar el código del correo: main.js muestra su pantalla
+  if (!r.ok) {
+    let msg = datos?.mensaje || "No se pudo completar la operación.";
+    // La base niega lo sensible sin verificación suficiente: se le dice a la persona QUÉ hacer, no el texto técnico
+    if (modoAuth && /exige verificación en dos pasos \(aal2\)/i.test(msg)) msg = "Esta operación necesita una verificación reciente. Abre «Mi cuenta → Seguridad», confirma un código de tu correo (si tu empresa lo usa) o escribe el código de tu aplicación de autenticación, y vuelve a intentarlo.";
+    const err = new ErrorApi(msg, datos?.codigo || "error", r.status); err.detalle = datos; const ra = Number(r.headers.get("retry-after")); if (r.status === 429 && ra > 0) err.reintentarEn = Math.min(Math.ceil(ra), 3600); throw err;
+  }
   return datos;
 }
 export async function llamar(metodo, ruta, cuerpo, opciones = {}) {
@@ -131,6 +137,16 @@ export const api = {
   verificarMfa: (codigo) => llamar("POST", "/api/auth/mfa", { codigo }),
   // Cuenta con Supabase Auth: verificación en dos pasos, contraseña, recuperación e invitaciones (W6 · cuentas)
   cuentaAuth: () => llamar("GET", "/api/auth/cuenta"),
+  // verificación reforzada por código de correo, dispositivos reconocidos y sesiones (auth_refuerzo.ts; apagado por omisión → 404)
+  nivelAuth: () => llamar("GET", "/api/auth/nivel"),
+  refuerzoSolicitar: () => llamar("POST", "/api/auth/refuerzo/solicitar", {}),
+  refuerzoVerificar: (codigo) => llamar("POST", "/api/auth/refuerzo/verificar", { codigo }),
+  dispositivosAuth: () => llamar("GET", "/api/auth/dispositivos"),
+  dispositivosEmpresaAuth: () => llamar("GET", "/api/auth/dispositivos/empresa"),
+  dispositivoRegistrar: (etiqueta) => llamar("POST", "/api/auth/dispositivos/registrar", { etiqueta }),
+  dispositivoRevocar: (id) => llamar("POST", "/api/auth/dispositivos/revocar", { id }),
+  sesionesRevocar: (usuario) => llamar("POST", "/api/auth/sesiones/revocar", usuario ? { usuario } : {}),
+  correoEstadoAuth: () => llamar("GET", "/api/auth/correo/estado"),
   mfaInscribir: () => llamar("POST", "/api/auth/mfa/inscribir", {}),
   mfaCancelar: (factor_id) => llamar("POST", "/api/auth/mfa/cancelar", { factor_id }),
   mfaActivar: (factor_id, codigo) => llamar("POST", "/api/auth/mfa/activar", { factor_id, codigo }),

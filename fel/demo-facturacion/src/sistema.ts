@@ -4,19 +4,29 @@ import type { BdDemo } from "./bd.ts";
 import { RUTA_FISCAL } from "./delegacion_manejador.ts";
 import { RUTA_INVITAR } from "./auth_invitaciones.ts";
 
-export interface ResultadoTick { ordenesVencidas: number; bolsonRevisado: number; operacionesPendientes: number; fallidasManuales: number; consumosIncoherentes: number; saldosInconsistentes: number; monederosInconsistentes: number }
+export interface ResultadoTick { ordenesVencidas: number; bolsonRevisado: number; operacionesPendientes: number; fallidasManuales: number; consumosIncoherentes: number; saldosInconsistentes: number; monederosInconsistentes: number;
+  /** Solo con M-Z4 aplicada: consumo del correo de AUTENTICACIÓN (conteos, sin direcciones ni códigos) */ authCorreos?: { usados: number; tope: number; porcentaje: number; estado: "ok" | "alerta" | "bloqueado" } }
 /** Monitoreo MÍNIMO de los procesos internos y de la certificación: del conteo del ciclo se deduce un estado y los motivos (de una lista cerrada, sin datos de empresas). Quien programa el `tick` alerta si el estado no es «ok». */
 export type EstadoSalud = "ok" | "atencion" | "critico";
-export const MOTIVOS_SALUD = ["integridad_de_saldos", "consumos_incoherentes", "operaciones_atascadas", "operaciones_muy_atascadas", "fallos_por_conciliar", "ordenes_vencidas"] as const;
+export const MOTIVOS_SALUD = ["integridad_de_saldos", "consumos_incoherentes", "operaciones_atascadas", "operaciones_muy_atascadas", "fallos_por_conciliar", "ordenes_vencidas", "correo_autenticacion"] as const;
 export interface Salud { estado: EstadoSalud; motivos: (typeof MOTIVOS_SALUD)[number][] }
 export function evaluarSalud(t: ResultadoTick): Salud {
   const crit: Salud["motivos"] = [], aten: Salud["motivos"] = [];
   if (t.saldosInconsistentes > 0 || t.monederosInconsistentes > 0) crit.push("integridad_de_saldos"); if (t.consumosIncoherentes > 0) crit.push("consumos_incoherentes");
   if (t.operacionesPendientes > 10) crit.push("operaciones_muy_atascadas"); else if (t.operacionesPendientes > 0) aten.push("operaciones_atascadas");
   if (t.fallidasManuales > 0) aten.push("fallos_por_conciliar"); if (t.ordenesVencidas > 0) aten.push("ordenes_vencidas");
+  if (t.authCorreos && t.authCorreos.estado !== "ok") aten.push("correo_autenticacion");   // alerta al 80 % del tope diario o bloqueo al 100 %: la base no amplía nada solo; subir un tope es decisión del propietario
   return { estado: crit.length ? "critico" : aten.length ? "atencion" : "ok", motivos: [...crit, ...aten] };
 }
 const n = (x: unknown): number => (Array.isArray(x) ? x.length : typeof x === "number" ? x : x ? 1 : 0);
+/** Consumo del correo de autenticación (M-Z4): solo conteos. Sin la función (M-Z4 no aplicada) o ante cualquier fallo, no aporta nada: el ciclo del sistema nunca depende de esto. */
+async function authCorreosDe(sys: BdDemo): Promise<Pick<ResultadoTick, "authCorreos">> {
+  try {
+    const r = await sys.rpc("fel_sys_auth_correos_estado", {}) as Record<string, unknown> | null;
+    if (r && typeof r === "object" && typeof r.usados === "number" && typeof r.tope === "number" && typeof r.porcentaje === "number" && (r.estado === "ok" || r.estado === "alerta" || r.estado === "bloqueado")) return { authCorreos: { usados: r.usados, tope: r.tope, porcentaje: r.porcentaje, estado: r.estado } };
+  } catch { /* sin M-Z4 */ }
+  return {};
+}
 /** Un ciclo del sistema. Solo cuenta y marca; las decisiones sobre cada operación siguen siendo de las personas autorizadas. */
 export async function tickSistema(sys: BdDemo, o: { umbralMin?: number } = {}): Promise<ResultadoTick> {
   const u = o.umbralMin ?? 15;
@@ -24,6 +34,7 @@ export async function tickSistema(sys: BdDemo, o: { umbralMin?: number } = {}): 
     ordenesVencidas: n(await sys.rpc("fel_sys_ordenes_vencer", {})), bolsonRevisado: n(await sys.rpc("fel_sys_bolson_revisar", { p_umbral_min: u })),
     operacionesPendientes: n(await sys.rpc("fel_sys_operaciones_pendientes", { p_umbral_min: u })), fallidasManuales: n(await sys.rpc("fel_sys_fallidas_manuales_recientes", {})),
     consumosIncoherentes: n(await sys.rpc("fel_sys_consumos_incoherentes", {})), saldosInconsistentes: n(await sys.rpc("fel_sys_verificar_saldos", {})), monederosInconsistentes: n(await sys.rpc("fel_sys_verificar_monederos", {})),
+    ...(await authCorreosDe(sys)),
   };
 }
 const igual = async (a: string, b: string) => { const h = async (x: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(x))); const [x, y] = await Promise.all([h(a), h(b)]); let d = 0; for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i]; return d === 0; };

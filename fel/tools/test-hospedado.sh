@@ -78,6 +78,24 @@ chk "la función recibe FEL_DEMO_HOSTS y FEL_AUTH_APP_URL de la página" "env $C
 chk "base de ensayo reiniciada para el flujo completo" "\"$PGBIN/psql\" -h /tmp -p $PORT -U postgres -q -X -c 'drop database nexafeltest with (force)' -c 'create database nexafeltest' && \"$PGBIN/psql\" -h /tmp -p $PORT -U postgres -d nexafeltest -q -X -f tools/shim_supabase.sql >/dev/null"
 psql "$FEL_TEST_URL_ADMIN" -q -X -c "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000e1', 'duena@ejemplo.test') on conflict do nothing" >/dev/null 2>&1
 chk "todo simulado con digifact, correo, página y cuenta (orden y exportaciones entre fases)" "env $CFE $DGE FEL_TEST_DIGIFACT_CORREO=habilitado FEL_TEST_PAGINA=si FEL_TEST_CUENTA_CORREO=duena@ejemplo.test $H todo --simulado > $T/todo.txt 2>&1; grep -q 'TODO OK (hasta sondas); página: https://nexa-fel-test-web.pages.dev' $T/todo.txt && [ \"\$(grep -n -E 'FASE: (migraciones|auth|desplegar|digifact|pagina|validar|sondas|cuenta)' $T/todo.txt | sed -E 's/.*FASE: ([a-z]+).*/\\1/' | tr '\\n' ' ')\" = 'migraciones auth desplegar digifact pagina validar sondas cuenta ' ] || { tail -15 $T/todo.txt; false; }"
+# ---- política de autenticación por rol (M-Z2/M-Z3), personas de prueba, contrato amr y SMTP intercambiable. Todo local: PostgreSQL de prueba y API de gestión falsa (nunca Supabase, Digifact ni correo reales).
+chk "politica: sin pedirla, la cadena remota OMITE M-Z2/M-Z3 (apagado por defecto)" "[ \"\$(psql \"$FEL_TEST_URL_ADMIN\" -At -c \"select to_regprocedure('public.fel__exigir_nivel(text)') is null\")\" = t ]"
+nega "emisor-aal1 sin la política aplicada se niega" "$H emisor-aal1 --simulado" "excepción del emisor no está activa\\|exige\\|no existe"
+chk "politica: aplica M-Z2 y M-Z3 y ACTIVA la excepción del emisor (ventana 10, dispositivos 90 días y 5)" "$H politica --simulado | tee $T/pol.txt | tiene 'excepción del EMISOR ACTIVA' && tiene 'dispositivos 90 días y máximo 5' < $T/pol.txt && tiene 'reforzada por correo APAGADA' < $T/pol.txt"
+chk "politica: idempotente (segunda ejecución)" "$H politica --simulado | tiene 'excepción del EMISOR ACTIVA'"
+$H emisor-aal1 --simulado > $T/em.txt 2>&1; true
+chk "emisor-aal1 (simulado): el emisor con aal1 solo EMITE; usuarios, credenciales, canales, anulaciones, configuración y resolver los rechaza la base; el administrador aal1 no obtiene nada" "grep -q 'restantes' $T/em.txt && grep -q 'con aal1 la base rechaza las' $T/em.txt && grep -q 'aislamiento multiempresa' $T/em.txt || { grep -E 'MATRIZ|NO_EMISION_ACEPTADA| d=false' $T/em.txt | grep -v 'EMISION certificacion\|EMISION correo' | tail -5 | cut -c1-200; false; }"
+chk "emisor-aal1: ninguna función no emisora es aceptada por el nivel" "grep -q 'no_emision_aceptadas=0' $T/em.txt"
+chk "emisor-aal1: las tres operaciones de emisión pasan el nivel" "[ \"\$(grep -c 'EMISION .*pasa el nivel' $T/em.txt)\" -ge 3 ]"
+chk "amr (simulado): el contrato real solo se verifica contra Supabase" "$H amr --simulado | tiene 'simulado'"
+chk "limites (simulado): nada se contrata ni se amplía solo" "$H limites --simulado | tiene 'límites de consumo'"
+nega "smtp: sin los secretos se niega" "$H smtp --simulado" "falta FEL_TEST_SMTP_HOST"
+SMTPE="FEL_TEST_SMTP_HOST=smtp-relay.brevo.com FEL_TEST_SMTP_PORT=587 FEL_TEST_SMTP_USER=usuario-falso FEL_TEST_SMTP_PASS=CLAVE-SMTP-FALSA-#9 FEL_TEST_SMTP_ADMIN_EMAIL=autenticacion@ejemplo.test FEL_TEST_SMTP_SENDER_NAME=NEXA"
+chk "smtp: aplica SMTP propio con tope conservador de correos por hora y no imprime la clave" "env $SMTPE $H smtp --simulado 2>&1 | tee $T/smtp.txt | tiene 'tope de 20 correos/hora' && ! grep -qF 'CLAVE-SMTP-FALSA' $T/smtp.txt"
+nega "smtp: un tope absurdo se rechaza" "env $SMTPE FEL_TEST_SMTP_LIMITE_HORA=5000 $H smtp --simulado" "≤ 100"
+chk "smtp-revertir: vuelve al servicio integrado" "$H smtp-revertir --simulado | tiene 'servicio INTEGRADO'"
+chk "politica-revertir: desactiva la excepción del emisor (los envoltorios vuelven a exigir aal2)" "$H politica-revertir --simulado | tiene 'DESACTIVADA'"
+nega "emisor-aal1 tras revertir se niega" "$H emisor-aal1 --simulado" "excepción del emisor no está activa"
 # cuenta: la persona la crea el propietario en Supabase Auth; aquí solo se vincula
 nega "cuenta: sin correo se niega" "$H cuenta --simulado" "cuenta_correo"
 nega "cuenta: si la cuenta de Auth no existe, lo dice" "FEL_TEST_CUENTA_CORREO=nadie@ejemplo.test $H cuenta --simulado" "no existe una cuenta de Auth"

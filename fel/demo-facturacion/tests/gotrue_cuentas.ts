@@ -9,8 +9,8 @@
 import { verificar as verificarTotp } from "../src/totp.ts";
 import type { InternosGoTrue, UsuarioSim } from "./gotrue_simulado.ts";
 
-export interface CorreoSim { para: string; tipo: "recovery" | "invite"; enlace: string; token: string; en: number }
-export interface OpcionesCuentasSim { claveAdmin: string; otpMs?: number; minimoClave?: number; /** si la persona tiene factor, cambiar la contraseña exige aal2 (como el «secure password change» de GoTrue) */ clave_exige_aal2?: boolean }
+export interface CorreoSim { para: string; tipo: "recovery" | "invite" | "otp"; enlace: string; token: string; en: number; /** solo `otp`: el código de 6 dígitos del correo de verificación */ codigo?: string }
+export interface OpcionesCuentasSim { claveAdmin: string; /** PRUEBA DE CONTRATO: el canje del código NO marca `amr=otp` (un Auth que no cumpliera lo esperado) */ otpSinAmr?: boolean; /** PRUEBA DE CONTRATO: el canje devuelve una sesión de OTRA cuenta (id) */ otpCuentaAjena?: string; /** espera mínima entre dos códigos de correo de la misma cuenta (ms; 60 s por omisión, como GoTrue) */ otpEsperaMs?: number; /** vida del código de correo (ms; 1 h por omisión) */ otpCodigoMs?: number; otpMs?: number; minimoClave?: number; /** si la persona tiene factor, cambiar la contraseña exige aal2 (como el «secure password change» de GoTrue) */ clave_exige_aal2?: boolean }
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const secretoAleatorio = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => BASE32[b % 32]).join("");
 const qrDe = (secreto: string, correo: string) => {   // MARCADOR de QR (no escaneable): GoTrue real devuelve un SVG de verdad; aquí basta una imagen SVG en `data:`
@@ -18,8 +18,9 @@ const qrDe = (secreto: string, correo: string) => {   // MARCADOR de QR (no esca
   return `data:image/svg+xml;utf-8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='black'>${celdas}<title>QR simulado de ${correo.split("@")[0]}</title></svg>`;
 };
 export function crearExtensionCuentas(opts: OpcionesCuentasSim) {
+  const codigos = new Map<string, { userId: string; codigo: string; hasta: number; usado: boolean; fallos: number }>(), ultimoOtp = new Map<string, number>();
   const correos: CorreoSim[] = [], otps = new Map<string, { userId: string; tipo: "recovery" | "invite"; hasta: number; usado: boolean }>(), ultimoEnvio = new Map<string, number>();
-  const llamadas = { invitar: 0, recuperar: 0, verificar: 0, inscribir: 0, bajaFactor: 0, cambiarClave: 0, cerrarOtras: 0, cerrarGlobal: 0 };
+  const llamadas = { otp: 0, verificarOtp: 0, invitar: 0, recuperar: 0, verificar: 0, inscribir: 0, bajaFactor: 0, cambiarClave: 0, cerrarOtras: 0, cerrarGlobal: 0 };
   const otpMs = opts.otpMs ?? 3_600_000, minimo = opts.minimoClave ?? 8;
   const extender = (x: InternosGoTrue) => {
     const cuerpo = async (req: Request) => { try { return JSON.parse((await req.text()) || "{}") as Record<string, unknown>; } catch { return {}; } };
@@ -46,6 +47,22 @@ export function crearExtensionCuentas(opts: OpcionesCuentasSim) {
           correos.push({ para: correo, tipo: "recovery", enlace: `${redirect}#/recuperar?token_hash=${token}&type=recovery`, token, en: x.ahora() });
         }
         return x.json(200, {});   // 200 exista o no la cuenta
+      }
+      if (ruta === "/otp" && m === "POST") {   // código de 6 dígitos al correo (inicio de sesión sin contraseña): 200 exista o no la cuenta; un envío por minuto por cuenta; el correo SALE por el BUZÓN SIMULADO
+        llamadas.otp++; const b = await cuerpo(req), correo = String(b.email ?? "").trim().toLowerCase(), usr = x.porCorreo.get(correo);
+        if (usr && usr.confirmado !== false) {
+          if (x.ahora() - (ultimoOtp.get(usr.id) ?? -1e12) < (opts.otpEsperaMs ?? 60_000)) return x.error(429, "over_email_send_rate_limit");
+          ultimoOtp.set(usr.id, x.ahora()); const codigo = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+          codigos.set(usr.id, { userId: usr.id, codigo, hasta: x.ahora() + (opts.otpCodigoMs ?? 3_600_000), usado: false, fallos: 0 });
+          correos.push({ para: correo, tipo: "otp", enlace: "", token: codigo, codigo, en: x.ahora() });
+        }
+        return x.json(200, {});
+      }
+      if (ruta === "/verify" && m === "POST" && (await req.clone().json().catch(() => ({})) as Record<string, unknown>).type === "email") {   // canje del código: crea una sesión NUEVA del MISMO usuario con `amr` = otp y el instante del canje
+        llamadas.verificarOtp++; const b = await cuerpo(req), usr = x.porCorreo.get(String(b.email ?? "").trim().toLowerCase()), c = usr ? codigos.get(usr.id) : undefined;
+        if (!usr || !c || c.usado || c.hasta < x.ahora() || c.fallos >= 5) return x.error(403, "otp_expired");   // vencido, usado, inventado o sin código: el MISMO error
+        if (String(b.token ?? "") !== c.codigo) { c.fallos++; return x.error(403, "otp_expired"); }
+        c.usado = true; const dueno = opts.otpCuentaAjena ? x.porId.get(opts.otpCuentaAjena)! : usr; const { sid, rt } = await x.nuevaSesion(dueno.id); if (!opts.otpSinAmr) x.sesiones.get(sid)!.amr = [{ method: "otp", timestamp: Math.floor(x.ahora() / 1000) }]; return x.emitir(sid, rt);
       }
       if (ruta === "/verify" && m === "POST") {
         llamadas.verificar++; const b = await cuerpo(req), o = otps.get(String(b.token_hash ?? ""));
@@ -104,6 +121,6 @@ export function crearExtensionCuentas(opts: OpcionesCuentasSim) {
       return null;
     };
   };
-  return { extender, correos, otps, llamadas, claveAdmin: opts.claveAdmin, ultimoCorreo: (para: string, tipo?: string) => [...correos].reverse().find((c) => c.para === para.toLowerCase() && (!tipo || c.tipo === tipo)) };
+  return { extender, correos, otps, codigos, llamadas, claveAdmin: opts.claveAdmin, ultimoCorreo: (para: string, tipo?: string) => [...correos].reverse().find((c) => c.para === para.toLowerCase() && (!tipo || c.tipo === tipo)) };
 }
 export type ExtensionCuentasSim = ReturnType<typeof crearExtensionCuentas>;

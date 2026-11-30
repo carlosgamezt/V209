@@ -180,12 +180,13 @@ async function iniciar(estadoInicial) {
 }
 let escuchando = false;
 async function arrancar() {
-  if (!escuchando) { escuchando = true; document.addEventListener("fel-sesion-vencida", () => { toast("Tu sesión terminó. Inicia sesión de nuevo.", "error"); if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => { /* sin service worker la aplicación funciona igual */ });
+  if (!escuchando) { escuchando = true; document.addEventListener("fel-refuerzo-requerido", () => { arrancar().catch(mostrar); });   // el ingreso necesita el código del correo: se vuelve a la pantalla de acceso, que lo pide
+  document.addEventListener("fel-sesion-vencida", () => { toast("Tu sesión terminó. Inicia sesión de nuevo.", "error"); if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => { /* sin service worker la aplicación funciona igual */ });
 arrancar().catch(mostrar); }); }
   let sesion = null;
   try { sesion = await api.sesion(); } catch (e) { if (e.status !== 404) throw e; }   // 404: modo de pruebas (selector de personas, sin contraseña)
   fijarModoAuth(sesion?.modo === "supabase");   // con Supabase Auth no hay selector de personas ni cabecera de persona
-  const alEntrar = () => iniciar().catch(mostrar);
+  const alEntrar = () => iniciar().catch((e) => e?.codigo === "refuerzo_requerido" ? import("./seguridad.js").then((m) => m.pantallaRefuerzo(raiz, alEntrar)) : mostrar(e));
   const pc = /^#\/core\?(.*)$/.exec(location.hash);   // entrada desde NEXA CORE: pase y verificador viajan en el FRAGMENTO (no llegan al servidor) y se quitan de la barra de direcciones al leerlos (web/js/core_pase.js)
   if (pc && sesion?.modo === "supabase") return (await import("./core_pase.js")).pantallaPaseCore(raiz, new URLSearchParams(pc[1]), alEntrar, () => { history.replaceState(null, "", "#/"); return arrancar(); });
   if (sesion?.modo === "supabase") {   // pantallas SIN sesión de la cuenta: recuperar contraseña e invitación. El token viene en el fragmento del enlace del correo: se lee, se quita de la barra de direcciones y solo vive en memoria
@@ -201,6 +202,7 @@ arrancar().catch(mostrar); }); }
       return m[1] === "invitacion" ? seg.pantallaInvitacion(raiz, token, alEntrar) : token ? seg.pantallaRestablecer(raiz, token) : seg.pantallaRecuperar(raiz);
     }
     if (!sesion.autenticado && sesion.mfa_inscripcion) return (await import("./seguridad.js")).pantallaInscripcionMfa(raiz, alEntrar);   // primer ingreso sin factor (tras recargar)
+    if (!sesion.autenticado && sesion.refuerzo_requerido) return (await import("./seguridad.js")).pantallaRefuerzo(raiz, alEntrar);   // administrador sin TOTP en un dispositivo no reconocido: falta el código del correo (tras recargar)
   }
   if (sesion && !sesion.autenticado) return pantallaLogin(raiz, sesion, alEntrar);   // al entrar no se vuelve a pedir la sesión: ya se sabe que está autenticada
   await iniciar();

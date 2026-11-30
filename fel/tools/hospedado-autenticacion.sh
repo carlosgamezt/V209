@@ -1,0 +1,222 @@
+#!/usr/bin/env bash
+# Política de autenticación por rol en el proyecto de PRUEBAS nexa-fel-test (solo ese proyecto; nada de nexa-demo, CORE ni Operaciones; sin costos; sin certificación fiscal de producción; sin correos reales).
+#   bash tools/hospedado-autenticacion.sh politica       aplica M-Z2 y M-Z3 (cadena remota con FEL_CADENA_REMOTO_POLITICA=1, idempotente) y, con FEL_TEST_POLITICA=habilitado, la ACTIVACIÓN del emisor; con =revertir, la DESACTIVACIÓN
+#   bash tools/hospedado-autenticacion.sh emisor-aal1    personas de prueba (Auth real) + sesión REAL por la página: el emisor certifica con aal1 en Digifact TEST (sin correo) y la matriz de lo que NO puede (SQL, por función de la base)
+#   bash tools/hospedado-autenticacion.sh amr            contrato real de Supabase Auth: claim `amr`, renovación del token, código de correo, ventana, otra persona, sesión revocada
+#   bash tools/hospedado-autenticacion.sh smtp           Brevo (u otro SMTP) como proveedor INTERCAMBIABLE del correo de autenticación: FEL_TEST_SMTP=habilitado lo aplica; =revertir vuelve al servicio integrado. APAGADO por defecto; no contrata nada
+# Nunca imprime secretos. La llave de servicio de Auth se lee de la API de gestión EN MEMORIA, se enmascara y viaja solo por stdin de curl.
+set -uo pipefail
+cd "$(dirname "$0")/.."; source tools/hospedado-comun.sh
+PROP=docs/multiempresa/propuesta
+PUB="https://${FEL_TEST_REF:-}.supabase.co"; [ -z "${FEL_TEST_PROYECTO_URL:-}" ] || PUB=$FEL_TEST_PROYECTO_URL
+PAGINA="${FEL_TEST_URL_PAGINA:-https://$PAGES_PROYECTO_TEST.pages.dev}"; PAGINA="${PAGINA%/}"
+EMPRESA_B="10000000-0000-0000-0000-00000000000b"
+param() { psql_admin -At -c "select valor from public.plataforma_parametros where clave = '$1'" | tail -1; }
+
+politica() {
+  guardas_destino
+  case "${FEL_TEST_POLITICA:-apagado}" in
+    apagado) fallo "la fase politica exige politica=habilitado (aplica y activa) o politica=revertir";;
+    revertir)
+      [ "$(psql_admin -At -c "select to_regprocedure('public.fel__exigir_nivel(text)') is not null" | tail -1)" = t ] || fallo "M-Z2 no está aplicada: no hay nada que revertir"
+      psql_admin --single-transaction -f "$PROP/desactivacion-M-Z2-emisor.sql" >/dev/null || fallo "no se pudo desactivar la excepción del emisor"
+      [ "$(param auth_emisor_certifica_aal1)" = 0 ] && ok "excepción del emisor DESACTIVADA (auth_emisor_certifica_aal1=0; fiscal.certificar retirado del rol emisor)" || fallo "el parámetro no quedó en 0"
+      return 0;;
+    habilitado) ;;
+    *) fallo "politica debe ser apagado, habilitado o revertir";;
+  esac
+  export FEL_CADENA_REMOTO_POLITICA=1
+  FEL_TEST_REFS_PROHIBIDOS="${FEL_TEST_REFS_PROHIBIDOS:-}" bash tools/cadena-migraciones.sh remoto || return 1     # idempotente: solo aplica lo no registrado (M-Z2, M-Z3)
+  [ "$(psql_admin -At -c "select to_regprocedure('public.fel__exigir_nivel(text)') is not null and to_regclass('public.dispositivos_reconocidos') is not null" | tail -1)" = t ] || fallo "M-Z2/M-Z3 no quedaron aplicadas"
+  ok "M-Z2 (niveles de autenticación) y M-Z3 (dispositivos reconocidos) aplicadas en nexa-fel-test"
+  # valores aprobados: ventana de la reforzada 10 min; dispositivos 90 días y 5 por persona (solo parámetros de plataforma; el SQL de las migraciones no se toca)
+  psql_admin -c "update public.plataforma_parametros set valor = 10 where clave = 'auth_reforzada_ventana_min'" -c "update public.plataforma_parametros set valor = 90 where clave = 'auth_dispositivos_dias'" -c "update public.plataforma_parametros set valor = 5 where clave = 'auth_dispositivos_max'" >/dev/null || return 1
+  psql_admin --single-transaction -f "$PROP/activacion-M-Z2-emisor.sql" >/dev/null || fallo "no se pudo activar la excepción del emisor"
+  [ "$(param auth_emisor_certifica_aal1)" = 1 ] && [ "$(param auth_reforzada_ventana_min)" = 10 ] && [ "$(param auth_dispositivos_dias)" = 90 ] && [ "$(param auth_dispositivos_max)" = 5 ] || fallo "los parámetros no quedaron como se aprobó"
+  [ "$(psql_admin -At -c "select count(*) from public.rol_permisos where rol = 'emisor' and permiso = 'fiscal.certificar'" | tail -1)" = 1 ] || fallo "el rol emisor no recibió fiscal.certificar"
+  ok "excepción del EMISOR ACTIVA (certifica con aal1); reforzada por correo APAGADA (auth_reforzada_correo=$(param auth_reforzada_correo)), ventana 10 min; dispositivos 90 días y máximo 5 por persona"
+  # M-Z5 (decisión del propietario): operacion_resolver y operacion_desconocida exigen aal2 REAL para todos los roles (antes M-Z2 solo excluía al emisor con aal1). Registrada como paso propio; solo se endurece, la desactivación del emisor no la revierte.
+  if [ "$(psql_admin -At -c "select count(*) from public.zz_cadena_registro where id = 'M-Z5'" | tail -1)" = 0 ]; then
+    psql_admin --single-transaction -f "$PROP/M-Z5_resolver_aal2.sql" >/dev/null || fallo "no se pudo aplicar M-Z5"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z5') on conflict do nothing" >/dev/null; fi
+  [ "$(psql_admin -At -c "select count(*) from pg_proc where pronamespace = 'api'::regnamespace and proname in ('operacion_resolver', 'operacion_desconocida') and pg_get_functiondef(oid) like '%fel__exigir_nivel(''aal2'')%'" | tail -1)" = 2 ] || fallo "M-Z5: operacion_resolver y operacion_desconocida no quedaron en aal2 real"
+  ok "M-Z5: operacion_resolver y operacion_desconocida exigen aal2 REAL para todos los roles (impacto fiscal)"
+  limites_consumo
+}
+
+# Límites de consumo: nada se amplía solo. Informativo y solo lectura (la API de gestión puede negar algunos).
+limites_consumo() {
+  simulado && { ok "(simulado) límites de consumo no se consultan"; return 0; }
+  api GET "/v1/projects/$FEL_TEST_REF" 2>/dev/null | python3 -c 'import sys,json; p=json.load(sys.stdin); print("INFO  proyecto:", p.get("name"), "· estado", p.get("status"), "· región", p.get("region"))' 2>/dev/null
+  local a; a=$( (api GET "/v1/projects/$FEL_TEST_REF/billing/addons") 2>/dev/null | python3 -c 'import sys,json; d=json.load(sys.stdin); print(len(d.get("selected_addons") or []), "complementos de pago seleccionados;", len(d.get("available_addons") or []), "disponibles")' 2>/dev/null) && echo "INFO  complementos: $a" || echo "INFO  complementos: la API no permite leerlos con este token (sin impacto: este flujo no los contrata)"
+  echo "INFO  este flujo NUNCA cambia el plan ni contrata complementos; el plan Free no tiene sobrecargos automáticos. Límites de correo de Auth: ver fase smtp"
+}
+
+# ---- personas de prueba (Supabase Auth REAL) -----------------------------------------------------------------------------------------------------------------------------
+clave_de() { echo "Aa1-$(derivar "persona:$1" | cut -c1-32)"; }     # minúsculas + mayúsculas + dígitos, 36 caracteres: cumple la política de contraseñas; derivada de la semilla, nunca impresa
+correo_de() { echo "$1@nexa-test.example"; }                         # dominio reservado (RFC 2606): nunca recibe correo
+SK=""
+llave_servicio() {
+  [ -z "$SK" ] || return 0
+  if simulado; then SK="simulado"; return 0; fi
+  SK=$(api GET "/v1/projects/$FEL_TEST_REF/api-keys?reveal=true" | python3 -c 'import sys,json; print(next(k["api_key"] for k in json.load(sys.stdin) if k["name"]=="service_role"))') || fallo "no se pudo leer la llave de servicio (el token necesita permiso de lectura de llaves)"
+  [ -n "$SK" ] || fallo "llave de servicio vacía"; echo "::add-mask::$SK"
+}
+anon_key() { api GET "/v1/projects/$FEL_TEST_REF/api-keys" | python3 -c 'import sys,json; print(next(k["api_key"] for k in json.load(sys.stdin) if k["name"]=="anon"))'; }
+auth_admin() {   # auth_admin METODO ruta [cuerpo] → cuerpo de la respuesta; la llave viaja por stdin
+  local tmp code; tmp=$(mktemp)
+  code=$(printf 'header = "apikey: %s"\nheader = "Authorization: Bearer %s"\nheader = "Content-Type: application/json"\n' "$SK" "$SK" | curl -sS -K - -o "$tmp" -w '%{http_code}' --max-time 40 -X "$1" "$PUB/auth/v1/admin/$2" ${3:+--data "$3"}) || code=000
+  cat "$tmp"; rm -f "$tmp"; [ "$code" -lt 400 ] 2>/dev/null
+}
+# asegurar_persona NOMBRE EMPRESA ROL → crea o actualiza la cuenta de Auth (correo confirmado, contraseña derivada) y su membresía (idempotente)
+asegurar_persona() {
+  local nombre=$1 empresa=$2 rol=$3 correo clave uid cuerpo
+  correo=$(correo_de "$nombre"); clave=$(clave_de "$nombre")
+  if simulado; then   # solo PostgreSQL local (sin Auth): la cuenta se inserta como lo hace la fixture
+    uid=$(psql_admin -At -v c="$correo" <<<"insert into auth.users (id, email) select gen_random_uuid(), :'c' where not exists (select 1 from auth.users where email = :'c'); select id from auth.users where email = :'c'" | tail -1)
+    psql_admin -v u="$uid" -v e="$empresa" -v r="$rol" >/dev/null <<'SQL' || fallo "no se pudo vincular a $nombre"
+insert into public.perfiles (user_id, activo) values (:'u'::uuid, true) on conflict (user_id) do update set activo = true;
+insert into public.miembros (empresa_id, user_id, rol) values (:'e'::uuid, :'u'::uuid, :'r') on conflict (empresa_id, user_id) do update set rol = :'r', activo = true, actualizado_en = now();
+SQL
+    echo "$uid"; return 0
+  fi
+  uid=$(psql_admin -At -v c="$correo" <<<"select id from auth.users where lower(email) = lower(:'c')" | tail -1)
+  cuerpo=$(python3 -c 'import json,sys; print(json.dumps({"email":sys.argv[1],"password":sys.argv[2],"email_confirm":True}))' "$correo" "$clave")
+  if [ -z "$uid" ]; then
+    uid=$(auth_admin POST users "$cuerpo" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("id",""))') || true
+    [ -n "$uid" ] || fallo "no se pudo crear la cuenta de Auth de $nombre"
+  else auth_admin PUT "users/$uid" "$(python3 -c 'import json,sys; print(json.dumps({"password":sys.argv[1],"email_confirm":True}))' "$clave")" >/dev/null || fallo "no se pudo actualizar la cuenta de $nombre"; fi
+  psql_admin -v u="$uid" -v e="$empresa" -v r="$rol" >/dev/null <<'SQL' || fallo "no se pudo vincular a $nombre"
+insert into public.perfiles (user_id, activo) values (:'u'::uuid, true) on conflict (user_id) do update set activo = true;
+insert into public.miembros (empresa_id, user_id, rol) values (:'e'::uuid, :'u'::uuid, :'r') on conflict (empresa_id, user_id) do update set rol = :'r', activo = true, actualizado_en = now();
+SQL
+  echo "$uid"
+}
+asignar_establecimiento() {   # asignar_establecimiento USER EMPRESA CLAVE_ZZ (e10 = código 2 de Digifact TEST; eb = el de la empresa B); idempotente
+  psql_admin -v u="$1" -v e="$2" >/dev/null <<SQL || fallo "no se pudo asignar el establecimiento"
+select public.fel_op_asignacion_guardar((select user_id from public.miembros where empresa_id = :'e'::uuid and rol = 'propietario' and activo limit 1), :'e'::uuid, :'u'::uuid, (select $3 from public.zz_ids), true, 'alta')
+ where not exists (select 1 from public.usuario_establecimientos x where x.empresa_id = :'e'::uuid and x.user_id = :'u'::uuid and x.revocado_en is null);
+SQL
+}
+claims_simuladas() {   # claims de una sesión aal1 por contraseña, con una fila REAL en auth.sessions de la base LOCAL (solo --simulado)
+  local sid; sid=$(psql_admin -At -v u="$1" <<<"insert into auth.sessions (id, user_id, aal) values (gen_random_uuid(), :'u'::uuid, 'aal1') returning id" | head -1)
+  python3 -c 'import json,sys,time; t=int(time.time()); print(json.dumps({"sub":sys.argv[1],"role":"authenticated","aal":"aal1","session_id":sys.argv[2],"iat":t,"exp":t+3600,"amr":[{"method":"password","timestamp":t}]}))' "$1" "$sid"
+}
+claims_de() { python3 -c 'import sys,json,base64; t=sys.argv[1].split(".")[1]; t+="="*(-len(t)%4); print(json.dumps(json.loads(base64.urlsafe_b64decode(t))))' "$1"; }
+token_de() { # token_de CORREO CLAVE → access token por contraseña
+  local tmp code; tmp=$(mktemp)
+  code=$(printf 'header = "apikey: %s"\nheader = "Content-Type: application/json"\n' "$ANON" | curl -sS -K - -o "$tmp" -w '%{http_code}' --max-time 40 -X POST "$PUB/auth/v1/token?grant_type=password" --data "$(python3 -c 'import json,sys; print(json.dumps({"email":sys.argv[1],"password":sys.argv[2]}))' "$1" "$2")") || code=000
+  [ "$code" = 200 ] && python3 -c 'import sys,json; print(json.load(open(sys.argv[1]))["access_token"])' "$tmp"; rm -f "$tmp"
+}
+
+# Matriz de la base: con los CLAIMS REALES de una sesión (no un token fabricado), ¿qué funciones sensibles de `api.*` rechaza el nivel? Todo dentro de una transacción que se deshace.
+matriz_nivel() {   # matriz_nivel ETIQUETA CLAIMS_JSON ESPERA(emisor|nada)
+  local etiqueta=$1 claims=$2 espera=$3 sal
+  sal=$(psql_admin -At -v claims="$claims" -v espera="$espera" 2>&1 <<'SQL'
+begin;
+create temp table m_f as select p.proname::text n, p.pronargs na, (pg_get_functiondef(p.oid) ~ 'fel__exigir_nivel\(''fiscal_emision''\)') emision
+  from pg_proc p where p.pronamespace = 'api'::regnamespace and pg_get_functiondef(p.oid) ~ 'fel__exigir_(nivel|aal2)\(';
+create temp table m_r (n text, emision boolean, rechazada boolean, denegada boolean, msg text);
+grant all on m_f, m_r to authenticated;
+select set_config('request.jwt.claims', :'claims', true);
+set local role authenticated;
+do $$ declare r record; v text; begin
+  for r in select * from m_f order by n loop
+    begin execute format('select api.%I(%s)', r.n, coalesce((select string_agg('null', ',') from generate_series(1, r.na)), ''));  v := 'SIN_ERROR';
+    exception when others then v := sqlerrm; end;
+    insert into m_r values (r.n, r.emision, v ~ 'FEL_NO_AUTORIZADO.*(dos pasos|aal2|reforzada)', v ~ 'FEL_NO_AUTORIZADO', left(v, 90));
+  end loop; end $$;
+reset role;
+select 'MATRIZ total=' || count(*) || ' rechazadas=' || count(*) filter (where rechazada) || ' emision_total=' || count(*) filter (where emision) || ' emision_rechazadas=' || count(*) filter (where emision and rechazada) || ' no_emision_aceptadas=' || count(*) filter (where not emision and not denegada and n <> 'dispositivo_revocar') from m_r;
+select 'NO_EMISION_ACEPTADA ' || n || ' · ' || msg from m_r where not emision and not denegada and n <> 'dispositivo_revocar';
+select 'EXCEPCION_AUTOSERVICIO ' || n || ' · ' || msg from m_r where n = 'dispositivo_revocar';   -- revocar un dispositivo PROPIO es una acción protectora de la persona (la de otra persona exige nivel); con un id inexistente responde «no existe»
+select 'NO_EMISION_POR_PERMISO ' || n || ' · ' || msg from m_r where not emision and denegada and not rechazada;
+select 'FILA ' || n || ' e=' || coalesce(emision::text, 'NULL') || ' r=' || coalesce(rechazada::text, 'NULL') || ' d=' || coalesce(denegada::text, 'NULL') || ' · ' || left(msg, 60) from m_r order by n;
+select 'EMISION ' || n || ' · ' || case when rechazada then 'RECHAZADA por nivel' else 'pasa el nivel (' || msg || ')' end from m_r where emision order by n;
+rollback;
+SQL
+  ) || true
+  echo "$sal" | grep -E "^(MATRIZ|NO_EMISION_ACEPTADA|NO_EMISION_POR_PERMISO|EXCEPCION_AUTOSERVICIO|EMISION |FILA )" | sed "s/^/   [$etiqueta] /"
+  local tot rech emt emr nea
+  tot=$(sed -n 's/.*total=\([0-9]*\) rechazadas.*/\1/p' <<<"$sal" | head -1); rech=$(sed -n 's/.* rechazadas=\([0-9]*\) emision_total.*/\1/p' <<<"$sal" | head -1)
+  emt=$(sed -n 's/.*emision_total=\([0-9]*\).*/\1/p' <<<"$sal" | head -1); emr=$(sed -n 's/.*emision_rechazadas=\([0-9]*\).*/\1/p' <<<"$sal" | head -1); nea=$(sed -n 's/.*no_emision_aceptadas=\([0-9]*\).*/\1/p' <<<"$sal" | head -1)
+  [ -n "$tot" ] && [ "${tot:-0}" -ge 10 ] || { echo "FALLO matriz [$etiqueta]: no se pudo evaluar (¿M-Z2/M-N aplicadas?)"; echo "$sal" | grep -v -iE "password|postgres://" | tail -4 | cut -c1-200; return 1; }
+  if [ "$espera" = emisor ]; then
+    [ "${nea:-1}" = 0 ] && [ "${emr:-1}" = 0 ] && [ "${emt:-0}" -ge 1 ] && ok "[$etiqueta] el EMISOR con aal1: las $emt operaciones de emisión pasan el nivel y las $((tot - emt)) restantes (usuarios, credenciales, canales, anulaciones, configuración, resolver…) las RECHAZA la base" || { echo "FALLO matriz [$etiqueta]: esperado emisión aceptada y todo lo demás rechazado (emision_rechazadas=$emr, no_emision_aceptadas=$nea)"; return 1; }
+  else
+    [ "${nea:-1}" = 0 ] && [ "${emr:-0}" = "${emt:-1}" ] && ok "[$etiqueta] con aal1 la base rechaza las $tot operaciones sensibles (sin aal2 real ni reforzada)" || { echo "FALLO matriz [$etiqueta]: se esperaba rechazar todas ($rech de $tot)"; return 1; }
+  fi
+}
+
+emisor_aal1() {
+  guardas_destino; simulado || requerir FEL_TEST_ACCESS_TOKEN
+  [ "$(param auth_emisor_certifica_aal1)" = 1 ] || fallo "la excepción del emisor no está activa: ejecuta antes la fase politica con politica=habilitado"
+  llave_servicio; ANON=$(anon_key) || fallo "no se pudo leer la llave pública"
+  local ue ua ub; ue=$(asegurar_persona prueba-emisor-a "$EMPRESA_FIXTURE_A" emisor) || return 1; ua=$(asegurar_persona prueba-admin-a "$EMPRESA_FIXTURE_A" administrador) || return 1; ub=$(asegurar_persona prueba-emisor-b "$EMPRESA_B" emisor) || return 1
+  asignar_establecimiento "$ue" "$EMPRESA_FIXTURE_A" e10; asignar_establecimiento "$ub" "$EMPRESA_B" eb
+  ok "personas de prueba listas en Auth real (correos @nexa-test.example, contraseñas derivadas de la semilla, nunca impresas): emisor A, administrador A, emisor B"
+  # 1) matriz por función de la base con los claims REALES de cada sesión
+  local te ta ce ca
+  if simulado; then ce=$(claims_simuladas "$ue"); ca=$(claims_simuladas "$ua")   # solo con --simulado (PostgreSQL local, sin Auth): sesión viva aal1 fabricada en la base local
+  else
+    te=$(token_de "$(correo_de prueba-emisor-a)" "$(clave_de prueba-emisor-a)") || true; ta=$(token_de "$(correo_de prueba-admin-a)" "$(clave_de prueba-admin-a)") || true
+    [ -n "$te" ] && [ -n "$ta" ] || fallo "las personas de prueba no pudieron iniciar sesión en Supabase Auth"; ce=$(claims_de "$te"); ca=$(claims_de "$ta")
+  fi
+  echo "INFO  sesión del emisor: $(echo "$ce" | python3 -c 'import sys,json; c=json.load(sys.stdin); print("aal="+str(c.get("aal")), "amr="+json.dumps(c.get("amr")))')"
+  matriz_nivel "emisor A" "$ce" emisor || return 1
+  matriz_nivel "administrador A (aal1, sin TOTP)" "$ca" nada || return 1
+  # 2) aislamiento por RLS con la sesión del emisor A: no ve filas de la empresa B
+  local aisl; aisl=$(psql_admin -At -v claims="$ce" -v e="$EMPRESA_B" 2>&1 <<'SQL'
+begin;
+select set_config('request.jwt.claims', :'claims', true), set_config('app.empresa_b', :'e', true);
+set local role authenticated;
+do $$ declare t text; n bigint; res text := ''; begin
+  foreach t in array array['documentos', 'clientes', 'establecimientos', 'miembros', 'empresas'] loop
+    begin execute format('select count(*) from public.%I where %s = $1', t, case when t = 'empresas' then 'id' else 'empresa_id' end) into n using current_setting('app.empresa_b')::uuid; res := res || t || '=' || n || ' ';
+    exception when others then res := res || t || '=denegado '; end;
+  end loop; raise notice 'AISLAMIENTO %', res; end $$;
+rollback;
+SQL
+  ) || true
+  echo "   [aislamiento] $(echo "$aisl" | grep -o 'AISLAMIENTO.*' | head -1)"
+  echo "$aisl" | grep -o 'AISLAMIENTO.*' | grep -qE '=[1-9][0-9]*( |$)' && fallo "el emisor A ve filas de la empresa B (RLS)"; ok "aislamiento multiempresa: el emisor de A no ve filas de B (0 o denegado)"
+  # 3) recorrido real por la página (BFF): entra sin TOTP, certifica en Digifact TEST (sin correo)
+  simulado && { ok "(simulado) sin recorrido HTTP contra la página ni Digifact"; return 0; }
+  command -v deno >/dev/null || fallo "falta Deno"
+  ( cd demo-facturacion && FEL_PRUEBA_URL="$PAGINA" FEL_PRUEBA_EMISOR="$(correo_de prueba-emisor-a)|$(clave_de prueba-emisor-a)" FEL_PRUEBA_ADMIN="$(correo_de prueba-admin-a)|$(clave_de prueba-admin-a)" FEL_PRUEBA_EMISOR_B="$(correo_de prueba-emisor-b)|$(clave_de prueba-emisor-b)" deno run -A nube/prueba_emisor_aal1.ts ) || return 1
+}
+
+amr() {
+  guardas_destino; simulado || requerir FEL_TEST_ACCESS_TOKEN
+  [ "$(psql_admin -At -c "select to_regprocedure('public.fel__reforzada()') is not null" | tail -1)" = t ] || fallo "M-Z2 no está aplicada: ejecuta antes la fase politica"
+  llave_servicio; ANON=$(anon_key) || fallo "no se pudo leer la llave pública"
+  asegurar_persona prueba-admin-a "$EMPRESA_FIXTURE_A" administrador >/dev/null || return 1; asegurar_persona prueba-emisor-b "$EMPRESA_B" emisor >/dev/null || return 1
+  PUB="$PUB" ANON="$ANON" SK="$SK" AMR_CORREO1="$(correo_de prueba-admin-a)" AMR_CLAVE1="$(clave_de prueba-admin-a)" AMR_CORREO2="$(correo_de prueba-emisor-b)" AMR_CLAVE2="$(clave_de prueba-emisor-b)" python3 tools/hospedado_amr.py
+}
+
+# ---- Brevo (u otro SMTP) como proveedor intercambiable del correo de AUTENTICACIÓN (APAGADO por defecto; nada se contrata aquí) ----------------------------------------------------
+smtp() {
+  guardas_destino
+  case "${FEL_TEST_SMTP:-apagado}" in
+    apagado) fallo "la fase smtp exige smtp=habilitado (aplica el SMTP propio) o smtp=revertir (vuelve al servicio integrado)";;
+    revertir)
+      api PATCH "/v1/projects/$FEL_TEST_REF/config/auth" '{"smtp_host":null,"smtp_port":null,"smtp_user":null,"smtp_pass":null,"smtp_admin_email":null,"smtp_sender_name":null}' >/dev/null || fallo "no se pudo volver al servicio de correo integrado"
+      api GET "/v1/projects/$FEL_TEST_REF/config/auth" | python3 -c 'import sys,json; c=json.load(sys.stdin); sys.exit(0 if not c.get("smtp_host") else 1)' && ok "correo de autenticación: de vuelta al servicio INTEGRADO de Supabase (sin SMTP propio)" || fallo "el SMTP propio sigue configurado";;
+    habilitado)
+      local v; for v in FEL_TEST_SMTP_HOST FEL_TEST_SMTP_PORT FEL_TEST_SMTP_USER FEL_TEST_SMTP_PASS FEL_TEST_SMTP_ADMIN_EMAIL FEL_TEST_SMTP_SENDER_NAME; do requerir "$v"; done
+      [[ "$FEL_TEST_SMTP_PORT" =~ ^[0-9]{2,5}$ ]] || fallo "FEL_TEST_SMTP_PORT no es un puerto"
+      [[ "$FEL_TEST_SMTP_ADMIN_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || fallo "FEL_TEST_SMTP_ADMIN_EMAIL no es un correo"
+      [[ "$FEL_TEST_SMTP_HOST" =~ ^[a-zA-Z0-9.-]+$ ]] || fallo "FEL_TEST_SMTP_HOST no es un host"
+      local tope="${FEL_TEST_SMTP_LIMITE_HORA:-20}"; [[ "$tope" =~ ^[0-9]{1,3}$ ]] && [ "$tope" -le 100 ] || fallo "el tope de correos por hora debe ser un número ≤ 100"
+      local cuerpo
+      cuerpo=$(TOPE="$tope" python3 -c 'import json,os; e=os.environ; print(json.dumps({"smtp_host":e["FEL_TEST_SMTP_HOST"],"smtp_port":e["FEL_TEST_SMTP_PORT"],"smtp_user":e["FEL_TEST_SMTP_USER"],"smtp_pass":e["FEL_TEST_SMTP_PASS"],"smtp_admin_email":e["FEL_TEST_SMTP_ADMIN_EMAIL"],"smtp_sender_name":e["FEL_TEST_SMTP_SENDER_NAME"],"rate_limit_email_sent":int(e["TOPE"])}))')
+      api PATCH "/v1/projects/$FEL_TEST_REF/config/auth" "$cuerpo" >/dev/null || fallo "Supabase rechazó la configuración SMTP (revisa host, puerto, usuario y clave SMTP; no se imprime ningún valor)"
+      api GET "/v1/projects/$FEL_TEST_REF/config/auth" | TOPE="$tope" python3 -c 'import sys,json,os; c=json.load(sys.stdin); print("INFO  SMTP:", "propio" if c.get("smtp_host") else "integrado", "· host", c.get("smtp_host"), "· puerto", c.get("smtp_port"), "· tope de correos por hora", c.get("rate_limit_email_sent")); sys.exit(0 if c.get("smtp_host") == os.environ.get("FEL_TEST_SMTP_HOST") else 1)' || fallo "la configuración SMTP no quedó aplicada"
+      ok "SMTP propio configurado en Supabase Auth con tope de $tope correos/hora (la clave SMTP no se imprime). El primer envío de prueba lo hace el propietario con su correo.";;
+    *) fallo "smtp debe ser apagado, habilitado o revertir";;
+  esac
+}
+
+case "${1:-}" in
+  politica) politica;; emisor-aal1) emisor_aal1;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
+  *) echo "uso: hospedado-autenticacion.sh politica|emisor-aal1|amr|smtp|limites"; exit 2;;
+esac

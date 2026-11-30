@@ -33,7 +33,7 @@ export function pantallaLogin(raiz, sesion, alEntrar) {
     if (!clave.value) { err.textContent = "Escribe la contraseña."; clave.focus(); return; }
     ocupado = true; b.disabled = true;
     try {
-      if (supa) { const r = await api.entrarAuth(usuario.value.trim(), clave.value); clave.value = ""; if (r.mfa_requerido) { mostrarCodigo(); return; } if (r.mfa_inscripcion) { (await import("./seguridad.js")).pantallaInscripcionMfa(raiz, alEntrar); return; } await alEntrar(); return; }   // primer ingreso sin factor: solo puede inscribirlo
+      if (supa) { const r = await api.entrarAuth(usuario.value.trim(), clave.value); clave.value = ""; if (r.mfa_requerido) { mostrarCodigo(); return; } if (r.mfa_inscripcion) { (await import("./seguridad.js")).pantallaInscripcionMfa(raiz, alEntrar); return; } if (r.refuerzo_requerido) { (await import("./seguridad.js")).pantallaRefuerzo(raiz, alEntrar); return; } await alEntrar(); return; }   // primer ingreso sin factor: solo puede inscribirlo
       await api.entrar(usuario.value, clave.value, recordar.checked, codigo.value.trim() || undefined); await alEntrar();
     }
     catch (e) { err.textContent = mensajeError(e); if (e.codigo === "mfa_requerido" || e.codigo === "mfa_incorrecto") { campoCodigo.hidden = false; codigo.focus(); codigo.select(); } else clave.select(); } finally { ocupado = false; b.disabled = false; }

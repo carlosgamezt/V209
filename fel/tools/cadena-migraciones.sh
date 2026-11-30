@@ -243,6 +243,39 @@ cp_M_Z3() { regresion_dispositivos $DATOS || return 1
   local nuevas; nuevas=$(diff <(grep '^P|' "$WORK/h.$previo") <(grep '^P|' "$WORK/h.M-Z3") | grep '^<' | wc -l)
   [ "$nuevas" = 0 ] && ok "M-Z3 no quita ni cambia ninguna política existente (solo agrega las de su tabla)" || { echo "FALLO: M-Z3 modificó políticas existentes"; return 1; }; }
 
+regresion_limites() { prueba "M-Z4: límites del correo de autenticación (espera creciente, topes por persona y proyecto, alerta al 80 %, bloqueo seguro, aislamiento, sin ampliaciones automáticas)" "PRUEBAS DE LÍMITES DEL CORREO DE AUTENTICACIÓN (M-Z4) OK" PSQL "$1" -f $D/prueba-auth-correos.sql; }
+mutacion_limites() {   # la prueba de límites DEBE fallar con la función mutada
+  PSQL "$3" -f "$2" >/dev/null 2>"$LOG" || { cat "$LOG"; return 1; }
+  if PSQL "$3" -f $D/prueba-auth-correos.sql >"$WORK/zmut4.out" 2>&1 && grep -q "PRUEBAS DE LÍMITES DEL CORREO DE AUTENTICACIÓN (M-Z4) OK" "$WORK/zmut4.out"; then echo "FALLO: la mutación «$1» NO fue detectada por la prueba de límites"; return 1; fi
+  ok "mutación detectada (M-Z4): $1"; }
+mutaciones_limites() {
+  python3 - "$D/M-Z4_limites_correo_autenticacion.sql" "$WORK" <<'PY' || return 1
+import sys
+src = open(sys.argv[1]).read(); w = sys.argv[2]
+bloque = src[src.index("create or replace function api.auth_correo_reservar"):src.index("-- para el `tick` de nexa-sys")]
+muts = {
+ "el tope diario del proyecto no se aplica": lambda b: b.replace("if n_t >= v_dt then", "if false then", 1),
+ "el tope por hora de la persona no se aplica": lambda b: b.replace("if n_h >= v_hp then", "if false then", 1),
+ "la espera creciente no se aplica": lambda b: b.replace("if now() < v_hasta then", "if false then", 1),
+ "la alerta del 80 % no se audita": lambda b: b.replace("if v_alerta and not exists", "if false and not exists", 1),
+ "la empresa ve las cifras del proyecto": lambda b: b.replace("|| case when v_plat then", "|| case when true then", 1),
+ "el estado lo ve quien no tiene permiso": lambda b: b.replace("if not v_plat and not public.fel_tiene_permiso(v_e, 'usuarios.gestionar') then", "if false then", 1),
+ "el tipo de correo no se valida": lambda b: b.replace("if p_tipo is distinct from 'codigo_reforzada' then", "if false then", 1),
+}
+for i, (n, f) in enumerate(muts.items()):
+    m = f(bloque)
+    if m == bloque: sys.exit("la mutación no se aplicó: " + n)
+    open(f"{w}/zmut4_{i}.sql", "w").write("\\set ON_ERROR_STOP on\n" + m + "\n"); open(f"{w}/zmut4_{i}.nom", "w").write(n)
+print(len(muts))
+PY
+  local n i; n=$(ls "$WORK"/zmut4_*.sql | wc -l)
+  for i in $(seq 0 $((n - 1))); do con_copia_datos cp_mutz4 mutacion_limites "$(cat "$WORK/zmut4_$i.nom")" "$WORK/zmut4_$i.sql" || return 1; done; }
+cp_M_Z4() { regresion_limites $DATOS || return 1
+  mutaciones_limites || return 1
+  local previo=${APLICADOS[$((${#APLICADOS[@]} - 2))]}
+  local quitadas; quitadas=$(diff <(grep '^P|' "$WORK/h.$previo") <(grep '^P|' "$WORK/h.M-Z4") | grep '^<' | wc -l)
+  [ "$quitadas" = 0 ] && ok "M-Z4 no quita ni cambia ninguna política existente (su tabla no lleva políticas: todo por funciones)" || { echo "FALLO: M-Z4 modificó políticas existentes"; return 1; }; }
+
 # ---------------------------------------------------------------- APLICAR
 # Desde M-W se mantiene además una base paralela CON DATOS (fixture aplicada antes de M-W): recibe los mismos pasos y las mismas pruebas de regresión.
 aplicar_cadena() {
