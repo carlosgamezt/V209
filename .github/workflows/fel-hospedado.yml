@@ -16,7 +16,10 @@
 # Fases nuevas: digifact (verificación en seco + función cerrada sin sesión), pagina (proyecto → Auth → función → publicación), cuenta. «todo» las encadena según lo pedido.
 # Digifact TEST «a mano» (digifact-test.yml, con su propio entorno protegido) y CORE real NO se ejecutan aquí.
 name: NEXA FEL · hospedado (nexa-fel-test)
+# El «push» limitado a este mismo archivo existe SOLO para que GitHub REGISTRE el flujo (uno nuevo no se puede lanzar por API desde una rama hasta que existe en el repositorio). El trabajo se OMITE siempre que el evento no sea un lanzamiento manual: ese camino nunca pide aprobación ni recibe secretos.
 on:
+  push:
+    paths: ['.github/workflows/fel-hospedado.yml']
   workflow_dispatch:
     inputs:
       fase:
