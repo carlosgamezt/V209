@@ -189,8 +189,8 @@ do $$ declare f text; begin
   if to_regnamespace('api') is not null then
     assert to_regprocedure('api.correo_destinatarios_listar()') is not null and to_regprocedure('api.correo_destinatario_agregar(text)') is not null and to_regprocedure('api.correo_destinatario_quitar(uuid)') is not null and to_regprocedure('api.correo_config_guardar(text,text,boolean,boolean)') is not null, 'M-N generó api.correo_*';
     assert has_function_privilege('authenticated', 'api.correo_destinatario_agregar(text)', 'execute') and not has_function_privilege('anon', 'api.correo_destinatario_agregar(text)', 'execute'), 'api.*: authenticated sí, anon no';
-    assert pg_get_functiondef('api.correo_destinatario_agregar(text)'::regprocedure) like '%fel__exigir_aal2%', 'agregar exige aal2 (MFA real)';
-    assert pg_get_functiondef('api.correo_config_guardar(text,text,boolean,boolean)'::regprocedure) like '%fel__exigir_aal2%', 'configurar exige aal2';
+    assert pg_get_functiondef('api.correo_destinatario_agregar(text)'::regprocedure) ~ 'fel__exigir_(aal2|nivel)', 'agregar exige aal2 (MFA real)';
+    assert pg_get_functiondef('api.correo_config_guardar(text,text,boolean,boolean)'::regprocedure) ~ 'fel__exigir_(aal2|nivel)', 'configurar exige aal2';
   end if;
 end $$;
 select 'PRUEBAS DE CORREO DESTINATARIOS OK';

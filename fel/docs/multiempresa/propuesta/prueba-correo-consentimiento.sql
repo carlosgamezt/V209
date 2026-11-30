@@ -92,7 +92,7 @@ do $$ declare a uuid := '10000000-0000-0000-0000-0000000000a1'; f text; begin
     if exists (select 1 from pg_roles where rolname = 'nexa_app') then assert not has_function_privilege('nexa_app', 'public.' || f, 'execute'), f || ': nexa_app NO'; end if;
   end loop;
   if to_regprocedure('public.fel__sesion_empresa(text)') is not null then assert to_regprocedure('public.fel_ses_correo_consentir(text,text,timestamptz,integer,text,boolean)') is not null and to_regprocedure('public.fel_ses_correo_destinatario_baja(text,uuid,text)') is not null and to_regprocedure('public.fel_ses_sys_correo_test_reservar(text,text,timestamptz,timestamptz,integer,integer)') is not null, 'M-I y M-K generaron los envoltorios'; end if;
-  if to_regnamespace('api') is not null then assert to_regprocedure('api.correo_consentir(text,timestamptz,integer,text,boolean)') is not null and pg_get_functiondef('api.correo_consentir(text,timestamptz,integer,text,boolean)'::regprocedure) like '%fel__exigir_aal2%', 'api.correo_consentir exige aal2'; end if;
+  if to_regnamespace('api') is not null then assert to_regprocedure('api.correo_consentir(text,timestamptz,integer,text,boolean)') is not null and pg_get_functiondef('api.correo_consentir(text,timestamptz,integer,text,boolean)'::regprocedure) ~ 'fel__exigir_(aal2|nivel)', 'api.correo_consentir exige aal2'; end if;
 end $$;
 select pg_temp.root(); select set_config('role', 'authenticated', true);
 select pg_temp.espera($$select count(*) from public.correo_test_solicitudes$$, 'permission denied');

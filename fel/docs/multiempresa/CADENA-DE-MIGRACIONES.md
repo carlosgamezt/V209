@@ -51,8 +51,10 @@ Una sola fuente de verdad: `tools/cadena-migraciones.lista` (orden, dependencias
 | 33 | **M-Y** | `M-Y_auditar_jwt.sql` | M-L, M-M, M-N, M-W0 | `reversion-M-Y.sql` | (condicionado: se omite si el archivo no existe) Auditoría con JWT y registro de accesos [otro agente]. Por su cabecera: antes o después de M-W. |
 | 34 | **M-Y2** | `M-Y2_cuentas_auth.sql` | M-W0, M-N, M-Y | `reversion-M-Y2.sql` | (condicionado: se omite si el archivo no existe) Cuentas con Supabase Auth: MFA por rol e invitaciones [otro agente]. Redefine api.mi_persona (agrega campos). Antes o después de M-W. |
 | 35 | **M-CORE** | `M-CORE_integracion_core.sql` | M-L, M-M, M-N, M-W0, M-E, M-V1, M-W | `M-CORE_reversion.sql` | FEL como módulo remoto de CORE (sesión real de Supabase Auth + arrendamiento). Redefine fel__sesion_viva. DESPUÉS de M-W (no usa demo_*; la cadena lo ordena así) y de M-Y/M-Y2 (no depende de ellos). |
+| 36 | **M-Z2** | `M-Z2_nivel_autenticacion.sql` | M-L, M-M, M-N, M-CORE | `reversion-M-Z2.sql` | [politica] Política de autenticación por rol y sensibilidad: clases de nivel, verificación reforzada por código de correo (NO es aal2) y excepción del rol emisor, TODO APAGADO por defecto. Ver `POLITICA-AUTENTICACION-POR-ROL.md`. En el modo remoto solo con `FEL_CADENA_REMOTO_POLITICA=1`. |
+| 37 | **M-Z3** | `M-Z3_dispositivos.sql` | M-Z2 | `reversion-M-Z3.sql` | [politica] Dispositivos reconocidos (huella SHA-256, caducidad, revocación) y revocación de sesiones por el administrador de la empresa. En el modo remoto solo con `FEL_CADENA_REMOTO_POLITICA=1`. |
 
-Orden de REVERSIÓN: M-CORE → M-Y2 → M-Y → M-W → M-W0 → M-P → mig32 → M-E → M-V → M-U → M-T → M-S → M-R → M-Q → M-M-N-O → M-L → M-A-J → M-K → M-Z → M-X → mig31 → correo → base
+Orden de REVERSIÓN: M-Z3 → M-Z2 → M-CORE → M-Y2 → M-Y → M-W → M-W0 → M-P → mig32 → M-E → M-V → M-U → M-T → M-S → M-R → M-Q → M-M-N-O → M-L → M-A-J → M-K → M-Z → M-X → mig31 → correo → base
 
 Las dependencias de la columna «Requiere» son **duras**: `validar` falla si alguna va después. Las propuestas M-Y, M-Y2 y M-Z (otros trabajos en curso) existen ya y entran en su punto; si un archivo opcional aún no existiera, el paso se **omite con aviso** y entra en el mismo punto cuando exista.
 

@@ -2,7 +2,7 @@
 # Formato (separador |, rutas relativas a fel/):
 #   P|orden|id|aplicar|requiere (ids separados por coma)|opcional(0/1)|flags|nota        ← un paso de aplicación (UNA transacción, salvo `base`: una por archivo)
 #   R|id|reversión|cubre (ids, en el orden de aplicación)|modo|nota                     ← un paso de reversión (se ejecutan de arriba abajo; modo `estricta` = la huella queda IGUAL a la del paso anterior a lo que cubre; `final` = solo cuenta al llegar a `base`)
-# flags: respaldo (psql -v respaldo=confirmado), corte (solo cuando la ruta del agente ya usa nexa-sys; se omite con FEL_CADENA_SIN_MP=1)
+# flags: respaldo (psql -v respaldo=confirmado), corte (solo cuando la ruta del agente ya usa nexa-sys; se omite con FEL_CADENA_SIN_MP=1), politica (política de autenticación M-Z2/M-Z3: en el modo remoto solo con FEL_CADENA_REMOTO_POLITICA=1)
 # NOTA de orden: mig32 va DESPUÉS de M-E (ver su nota) y el plazo de anulación DESPUÉS de M-R.
 # opcional=1: si el archivo aún no existe (otro trabajo en curso) el paso se OMITE con aviso; cuando exista, entra en ESTE punto (su autor confirma el requisito real en su cabecera).
 P|01|base|supabase/migrations/*.sql|-|0|-|Migraciones 1–30 del proyecto (proyecto vacío). La 28 (endurecimiento), la 29 (digifact_operaciones) y la 30 (fel_tipos_dte) son prerrequisito de correo, mig31 y mig32.
@@ -41,6 +41,10 @@ P|32|M-W|docs/multiempresa/propuesta/M-W_retiro_login_demo.sql|M-G,M-N,M-W0|0|re
 P|33|M-Y|docs/multiempresa/propuesta/M-Y_auditar_jwt.sql|M-L,M-M,M-N,M-W0|1|-|Auditoría con JWT y registro de accesos [otro agente]. Por su cabecera: antes o después de M-W.
 P|34|M-Y2|docs/multiempresa/propuesta/M-Y2_cuentas_auth.sql|M-W0,M-N,M-Y|1|-|Cuentas con Supabase Auth: MFA por rol e invitaciones [otro agente]. Redefine api.mi_persona (agrega campos). Antes o después de M-W.
 P|35|M-CORE|docs/multiempresa/propuesta/M-CORE_integracion_core.sql|M-L,M-M,M-N,M-W0,M-E,M-V1,M-W|0|-|FEL como módulo remoto de CORE (sesión real de Supabase Auth + arrendamiento). Redefine fel__sesion_viva. DESPUÉS de M-W (no usa demo_*; la cadena lo ordena así) y de M-Y/M-Y2 (no depende de ellos).
+P|36|M-Z2|docs/multiempresa/propuesta/M-Z2_nivel_autenticacion.sql|M-L,M-M,M-N,M-CORE|0|politica|Política de autenticación por rol y sensibilidad: clases de nivel (aal2 real / administrativa / fiscal_emision), nivel «reforzada» por código de correo (NO es aal2) y excepción del rol emisor, TODO APAGADO por defecto (parámetros en 0). Reclasifica los envoltorios api.* (los de aal2 que no se nombran siguen en aal2 real). DESPUÉS de M-CORE y de M-Y2 (cubre sus funciones).
+P|37|M-Z3|docs/multiempresa/propuesta/M-Z3_dispositivos.sql|M-Z2|0|politica|Dispositivos reconocidos (huella SHA-256, caducidad, revocación) y revocación de sesiones por el administrador de la empresa. Plantilla reutilizable por otros productos (un proyecto de Supabase por producto).
+R|M-Z3|docs/multiempresa/propuesta/reversion-M-Z3.sql|M-Z3|estricta|Retira dispositivos y sus funciones api; se niega con dispositivos vigentes.
+R|M-Z2|docs/multiempresa/propuesta/reversion-M-Z2.sql|M-Z2|estricta|Devuelve los envoltorios api.* a fel__exigir_aal2 (texto exacto), restaura fel__rol_exige_mfa de M-Y2 y retira lo suyo.
 R|M-CORE|docs/multiempresa/propuesta/M-CORE_reversion.sql|M-CORE|estricta|Corta las sesiones de CORE, restaura fel__sesion_viva exacta y retira lo suyo. Conserva empresas, personas, membresías (inactivas), bolsón y auditoría.
 R|M-Y2|docs/multiempresa/propuesta/reversion-M-Y2.sql|M-Y2|estricta|[otro agente]
 R|M-Y|docs/multiempresa/propuesta/reversion-M-Y.sql|M-Y|estricta|[otro agente]

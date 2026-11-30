@@ -77,6 +77,7 @@ if [ "$MODO" = remoto ]; then
     if [ "$id" != base ] && [ ! -f "$arch" ]; then if [ "${P_OPC[$i]}" = 1 ]; then echo "OMITE $id (aún no existe)"; continue; fi; fallo "falta $arch"; fi
     if [ "$(RP -At -c "select count(*) from public.zz_cadena_registro where id = '$id'")" = 1 ]; then ok "$id ya aplicado (registrado)"; continue; fi
     if [[ "$flags" == *corte* || "$flags" == *respaldo* ]] && [ "${FEL_CADENA_REMOTO_CORTES:-0}" != 1 ]; then echo "OMITE $id ($flags: solo con FEL_CADENA_REMOTO_CORTES=1)"; continue; fi
+    if [[ "$flags" == *politica* ]] && [ "${FEL_CADENA_REMOTO_POLITICA:-0}" != 1 ]; then echo "OMITE $id (política de autenticación: solo con FEL_CADENA_REMOTO_POLITICA=1, decisión del propietario tras revisar los resultados de seguridad)"; continue; fi
     extra=(); if [[ "$flags" == *respaldo* ]]; then [ "${FEL_CADENA_REMOTO_RESPALDO:-}" = confirmado ] || fallo "$id exige FEL_CADENA_REMOTO_RESPALDO=confirmado (respaldo previo)"; extra=(-v respaldo=confirmado); fi
     if [ "$id" = base ]; then
       if [ "$(RP -At -c "select count(*) from information_schema.tables where table_schema='public' and table_name='documentos'")" != 0 ]; then ok "base: el proyecto ya tiene las migraciones del proyecto (no se reaplican)"
@@ -184,6 +185,63 @@ diag_rol_app() {   # recuento INFORMATIVO de lo que nexa_app puede ejecutar (par
   PSQL $DB -At -c "select 'RECUENTO nexa_app: total=' || count(*) || ' ses=' || count(*) filter (where proname like 'fel\_ses\_%') || ' pla=' || count(*) filter (where proname like 'fel\_pla\_%') || ' adm=' || count(*) filter (where proname like 'fel\_adm\_%') || ' sys=' || count(*) filter (where proname like 'fel\_sys\_%') || ' otras=' || count(*) filter (where proname not like 'fel\_ses\_%' and proname not like 'fel\_pla\_%' and proname not like 'fel\_adm\_%' and proname not like 'fel\_sys\_%') from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prorettype <> 'trigger'::regtype and p.prokind = 'f' and has_function_privilege('nexa_app', p.oid, 'execute')"
 }
 verif_solo_lectura() { local f=$1; printf '%s\n' '\set ON_ERROR_STOP on' 'begin transaction read only;' "\\i $f" 'rollback;' > "$WORK/v.sql"; local s; s=$(PSQL $DB -f "$WORK/v.sql" 2>"$LOG") || { cat "$LOG"; return 1; }; ! grep -Eq '\| +f *$' <<< "$s"; }
+
+# ---- M-Z2 (nivel de autenticación) y M-Z3 (dispositivos): pruebas SQL en copia con fixture, NINGUNA política RLS cambia, solo las funciones previstas cambian, y MUTACIONES de las defensas (cada una debe romper la prueba)
+con_copia_datos() {   # como con_copia, pero desde la base paralela CON DATOS (tras M-W la fixture ya no puede aplicarse sobre la cadena sin datos: demo_credenciales se retiró)
+  local c=$1; shift; PSQL postgres -c "create database $c template $DATOS" >/dev/null || fallo "no se pudo copiar la base con datos"
+  "$@" "$c"; local rc=$?; PSQL postgres -c "drop database $c" >/dev/null; return $rc; }
+regresion_nivel() { prueba "M-Z2: nivel de autenticación (apagado = como antes; emisor aal1 solo certifica; reforzada por código de correo NO es aal2; plataforma y aal2 real intactos)" "PRUEBAS DE NIVEL DE AUTENTICACIÓN (M-Z2) OK" PSQL "$1" -f $D/prueba-nivel-autenticacion.sql; }
+mutacion_nivel() {   # $1 = nombre; $2 = archivo SQL con la función mutada; $3 = copia (la añade con_copia). La prueba DEBE fallar
+  PSQL "$3" -f "$2" >/dev/null 2>"$LOG" || { cat "$LOG"; return 1; }
+  if PSQL "$3" -f $D/prueba-nivel-autenticacion.sql >"$WORK/mut.out" 2>&1 && grep -q "PRUEBAS DE NIVEL DE AUTENTICACIÓN (M-Z2) OK" "$WORK/mut.out"; then echo "FALLO: la mutación «$1» NO fue detectada por la prueba"; return 1; fi
+  ok "mutación detectada: $1"; }
+mutaciones_nivel() {
+  python3 - "$D/M-Z2_nivel_autenticacion.sql" "$D/reversion-M-Z2.sql" "$WORK" <<'PY' || return 1
+import re, sys
+src = open(sys.argv[1]).read(); rev = open(sys.argv[3 - 1]).read(); w = sys.argv[3]
+bloque = src[src.index("create or replace function public.fel__reforzada()"):src.index("revoke all on function public.fel__reforzada()")]
+muts = {
+ "el emisor-aal1 vale para CUALQUIER rol": lambda b: b.replace("and v_rol = 'emisor' then return; end if;", "then return; end if;", 1),
+ "se quita la exclusión del emisor en las operaciones sin_emisor_aal1": lambda b: b.replace("if v_emisor and public.fel__rol_en_empresa() = 'emisor' then raise exception", "if false then raise exception", 1),
+ "la ventana del código de correo se ignora": lambda b: re.sub(r"and to_timestamp\(\(a ->> 'timestamp'\)::bigint\) >  now\(\) - make_interval\(mins => least\(greatest\(coalesce\(public\.fel__parametro\('auth_reforzada_ventana_min'\), 10\), 1\), 60\)::int\)", "and true", b, count=1),
+ "la reforzada acepta el método password": lambda b: b.replace("a ->> 'method' = 'otp'", "a ->> 'method' in ('otp', 'password')", 1),
+ "la reforzada no exige sesión viva": lambda b: b.replace("and public.fel__sesion_viva()\n     and exists", "and exists", 1),
+ "el emisor obtiene la verificación reforzada": lambda b: b.replace("v_rol in ('propietario', 'administrador') and public.fel__reforzada()", "v_rol in ('propietario', 'administrador', 'emisor') and public.fel__reforzada()", 1),
+ "la clase aal2 acepta la reforzada": lambda b: b.replace("if p_clase <> 'aal2' and (v_emisor or v_refz) then", "if (v_emisor or v_refz) then", 1),
+ "las clases administrativas aceptan al emisor": lambda b: b.replace("if p_clase = 'fiscal_emision' and v_emisor and v_rol = 'emisor' then return; end if;", "if v_emisor and v_rol = 'emisor' then return; end if;", 1),
+}
+for i, (n, f) in enumerate(muts.items()):
+    m = f(bloque)
+    if m == bloque: sys.exit("la mutación no se aplicó: " + n)
+    open(f"{w}/mut{i}.sql", "w").write("\\set ON_ERROR_STOP on\n" + m + "\n"); open(f"{w}/mut{i}.nom", "w").write(n)
+# mutación de la política de MFA: vuelve la función de M-Y2 (el emisor con fiscal.certificar quedaría obligado a inscribir TOTP)
+f = re.search(r"do \$m\$ begin.*?end \$m\$;", rev, re.S).group(0)
+open(f"{w}/mut{len(muts)}.sql", "w").write("\\set ON_ERROR_STOP on\n" + f + "\n"); open(f"{w}/mut{len(muts)}.nom", "w").write("la política de MFA obliga al emisor con fiscal.certificar")
+print(len(muts) + 1)
+PY
+  local n i; n=$(ls "$WORK"/mut*.sql | wc -l)
+  for i in $(seq 0 $((n - 1))); do con_copia_datos cp_mut mutacion_nivel "$(cat "$WORK/mut$i.nom")" "$WORK/mut$i.sql" || return 1; done; }
+cp_M_Z2() {
+  [ "$DATOS_ACTIVA" = 1 ] || fallo "M-Z2 se prueba sobre la base con datos (tras M-W)"
+  regresion_nivel $DATOS || return 1
+  # ninguna política RLS cambia: las líneas P| de la huella son IDÉNTICAS a las de antes de M-Z2
+  local previo=${APLICADOS[$((${#APLICADOS[@]} - 2))]}
+  if diff <(grep '^P|' "$WORK/h.$previo") <(grep '^P|' "$WORK/h.M-Z2") >/dev/null && diff <(grep '^T|' "$WORK/h.$previo") <(grep '^T|' "$WORK/h.M-Z2") >/dev/null; then ok "M-Z2 NO cambia ninguna política RLS ni tabla (líneas P| y T| de la huella idénticas)"; else echo "FALLO: M-Z2 cambió políticas o tablas"; diff <(grep -E '^[PT]\|' "$WORK/h.$previo") <(grep -E '^[PT]\|' "$WORK/h.M-Z2") | head -5; return 1; fi
+  # solo cambian las funciones previstas: los envoltorios reclasificados, la política de MFA y lo nuevo
+  local cambiadas; cambiadas=$(diff <(grep '^F|' "$WORK/h.$previo") <(grep '^F|' "$WORK/h.M-Z2") | grep '^[<>]' | cut -d'|' -f2 | sed 's/(.*//' | sort -u | tr '\n' ' ')
+  local inesperadas=""; for f in $cambiadas; do case "$f" in api.certificacion_iniciar|api.certificacion_solicitar|api.correo_consentir|api.operacion_desconocida|api.operacion_resolver|api.nivel_autenticacion|public.fel__rol_exige_mfa|public.fel__reforzada|public.fel__rol_en_empresa|public.fel__exigir_nivel) ;; api.miembro_actualizar|api.invitacion_registrar|api.invitacion_revocar|api.invitacion_registrar_est|api.empresa_datos_guardar|api.establecimiento_guardar|api.establecimiento_nombre|api.tipos_empresa_guardar|api.asignar|api.asignacion_revocar|api.supervisor|api.borrador_trasladar|api.correo_destinatario_agregar|api.correo_destinatario_baja|api.correo_destinatario_quitar|api.correo_config_guardar|api.correo_destinatarios_importar|api.logotipo_guardar|api.logotipo_quitar) ;; *) inesperadas="$inesperadas $f";; esac; done
+  [ -z "$inesperadas" ] && ok "M-Z2 solo cambia las funciones previstas (reclasificadas: emisión, administrativas y marcas; política de MFA; nuevas)" || { echo "FALLO: funciones cambiadas que M-Z2 no debía tocar:$inesperadas"; return 1; }
+  mutaciones_nivel || return 1
+  regresion_post_nivel $DATOS; }
+# (las pruebas de correo M-X/M-X2 y de logotipo usan los envoltorios con token que M-W retira: corren en su punto de la cadena, ANTES de M-W, y aceptan fel__exigir_aal2 o fel__exigir_nivel)
+regresion_post_nivel() { prueba "tras M-Z2: identidad de Auth y esquema api siguen en verde" "PRUEBAS DE IDENTIDAD DE AUTH Y ESQUEMA API OK" PSQL "$1" -f $D/prueba-api-identidad.sql || return 1
+  prueba "tras M-Z2: parámetros por clase (los nuevos son internos: no salen de la base)" "PRUEBAS DE PARÁMETROS POR CLASE OK" PSQL "$1" -f $D/prueba-parametros.sql || return 1
+  if [ -f $D/prueba-cuentas-auth.sql ]; then prueba "tras M-Z2: política de MFA e invitaciones (M-Y2)" "CUENTAS CON SUPABASE AUTH (M-Y2) OK" PSQL "$1" -f $D/prueba-cuentas-auth.sql || return 1; fi; }
+regresion_dispositivos() { prueba "M-Z3: dispositivos reconocidos (registro con verificación reciente, caducidad, límite, revocación propia y de administrador, sesiones, aislamiento) " "PRUEBAS DE DISPOSITIVOS RECONOCIDOS (M-Z3) OK" PSQL "$1" -f $D/prueba-dispositivos.sql; }
+cp_M_Z3() { regresion_dispositivos $DATOS || return 1
+  local previo=${APLICADOS[$((${#APLICADOS[@]} - 2))]}
+  local nuevas; nuevas=$(diff <(grep '^P|' "$WORK/h.$previo") <(grep '^P|' "$WORK/h.M-Z3") | grep '^<' | wc -l)
+  [ "$nuevas" = 0 ] && ok "M-Z3 no quita ni cambia ninguna política existente (solo agrega las de su tabla)" || { echo "FALLO: M-Z3 modificó políticas existentes"; return 1; }; }
 
 # ---------------------------------------------------------------- APLICAR
 # Desde M-W se mantiene además una base paralela CON DATOS (fixture aplicada antes de M-W): recibe los mismos pasos y las mismas pruebas de regresión.

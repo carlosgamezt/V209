@@ -169,8 +169,8 @@ do $$ declare f text; begin
   if to_regnamespace('api') is not null then
     assert to_regprocedure('api.logotipo_meta()') is not null and to_regprocedure('api.logotipo_leer(text)') is not null and to_regprocedure('api.logotipo_guardar(text,integer,integer,text)') is not null and to_regprocedure('api.logotipo_quitar()') is not null, 'funciones api.* generadas por M-N';
     assert has_function_privilege('authenticated', 'api.logotipo_guardar(text,integer,integer,text)', 'execute') and not has_function_privilege('anon', 'api.logotipo_guardar(text,integer,integer,text)', 'execute'), 'api.*: authenticated sí, anon no';
-    assert pg_get_functiondef('api.logotipo_guardar(text,integer,integer,text)'::regprocedure) like '%fel__exigir_aal2%' and pg_get_functiondef('api.logotipo_quitar()'::regprocedure) like '%fel__exigir_aal2%', 'subir y quitar exigen aal2 (MFA real)';
-    assert pg_get_functiondef('api.logotipo_meta()'::regprocedure) not like '%fel__exigir_aal2%' and pg_get_functiondef('api.logotipo_leer(text)'::regprocedure) not like '%fel__exigir_aal2%', 'leer no exige aal2';
+    assert pg_get_functiondef('api.logotipo_guardar(text,integer,integer,text)'::regprocedure) ~ 'fel__exigir_(aal2|nivel)' and pg_get_functiondef('api.logotipo_quitar()'::regprocedure) ~ 'fel__exigir_(aal2|nivel)', 'subir y quitar exigen aal2 (MFA real)';
+    assert pg_get_functiondef('api.logotipo_meta()'::regprocedure) !~ 'fel__exigir_(aal2|nivel)' and pg_get_functiondef('api.logotipo_leer(text)'::regprocedure) !~ 'fel__exigir_(aal2|nivel)', 'leer no exige aal2';
   end if;
 end $$;
 select 'PRUEBAS DE LOGOTIPO OK';
