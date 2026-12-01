@@ -5,20 +5,27 @@
 const BUILD = "__BUILD__";
 const ARCHIVOS = ["__ARCHIVOS__"];
 const CONSTRUIDO = !BUILD.startsWith("__");
-const CACHE = `fel-est-${BUILD}`;
+const CACHE = `fel-est2-${BUILD}`;   // «est2»: formato corregido (la versión anterior guardaba /index.html con la marca de redirección que Cloudflare Pages le pone, y Chrome rechazaba esa respuesta: ERR_FAILED)
 const ESTATICO = /^\/(web\/(css|js|icons)\/[A-Za-z0-9._-]+|app\/(css|js)\/[A-Za-z0-9._-]+|manifest\.webmanifest|index\.html)$/;
 
 if (CONSTRUIDO) {
-  // sin skipWaiting automático: una versión nueva espera (o la activa la página con el mensaje «activar» cuando es seguro) para no mezclar construcciones en una pantalla abierta
-  self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => Promise.all(ARCHIVOS.map((a) => c.add(new Request(a, { cache: "reload" })))))); });
-  self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && /^fel-est(aticos)?-/.test(k)).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+  // Respuesta LIMPIA para guardar y servir: Cloudflare Pages redirige /index.html a / y una respuesta con «redirected» NO puede entregarse a una navegación (Chrome da ERR_FAILED); se copia sin esa marca.
+  const limpia = async (resp) => resp.redirected ? new Response(await resp.blob(), { status: resp.status, statusText: resp.statusText, headers: resp.headers }) : resp;
+  const traer = async (a) => { const resp = await fetch(new Request(a === "/index.html" ? "/" : a, { cache: "reload", redirect: "follow" })); if (!resp.ok) throw new Error(`${a}: HTTP ${resp.status}`); return limpia(resp); };
+  // sin skipWaiting automático (una versión nueva espera, o la activa la página con «activar» cuando es seguro) EXCEPTO al reemplazar un service worker de formato anterior (puede estar fallando): se activa de inmediato
+  self.addEventListener("install", (e) => { e.waitUntil((async () => {
+    const c = await caches.open(CACHE); await Promise.all(ARCHIVOS.map(async (a) => c.put(a, await traer(a))));
+    if ((await caches.keys()).some((k) => /^fel-est-[0-9a-f]+$/.test(k) || k === "fel-estaticos-v6")) self.skipWaiting();
+  })()); });
+  self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && /^fel-est(\d|aticos)?-/.test(k)).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
   self.addEventListener("message", (e) => { if (e.data?.tipo === "activar") self.skipWaiting(); });
   self.addEventListener("fetch", (e) => {
     const r = e.request, u = new URL(r.url);
     if (r.method !== "GET" || u.origin !== self.location.origin) return;
     const doc = r.mode === "navigate" && (u.pathname === "/" || u.pathname === "/index.html"), ruta = doc ? "/index.html" : u.pathname;
     if (!doc && !ESTATICO.test(ruta)) return;   // la API y todo lo demás: directo a la red, sin tocar
-    e.respondWith(caches.open(CACHE).then((c) => c.match(ruta)).then((x) => x || fetch(r)));   // la copia de ESTA construcción (instantánea); si faltara, la red
+    // la copia de ESTA construcción (instantánea, sin marca de redirección); si falta o falla algo, SIEMPRE la red: nunca una página de error por culpa de la caché
+    e.respondWith((async () => { try { const x = await (await caches.open(CACHE)).match(ruta); if (x && !x.redirected) return x; } catch { /* sigue a la red */ } return fetch(r); })());
   });
 } else {
   // sin construcción (servidor local de desarrollo): comportamiento anterior, red primero
