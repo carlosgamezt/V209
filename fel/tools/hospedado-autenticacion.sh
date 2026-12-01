@@ -293,7 +293,17 @@ smtp() {
   esac
 }
 
+# MEDICIÓN de rendimiento hospedada (solo lectura + ciclos de PRUEBA en Digifact TEST sin correo): persona emisora de prueba (contraseña derivada, nunca impresa), mediciones por etapa con atribución NEXA/Supabase/Cloudflare/Digifact (nube/medir_hospedado.ts).
+medir() {
+  guardas_destino; simulado || requerir FEL_TEST_ACCESS_TOKEN
+  [ "$(param auth_emisor_certifica_aal1)" = 1 ] || fallo "la excepción del emisor no está activa (fase politica)"
+  llave_servicio; local ue; ue=$(asegurar_persona prueba-emisor-a "$EMPRESA_FIXTURE_A" emisor) || return 1; asignar_establecimiento "$ue" "$EMPRESA_FIXTURE_A" e10
+  simulado && { ok "(simulado) sin mediciones HTTP contra la página ni Digifact"; return 0; }
+  command -v deno >/dev/null || fallo "falta Deno"
+  ( cd demo-facturacion && FEL_PRUEBA_URL="$PAGINA" FEL_PRUEBA_EMISOR="$(correo_de prueba-emisor-a)|$(clave_de prueba-emisor-a)" FEL_PRUEBA_DIRECTO="https://$FEL_TEST_REF.supabase.co/functions/v1/nexa-api" FEL_PRUEBA_PROXY="${FEL_TEST_PROXY_SECRETO:-$(derivar proxy)}" FEL_PRUEBA_ETIQUETA="${FEL_MEDIR_ETIQUETA:-medicion}" deno run -A nube/medir_hospedado.ts )
+}
+
 case "${1:-}" in
-  politica) politica;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
-  *) echo "uso: hospedado-autenticacion.sh politica|emisor-aal1|amr|smtp|limites"; exit 2;;
+  politica) politica;; medir) medir;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
+  *) echo "uso: hospedado-autenticacion.sh politica|emisor-aal1|medir|amr|smtp|limites"; exit 2;;
 esac

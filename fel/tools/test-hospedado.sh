@@ -85,6 +85,8 @@ chk "politica: aplica M-Z2 y M-Z3 y ACTIVA la excepción del emisor (ventana 10,
 chk "politica: idempotente (segunda ejecución)" "$H politica --simulado | tiene 'excepción del EMISOR ACTIVA'"
 $H emisor-aal1 --simulado > $T/em.txt 2>&1; true
 chk "emisor-aal1 (simulado): el emisor con aal1 solo EMITE; usuarios, credenciales, canales, anulaciones, configuración y resolver los rechaza la base; el administrador aal1 no obtiene nada" "grep -q 'restantes' $T/em.txt && grep -q 'con aal1 la base rechaza las' $T/em.txt && grep -q 'aislamiento multiempresa' $T/em.txt || { grep -E 'MATRIZ|NO_EMISION_ACEPTADA| d=false' $T/em.txt | grep -v 'EMISION certificacion\|EMISION correo' | tail -5 | cut -c1-200; false; }"
+$H medir --simulado > $T/med.txt 2>&1; true
+chk "medir (simulado): prepara la persona de prueba y NO hace mediciones HTTP ni llama a Digifact" "grep -q 'sin mediciones HTTP' $T/med.txt"
 chk "emisor-aal1: ninguna función no emisora es aceptada por el nivel" "grep -q 'no_emision_aceptadas=0' $T/em.txt"
 chk "emisor-aal1: las tres operaciones de emisión pasan el nivel" "[ \"\$(grep -c 'EMISION .*pasa el nivel' $T/em.txt)\" -ge 3 ]"
 chk "totp-aal2 (simulado): persona de prueba propietaria sin TOTP y sin recorrido HTTP" "$H totp-aal2 --simulado | tiene 'persona de prueba propietaria lista'"

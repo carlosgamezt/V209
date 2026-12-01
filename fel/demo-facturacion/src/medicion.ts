@@ -23,7 +23,7 @@ export function fetchMedido(f: typeof fetch = fetch): typeof fetch {
   return (async (entrada: Request | URL | string, init?: RequestInit) => {
     const url = String(entrada instanceof Request ? entrada.url : entrada), t0 = performance.now();
     try { return await f(entrada as never, init); }
-    finally { marcar(url.includes("get_token") ? "dfx_token" : url.includes("transform") ? "dfx_envio" : "dfx_otro", performance.now() - t0); }
+    finally { marcar(url.includes("get_token") ? "dfx_token" : url.includes("transform") ? "dfx_envio" : url.includes("/rest/v1/") ? "datapi" : url.includes("/auth/v1/") ? "auth" : url.includes("/functions/v1/nexa-sys") ? "sys" : "dfx_otro", performance.now() - t0); }   // datapi = Data API (PostgREST), auth = Supabase Auth, sys = nexa-sys; antes todo eso se contaba como «Digifact (otras)»
   }) as typeof fetch;
 }
 

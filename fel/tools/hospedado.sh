@@ -83,6 +83,8 @@ select 'CUENTA rol=' || m.rol || ' · empresa=' || e.nombre_comercial || ' · me
 select 'FACTORES antes: verificados=' || count(*) filter (where f.status::text = 'verified') || ' · sin verificar=' || count(*) filter (where f.status::text = 'unverified') from auth.mfa_factors f join auth.users u on u.id = f.user_id where lower(u.email) = lower(:'c');
 with b as (delete from auth.mfa_factors f using auth.users u where u.id = f.user_id and lower(u.email) = lower(:'c') and f.status::text = 'unverified' returning 1) select 'FACTORES sin verificar eliminados=' || count(*) from b;
 SQL
+    # catálogo de PRUEBA: 20 conceptos ficticios en la Empresa A (códigos de barras de prueba; idempotente, no toca otras empresas; retiro: docs/multiempresa/propuesta/retiro-catalogo-prueba.sql)
+    psql_admin -f docs/multiempresa/propuesta/fixture-catalogo-prueba.sql >/dev/null || { echo "FALLO no se pudo cargar el catálogo de prueba"; return 1; }; ok "catálogo de PRUEBA: 20 conceptos ficticios en la Empresa A (idempotente)"
     ok "la cuenta quedó vinculada como propietaria de la empresa de pruebas (primer ingreso: pide inscribir TOTP)";;
   validar) guardas_destino; ENSAYO_CONFIRMO=nexa-fel-test ENSAYO_REF="$FEL_TEST_REF" ENSAYO_URL_ADMIN="$FEL_TEST_URL_ADMIN" ENSAYO_URL_APP="$(url_de_rol nexa_app 6543 nexa_app)" ENSAYO_CLAVE_NEXA_APP="$(derivar nexa_app)" \
       ENSAYO_URL_SYS="$(url_de_rol nexa_sys 6543 nexa_sys)" ENSAYO_CLAVE_NEXA_SYS="$(derivar nexa_sys)" FEL_DEMO_PROYECTO_REF="$REF_NEXA_DEMO" FEL_R2_ESPERADO="${FEL_R2_ESPERADO:-abierto}" bash tools/ensayo-1e.sh probar || return 1
@@ -97,7 +99,7 @@ SQL
   politica-revertir) guardas_destino; FEL_TEST_POLITICA=revertir bash tools/hospedado-autenticacion.sh politica;;
   smtp) guardas_destino; FEL_TEST_SMTP=habilitado bash tools/hospedado-autenticacion.sh smtp;;
   smtp-revertir) guardas_destino; FEL_TEST_SMTP=revertir bash tools/hospedado-autenticacion.sh smtp;;
-  emisor-aal1|totp-aal2|amr|limites) guardas_destino; bash tools/hospedado-autenticacion.sh "$1";;
+  emisor-aal1|totp-aal2|medir|amr|limites) guardas_destino; bash tools/hospedado-autenticacion.sh "$1";;
   rendimiento) guardas_destino
     if [ -n "${FEL_TEST_URL_PAGINA:-}" ] && [ -n "${FEL_TEST_CLAVES:-}" ] && ! simulado; then FEL_DEMO_URL="$FEL_TEST_URL_PAGINA" FEL_DEMO_CLAVES="$FEL_TEST_CLAVES" deno run -A demo-facturacion/nube/medir_rendimiento.ts
     else echo "PENDIENTE rendimiento: las herramientas de medición (nube/medir_*.ts/.cjs) inician sesión con el modo de demostración (cookie propia); con FEL_AUTH=supabase hay que adaptarlas al inicio de sesión con TOTP o medir con la configuración A (sin Auth). Ver COMPARACION-RENDIMIENTO-55.md y el procedimiento fase 5."; fi;;
