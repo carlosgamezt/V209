@@ -1,0 +1,37 @@
+# INVENTARIO de variables de configuración de NEXA FEL en el entorno hospedado (nexa-fel-test). SIN VALORES: solo nombres y propósito.
+# Formato: nombre|función|secreto(si/no)|crítica(si/no)|qué habilita (si falta, qué se pierde)
+# «crítica = si»: la prueba tests/paridad_funcionalidades_hospedado_test.ts exige que el generador del despliegue (tools/hospedado-secretos.sh) la configure.
+FEL_AUTH|nexa-api|no|si|Inicio de sesión por Supabase Auth (sin ella no hay login hospedado)
+FEL_DATOS|nexa-api|no|si|Acceso a datos por la Data API con el JWT de la persona
+FEL_IDENTIDAD_SESION|nexa-api|no|si|Identidad de sesión validada por la base
+FEL_DATA_API_URL|ambas|no|si|URL pública del proyecto
+FEL_DATA_API_KEY|ambas|no|si|Llave pública (anon) del proyecto
+FEL_JWKS_URL|ambas|no|si|Llaves públicas para verificar la firma de los JWT
+FEL_JWT_EMISOR|ambas|no|si|Emisor esperado de los JWT
+FEL_DEMO_BD_URL|nexa-api|si|si|Conexión del rol limitado nexa_app (pooler)
+FEL_DEMO_HOSTS|nexa-api|no|si|Nombre público de la página (anti-suplantación)
+FEL_AUTH_APP_URL|nexa-api|no|si|URL de la aplicación (enlaces de recuperación)
+FEL_PROXY_SECRETO|nexa-api|si|si|Secreto compartido con el intermediario de Cloudflare Pages
+FEL_SISTEMA_URL|nexa-api|no|si|Delegación de pasos fiscales a nexa-sys
+FEL_SYS_BD_URL|nexa-sys|si|si|Conexión del rol nexa_sys
+FEL_SYS_SECRETO|nexa-sys|si|si|Secreto de /tick y del enlace nexa-api↔nexa-sys
+FEL_SYS_FISCAL|nexa-sys|no|si|Habilita los pasos fiscales del sistema
+FEL_AGENTE_EN_SISTEMA|nexa-sys|no|no|Ruta del agente local por nexa-sys
+FEL_DIGIFACT_TEST|nexa-api|no|si|Certificación en Digifact TEST (producción bloqueada)
+FEL_DIGIFACT_TEST_EMPRESA|nexa-api|no|si|Única empresa que usa las credenciales de TEST
+DIGIFACT_TEST_USERNAME|nexa-api|si|si|Usuario de Digifact TEST
+DIGIFACT_TEST_PASSWORD|nexa-api|si|si|Contraseña de Digifact TEST
+DIGIFACT_TEST_NIT|nexa-api|no|si|NIT de la cuenta de Digifact TEST (de él sale el NIT del emisor)
+FEL_DIGIFACT_TEST_EMISOR|nexa-api|no|si|Datos del emisor aprobados (leídos de un DTE aceptado)
+FEL_DIGIFACT_TEST_HUELLA|nexa-api|no|si|Huella aprobada de los datos del emisor
+FEL_DIGIFACT_AUTORIZA_REFERENCIA|nexa-api|no|si|Autorización del ciclo de pruebas de certificación
+FEL_DIGIFACT_CORREO|nexa-api|no|si|Correo de la factura enviado por Digifact (único proveedor)
+FEL_DIGIFACT_CORREO_EMPRESA|nexa-api|no|si|Empresa que puede pedir el correo por Digifact
+FEL_DIGIFACT_NIT|nexa-api|no|si|Consulta REAL de NIT por Digifact TEST (sin ella, el receptor cae al simulador)
+FEL_DIGIFACT_NIT_EMPRESA|nexa-api|no|si|Empresa autorizada para la consulta real de NIT
+FEL_DIGIFACT_CUI|nexa-api|no|si|Consulta REAL de CUI por Digifact TEST (sin ella, el receptor cae al simulador)
+FEL_DIGIFACT_CUI_EMPRESA|nexa-api|no|si|Empresa autorizada para la consulta real de CUI
+FEL_AUTH_REFUERZO|nexa-api|no|no|Código por correo para administradores (APAGADO por decisión del propietario)
+FEL_AUTH_DISPOSITIVOS|nexa-api|no|no|Dispositivos reconocidos (APAGADO por decisión del propietario)
+FEL_DIGIFACT_ANULACION|nexa-api|no|no|Anulación en Digifact TEST (APAGADA por omisión)
+FEL_CORE|nexa-api|no|no|Integración con NEXA CORE (APAGADA hasta autorización)

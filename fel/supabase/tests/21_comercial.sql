@@ -1,3 +1,4 @@
+-- Las fechas del test usan la hora de GUATEMALA (UTC−6), la misma del periodo comercial (public.fel__periodo): con current_date (UTC) el test fallaba el día 1 entre 00:00 y 06:00 UTC («no hay cargos pendientes en el periodo»).
 -- D2-3 · Capa comercial: planes, contratos, monedero, pagos SIMULADOS, cobertura atómica (bolsón + monedero), política de cargos, cobros, suscripción y aislamiento (RLS real).
 -- Todo SIMULADO: el único medio de pago es «simulado»; no hay pasarela ni cobro real.
 \set ON_ERROR_STOP on
@@ -57,17 +58,17 @@ begin
   assert (select count(*) from public.planes where codigo = 'prepago_basico') = 1;
   perform pg_temp.espera_error($q$select public.fel_admin_plan_crear('00000000-0000-0000-0000-0000000000a1','prepago_basico','Prepago básico','consumo_mensual')$q$, 'FEL_IDEMPOTENCIA');
   perform public.fel_admin_plan_crear(a1, 'mensual_basico', 'Consumo mensual', 'consumo_mensual'); perform public.fel_admin_plan_crear(a1, 'suscripcion_basica', 'Suscripción', 'suscripcion');
-  perform pg_temp.espera_error($q$select public.fel_admin_plan_version_crear('00000000-0000-0000-0000-0000000000c1','prepago_basico', current_date, 0, 0, false, 0, '[]')$q$, 'FEL_NO_AUTORIZADO');
-  perform pg_temp.espera_error($q$select public.fel_admin_plan_version_crear('00000000-0000-0000-0000-0000000000a1','no_existe', current_date, 0, 0, false, 0, '[]')$q$, 'plan no encontrado');
-  perform pg_temp.espera_error($q$select public.fel_admin_plan_version_crear('00000000-0000-0000-0000-0000000000a1','prepago_basico', current_date, -1, 0, false, 0, '[]')$q$, 'check');
-  perform pg_temp.espera_error($q$select public.fel_admin_plan_version_crear('00000000-0000-0000-0000-0000000000a1','prepago_basico', current_date, 0, 0, false, 5, '[]')$q$, 'check');      -- sobregiro sin permitirlo
-  perform pg_temp.espera_error($q$select public.fel_admin_plan_version_crear('00000000-0000-0000-0000-0000000000a1','prepago_basico', current_date, 0, 0, false, 0, '[{"evento":"certificacion","precio":"-1","cargable":true}]')$q$, 'check');
-  perform pg_temp.espera_error($q$select public.fel_admin_plan_version_crear('00000000-0000-0000-0000-0000000000a1','prepago_basico', current_date, 0, 0, false, 0, '[{"evento":"certificacion","precio":"2","cargable":false}]')$q$, 'check');     -- no cargable ⇒ precio 0
-  perform pg_temp.espera_error($q$select public.fel_admin_plan_version_crear('00000000-0000-0000-0000-0000000000a1','prepago_basico', current_date, 0, 0, false, 0, '[{"evento":"inexistente","precio":"1","cargable":true}]')$q$, 'foreign key|violates');
+  perform pg_temp.espera_error($q$select public.fel_admin_plan_version_crear('00000000-0000-0000-0000-0000000000c1','prepago_basico', (clock_timestamp() - interval '6 hours')::date, 0, 0, false, 0, '[]')$q$, 'FEL_NO_AUTORIZADO');
+  perform pg_temp.espera_error($q$select public.fel_admin_plan_version_crear('00000000-0000-0000-0000-0000000000a1','no_existe', (clock_timestamp() - interval '6 hours')::date, 0, 0, false, 0, '[]')$q$, 'plan no encontrado');
+  perform pg_temp.espera_error($q$select public.fel_admin_plan_version_crear('00000000-0000-0000-0000-0000000000a1','prepago_basico', (clock_timestamp() - interval '6 hours')::date, -1, 0, false, 0, '[]')$q$, 'check');
+  perform pg_temp.espera_error($q$select public.fel_admin_plan_version_crear('00000000-0000-0000-0000-0000000000a1','prepago_basico', (clock_timestamp() - interval '6 hours')::date, 0, 0, false, 5, '[]')$q$, 'check');      -- sobregiro sin permitirlo
+  perform pg_temp.espera_error($q$select public.fel_admin_plan_version_crear('00000000-0000-0000-0000-0000000000a1','prepago_basico', (clock_timestamp() - interval '6 hours')::date, 0, 0, false, 0, '[{"evento":"certificacion","precio":"-1","cargable":true}]')$q$, 'check');
+  perform pg_temp.espera_error($q$select public.fel_admin_plan_version_crear('00000000-0000-0000-0000-0000000000a1','prepago_basico', (clock_timestamp() - interval '6 hours')::date, 0, 0, false, 0, '[{"evento":"certificacion","precio":"2","cargable":false}]')$q$, 'check');     -- no cargable ⇒ precio 0
+  perform pg_temp.espera_error($q$select public.fel_admin_plan_version_crear('00000000-0000-0000-0000-0000000000a1','prepago_basico', (clock_timestamp() - interval '6 hours')::date, 0, 0, false, 0, '[{"evento":"inexistente","precio":"1","cargable":true}]')$q$, 'foreign key|violates');
   assert (select count(*) from public.plan_versiones) = 0, 'los intentos fallidos no dejaron versiones';
-  v := public.fel_admin_plan_version_crear(a1, 'prepago_basico', current_date - 1, 0, 0, false, 0, tar);
+  v := public.fel_admin_plan_version_crear(a1, 'prepago_basico', (clock_timestamp() - interval '6 hours')::date - 1, 0, 0, false, 0, tar);
   assert v.version = 1 and (select count(*) from public.tarifas where plan_version_id = v.id) = 4;
-  v2 := public.fel_admin_plan_version_crear(a1, 'prepago_basico', current_date, 0, 0, true, 5, tar); assert v2.version = 2, 'versión 2';
+  v2 := public.fel_admin_plan_version_crear(a1, 'prepago_basico', (clock_timestamp() - interval '6 hours')::date, 0, 0, true, 5, tar); assert v2.version = 2, 'versión 2';
   insert into t_pv values (v.id, v2.id);
   perform pg_temp.espera_error(format($q$update public.plan_versiones set cuota_fija = 1 where id = '%s'$q$, v.id), 'FEL_APPEND_ONLY');
   perform pg_temp.espera_error(format($q$update public.tarifas set precio_unitario = 0 where plan_version_id = '%s'$q$, v.id), 'FEL_APPEND_ONLY');
@@ -76,34 +77,34 @@ begin
   perform pg_temp.espera_error($q$update public.planes set modalidad = 'suscripcion' where codigo = 'prepago_basico'$q$, 'solo cambian el nombre');
   -- mensual y suscripción
   insert into t_pv2 values (
-    (public.fel_admin_plan_version_crear(a1, 'mensual_basico', current_date - 1, 0, 0, false, 0, '[{"evento":"certificacion","precio":"1.333333","cargable":true},{"evento":"anulacion","precio":"0","cargable":false}]')).id,
-    (public.fel_admin_plan_version_crear(a1, 'suscripcion_basica', current_date - 1, 100, 2, false, 0, '[{"evento":"certificacion","precio":"3","cargable":true}]')).id);
+    (public.fel_admin_plan_version_crear(a1, 'mensual_basico', (clock_timestamp() - interval '6 hours')::date - 1, 0, 0, false, 0, '[{"evento":"certificacion","precio":"1.333333","cargable":true},{"evento":"anulacion","precio":"0","cargable":false}]')).id,
+    (public.fel_admin_plan_version_crear(a1, 'suscripcion_basica', (clock_timestamp() - interval '6 hours')::date - 1, 100, 2, false, 0, '[{"evento":"certificacion","precio":"3","cargable":true}]')).id);
 end $$;
 
 -- ================= 3. contratos: asignación idempotente, cambio sin solapes, cuenta y monedero automáticos
 do $$
 declare a1 uuid := '00000000-0000-0000-0000-0000000000a1'; A uuid := '10000000-0000-0000-0000-00000000000a'; B uuid := '10000000-0000-0000-0000-00000000000b'; c public.contratos_plan;
 begin
-  perform pg_temp.espera_error(format($q$select public.fel_admin_contrato_asignar('%s','%s','%s', current_date - 1)$q$, '00000000-0000-0000-0000-0000000000c1', A, (select prepago1 from t_pv)), 'FEL_NO_AUTORIZADO');
-  perform pg_temp.espera_error(format($q$select public.fel_admin_contrato_asignar('%s','99999999-0000-0000-0000-000000000000','%s', current_date - 1)$q$, a1, (select prepago1 from t_pv)), 'empresa no encontrada');
-  perform pg_temp.espera_error(format($q$select public.fel_admin_contrato_asignar('%s','%s','99999999-0000-0000-0000-000000000000', current_date - 1)$q$, a1, A), 'versión de plan no encontrada');
-  c := public.fel_admin_contrato_asignar(a1, A, (select prepago1 from t_pv), current_date - 1);
+  perform pg_temp.espera_error(format($q$select public.fel_admin_contrato_asignar('%s','%s','%s', (clock_timestamp() - interval '6 hours')::date - 1)$q$, '00000000-0000-0000-0000-0000000000c1', A, (select prepago1 from t_pv)), 'FEL_NO_AUTORIZADO');
+  perform pg_temp.espera_error(format($q$select public.fel_admin_contrato_asignar('%s','99999999-0000-0000-0000-000000000000','%s', (clock_timestamp() - interval '6 hours')::date - 1)$q$, a1, (select prepago1 from t_pv)), 'empresa no encontrada');
+  perform pg_temp.espera_error(format($q$select public.fel_admin_contrato_asignar('%s','%s','99999999-0000-0000-0000-000000000000', (clock_timestamp() - interval '6 hours')::date - 1)$q$, a1, A), 'versión de plan no encontrada');
+  c := public.fel_admin_contrato_asignar(a1, A, (select prepago1 from t_pv), (clock_timestamp() - interval '6 hours')::date - 1);
   assert c.hasta is null and (select count(*) from public.cuentas_comerciales where empresa_id = A) = 1 and (select count(*) from public.monedero_saldos where empresa_id = A) = 1, 'cuenta y monedero creados';
-  assert (public.fel_admin_contrato_asignar(a1, A, (select prepago1 from t_pv), current_date - 1)).id = c.id, 'repetición idéntica: el mismo contrato';
+  assert (public.fel_admin_contrato_asignar(a1, A, (select prepago1 from t_pv), (clock_timestamp() - interval '6 hours')::date - 1)).id = c.id, 'repetición idéntica: el mismo contrato';
   assert (select sobregiro from public.monedero_saldos where empresa_id = A) = 0, 'v1 no permite sobregiro';
-  perform pg_temp.espera_error(format($q$select public.fel_admin_contrato_asignar('%s','%s','%s', current_date - 5)$q$, a1, A, (select prepago2 from t_pv)), 'después del vigente');
+  perform pg_temp.espera_error(format($q$select public.fel_admin_contrato_asignar('%s','%s','%s', (clock_timestamp() - interval '6 hours')::date - 5)$q$, a1, A, (select prepago2 from t_pv)), 'después del vigente');
   -- cambio de versión: cierra el anterior sin huecos ni solapes y actualiza el sobregiro permitido
-  perform public.fel_admin_contrato_asignar(a1, A, (select prepago2 from t_pv), current_date);
+  perform public.fel_admin_contrato_asignar(a1, A, (select prepago2 from t_pv), (clock_timestamp() - interval '6 hours')::date);
   assert (select count(*) from public.contratos_plan where empresa_id = A) = 2 and (select count(*) from public.contratos_plan where empresa_id = A and hasta is null) = 1, 'un solo contrato vigente';
-  assert (select hasta from public.contratos_plan where id = c.id) = current_date, 'el anterior termina donde empieza el nuevo';
+  assert (select hasta from public.contratos_plan where id = c.id) = (clock_timestamp() - interval '6 hours')::date, 'el anterior termina donde empieza el nuevo';
   assert (select sobregiro from public.monedero_saldos where empresa_id = A) = 5, 'el sobregiro lo fija el contrato (v2: 5)';
   perform pg_temp.espera_error(format($q$update public.contratos_plan set plan_version_id = '%s' where id = '%s'$q$, (select prepago1 from t_pv), c.id), 'solo puede cerrarse');
   perform pg_temp.espera_error(format($q$delete from public.contratos_plan where id = '%s'$q$, c.id), 'no se borra');
-  perform pg_temp.espera_error(format($q$insert into public.contratos_plan (cuenta_comercial_id, empresa_id, plan_version_id, desde) select cuenta_comercial_id, empresa_id, plan_version_id, current_date - 3 from public.contratos_plan where id = '%s'$q$, c.id), 'solapa|duplicate|unique');
+  perform pg_temp.espera_error(format($q$insert into public.contratos_plan (cuenta_comercial_id, empresa_id, plan_version_id, desde) select cuenta_comercial_id, empresa_id, plan_version_id, (clock_timestamp() - interval '6 hours')::date - 3 from public.contratos_plan where id = '%s'$q$, c.id), 'solapa|duplicate|unique');
   -- empresa B: mensual; C: suscripción; D: sin plan (para probar FEL_SIN_PLAN) y E: prepago con cupo
-  perform public.fel_admin_contrato_asignar(a1, B, (select mensual from t_pv2), current_date - 1);
-  perform public.fel_admin_contrato_asignar(a1, '10000000-0000-0000-0000-00000000000c', (select suscripcion from t_pv2), current_date - 1);
-  perform public.fel_admin_contrato_asignar(a1, '10000000-0000-0000-0000-00000000000e', (select prepago1 from t_pv), current_date - 1);
+  perform public.fel_admin_contrato_asignar(a1, B, (select mensual from t_pv2), (clock_timestamp() - interval '6 hours')::date - 1);
+  perform public.fel_admin_contrato_asignar(a1, '10000000-0000-0000-0000-00000000000c', (select suscripcion from t_pv2), (clock_timestamp() - interval '6 hours')::date - 1);
+  perform public.fel_admin_contrato_asignar(a1, '10000000-0000-0000-0000-00000000000e', (select prepago1 from t_pv), (clock_timestamp() - interval '6 hours')::date - 1);
   -- ajustes de la cuenta: motivo obligatorio; cerrada es definitiva
   perform pg_temp.espera_error(format($q$select public.fel_admin_cuenta_comercial_ajustar('%s','%s','suspendida',null,'x')$q$, a1, A), 'motivo es obligatorio');
   perform pg_temp.espera_error(format($q$select public.fel_admin_cuenta_comercial_ajustar('%s','%s','suspendida',null,'Prueba de suspensión')$q$, '00000000-0000-0000-0000-0000000000c1', A), 'FEL_NO_AUTORIZADO');
@@ -186,11 +187,11 @@ begin
   assert not exists (select 1 from public.cargos where consumo_id = cA.id), 'la anulación no se traslada al cliente';
   assert pg_temp.ok(), 'bolsón y monedero reproducen su libro';
   -- un cargo por evento NO puede nacer de un consumo no confirmado (ni por inserción directa)
-  perform pg_temp.espera_error(format($q$insert into public.cargos (cuenta_comercial_id, empresa_id, concepto, consumo_id, plan_version_id, cantidad, precio_unitario, monto, periodo, clave_idempotencia) values ('%s','%s','evento','%s','%s',1,1,1,current_date,'cargo-directo-0000000001')$q$, cc, E, c4.id, (select prepago1 from t_pv)), 'consumo confirmado|FEL_REGLA');   -- c4 está liberado
-  perform pg_temp.espera_error(format($q$insert into public.cargos (cuenta_comercial_id, empresa_id, concepto, plan_version_id, cantidad, precio_unitario, monto, periodo, clave_idempotencia) values ('%s','%s','evento','%s',1,1,1,current_date,'cargo-directo-0000000002')$q$, cc, E, (select prepago1 from t_pv)), 'consumo confirmado|FEL_REGLA');
+  perform pg_temp.espera_error(format($q$insert into public.cargos (cuenta_comercial_id, empresa_id, concepto, consumo_id, plan_version_id, cantidad, precio_unitario, monto, periodo, clave_idempotencia) values ('%s','%s','evento','%s','%s',1,1,1,(clock_timestamp() - interval '6 hours')::date,'cargo-directo-0000000001')$q$, cc, E, c4.id, (select prepago1 from t_pv)), 'consumo confirmado|FEL_REGLA');   -- c4 está liberado
+  perform pg_temp.espera_error(format($q$insert into public.cargos (cuenta_comercial_id, empresa_id, concepto, plan_version_id, cantidad, precio_unitario, monto, periodo, clave_idempotencia) values ('%s','%s','evento','%s',1,1,1,(clock_timestamp() - interval '6 hours')::date,'cargo-directo-0000000002')$q$, cc, E, (select prepago1 from t_pv)), 'consumo confirmado|FEL_REGLA');
   perform pg_temp.espera_error(format($q$update public.cargos set monto = 0 where consumo_id = '%s'$q$, c1.id), 'solo puede asignarse a un cobro');
   perform pg_temp.espera_error(format($q$delete from public.cargos where consumo_id = '%s'$q$, c1.id), 'no se borra');
-  perform pg_temp.espera_error(format($q$insert into public.cargos (cuenta_comercial_id, empresa_id, concepto, consumo_id, plan_version_id, cantidad, precio_unitario, monto, periodo, clave_idempotencia) values ('%s','%s','evento','%s','%s',1,1,1,current_date,'cargo-duplicado-000000001')$q$, cc, E, c1.id, (select prepago1 from t_pv)), 'unique|duplicate');   -- un cargo por consumo
+  perform pg_temp.espera_error(format($q$insert into public.cargos (cuenta_comercial_id, empresa_id, concepto, consumo_id, plan_version_id, cantidad, precio_unitario, monto, periodo, clave_idempotencia) values ('%s','%s','evento','%s','%s',1,1,1,(clock_timestamp() - interval '6 hours')::date,'cargo-duplicado-000000001')$q$, cc, E, c1.id, (select prepago1 from t_pv)), 'unique|duplicate');   -- un cargo por consumo
   -- separación: una corrección del lado del proveedor (ajuste del bolsón) NO modifica ningún cargo
   select count(*), coalesce(sum(monto), 0) into n_carg, bres from public.cargos;
   insert into public.bolson_movimientos (cuenta_id, tipo, unidades, sentido, motivo) values (sim, 'ajuste', 3, -1, 'corrección del proveedor (prueba)');
@@ -207,7 +208,7 @@ begin
   perform public.fel_admin_cuenta_comercial_ajustar(a1, A, 'activa', null, 'Reactivación de prueba');
   assert (select count(*) from public.consumos) = n_cons and (select count(*) from public.bolson_movimientos) = n_mov, 'sin plan o suspendida no deja rastro';
   -- cupo mensual de 1 unidad (prepago con saldo): la primera pasa, la segunda no
-  perform public.fel_admin_contrato_asignar(a1, D, (select prepago1 from t_pv), current_date - 1); perform public.fel_admin_pago_simulado_registrar(a1, D, 100, 'PAGO-D', 'clave-pago-d-0000001');
+  perform public.fel_admin_contrato_asignar(a1, D, (select prepago1 from t_pv), (clock_timestamp() - interval '6 hours')::date - 1); perform public.fel_admin_pago_simulado_registrar(a1, D, 100, 'PAGO-D', 'clave-pago-d-0000001');
   perform public.fel_admin_cuenta_comercial_ajustar(a1, D, 'activa', 1, 'Cupo mensual de prueba');
   opx := pg_temp.nueva_op(D); perform pg_temp.cob(D, 'certificacion', opx, 'k-d-1');
   perform pg_temp.espera_error(format($q$select pg_temp.cob('%s','certificacion','%s','k-d-2')$q$, D, pg_temp.nueva_op(D)), 'FEL_CUPO_EXCEDIDO');
@@ -226,12 +227,12 @@ begin
   end loop;
   assert (select count(*) from public.cargos where empresa_id = B) = 3 and (select sum(monto) from public.cargos where empresa_id = B) = 3.999999, '3 × 1,333333 = 3,999999 exacto';
   assert (select count(*) from public.cargos where empresa_id = B and estado = 'pendiente') = 3;
-  perform pg_temp.espera_error(format($q$select public.fel_admin_cobro_generar('%s','%s', current_date)$q$, '00000000-0000-0000-0000-0000000000c1', B), 'FEL_NO_AUTORIZADO');
-  perform pg_temp.espera_error(format($q$select public.fel_admin_cobro_generar('%s','10000000-0000-0000-0000-00000000000d', current_date)$q$, a1), 'no hay cargos pendientes|FEL_SIN_PLAN');
-  cobro := public.fel_admin_cobro_generar(a1, B, current_date);
+  perform pg_temp.espera_error(format($q$select public.fel_admin_cobro_generar('%s','%s', (clock_timestamp() - interval '6 hours')::date)$q$, '00000000-0000-0000-0000-0000000000c1', B), 'FEL_NO_AUTORIZADO');
+  perform pg_temp.espera_error(format($q$select public.fel_admin_cobro_generar('%s','10000000-0000-0000-0000-00000000000d', (clock_timestamp() - interval '6 hours')::date)$q$, a1), 'no hay cargos pendientes|FEL_SIN_PLAN');
+  cobro := public.fel_admin_cobro_generar(a1, B, (clock_timestamp() - interval '6 hours')::date);
   assert cobro.estado = 'borrador' and cobro.monto_neto = 3.999999 and cobro.periodo = per and cobro.referencia_documento is null and cobro.monto_total_documento is null, 'cobro borrador: monto neto, sin impuestos ni referencia';
   assert (select count(*) from public.cargos where cobro_id = cobro.id and estado = 'incluido_en_cobro') = 3, 'los tres cargos quedan asignados';
-  assert (public.fel_admin_cobro_generar(a1, B, current_date)).id = cobro.id, 'repetir no crea otro cobro';
+  assert (public.fel_admin_cobro_generar(a1, B, (clock_timestamp() - interval '6 hours')::date)).id = cobro.id, 'repetir no crea otro cobro';
   perform pg_temp.espera_error(format($q$select public.fel_admin_cobro_emitir('%s','%s','xx',1)$q$, a1, cobro.id), 'referencia del documento');
   cobro := public.fel_admin_cobro_emitir(a1, cobro.id, 'DOC-EXTERNO-0001', 4.47);
   assert cobro.estado = 'emitido' and cobro.referencia_documento = 'DOC-EXTERNO-0001' and cobro.monto_total_documento = 4.47 and cobro.monto_neto = 3.999999, 'NEXA no calcula impuestos: guarda la referencia y el total tal como figura en el documento externo';
@@ -288,7 +289,7 @@ do $$ begin
   begin update public.monedero_saldos set recargado = 1000; raise exception 'NO DEBIÓ PERMITIR'; exception when insufficient_privilege then null; end;
   begin delete from public.cargos; raise exception 'NO DEBIÓ PERMITIR'; exception when insufficient_privilege then null; end;
   begin perform public.fel_admin_pago_simulado_registrar('00000000-0000-0000-0000-0000000000c1', gen_random_uuid(), 1, 'X', repeat('k', 20)); raise exception 'NO DEBIÓ EJECUTAR'; exception when insufficient_privilege then null; end;
-  begin perform public.fel_admin_contrato_asignar('00000000-0000-0000-0000-0000000000c1', gen_random_uuid(), gen_random_uuid(), current_date); raise exception 'NO DEBIÓ EJECUTAR'; exception when insufficient_privilege then null; end;
+  begin perform public.fel_admin_contrato_asignar('00000000-0000-0000-0000-0000000000c1', gen_random_uuid(), gen_random_uuid(), (clock_timestamp() - interval '6 hours')::date); raise exception 'NO DEBIÓ EJECUTAR'; exception when insufficient_privilege then null; end;
   begin perform public.fel_sys_cobertura_reservar(gen_random_uuid(), gen_random_uuid(), 'consulta', null, null, repeat('k', 20), repeat('b', 64)); raise exception 'NO DEBIÓ EJECUTAR'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
@@ -319,7 +320,7 @@ reset role;
 set local role service_role;
 do $$ begin
   begin perform count(*) from public.monedero_saldos; raise exception 'NO DEBIÓ PERMITIR'; exception when insufficient_privilege then null; end;
-  begin insert into public.cargos (cuenta_comercial_id, empresa_id, concepto, plan_version_id, cantidad, precio_unitario, monto, periodo, clave_idempotencia) values (gen_random_uuid(), gen_random_uuid(), 'ajuste', gen_random_uuid(), 1, 1, 1, current_date, repeat('k', 20)); raise exception 'NO DEBIÓ PERMITIR'; exception when insufficient_privilege then null; end;
+  begin insert into public.cargos (cuenta_comercial_id, empresa_id, concepto, plan_version_id, cantidad, precio_unitario, monto, periodo, clave_idempotencia) values (gen_random_uuid(), gen_random_uuid(), 'ajuste', gen_random_uuid(), 1, 1, 1, (clock_timestamp() - interval '6 hours')::date, repeat('k', 20)); raise exception 'NO DEBIÓ PERMITIR'; exception when insufficient_privilege then null; end;
   perform public.fel_sys_verificar_monederos();
 end $$;
 reset role;
