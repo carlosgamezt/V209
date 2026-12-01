@@ -104,3 +104,52 @@ Deno.test("rendimiento: las auditorías y el sellado en paralelo dejan EXACTAMEN
   for (const a of ["digifact_test.envio_iniciado", "digifact_test.certificada", "digifact_test.aplicada_al_documento"]) assert.equal(acciones.filter((x) => x === a).length, 1, `una sola auditoría «${a}»`);
   assert.ok(acciones.some((x) => ["digifact_test.artefacto_invalido", "digifact_test.artefactos_guardados", "digifact_test.artefactos_pendientes"].includes(x)), "el resultado de los artefactos queda auditado");
 });
+
+// ---------------------------------------------------------------- «Guardar y certificar» en UNA solicitud (POST /api/documentos/guardar-certificar)
+const cuerpoNuevo = async (e: Awaited<ReturnType<typeof entorno>>) => {
+  const est = (await e.ana.llamar("GET", "/api/estado")).json, cf = est.clientes.find((c: J) => c.tipo_identificacion === "CF") ?? est.clientes[0], es = est.establecimientos[0];
+  const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guatemala" }).format(new Date());
+  return { cliente_id: cf.id, establecimiento_id: es.id, lineas: [{ descripcion: "Servicio de prueba", cantidad: "1", precio_unitario: "100" }], fecha: hoy } as J;
+};
+const contar = async (e: Awaited<ReturnType<typeof entorno>>, f: () => Promise<unknown>) => {   // consultas a PostgreSQL de una operación (simulado, local): rpc + filas + ejecutar
+  let n = 0; const b = e.bd as unknown as Record<string, (...a: unknown[]) => unknown>, o: Record<string, (...a: unknown[]) => unknown> = {};
+  for (const k of ["rpc", "filas", "ejecutar"]) if (typeof b[k] === "function") { o[k] = b[k]; b[k] = (...a: unknown[]) => { n++; return o[k].apply(e.bd, a); }; }
+  try { await f(); } finally { for (const k of Object.keys(o)) b[k] = o[k]; } return n;
+};
+const lista = async (e: Awaited<ReturnType<typeof entorno>>) => { const j = (await e.ana.llamar("GET", "/api/documentos?pagina=1&tam=100")).json; return (Array.isArray(j) ? j : j.items ?? []) as J[]; };
+
+Deno.test("guardar-certificar: UNA solicitud guarda, revisa, prepara y certifica UNA vez; el documento queda persistido; repetir la MISMA solicitud no duplica ni reenvía; sin confirmación guarda pero NO envía", async () => {
+  const e = await entorno(); const cu = await cuerpoNuevo(e), antes = (await lista(e)).length;
+  const r = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu, solicitud: crypto.randomUUID(), certificacion: CONF });
+  assert.equal(r.status, 200, JSON.stringify(r.json)); assert.equal(r.json.operacion.estado, "certificada"); assert.equal(e.envios(), 1, "UN solo envío a Digifact");
+  const id = r.json.documento_actualizado?.documento?.id; assert.ok(id, "la respuesta trae el documento actualizado (sin otra lectura)");
+  assert.equal((await lista(e)).length, antes + 1, "un solo documento nuevo");
+  // misma solicitud (reintento tras perder la conexión): mismo resultado, sin documento nuevo ni segundo envío
+  const sol = crypto.randomUUID(), cu2 = await cuerpoNuevo(e);
+  const a = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu2, solicitud: sol, certificacion: CONF }), n1 = (await lista(e)).length, env1 = e.envios();
+  const b = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu2, solicitud: sol, certificacion: CONF });
+  assert.equal(b.status, a.status); assert.equal(b.json.documento_actualizado?.documento?.id, a.json.documento_actualizado?.documento?.id, "mismo documento"); assert.equal(e.envios(), env1, "el reintento NO envía otra vez"); assert.equal((await lista(e)).length, n1, "el reintento NO guarda otro documento");
+  // sin la confirmación explícita: el documento SÍ queda guardado (recuperable) y NO sale nada a Digifact; la respuesta lo trae
+  const env2 = e.envios(), n2 = (await lista(e)).length, cu3 = await cuerpoNuevo(e);
+  const mal = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu3, certificacion: { confirmacion: "otra cosa" } });
+  assert.ok(mal.status >= 400 || mal.json.error, JSON.stringify(mal.json)); assert.equal(e.envios(), env2, "sin confirmación no sale nada"); assert.equal((await lista(e)).length, n2 + 1, "el documento quedó guardado");
+  const gid = mal.json.documento_guardado?.documento?.id; assert.ok(gid, "la respuesta de error lleva el documento guardado para recuperarlo");
+  const rec = await certTodo(e.ana, mal.json.documento_guardado.documento); assert.equal(rec.status, 200, JSON.stringify(rec.json)); assert.equal(rec.json.operacion.estado, "certificada"); assert.equal(e.envios(), env2 + 1, "recuperado con el camino de siempre: UN envío");
+  // falta la parte de certificación → 400, y NO guarda nada
+  const n3 = (await lista(e)).length; const sinCert = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...(await cuerpoNuevo(e)) }); assert.equal(sinCert.status, 400); assert.equal((await lista(e)).length, n3, "una solicitud mal formada no guarda");
+});
+
+Deno.test("guardar-certificar: Digifact rechaza → documento guardado y resultado «rechazada» (sin segundo envío); un lector no puede guardar ni certificar", async () => {
+  const e = await entorno({ certificar: () => ok({ code: "0", message: "NIT inválido" }, 200) }); const cu = await cuerpoNuevo(e), n0 = (await lista(e)).length;
+  const r = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu, certificacion: CONF });
+  assert.ok(r.json.operacion?.estado === "rechazada" || r.status >= 400, JSON.stringify(r.json).slice(0, 200)); assert.equal(e.envios(), 1); assert.equal((await lista(e)).length, n0 + 1, "el documento quedó guardado");
+  const l = await e.pedro.llamar("POST", "/api/documentos/guardar-certificar", { ...(await cuerpoNuevo(e)), certificacion: CONF }); assert.ok(l.status === 403 || l.status === 401 || l.status === 422, `lector: ${l.status}`); assert.equal(e.envios(), 1, "el lector no envía nada");
+});
+
+Deno.test("guardar-certificar: reduce invocaciones y consultas frente a «guardar» + «certificar-todo» (medición local, simulada)", async () => {
+  const e = await entorno(); await e.ana.llamar("GET", "/api/estado");
+  const separado = await contar(e, async () => { const cu = await cuerpoNuevo(e); const g = await e.ana.llamar("POST", "/api/documentos", cu); await certTodo(e.ana, g.json.documento); });
+  const unico = await contar(e, async () => { const cu = await cuerpoNuevo(e); await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu, certificacion: CONF }); });
+  console.log(`MEDICION guardar+certificar (simulado, local): separado = 2 invocaciones y ${separado} consultas a la base; unificado = 1 invocación y ${unico} consultas (incluye la lectura del estado para armar el cuerpo en ambos casos)`);
+  assert.ok(unico <= separado, `la unificada no hace más consultas (${unico} vs ${separado})`);
+});

@@ -38,7 +38,7 @@ export function traducirPermisos(permisosCore: unknown): string[] {
 const MOTIVOS = new Set(["pase_invalido", "pase_reutilizado", "pase_vencido", "verificador_incorrecto", "sesion_terminada", "sin_acceso", "permisos_cambiaron"]);
 export const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Rutas que cambian estado importante: la concesión se comprueba AHORA (no se espera al TTL), sin repetir si ya se comprobó hace menos de ANTIGUEDAD_SENSIBLE_MS. */
-const RUTAS_SENSIBLES = /^\/api\/(documentos\/[^/]+\/(certificar|certificar-todo|anular|digifact\/(certificar|certificar-todo|conciliar|anular|conciliar-anulacion))|usuarios|empresa|admin\/|tipos-documento|configuracion|canales|core\/)/;
+const RUTAS_SENSIBLES = /^\/api\/(documentos\/guardar-certificar$|documentos\/[^/]+\/(certificar|certificar-todo|anular|digifact\/(certificar|certificar-todo|conciliar|anular|conciliar-anulacion))|usuarios|empresa|admin\/|tipos-documento|configuracion|canales|core\/)/;
 export const ANTIGUEDAD_SENSIBLE_MS = 5000;
 export const TTL_POR_OMISION_S = 60;
 export const TECHO_POR_OMISION_S = 300;

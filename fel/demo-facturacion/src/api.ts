@@ -55,6 +55,8 @@ export const ESCENARIOS: { id: Escenario; nombre: string; explicacion: string }[
   { id: "accion_humana", nombre: "Canal asistido (una persona termina)", explicacion: "Imita al futuro canal de Playwright: el sistema llena y una persona emite en el portal." },
 ];
 const ESC_IDS = new Set(ESCENARIOS.map((e) => e.id));
+const guardadoPorPeticion = new WeakMap<Request, unknown>();   // documento guardado por «guardar-certificar» (si algo falla después, la respuesta de error lo lleva)
+const solicitudesUnificadas = new Map<string, Promise<{ status: number; cuerpo: Record<string, unknown> }>>();
 export class ErrorHttp extends Error { constructor(public status: number, mensaje: string, public codigo = "error") { super(mensaje); } }
 
 const STATUS: Record<string, number> = { FEL_NO_AUTORIZADO: 403, FEL_NO_ENCONTRADO: 404, FEL_CONFLICTO: 409, FEL_OPERACION_ABIERTA: 409, FEL_POR_VERIFICAR: 409, FEL_ALERTA_ABIERTA: 409,
@@ -136,7 +138,7 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
     const p = Promise.resolve(bd.rpc("fel_permisos_efectivos", { p_empresa: emp(), p_user: a.id }) as Promise<string[]>); permisosCache.set(k, { hasta: t + 5000, p }); p.catch(() => permisosCache.delete(k)); return p;
   };
   // Escrituras de datos de NEGOCIO: no cambian roles ni permisos ni el estado de los simuladores, así que no vacían lo reutilizado ni necesitan la sección crítica de los simuladores.
-  const NEGOCIO_POST = [/^\/api\/(documentos|clientes|conceptos|establecimientos|empresa|tipos-documento)$|^\/api\/empresa\/logotipo(\/quitar)?$|^\/api\/correo\/destinatarios-prueba(\/importar)?$/, /^\/api\/admin\/(establecimientos\/[^/]+\/nombre|asignaciones|asignaciones\/revocar|supervisor)$/, /^\/api\/documentos\/[^/]+\/(estado|reabrir|correo|digifact\/(validar|preparar|certificar|certificar-todo|conciliar|correo|destinatario))$/, /^\/api\/(clientes|conceptos)\/[^/]+\/(frecuente|estado)$/, /^\/api\/(receptores\/(nit|cui)|digifact\/(nit|calentar))$/];
+  const NEGOCIO_POST = [/^\/api\/(documentos|clientes|conceptos|establecimientos|empresa|tipos-documento)$|^\/api\/empresa\/logotipo(\/quitar)?$|^\/api\/correo\/destinatarios-prueba(\/importar)?$/, /^\/api\/admin\/(establecimientos\/[^/]+\/nombre|asignaciones|asignaciones\/revocar|supervisor)$/, /^\/api\/documentos\/[^/]+\/(estado|reabrir|correo|digifact\/(validar|preparar|certificar|certificar-todo|conciliar|correo|destinatario))$/, /^\/api\/documentos\/guardar-certificar$/, /^\/api\/(clientes|conceptos)\/[^/]+\/(frecuente|estado)$/, /^\/api\/(receptores\/(nit|cui)|digifact\/(nit|calentar))$/];
   const LECTURA_SIN_SIM = /^\/api\/(estado|sesion|fecha-emision|tipos-documento|clientes|conceptos|correo\/estado|digifact\/estado|empresa\/logotipo(\/estado)?|correo\/destinatarios-prueba(\/historial)?)$|^\/api\/documentos$|^\/api\/documentos\/[^/]+\/correos$/;
 
   async function detalle(docId: string) {
@@ -270,6 +272,8 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
     const cuerpo = async (): Promise<Obj> => { if (req.headers.get("x-demo") !== "1") throw new ErrorHttp(403, "Falta la cabecera de la demostración", "no_autorizado"); const t = await req.text(); if (t.length > 262144) throw new ErrorHttp(413, "Cuerpo demasiado grande"); try { const o = t ? JSON.parse(t) : {}; if (o === null || typeof o !== "object" || Array.isArray(o)) throw 0; return o as Obj; } catch { throw new ErrorHttp(400, "JSON no válido", "entrada_invalida"); } };
     const id = (p: string) => { const x = p; if (!uuidOk(x)) throw new ErrorHttp(400, "Identificador no válido", "entrada_invalida"); return x; };
     const a = await actor(req); let r: RegExpExecArray | null;
+    // Las rutas de empresa del módulo práctico (Digifact, correo…) se llaman SIEMPRE con el mismo contexto de la petición: la ruta unificada «guardar-certificar» reutiliza exactamente «certificar-todo» con él (misma autenticación, mismos permisos, mismos controles).
+    const llamarPr = (ruta2: string, cuerpo2: () => Promise<Obj>) => pr!.rutasEmpresa({ req, url, a, ruta: ruta2, m, cuerpo: cuerpo2, id, json, canalDe, detalle, permisos: () => permisosDe(a), alcance: alc(), revisar: async (docId, version) => { await exigirFechaVigente(docId); await bd.rpc("fel_op_documento_preparacion", { p_actor: a.id, p_empresa: emp(), p_id: docId, p_nuevo: "revisado", p_motivo: null, p_version: version }); } });
 
     if (m === "GET" && ruta === "/api/estado") {
       const permisos = await permisosDe(a);
@@ -419,6 +423,26 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       const permisos = await permisosDe(a); if (!permisos.includes("artefactos.descargar")) throw new ErrorHttp(403, "No tienes permiso para descargar", "no_autorizado");
       return new Response(new Uint8Array(x.contenido).buffer as ArrayBuffer, { headers: { "content-type": x.mime, "content-disposition": `attachment; filename="SIMULADO-${x.nombre.replace(/[^A-Za-z0-9._-]/g, "_")}"`, "x-content-type-options": "nosniff", "cache-control": "no-store" } });
     }
+    if (m === "POST" && ruta === "/api/documentos/guardar-certificar" && pr) {
+      // GUARDAR Y CERTIFICAR en UNA solicitud: autenticación y permisos UNA vez; el documento se guarda con «guardar» (su propia transacción, YA CONFIRMADA antes de salir a Digifact); luego se ejecuta EXACTAMENTE «certificar-todo»
+      // (revisión, preparación, reserva, envío, conciliación y auditoría de siempre). Nunca queda una transacción abierta esperando a Digifact. Si la certificación falla o queda incierta, el documento guardado viaja en la respuesta («documento_guardado») y sigue recuperable.
+      const b = await cuerpo(); const { certificacion, solicitud, ...datos } = b;
+      if (!certificacion || typeof certificacion !== "object" || Array.isArray(certificacion)) throw new ErrorHttp(400, "Falta la certificación", "entrada_invalida");
+      const ejecutar = async (): Promise<{ status: number; cuerpo: Obj }> => {
+        const docId = await guardar(a, datos);
+        const det = await detalle(docId) as unknown as { documento: { version: number } };
+        guardadoPorPeticion.set(req, det);
+        const x = await llamarPr(`/api/documentos/${docId}/digifact/certificar-todo`, async () => ({ ...(certificacion as Obj), version: det.documento.version }));
+        if (!x) throw new ErrorHttp(404, "Ruta no encontrada", "no_encontrado");
+        let j: Obj = {}; try { j = await x.json() as Obj; } catch { /* sin cuerpo */ }
+        return { status: x.status, cuerpo: x.ok && j.documento_actualizado ? j : { ...j, documento_guardado: det } };
+      };
+      // Reintento tras perder la conexión: la MISMA solicitud (identificador del navegador) devuelve el mismo resultado sin guardar ni certificar otra vez (en esta instancia, 15 min)
+      const clave = typeof solicitud === "string" && /^[0-9a-f-]{36}$/i.test(solicitud) ? `${emp()}|${a.id}|${solicitud.toLowerCase()}` : null;
+      if (!clave) { const r0 = await ejecutar(); return json(r0.cuerpo, r0.status); }
+      let p = solicitudesUnificadas.get(clave); if (!p) { p = ejecutar(); solicitudesUnificadas.set(clave, p); p.then(() => { setTimeout(() => solicitudesUnificadas.delete(clave), 900_000); }, () => solicitudesUnificadas.delete(clave)); }
+      const r1 = await p; return json(r1.cuerpo, r1.status);
+    }
     if (m === "POST" && ruta === "/api/documentos") { const b = await cuerpo(); const docId = await guardar(a, b); return json(await detalle(docId)); }
     if (m === "POST" && (r = /^\/api\/documentos\/([^/]+)\/estado$/.exec(ruta))) {
       const b = await cuerpo(); const nuevo = b.estado; if (!["borrador", "revisado", "archivado"].includes(nuevo as string)) throw new ErrorHttp(400, "Estado no válido", "entrada_invalida");
@@ -494,11 +518,11 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       try { await o.solicitar({ actor: a.id, empresa: emp(), documento: docId, clave: texto(b.clave, 16, 80, "Clave"), canal: await canalBase() }); } catch (e) { if (e instanceof ProcesoCaido) caido = true; else throw e; }
       return json({ caido, punto, ...(await detalle(docId)) });
     }
-    if (pr) { const x = await pr.rutasEmpresa({ req, url, a, ruta, m, cuerpo, id, json, canalDe, detalle, permisos: () => permisosDe(a), alcance: alc(), revisar: async (docId, version) => { await exigirFechaVigente(docId); await bd.rpc("fel_op_documento_preparacion", { p_actor: a.id, p_empresa: emp(), p_id: docId, p_nuevo: "revisado", p_motivo: null, p_version: version }); } }); if (x) return x; }
+    if (pr) { const x = await llamarPr(ruta, cuerpo); if (x) return x; }
     throw new ErrorHttp(404, "Ruta no encontrada", "no_encontrado");
   }
 
-  const RUTAS_DE_SISTEMA = /^\/api\/(documentos\/[^/]+\/(digifact|certificar|certificar-todo|anular|correo)|operaciones\/|conciliaciones\/|alertas\/|digifact\/)/;
+  const RUTAS_DE_SISTEMA = /^\/api\/(documentos\/guardar-certificar$|documentos\/[^/]+\/(digifact|certificar|certificar-todo|anular|correo)|operaciones\/|conciliaciones\/|alertas\/|digifact\/)/;
   const atenderPeticion = async (req: Request): Promise<Response> => {
     try {
       const url = new URL(req.url);
@@ -549,5 +573,10 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       return new Response(JSON.stringify({ codigo: "interno", mensaje: "Error interno de la demostración", detalle }), { status: 500, headers: cab });
     }
   };
-  return (req: Request): Promise<Response> => Sesiones.enPeticion(() => extras.auth ? extras.auth.envolver(req, atenderPeticion) : atenderPeticion(req));   // sesión y persona se consultan una sola vez por petición
+  const conGuardado = async (req: Request): Promise<Response> => {
+    const r = await (extras.auth ? extras.auth.envolver(req, atenderPeticion) : atenderPeticion(req)), g = guardadoPorPeticion.get(req);
+    if (!g || r.ok) return r;
+    try { const j = await r.clone().json() as Record<string, unknown>; if (j.documento_guardado) return r; const h = new Headers(r.headers); h.delete("content-length"); return new Response(JSON.stringify({ ...j, documento_guardado: g }), { status: r.status, headers: h }); } catch { return r; }   // un error DESPUÉS de guardar: la persona recibe el documento guardado para recuperarlo
+  };
+  return (req: Request): Promise<Response> => Sesiones.enPeticion(() => conGuardado(req));   // sesión y persona se consultan una sola vez por petición
 }

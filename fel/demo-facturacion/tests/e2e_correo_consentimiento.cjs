@@ -44,8 +44,8 @@ const hasta = async (cond, msg) => { for (let i = 0; i < 80; i++) { if (await co
       });
       p.on("request", (rq) => { if (rq.url().endsWith("/api/correo/destinatarios-prueba/consentir") && rq.method() === "POST") env.consentimientos.push(JSON.parse(rq.postData() ?? "{}")); });
       p.on("response", async (rs) => { if (rs.url().endsWith("/api/correo/destinatarios-prueba/consentir") && rs.status() === 201) { const b = JSON.parse(rs.request().postData() ?? "{}"); env.consentidos.add(String(b.destinatario).toLowerCase()); } });
-      await p.route(/\/api\/documentos\/[0-9a-f-]{36}\/digifact\/certificar-todo$/, async (r) => {
-        const rq = r.request(), cuerpo = JSON.parse(rq.postData() ?? "{}"); env.cuerpos.push(cuerpo); const c = String(cuerpo.correo ?? "").toLowerCase(), [u, d] = c.split("@"), masc = c ? `${u[0]}***@${d}` : "";
+      const manejarCert = async (r, cuerpo) => {
+        env.cuerpos.push(cuerpo); const c = String(cuerpo.correo ?? "").toLowerCase(), [u, d] = c.split("@"), masc = c ? `${u[0]}***@${d}` : "";
         if (cuerpo.enviar_correo && ambiente === "TEST") {
           const e = env.escenario[c];
           if (e === "tope") return json(r, { codigo: "tope_destinatario_dia", mensaje: "Se alcanzó el máximo de 3 envíos de prueba por día a este correo. Se reinicia a medianoche (hora de Guatemala)." }, 429);
@@ -54,6 +54,14 @@ const hasta = async (cond, msg) => { for (let i = 0; i < 80; i++) { if (await co
             return json(r, { codigo: "consentimiento_requerido", mensaje: "Ambiente de pruebas: confirma que el titular de este correo aceptó recibir un documento de PRUEBA.", consentimiento: { destinatario: masc, motivo, texto: TEXTO, textoVersion: "v1", vigenciaDias: 30 } }, 409); }
         }
         return json(r, { reutilizada: false, operacion: { id: "op-1", estado: "certificada", resultado: { serie: "0AB12CD", numero: "1234567", autorizacion: "A1B2C3D4-0000-1111-2222-333344445555" } } });
+      };
+      await p.route(/\/api\/documentos\/[0-9a-f-]{36}\/digifact\/certificar-todo$/, (r) => manejarCert(r, JSON.parse(r.request().postData() ?? "{}")));
+      // «Guardar y certificar» en UNA solicitud: el servidor real GUARDA; la respuesta de Digifact/consentimiento es la simulada de arriba (con el documento guardado, como lo hace el servidor)
+      await p.route("**/api/documentos/guardar-certificar", async (r) => {
+        const { solicitud, certificacion, ...datos } = JSON.parse(r.request().postData() ?? "{}");
+        const g = await p.context().request.post(srv.url + "/api/documentos", { headers: { "x-demo": "1" }, data: datos }); if (!g.ok()) return json(r, await g.json(), g.status());
+        const det = await g.json(), proxy = { fulfill: (o) => { const b = JSON.parse(o.body); if (o.status >= 400) b.documento_guardado = det; else b.documento_actualizado = det; return r.fulfill({ ...o, body: JSON.stringify(b) }); } };
+        return manejarCert(proxy, { ...certificacion, version: det.documento.version });
       });
       await p.reload(); await p.waitForSelector(".cab-demo"); return env;
     };

@@ -24,8 +24,8 @@ export const estadisticasCache = { aciertos: 0, fallos: 0, compartidas: 0 };
 // MEDICIÓN LIGERA del flujo «Guardar y certificar» (solo si factura.js abrió `globalThis.__felMedida`): por petición guarda clase, milisegundos y, si el servidor las manda, las etapas de «Server-Timing» (solo números). Nunca rutas con identificadores, cuerpos ni cabeceras.
 function registrar(metodo, ruta, ms, st) {
   const M = globalThis.__felMedida; if (!M) return;
-  const c = metodo === "POST" && ruta === "/api/documentos" ? "guardar" : /\/digifact\/certificar-todo$/.test(ruta) ? "cert" : ruta === "/api/estado" ? "estado" : metodo === "GET" && /^\/api\/documentos\/[^/]+$/.test(ruta) ? "doc" : ruta === "/api/digifact/calentar" ? "calentar" : "otra";
-  const e = { c, ms: Math.round(ms) }; if ((c === "guardar" || c === "cert") && st) { e.st = {}; for (const p of String(st).split(",")) { const m = /^\s*([a-z_]+);dur=([\d.]+)/.exec(p); if (m) e.st[m[1]] = Math.round(Number(m[2])); } }
+  const c = metodo === "POST" && ruta === "/api/documentos" ? "guardar" : ruta === "/api/documentos/guardar-certificar" ? "unificada" : /\/digifact\/certificar-todo$/.test(ruta) ? "cert" : ruta === "/api/estado" ? "estado" : metodo === "GET" && /^\/api\/documentos\/[^/]+$/.test(ruta) ? "doc" : ruta === "/api/digifact/calentar" ? "calentar" : "otra";
+  const e = { c, ms: Math.round(ms) }; if ((c === "guardar" || c === "cert" || c === "unificada") && st) { e.st = {}; for (const p of String(st).split(",")) { const m = /^\s*([a-z_]+);dur=([\d.]+)/.exec(p); if (m) e.st[m[1]] = Math.round(Number(m[2])); } }
   M.reg.push(e);
 }
 async function pedir(metodo, ruta, cuerpo, opciones) {
@@ -127,6 +127,7 @@ export const api = {
   // «extra» = { enviar_correo: true, correo } solo si la persona marcó «Enviar factura por correo» (lo envía DIGIFACT al certificar)
   digifactValidar: (id, extra = {}) => llamar("POST", `/api/documentos/${id}/digifact/validar`, extra),
   digifactPreparar: (id, extra = {}) => llamar("POST", `/api/documentos/${id}/digifact/preparar`, extra),
+  digifactGuardarCertificar: (c) => llamar("POST", "/api/documentos/guardar-certificar", c),   // UNA solicitud: guarda el documento y certifica en Digifact TEST (el servidor reutiliza «guardar» y «certificar-todo»)
   digifactCertificarTodo: (id, c) => llamar("POST", `/api/documentos/${id}/digifact/certificar-todo`, c),
   digifactCertificar: (id, c, extra = {}) => llamar("POST", `/api/documentos/${id}/digifact/certificar`, { ...c, ...extra }),
   // envío POSTERIOR por Digifact (factura ya certificada): enviar, reenviar (REENVIAR) o corregir el destinatario; sin recertificar

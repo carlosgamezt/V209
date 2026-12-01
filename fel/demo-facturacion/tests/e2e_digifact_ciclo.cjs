@@ -52,6 +52,21 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
         }
         return json(r, {});
       });
+      // «Guardar y certificar» en UNA solicitud: el servidor real GUARDA (de verdad) y revisa; solo lo que saldría a Digifact se sustituye (mismas respuestas que arriba). Devuelve el documento guardado como lo hace el servidor.
+      await p.route("**/api/documentos/guardar-certificar", async (r) => {
+        const { solicitud, certificacion, ...datos } = JSON.parse(r.request().postData() ?? "{}"); env.solicitudes = (env.solicitudes ?? 0) + 1;
+        const g = await c.request.post(srv.url + "/api/documentos", { headers: { "x-demo": "1" }, data: datos }); if (!g.ok()) return json(r, await g.json(), g.status());
+        let det = await g.json(); const id = det.documento.id; env.docId = id;
+        const rv = await c.request.post(srv.url + `/api/documentos/${id}/estado`, { headers: { "x-demo": "1" }, data: { estado: "revisado", version: det.documento.version } }); if (!rv.ok()) return json(r, { codigo: "estado", mensaje: "No se pudo revisar", documento_guardado: det }, 409);
+        det = await (await c.request.get(srv.url + `/api/documentos/${id}`, { headers: { "x-demo": "1" } })).json();
+        env.llamadas.push({ accion: "certificar-todo", cuerpo: { version: det.documento.version, ...certificacion }, id });
+        env.ops = [{ id: "op-1", documentoId: id, referencia: "11111111-2222-4333-8444-555555555555", estado: "preparada", total: "300.00", fechaEmision: "2026-11-24", huellaEmisor: "HUELLA-1" }];
+        if (certificacion?.confirmacion !== "CERTIFICAR-TEST") return json(r, { codigo: "confirmacion", mensaje: "Falta la confirmación explícita", documento_guardado: det }, 400);
+        if (env.cert === "certificada") { env.ops = [{ ...env.ops[0], estado: "certificada", resultado: { serie: "A7220268", numero: "198134837", autorizacion: "A7220268-0BCF-4C35-9661-6791E5ADF2DC" } }]; return json(r, { reutilizada: false, operacion: env.ops[0], documento_actualizado: det }); }
+        if (env.cert === "error") { env.ops = [{ ...env.ops[0], estado: "no_enviada", resultado: { codigo: "autenticacion", mensaje: "credenciales" } }]; return json(r, { reutilizada: false, operacion: env.ops[0], error: { tipo: "autenticacion", mensaje: "Digifact rechazó las credenciales." }, documento_actualizado: det }); }
+        if (env.cert === "caida") return json(r, { codigo: "error_interno", mensaje: "Conexión interrumpida", documento_guardado: det }, 502);
+        env.ops = [{ ...env.ops[0], estado: "desconocida", resultado: { motivoDesconocido: "timeout" } }]; return json(r, { reutilizada: false, operacion: env.ops[0], documento_actualizado: det });
+      });
       await p.reload(); await p.waitForSelector(".cab-demo");   // la aplicación precarga el estado de Digifact al entrar (caché en memoria): se recarga para que use las respuestas simuladas de arriba
       // TOQUE real en teléfono (eventos táctiles) y clic en computadora; antes de tocar se comprueba que NADA tapa el control (barra fija, navegación inferior) en su punto central
       const libre = async (sel, nombre) => { const r = await p.evaluate((q) => { const e = document.querySelector(q); e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(); const t = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return { ok: !!t && (t === e || e.contains(t) || t.contains(e)), tapa: t ? `${t.tagName.toLowerCase()}.${String(t.className).split(" ")[0]}` : "nada", dentro: b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth }; }, sel); assert.ok(r.ok, `${donde}: ${nombre ?? sel} queda TAPADO por ${r.tapa}`); assert.ok(r.dentro, `${donde}: ${nombre ?? sel} cabe en la pantalla`); };
@@ -76,9 +91,10 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
       await p.evaluate(() => { document.querySelector(".pf").__marca = 1; }); await toque("#guardar-certificar");
       await hasta(() => env.llamadas.some((l) => l.accion === "certificar-todo"), "se certifica tras pulsar el botón");
       assert.equal(await p.locator(".modal").count(), 0, `${donde}: no se abre ninguna ventana adicional`);
-      { const ic = vistas.findIndex((x) => /certificar-todo/.test(x)), previas = vistas.slice(0, ic); assert.ok(ic > 0, `${donde}: se pidió certificar-todo`); assert.equal(previas.filter((x) => x === "GET /api/documentos/:id").length, 0, `${donde}: antes de certificar NO se vuelve a pedir el documento (ya vino al guardarlo): ${previas.join(" | ")}`); assert.equal(previas.filter((x) => x === "GET /api/estado").length <= 1, true, `${donde}: la recarga del estado general no es un paso previo en serie`); }
+      { const ic = vistas.findIndex((x) => /guardar-certificar$/.test(x)), previas = vistas.slice(0, ic).filter((x) => x !== "GET /api/documentos"); assert.ok(ic >= 0, `${donde}: se pidió guardar-certificar`); assert.equal(previas.filter((x) => x === "GET /api/documentos/:id").length, 0, `${donde}: antes de certificar NO se vuelve a pedir el documento (ya vino al guardarlo): ${previas.join(" | ")}`); assert.equal(previas.filter((x) => x === "GET /api/estado").length <= 1, true, `${donde}: la recarga del estado general no es un paso previo en serie`); }
       assert.deepEqual(env.llamadas.map((l) => l.accion), ["certificar-todo"], `${donde}: UNA sola petición (revisar, preparar y certificar en el servidor), sin viajes intermedios`);
-      { await p.waitForTimeout(700); const ic = vistas.findIndex((x) => /certificar-todo/.test(x)), ig = vistas.indexOf("POST /api/documentos"), previas = vistas.slice(ig + 1, ic), tras = vistas.slice(ic + 1);   // entre la respuesta del guardado y la certificación
+      { await p.waitForTimeout(700); const ic = vistas.findIndex((x) => /guardar-certificar$/.test(x)), previas = vistas.slice(0, ic).filter((x) => x !== "GET /api/documentos"), tras = vistas.slice(ic + 1);   // «GET /api/documentos» previo es la lectura de la lista que hace la propia prueba
+        assert.equal(vistas.filter((x) => /guardar-certificar$/.test(x)).length, 1, `${donde}: UNA sola solicitud al servidor para guardar y certificar`); assert.equal(vistas.filter((x) => x === "POST /api/documentos" || /certificar-todo$/.test(x)).length, 0, `${donde}: ni guardado ni certificación por separado`);
         assert.equal(await p.evaluate(() => document.querySelector(".pf")?.__marca === 1), true, `${donde}: el formulario NO se reconstruyó entre «Guardar y certificar» y el resultado (misma pantalla, sin parpadeo)`);
         assert.equal(previas.filter((x) => /^GET /.test(x)).length, 0, `${donde}: ninguna lectura entre pulsar y certificar (ni documento, ni tipos, ni fecha, ni estado de Digifact): ${previas.join(" | ")}`);
         assert.equal(tras.filter((x) => x === "GET /api/estado").length <= 1, true, `${donde}: el estado general se recarga como máximo UNA vez y DESPUÉS del resultado`);

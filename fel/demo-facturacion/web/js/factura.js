@@ -22,8 +22,8 @@ import { crearAutollenado, textoEstado, ETIQUETAS, RE_CUI, RE_NIT, normalizarCui
 
 // Resumen NUMÉRICO del flujo «Guardar y certificar» (sin rutas con identificadores, cuerpos ni datos personales): se envía junto a la medición existente.
 function resumenMedida(M) {
-  const n = (c) => M.reg.filter((e) => e.c === c), suma = (c) => n(c).reduce((a, e) => a + e.ms, 0), g = n("guardar")[0]?.st ?? {}, k = n("cert")[0]?.st ?? {};
-  return { validacionMs: M.validMs, consentimientoMs: M.consentMs, consentimiento2Ms: M.consent2Ms, guardarPetMs: M.guardarPetMs, estadoDiferido: !!M.estadoPendiente, guardarFnMs: g.fn, guardarAuthMs: g.auth, guardarDbMs: g.db, guardarDatapiMs: g.datapi, pantallaMs: M.pantallaMs, estadoMs: suma("estado"), nPeticiones: M.reg.length, nGuardar: n("guardar").length, nEstado: n("estado").length, nDoc: n("doc").length, nOtras: n("otra").length, certFnMs: k.fn, certAuthMs: k.auth, certDbMs: k.db, certDatapiMs: k.datapi, certSysMs: k.sys };
+  const n = (c) => M.reg.filter((e) => e.c === c), suma = (c) => n(c).reduce((a, e) => a + e.ms, 0), g = n("guardar")[0]?.st ?? {}, u = n("unificada")[0], k = (n("cert")[0] ?? u)?.st ?? {};
+  return { validacionMs: M.validMs, consentimientoMs: M.consentMs, consentimiento2Ms: M.consent2Ms, guardarPetMs: M.guardarPetMs, estadoDiferido: !!M.estadoPendiente, unificada: !!u, unificadaMs: u?.ms, guardarFnMs: g.fn, guardarAuthMs: g.auth, guardarDbMs: g.db, guardarDatapiMs: g.datapi, pantallaMs: M.pantallaMs, estadoMs: suma("estado"), nPeticiones: M.reg.length, nGuardar: n("guardar").length, nEstado: n("estado").length, nDoc: n("doc").length, nOtras: n("otra").length, certFnMs: k.fn, certAuthMs: k.auth, certDbMs: k.db, certDatapiMs: k.datapi, certSysMs: k.sys };
 }
 /** Etiqueta del origen del nombre (Digifact TEST / simulado / manual / consumidor final). */
 const pintarEtiqueta = (el, t) => { if (!el) return; el.hidden = !t || t === "cf";   // en CF la nota fiscal basta: no se repite «Consumidor final» bajo el campo
@@ -464,25 +464,30 @@ export function pantallaFactura(ctx, id) {
     // Sin ventana intermedia: pulsar «Certificar en TEST» ES la confirmación (el servidor sigue exigiendo la palabra, la referencia y la huella de la preparación, que aquí se rellenan con lo que él mismo devolvió).
     // El botón informa el avance (Revisando… · Preparando… · Certificando…) y se miden por separado los tiempos de NEXA y de Digifact.
     const progreso = (t) => { const b = document.getElementById("guardar-certificar") ?? document.getElementById("certificar-test"); if (b) { b.disabled = true; b.replaceChildren(icono("shield"), h("span", {}, t)); } };
-    async function certificarEnTest() {
+    async function certificarEnTest(unico = false) {
       if (certificando) return;
       const M = globalThis.__felMedida ??= { t0: performance.now(), reg: [] };   // si no vino de «Guardar y certificar» (botón directo), la medición empieza aquí
       M.pantallaMs = M.tFinPet ? performance.now() - M.tFinPet : 0;   // de la respuesta del guardado hasta aquí: aviso, recarga del estado, nueva pantalla y sus lecturas
-      const tCo = performance.now(); const consOk = await consentimientoListo(); M.consent2Ms = performance.now() - tCo;
+      const tCo = performance.now(); const consOk = unico ? true : await consentimientoListo(); M.consent2Ms = unico ? 0 : performance.now() - tCo;   // en la solicitud unificada el consentimiento ya se comprobó UNA vez
       if (!consOk) { globalThis.__felMedida = null; return; }   // el destinatario necesita confirmación: se pide en el formulario, sin llamar al servidor
       certificando = true; err.textContent = "";
       const t0 = performance.now();
       try {
         progreso("Certificando…");
-        if (doc.estado_preparacion === "borrador" && !ctx.tiene("borradores.revisar")) { err.textContent = "Tu rol no puede marcar el documento como revisado, paso previo a certificar. El borrador quedó guardado."; return; }
+        if (!unico && doc.estado_preparacion === "borrador" && !ctx.tiene("borradores.revisar")) { err.textContent = "Tu rol no puede marcar el documento como revisado, paso previo a certificar. El borrador quedó guardado."; return; }
         const extra = extraCorreoFac();
-        if (extra.enviar_correo && !correoFacOk()) { await recargar(undefined, { sinEstado: true }); err.textContent = "Escribe un correo válido o desmarca «Enviar factura por correo». El documento quedó guardado."; return; }
+        if (!unico && extra.enviar_correo && !correoFacOk()) { await recargar(undefined, { sinEstado: true }); err.textContent = "Escribe un correo válido o desmarca «Enviar factura por correo». El documento quedó guardado."; return; }
         // UNA sola petición: el servidor revisa (si hace falta), prepara y certifica con los mismos controles de siempre (antes eran tres viajes seguidos). El éxito se muestra solo cuando vuelve la confirmación fiscal.
         const tC = performance.now();
         // si hay un calentamiento en curso o vencido (p. ej. el teléfono pausó los temporizadores con la pestaña en segundo plano), se completa justo antes de certificar con espera MÁXIMA de 6 s (continúa antes si termina o si ya estaba caliente; reutiliza la solicitud en curso)
         const cal = certificaEnTest() ? await calentamiento.asegurar() : { resultado: "omitido", esperaMs: 0, terminoAntes: true, topeAlcanzado: false, tiempoDesdeOkMs: null };
         const tPet = performance.now();
-        const r = await api.digifactCertificarTodo(doc.id, { version: doc.version, confirmacion: CONFIRMACION_TEST, ...extra });
+        let r;
+        if (unico) {   // UNA sola solicitud: guardar + revisar + preparar + certificar (el servidor reutiliza «guardar» y «certificar-todo»); el documento guardado vuelve en la respuesta
+          const cu = cuerpoGuardar(), huella = JSON.stringify([cu, extra]); if (solicitudUnica?.huella !== huella) solicitudUnica = { huella, id: crypto.randomUUID() };
+          r = await api.digifactGuardarCertificar({ ...cu, solicitud: solicitudUnica.id, certificacion: { confirmacion: CONFIRMACION_TEST, ...extra } }); solicitudUnica = null;
+          const det = r.documento_actualizado ?? r.documento_guardado; if (det) { adoptarGuardado(det); r.documento_actualizado = det; }
+        } else r = await api.digifactCertificarTodo(doc.id, { version: doc.version, confirmacion: CONFIRMACION_TEST, ...extra });
         const petMs = performance.now() - tPet, totalCert = performance.now() - tC, dfx = Number(r.tiempoDigifactMs ?? 0);
         const tR = performance.now(); await recargar(r.documento_actualizado, { sinEstado: true });   // el servidor ya devolvió el documento: sin otra lectura
         const total = performance.now() - t0, nexa = Math.max(0, total - dfx);
@@ -498,12 +503,16 @@ export function pantallaFactura(ctx, id) {
         else if (op === "rechazada") err.textContent = `Digifact TEST rechazó el documento: ${r.operacion?.resultado?.mensaje ?? ""} El documento quedó guardado.`;
         else err.textContent = "No se sabe si Digifact TEST lo certificó. El documento quedó guardado y BLOQUEADO para no duplicarlo: usa «Consultar a Digifact» en el panel de abajo.";
       } catch (e) {
-        try { await recargar(undefined, { sinEstado: true }); } catch { /* se queda la pantalla */ }   // primero se recarga (limpia los mensajes)
+        const dg = e?.detalle?.documento_guardado;   // la solicitud unificada guardó el documento y la certificación falló: se recupera el guardado desde la respuesta (sin otra lectura)
+        if (e?.status > 0) solicitudUnica = null;   // respuesta definitiva del servidor: no se reutiliza la solicitud
+        if (dg) { adoptarGuardado(dg); try { await recargar(dg, { sinEstado: true }); } catch { /* se queda la pantalla */ } }
+        else if (doc.id) { try { await recargar(undefined, { sinEstado: true }); } catch { /* se queda la pantalla */ } }   // primero se recarga (limpia los mensajes)
+        else { err.textContent = ""; }
         if (e?.codigo === "consentimiento_requerido") {   // TEST: confirmación compacta en el mismo lugar del correo; al confirmar, la certificación continúa sola
           err.textContent = ""; correoConsent.replaceChildren(cajaConsentimiento({ datos: e.detalle?.consentimiento, destinatario: correoFac.texto.trim(), alConfirmar: async (r) => { correoConsent.replaceChildren(); cons.marcarConfirmado(correoFac.texto, r); await certificarEnTest(); } }));
           correoConsent.scrollIntoView?.({ block: "center" }); return;
         }
-        err.textContent = `${mensajeError(e)} El documento quedó guardado.`; err.scrollIntoView?.({ block: "center" });   // el aviso (p. ej. tope por día) queda a la vista, no escondido bajo el botón fijo
+        err.textContent = (unico && !dg) ? `${mensajeError(e)}${e?.codigo === "red" ? " Vuelve a pulsar el botón: se reutiliza la misma solicitud para no duplicar la factura." : ""}` : `${mensajeError(e)} El documento quedó guardado.`; err.scrollIntoView?.({ block: "center" });   // el aviso (p. ej. tope por día) queda a la vista, no escondido bajo el botón fijo
       }
       finally { certificando = false; globalThis.__felMedida = null; if (M.estadoPendiente) { M.estadoPendiente = false; setTimeout(() => ctx.recargarEstado().catch(() => {}), 0); }   // la recarga del estado general, diferida a DESPUÉS del resultado
         const b2 = document.getElementById("guardar-certificar") ?? document.getElementById("certificar-test"); if (b2) b2.disabled = consBloquea(); }
@@ -520,6 +529,10 @@ export function pantallaFactura(ctx, id) {
         progreso("Certificando…");   // el indicador queda fijo desde que se pulsa hasta el resultado
         certificado = true;   // antes de guardar: si falta confirmar al destinatario, no se guarda ni se certifica todavía
         M.consentMs = performance.now() - M.t0;
+        {   // solicitud UNIFICADA cuando todo está en orden (la pantalla y el servidor aplican las mismas validaciones); si no (p. ej. falta el permiso de revisar o el correo es inválido), se usa el camino de siempre: guarda el borrador y explica
+          const ex = extraCorreoFac(), unificable = certificaEnTest() && !(doc.estado_preparacion === "borrador" && !ctx.tiene("borradores.revisar")) && !(ex.enviar_correo && !correoFacOk()) && (!doc.id || ["borrador", "revisado"].includes(doc.estado_preparacion));
+          if (unificable) { const tV = performance.now(); if (!listoParaGuardar()) { globalThis.__felMedida = null; certificado = false; return; } M.validMs = performance.now() - tV; await certificarEnTest(true); return; }
+        }
         const r = await guardar({ certificar: true }); if (!r) { globalThis.__felMedida = null; certificado = false; return; } if (certificarPendiente) return;   // documento nuevo: la pantalla se vuelve a abrir y certifica desde ahí (el reloj de la medición sigue)
         await certificarEnTest();
       } finally { guardandoParaCertificar = false; if (b?.isConnected) { if (!certificado && etiqueta.length) b.replaceChildren(...etiqueta); b.disabled = consBloquea(); } }
@@ -577,15 +590,19 @@ export function pantallaFactura(ctx, id) {
       if (!opc.sinEstado) await ctx.recargarEstado();   // el estado general (clientes, conceptos…) no cambia al revisar ni al certificar: se evita una lectura completa
       todo();
     }
+    const listoParaGuardar = () => { err.textContent = ""; intentoGuardar = true; const ps = problemas(); pintarTotales(); if (ps.length) { err.textContent = ps[0]; return false; } return true; };   // las mismas validaciones de siempre, antes de tocar el servidor
+      const cuerpoGuardar = () => ({ id: doc.id, version: doc.version, establecimiento_id: f.establecimiento_id, fecha: f.fecha, observaciones: f.observaciones, lineas: f.lineas,
+          tipo_dte: f.tipo_dte, documento_origen_id: f.documento_origen_id || undefined, motivo_ajuste: f.motivo_ajuste || undefined, tipo_recibo: f.tipo_recibo || undefined,
+          ...(f.nuevo ? { cliente_nuevo: { tipo_identificacion: f.tipo, numero_identificacion: f.numero, nombre: (nit.editado || !ctrl?.interno?.auto) ? mayus(f.nombre) : f.nombre } } : { cliente_id: f.cliente_id }) });
+    // el documento guardado (viene del servidor) pasa a ser el de esta pantalla SIN reconstruirla: dirección, cliente nuevo en memoria y recarga del estado general al final
+    function adoptarGuardado(det) { const cid = det.documento.cliente_id; if (f.nuevo && cid && !ctx.estado.clientes.some((c) => c.id === cid)) ctx.estado.clientes.push({ id: cid, tipo_identificacion: f.tipo, numero_identificacion: f.numero, nombre: f.nombre, direccion: null, email: null, telefono: null, frecuente: false }); if (!doc.id) history.replaceState(null, "", `#/f/${det.documento.id}`); const MU = globalThis.__felMedida; if (MU) MU.estadoPendiente = true; }
+    let solicitudUnica = null;   // identificador de la solicitud unificada: se reutiliza SOLO si se repite exactamente la misma factura tras perder la conexión
     async function guardar(opc = {}) {
-      const tG0 = performance.now(); err.textContent = ""; intentoGuardar = true; const ps = problemas(); pintarTotales();
-      if (ps.length) { err.textContent = ps[0]; return null; }
+      const tG0 = performance.now(); if (!listoParaGuardar()) return null;
       const b = document.getElementById("guardar"); if (b) b.disabled = true;
       try {
         const nuevo = !doc.id;
-        const cuerpo = { id: doc.id, version: doc.version, establecimiento_id: f.establecimiento_id, fecha: f.fecha, observaciones: f.observaciones, lineas: f.lineas,
-          tipo_dte: f.tipo_dte, documento_origen_id: f.documento_origen_id || undefined, motivo_ajuste: f.motivo_ajuste || undefined, tipo_recibo: f.tipo_recibo || undefined,
-          ...(f.nuevo ? { cliente_nuevo: { tipo_identificacion: f.tipo, numero_identificacion: f.numero, nombre: (nit.editado || !ctrl?.interno?.auto) ? mayus(f.nombre) : f.nombre } } : { cliente_id: f.cliente_id }) };
+        const cuerpo = cuerpoGuardar();
         const MG = globalThis.__felMedida; if (MG) MG.validMs = performance.now() - tG0;
         const tPet = performance.now(), r = await api.guardar(cuerpo); if (MG) { MG.tFinPet = performance.now(); MG.guardarPetMs = MG.tFinPet - tPet; }
         if (opc.certificar) {   // «Guardar y certificar»: se certifica en ESTA MISMA pantalla con el documento que devuelve el guardado (sin navegar, sin reconstruir el formulario, sin volver a leer el documento ni las lecturas de la pantalla); el estado general se recarga DESPUÉS del resultado
