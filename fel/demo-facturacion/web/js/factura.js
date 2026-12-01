@@ -19,6 +19,12 @@ const teclado = (t, alfa) => (t === "NIT" || t === "CUI" ? "numeric" : t === "EX
 import { editarItem, problemaLinea, resumenLinea, RE_MONTO, lineaVacia, qz } from "./item_editor.js";
 import { selectorTipo, panelTipo, problemasTipo, tipoInicial, aplicarTipo, tipoPorCodigo, tituloDocumento } from "./tipos.js";
 import { crearAutollenado, textoEstado, ETIQUETAS, RE_CUI, RE_NIT, normalizarCui, normalizarId } from "./receptor_nit.js";
+
+// Resumen NUMÉRICO del flujo «Guardar y certificar» (sin rutas con identificadores, cuerpos ni datos personales): se envía junto a la medición existente.
+function resumenMedida(M) {
+  const n = (c) => M.reg.filter((e) => e.c === c), suma = (c) => n(c).reduce((a, e) => a + e.ms, 0), g = n("guardar")[0]?.st ?? {}, k = n("cert")[0]?.st ?? {};
+  return { validacionMs: M.validMs, consentimientoMs: M.consentMs, consentimiento2Ms: M.consent2Ms, guardarPetMs: M.guardarPetMs, guardarFnMs: g.fn, guardarAuthMs: g.auth, guardarDbMs: g.db, guardarDatapiMs: g.datapi, pantallaMs: M.pantallaMs, estadoMs: suma("estado"), nPeticiones: M.reg.length, nGuardar: n("guardar").length, nEstado: n("estado").length, nDoc: n("doc").length, nOtras: n("otra").length, certFnMs: k.fn, certAuthMs: k.auth, certDbMs: k.db, certDatapiMs: k.datapi, certSysMs: k.sys };
+}
 /** Etiqueta del origen del nombre (Digifact TEST / simulado / manual / consumidor final). */
 const pintarEtiqueta = (el, t) => { if (!el) return; el.hidden = !t || t === "cf";   // en CF la nota fiscal basta: no se repite «Consumidor final» bajo el campo
    el.textContent = t ? ETIQUETAS[t] : ""; el.className = `nit-etiqueta${t ? ` nit-et-${t}` : ""}`; };
@@ -460,7 +466,10 @@ export function pantallaFactura(ctx, id) {
     const progreso = (t) => { const b = document.getElementById("guardar-certificar") ?? document.getElementById("certificar-test"); if (b) { b.disabled = true; b.replaceChildren(icono("shield"), h("span", {}, t)); } };
     async function certificarEnTest() {
       if (certificando) return;
-      if (!(await consentimientoListo())) return;   // el destinatario necesita confirmación: se pide en el formulario, sin llamar al servidor
+      const M = globalThis.__felMedida ??= { t0: performance.now(), reg: [] };   // si no vino de «Guardar y certificar» (botón directo), la medición empieza aquí
+      M.pantallaMs = M.tFinPet ? performance.now() - M.tFinPet : 0;   // de la respuesta del guardado hasta aquí: aviso, recarga del estado, nueva pantalla y sus lecturas
+      const tCo = performance.now(); const consOk = await consentimientoListo(); M.consent2Ms = performance.now() - tCo;
+      if (!consOk) { globalThis.__felMedida = null; return; }   // el destinatario necesita confirmación: se pide en el formulario, sin llamar al servidor
       certificando = true; err.textContent = "";
       const t0 = performance.now();
       try {
@@ -481,7 +490,7 @@ export function pantallaFactura(ctx, id) {
         console.info("Certificación (ms)", globalThis.__felTiempos);
         if (certificaEnTest()) {   // medición ligera (solo números): de «Certificar» a resultado visible, por etapas; lo no medido NO se atribuye al teléfono
           const pres = performance.now() - tR, srv = Number(r.prevueloMs ?? 0) + dfx;
-          requestAnimationFrame(() => calentamiento.enviarMedicion({ evento: "certificacion", resultado: cal.resultado, terminoAntes: cal.terminoAntes, topeAlcanzado: cal.topeAlcanzado, esperaMs: cal.esperaMs, tiempoDesdeOkMs: cal.tiempoDesdeOkMs ?? undefined, totalMs: performance.now() - t0, redMs: Math.max(0, petMs - srv), preparacionMs: Number(r.prevueloMs ?? 0), digifactMs: dfx, certificacionMs: petMs, presentacionMs: pres }));
+          const med = resumenMedida(M); requestAnimationFrame(() => calentamiento.enviarMedicion({ ...med, totalPulsarMs: performance.now() - M.t0, evento: "certificacion", resultado: cal.resultado, terminoAntes: cal.terminoAntes, topeAlcanzado: cal.topeAlcanzado, esperaMs: cal.esperaMs, tiempoDesdeOkMs: cal.tiempoDesdeOkMs ?? undefined, totalMs: performance.now() - t0, redMs: Math.max(0, petMs - srv), preparacionMs: Number(r.prevueloMs ?? 0), digifactMs: dfx, certificacionMs: petMs, presentacionMs: pres }));
         }
         const op = r.operacion?.estado;
         if (r.error) err.textContent = `No se envió a Digifact: ${r.error.mensaje} El documento quedó guardado.`;
@@ -496,15 +505,17 @@ export function pantallaFactura(ctx, id) {
         }
         err.textContent = `${mensajeError(e)} El documento quedó guardado.`; err.scrollIntoView?.({ block: "center" });   // el aviso (p. ej. tope por día) queda a la vista, no escondido bajo el botón fijo
       }
-      finally { certificando = false; const b2 = document.getElementById("guardar-certificar") ?? document.getElementById("certificar-test"); if (b2) b2.disabled = consBloquea(); }
+      finally { certificando = false; globalThis.__felMedida = null; const b2 = document.getElementById("guardar-certificar") ?? document.getElementById("certificar-test"); if (b2) b2.disabled = consBloquea(); }
     }
     async function guardarYCertificar() {
       if (guardandoParaCertificar || certificando) return;
       guardandoParaCertificar = true;
+      const M = globalThis.__felMedida = { t0: performance.now(), reg: [] };   // instante exacto de «Guardar y certificar»
       const b = document.getElementById("guardar-certificar"); if (b) b.disabled = true;
       try {
-        if (!(await consentimientoListo())) return;   // antes de guardar: si falta confirmar al destinatario, no se guarda ni se certifica todavía
-        const r = await guardar({ certificar: true }); if (!r || certificarPendiente) return;
+        if (!(await consentimientoListo())) { globalThis.__felMedida = null; return; }   // antes de guardar: si falta confirmar al destinatario, no se guarda ni se certifica todavía
+        M.consentMs = performance.now() - M.t0;
+        const r = await guardar({ certificar: true }); if (!r) { globalThis.__felMedida = null; return; } if (certificarPendiente) return;   // documento nuevo: la pantalla se vuelve a abrir y certifica desde ahí (el reloj de la medición sigue)
         await certificarEnTest();
       } finally { guardandoParaCertificar = false; if (b?.isConnected) b.disabled = consBloquea(); }
     }
@@ -562,7 +573,7 @@ export function pantallaFactura(ctx, id) {
       todo();
     }
     async function guardar(opc = {}) {
-      err.textContent = ""; intentoGuardar = true; const ps = problemas(); pintarTotales();
+      const tG0 = performance.now(); err.textContent = ""; intentoGuardar = true; const ps = problemas(); pintarTotales();
       if (ps.length) { err.textContent = ps[0]; return null; }
       const b = document.getElementById("guardar"); if (b) b.disabled = true;
       try {
@@ -570,7 +581,8 @@ export function pantallaFactura(ctx, id) {
         const cuerpo = { id: doc.id, version: doc.version, establecimiento_id: f.establecimiento_id, fecha: f.fecha, observaciones: f.observaciones, lineas: f.lineas,
           tipo_dte: f.tipo_dte, documento_origen_id: f.documento_origen_id || undefined, motivo_ajuste: f.motivo_ajuste || undefined, tipo_recibo: f.tipo_recibo || undefined,
           ...(f.nuevo ? { cliente_nuevo: { tipo_identificacion: f.tipo, numero_identificacion: f.numero, nombre: (nit.editado || !ctrl?.interno?.auto) ? mayus(f.nombre) : f.nombre } } : { cliente_id: f.cliente_id }) };
-        const r = await api.guardar(cuerpo);
+        const MG = globalThis.__felMedida; if (MG) MG.validMs = performance.now() - tG0;
+        const tPet = performance.now(), r = await api.guardar(cuerpo); if (MG) { MG.tFinPet = performance.now(); MG.guardarPetMs = MG.tFinPet - tPet; }
         if (nuevo && opc.certificar) {   // camino rápido de «Guardar y certificar»: no se espera la recarga del estado general ni se vuelve a pedir el documento (ya viene en la respuesta); la certificación sale de inmediato
           const cid = r.documento.cliente_id; if (f.nuevo && cid && !ctx.estado.clientes.some((c) => c.id === cid)) ctx.estado.clientes.push({ id: cid, tipo_identificacion: f.tipo, numero_identificacion: f.numero, nombre: f.nombre, direccion: null, email: null, telefono: null, frecuente: false });
           detallePrecargado = r; ctx.recargarEstado().catch(() => {});   // el estado se refresca en segundo plano

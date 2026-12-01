@@ -21,13 +21,22 @@ export function vaciarCache() { generacion++; CACHE.clear(); ENVUELO.clear(); }
 if (typeof document !== "undefined") document.addEventListener("fel-sesion-vencida", vaciarCache);
 export const estadisticasCache = { aciertos: 0, fallos: 0, compartidas: 0 };
 
+// MEDICIÓN LIGERA del flujo «Guardar y certificar» (solo si factura.js abrió `globalThis.__felMedida`): por petición guarda clase, milisegundos y, si el servidor las manda, las etapas de «Server-Timing» (solo números). Nunca rutas con identificadores, cuerpos ni cabeceras.
+function registrar(metodo, ruta, ms, st) {
+  const M = globalThis.__felMedida; if (!M) return;
+  const c = metodo === "POST" && ruta === "/api/documentos" ? "guardar" : /\/digifact\/certificar-todo$/.test(ruta) ? "cert" : ruta === "/api/estado" ? "estado" : metodo === "GET" && /^\/api\/documentos\/[^/]+$/.test(ruta) ? "doc" : ruta === "/api/digifact/calentar" ? "calentar" : "otra";
+  const e = { c, ms: Math.round(ms) }; if ((c === "guardar" || c === "cert") && st) { e.st = {}; for (const p of String(st).split(",")) { const m = /^\s*([a-z_]+);dur=([\d.]+)/.exec(p); if (m) e.st[m[1]] = Math.round(Number(m[2])); } }
+  M.reg.push(e);
+}
 async function pedir(metodo, ruta, cuerpo, opciones) {
+  const tIni = performance.now();
   let r;
   try {
     const bruto = typeof Blob !== "undefined" && cuerpo instanceof Blob;   // el logotipo viaja en bruto (sin base64) con su propio Content-Type
     r = await fetch(ruta, { method: metodo, headers: { "x-demo": "1", ...(modoAuth ? {} : { "x-demo-usuario": usuario }), "content-type": bruto ? cuerpo.type : "application/json" }, body: cuerpo === undefined ? undefined : bruto ? cuerpo : JSON.stringify(cuerpo), signal: opciones.signal });
   } catch (e) { if (e?.name === "AbortError") throw e; throw new ErrorApi("No hay conexión con el servidor de la demostración.", "red", 0); }
   let datos = null; try { datos = await r.json(); } catch { /* sin cuerpo */ }
+  registrar(metodo, ruta, performance.now() - tIni, r.headers.get("server-timing"));
   if (r.status === 401 && (datos?.codigo === "no_sesion" || (modoAuth && datos?.codigo === "mfa_requerido"))) document.dispatchEvent(new Event("fel-sesion-vencida"));
   if (r.status === 403 && modoAuth && datos?.codigo === "refuerzo_requerido") document.dispatchEvent(new Event("fel-refuerzo-requerido"));   // el servidor pide confirmar el código del correo: main.js muestra su pantalla
   if (!r.ok) {
