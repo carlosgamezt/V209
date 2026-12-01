@@ -25,7 +25,7 @@ async function arrancar() {
       // ---- CF: nombre predeterminado, se escribe encima al tocar, vacío = predeterminado, la identificación es fija y nunca pasa a NIT/CUI
       await nueva(); await elegirTipo(p, "CF"); const nom = p.locator(NOMBRE);
       assert.match((await nom.inputValue()).toUpperCase(), /CONSUMIDOR FINAL/, `${donde}: CF → «Consumidor Final»`); assert.equal(await p.locator(ID).evaluate((e) => e.readOnly), true, `${donde}: la identificación CF es fija`);
-      await toque(NOMBRE); await p.keyboard.type("Ana Gómez"); assert.equal(await nom.inputValue(), "Ana Gómez", `${donde}: lo escrito reemplaza el texto anterior, sin borrar a mano`);
+      await toque(NOMBRE); await p.keyboard.type("Ana Gómez"); assert.equal(await nom.inputValue(), "ANA GÓMEZ", `${donde}: lo escrito reemplaza el texto anterior, sin borrar a mano (y queda en mayúsculas)`);
       await p.locator(ID).click({ force: true }).catch(() => {}); await p.keyboard.type("123456"); assert.equal(await p.inputValue(ID), "CF", `${donde}: escribir en la identificación de CF no cambia nada`); assert.equal(await tipoActual(p), "CF");
       await toque(NOMBRE); await p.keyboard.press("Control+A"); await p.keyboard.press("Delete"); await p.locator("body").click({ position: { x: 5, y: 5 } }); assert.match((await nom.inputValue()).toUpperCase(), /CONSUMIDOR FINAL/, `${donde}: vacío vuelve a «Consumidor Final»`); assert.equal(await tipoActual(p), "CF");
       assert.deepEqual(consultas, [], `${donde}: CF no consulta nada`); await sinDesborde(`CF ${donde}`);
@@ -33,14 +33,14 @@ async function arrancar() {
       // ---- EXTRANJERO / pasaporte («Otro»): sin consulta automática; el nombre se escribe a mano; 13 dígitos NO lo vuelven CUI
       await nueva(); await elegirTipo(p, "EXT"); assert.equal(await tipoActual(p), "EXT");
       await p.fill(ID, "AB1234567"); await p.waitForTimeout(700); assert.equal(await tipoActual(p), "EXT", `${donde}: el pasaporte sigue siendo «Otro»`); assert.equal(await p.inputValue(ID), "AB1234567");
-      await p.waitForSelector(NOMBRE, { state: "visible" }); assert.equal(await p.inputValue(NOMBRE), "", `${donde}: no se inventa un nombre para el pasaporte`); await escribirNombre(p, "Persona Extranjera de Prueba"); assert.equal(await p.inputValue(NOMBRE), "Persona Extranjera de Prueba");
+      await p.waitForSelector(NOMBRE, { state: "visible" }); assert.equal(await p.inputValue(NOMBRE), "", `${donde}: no se inventa un nombre para el pasaporte`); await escribirNombre(p, "Persona Extranjera de Prueba"); assert.equal(await p.inputValue(NOMBRE), "PERSONA EXTRANJERA DE PRUEBA")   /* nombres siempre en MAYÚSCULAS */;
       await p.fill(ID, "2000000000101"); await p.waitForTimeout(900); assert.equal(await tipoActual(p), "EXT", `${donde}: 13 dígitos en «Otro» NO se convierten en CUI`); assert.deepEqual(consultas, [], `${donde}: «Otro» nunca consulta NIT ni CUI`);
       await sinDesborde(`EXT ${donde}`);
 
       // ---- NIT: 13 dígitos sugieren elegir CUI pero NO cambian el tipo; un NIT sin consulta real deja escribir el nombre y lo dice claro
       await nueva(); await elegirTipo(p, "NIT"); await p.fill(ID, "2000000000101"); await p.waitForTimeout(900); assert.equal(await tipoActual(p), "NIT", `${donde}: 13 dígitos en NIT NO cambian el tipo solos`);
       assert.match(await p.locator(".nit-estado").first().innerText().catch(() => ""), /CUI/, `${donde}: se sugiere elegir CUI`);
-      await p.fill(ID, "99900025"); await p.waitForSelector(".nit-estado:has-text('no está habilitada'), .nit-estado:has-text('No se pudo')", { timeout: 8000 }); assert.equal(await p.inputValue(NOMBRE), "", `${donde}: NIT sin consulta: no se inventa un nombre`); await escribirNombre(p, "Escrito a mano"); assert.equal(await p.inputValue(NOMBRE), "Escrito a mano");
+      await p.fill(ID, "99900025"); await p.waitForSelector(".nit-estado:has-text('no está habilitada'), .nit-estado:has-text('No se pudo')", { timeout: 8000 }); assert.equal(await p.inputValue(NOMBRE), "", `${donde}: NIT sin consulta: no se inventa un nombre`); await escribirNombre(p, "Escrito a mano"); assert.equal(await p.inputValue(NOMBRE), "ESCRITO A MANO");
       // ---- CUI: 13 dígitos, sin consulta real → mensaje claro y nombre manual; el CUI no pasa a otro tipo
       await nueva(); await elegirTipo(p, "CUI"); await p.fill(ID, "2000000000101"); await p.locator(ID).press("Enter"); await p.waitForSelector(".nit-estado:has-text('no está habilitada')", { timeout: 8000 }); assert.equal(await tipoActual(p), "CUI"); assert.equal(await p.inputValue(NOMBRE), "", `${donde}: CUI sin consulta: no se inventa un nombre`);
       await c.close();

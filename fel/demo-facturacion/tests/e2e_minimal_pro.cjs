@@ -43,7 +43,7 @@ const DESC_LARGA = "Tubo PVC presión 1/2 pulgada, norma ASTM, varilla de 6 metr
       const h1 = (await caja(NOMBRE)).height; assert.ok(h1 <= 50, `${donde}: el nombre vacío mide una línea (${Math.round(h1)} px)`);
       await p.fill(NOMBRE, NIT_NOMBRE); await p.locator(NOMBRE).blur(); const nb = await p.locator(NOMBRE).evaluate((e) => ({ h: e.getBoundingClientRect().height, sw: e.scrollWidth, cw: e.clientWidth, sh: e.scrollHeight, ch: e.clientHeight }));
       assert.ok(nb.h > h1 + 15, `${donde}: el nombre largo hace crecer el campo (${Math.round(h1)} → ${Math.round(nb.h)} px)`); assert.ok(nb.sw <= nb.cw + 1, `${donde}: sin desplazamiento horizontal en el nombre`); assert.ok(nb.sh <= nb.ch + 1, `${donde}: el nombre largo no se recorta`);
-      assert.equal(await p.inputValue(NOMBRE), NIT_NOMBRE, `${donde}: el nombre se conserva completo`); await sinDesborde("nombre largo");
+      assert.equal(await p.inputValue(NOMBRE), NIT_NOMBRE.toLocaleUpperCase("es"), `${donde}: el nombre se conserva completo`); await sinDesborde("nombre largo");
 
       // ---- 3) ítems: filas compactas; descripción larga sin superponerse al importe; importes grandes; muchos ítems
       await anadir(DESC_LARGA, "12", "48.75"); await anadir("Cemento gris 42.5 kg", "2", "85"); await anadir("Producto con importe muy grande", "1", "99999999.99");
