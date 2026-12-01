@@ -307,7 +307,70 @@ medir() {
   ( cd demo-facturacion && FEL_PRUEBA_URL="$PAGINA" FEL_PRUEBA_EMISOR="$(correo_de prueba-emisor-a)|$(clave_de prueba-emisor-a)" FEL_PRUEBA_DIRECTO="https://$FEL_TEST_REF.supabase.co/functions/v1/nexa-api" FEL_PRUEBA_PROXY="${FEL_TEST_PROXY_SECRETO:-$(derivar proxy)}" FEL_PRUEBA_ETIQUETA="${FEL_MEDIR_ETIQUETA:-medicion}" FEL_PRUEBA_FRIO_S="${FEL_MEDIR_FRIO_S:-150}" FEL_PRUEBA_EAN="${FEL_MEDIR_EAN:-2000007770010}" deno run -A nube/medir_hospedado.ts )
 }
 
+esperar_base() {   # igual que en «medir»: espera hasta 6 min a que la base acepte conexiones y, si no responde, la reinicia UNA vez (solo este proyecto)
+  simulado || requerir FEL_TEST_ACCESS_TOKEN
+  if ! simulado; then   # la base de nexa-fel-test a veces deja de aceptar conexiones tras una racha de pruebas (observado dos veces): se espera hasta 6 min y, si sigue sin responder, se reinicia UNA vez el proyecto (solo este; Free, sin costo)
+    local _i reinicio=0; for _i in $(seq 1 40); do psql_admin -At -c "select 1" >/dev/null 2>&1 && { echo "INFO  la base acepta conexiones (espera ${_i}×15 s)"; break; }; [ $((_i % 4)) = 1 ] && echo "INFO  salud: $(api GET "/v1/projects/$FEL_TEST_REF/health?services=db&services=pooler" 2>&1 | python3 -c 'import sys,json; print([(x.get("name"),x.get("status")) for x in json.load(sys.stdin)])' 2>&1 | tail -1 | cut -c1-120)"; if [ "$_i" = 8 ] && [ "$reinicio" = 0 ]; then reinicio=1; echo "INFO  la base no acepta conexiones: se solicita el reinicio del proyecto"; (api POST "/v1/projects/$FEL_TEST_REF/restart" "{}" >/dev/null) 2>&1 | head -2; fi; sleep 15; done
+    psql_admin -At -c "select 1" >/dev/null 2>&1 || fallo "la base no acepta conexiones (¿reinicio del proyecto en curso?): repite la fase en unos minutos"
+  fi
+}
+
+# ---- tiempos-reales (SOLO LECTURA): qué tardó de verdad cada certificación de los últimos 7 días, separando propietario/personas de prueba y con/sin correo; sin direcciones ni datos personales (solo milisegundos, fechas y conteos)
+tiempos_reales() {
+  guardas_destino; local c=${FEL_TEST_CUENTA_CORREO:-}; [[ "$c" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || fallo "indica cuenta_correo (el propietario cuyas certificaciones se miden)"
+  esperar_base
+  echo "== Digifact: duración de cada envío = de «envio_iniciado» a «certificada» en la auditoría (NEXA no puede medir la entrega del correo: Digifact no la confirma)"
+  psql_admin -v e="$EMPRESA_FIXTURE_A" -v c="$c" <<'SQL' || fallo "no se pudo leer la auditoría"
+with dueno as (select id from auth.users where lower(email) = lower(:'c')),
+ini as (select datos->>'operacion' op, min(ocurrido_en) t0, max(actor_user_id::text)::uuid actor from public.auditoria where empresa_id = :'e'::uuid and accion = 'digifact_test.envio_iniciado' and ocurrido_en > now() - interval '7 days' group by 1),
+fin as (select datos->>'operacion' op, max(ocurrido_en) t1, max(accion) res from public.auditoria where empresa_id = :'e'::uuid and accion in ('digifact_test.certificada','digifact_test.rechazada','digifact_test.desconocida') and ocurrido_en > now() - interval '7 days' group by 1),
+cor as (select distinct datos->>'operacion' op from public.auditoria where empresa_id = :'e'::uuid and accion = 'digifact_test.correo_solicitado' and ocurrido_en > now() - interval '7 days'),
+x as (select i.op, i.t0, extract(epoch from (f.t1 - i.t0)) * 1000 ms, (c2.op is not null) con_correo, (i.actor in (select id from dueno)) propietario, f.res from ini i join fin f using (op) left join cor c2 using (op))
+select case when propietario then 'propietario (real)' else 'personas de prueba' end as quien, con_correo, regexp_replace(res, '^digifact_test\.', '') resultado, count(*) n,
+       round(percentile_cont(0.5) within group (order by ms))::int p50_ms, round(percentile_cont(0.95) within group (order by ms))::int p95_ms, round(max(ms))::int max_ms
+  from x group by 1, 2, 3 order by 1, 2, 3;
+\echo '-- cada certificación REAL del propietario (hora de Guatemala; ms = envío a Digifact):'
+with dueno as (select id from auth.users where lower(email) = lower(:'c'))
+select to_char(i.t0 at time zone 'America/Guatemala', 'DD HH24:MI:SS') as fecha_gt, (c2.op is not null) con_correo, round(extract(epoch from (f.t1 - i.t0)) * 1000)::int as ms, regexp_replace(f.res, '^digifact_test\.', '') as resultado
+  from (select datos->>'operacion' op, min(ocurrido_en) t0, max(actor_user_id::text)::uuid actor from public.auditoria where empresa_id = :'e'::uuid and accion = 'digifact_test.envio_iniciado' and ocurrido_en > now() - interval '7 days' group by 1) i
+  join (select datos->>'operacion' op, max(ocurrido_en) t1, max(accion) res from public.auditoria where empresa_id = :'e'::uuid and accion in ('digifact_test.certificada','digifact_test.rechazada','digifact_test.desconocida') and ocurrido_en > now() - interval '7 days' group by 1) f using (op)
+  left join (select distinct datos->>'operacion' op from public.auditoria where empresa_id = :'e'::uuid and accion = 'digifact_test.correo_solicitado' and ocurrido_en > now() - interval '7 days') c2 using (op)
+ where i.actor in (select id from dueno) order by i.t0 desc limit 25;
+\echo '-- etapas medidas por NEXA en las solicitudes con correo («correo.tiempos»; prevuelo = chequeo previo en Digifact; digifact = TODO lo que esperó a Digifact, prevuelo incluido):'
+with dueno as (select id from auth.users where lower(email) = lower(:'c'))
+select case when actor_user_id in (select id from dueno) then 'propietario (real)' else 'personas de prueba' end as quien, count(*) n,
+       round(percentile_cont(0.5) within group (order by (datos->>'prevuelo_ms')::numeric)) prevuelo_p50, round(percentile_cont(0.95) within group (order by (datos->>'prevuelo_ms')::numeric)) prevuelo_p95,
+       round(percentile_cont(0.5) within group (order by (datos->>'digifact_ms')::numeric)) digifact_total_p50, round(percentile_cont(0.95) within group (order by (datos->>'digifact_ms')::numeric)) digifact_total_p95
+  from public.auditoria where empresa_id = :'e'::uuid and accion = 'correo.tiempos' and ocurrido_en > now() - interval '7 days' group by 1 order by 1;
+\echo '-- acciones de auditoría de certificación de los últimos 7 días (solo nombres y conteos):'
+select accion, count(*) n from public.auditoria where empresa_id = :'e'::uuid and (accion like 'digifact_test.%' or accion like 'correo.%') and ocurrido_en > now() - interval '7 days' group by 1 order by 2 desc limit 20;
+SQL
+  ok "TIEMPOS REALES leídos (solo lectura)"
+}
+
+# ---- catalogo-verificar (SOLO LECTURA): los 20 productos de prueba, ¿están en la base real? ¿en la empresa del propietario? ¿los ve la API real como los pide la pantalla?
+catalogo_verificar() {
+  MAL=0; guardas_destino; local c=${FEL_TEST_CUENTA_CORREO:-}; [[ "$c" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || fallo "indica cuenta_correo (el propietario)"
+  esperar_base
+  echo "== base real: conceptos «[PRUEBA]» por empresa y empresas del propietario (solo conteos)"
+  psql_admin -v c="$c" -v e="$EMPRESA_FIXTURE_A" <<'SQL' || fallo "no se pudo leer el catálogo"
+select left(empresa_id::text, 8) || '…' as empresa, count(*) conceptos_prueba, count(*) filter (where activo) activos, count(distinct codigo) codigos_distintos
+  from public.conceptos where descripcion like '[PRUEBA]%' group by empresa_id order by 2 desc;
+select left(m.empresa_id::text, 8) || '…' as empresa_del_propietario, m.rol, m.activo as miembro_activo, (m.empresa_id = :'e'::uuid) as es_empresa_de_pruebas,
+       (select count(*) from public.conceptos k where k.empresa_id = m.empresa_id and k.descripcion like '[PRUEBA]%') as conceptos_prueba_en_su_empresa
+  from public.miembros m join auth.users u on u.id = m.user_id where lower(u.email) = lower(:'c') order by 1;
+select count(*) as conceptos_totales_empresa_de_pruebas, count(*) filter (where activo) activos from public.conceptos where empresa_id = :'e'::uuid;
+SQL
+  local n; n=$(psql_admin -At -v c="$c" -v e="$EMPRESA_FIXTURE_A" -c "select count(*) from public.conceptos k join public.miembros m on m.empresa_id = k.empresa_id join auth.users u on u.id = m.user_id where lower(u.email) = lower(:'c') and m.activo and k.descripcion like '[PRUEBA]%' and k.activo" | tail -1)
+  if [ "${n:-0}" = 20 ]; then ok "los 20 productos de PRUEBA están en la empresa del propietario, activos"; else echo "FALLO el propietario ve ${n:-0} de 20 productos de PRUEBA en su empresa (carga incompleta, empresa distinta o miembro inactivo)"; MAL=1; fi
+  simulado && { ok "(simulado) sin llamadas HTTP"; return 0; }
+  llave_servicio; local ue; ue=$(asegurar_persona prueba-emisor-a "$EMPRESA_FIXTURE_A" emisor) || return 1; asignar_establecimiento "$ue" "$EMPRESA_FIXTURE_A" e10
+  command -v deno >/dev/null || fallo "falta Deno"
+  ( cd demo-facturacion && FEL_PRUEBA_URL="$PAGINA" FEL_PRUEBA_EMISOR="$(correo_de prueba-emisor-a)|$(clave_de prueba-emisor-a)" deno run -A --allow-net --allow-env nube/prueba_catalogo.ts ) || fallo "el catálogo no se ve como se espera por la API real"
+  [ "${MAL:-0}" = 0 ] || return 1
+}
+
 case "${1:-}" in
-  politica) politica;; medir) medir;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
-  *) echo "uso: hospedado-autenticacion.sh politica|emisor-aal1|medir|amr|smtp|limites"; exit 2;;
+  politica) politica;; medir) medir;; tiempos-reales) tiempos_reales;; catalogo-verificar) catalogo_verificar;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
+  *) echo "uso: hospedado-autenticacion.sh politica|emisor-aal1|medir|amr|smtp|limites|tiempos-reales|catalogo-verificar"; exit 2;;
 esac

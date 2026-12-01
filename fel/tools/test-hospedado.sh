@@ -87,6 +87,10 @@ $H emisor-aal1 --simulado > $T/em.txt 2>&1; true
 chk "emisor-aal1 (simulado): el emisor con aal1 solo EMITE; usuarios, credenciales, canales, anulaciones, configuración y resolver los rechaza la base; el administrador aal1 no obtiene nada" "grep -q 'restantes' $T/em.txt && grep -q 'con aal1 la base rechaza las' $T/em.txt && grep -q 'aislamiento multiempresa' $T/em.txt || { grep -E 'MATRIZ|NO_EMISION_ACEPTADA| d=false' $T/em.txt | grep -v 'EMISION certificacion\|EMISION correo' | tail -5 | cut -c1-200; false; }"
 $H medir --simulado > $T/med.txt 2>&1; true
 chk "medir (simulado): prepara la persona de prueba y NO hace mediciones HTTP ni llama a Digifact" "grep -q 'sin mediciones HTTP' $T/med.txt"
+FEL_TEST_CUENTA_CORREO=propietario@nexa-test.example $H tiempos-reales --simulado > $T/tr.txt 2>&1; true
+chk "tiempos-reales (simulado): solo lectura de la auditoría, sin escribir ni llamar a Digifact" "grep -q 'TIEMPOS REALES leídos' $T/tr.txt"
+FEL_TEST_CUENTA_CORREO=propietario@nexa-test.example $H catalogo-verificar --simulado > $T/cv.txt 2>&1; true
+chk "catalogo-verificar (simulado): lee conceptos y miembros (solo conteos) y reporta el resultado" "grep -qE 'los 20 productos|FALLO el propietario ve' $T/cv.txt"
 chk "emisor-aal1: ninguna función no emisora es aceptada por el nivel" "grep -q 'no_emision_aceptadas=0' $T/em.txt"
 chk "emisor-aal1: las tres operaciones de emisión pasan el nivel" "[ \"\$(grep -c 'EMISION .*pasa el nivel' $T/em.txt)\" -ge 3 ]"
 chk "totp-aal2 (simulado): persona de prueba propietaria sin TOTP y sin recorrido HTTP" "$H totp-aal2 --simulado | tiene 'persona de prueba propietaria lista'"

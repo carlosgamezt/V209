@@ -26,7 +26,7 @@ on:
         description: "Fase a ejecutar"
         type: choice
         default: preflight
-        options: [preflight, w0, migraciones, auth, desplegar, digifact, pagina, cuenta, validar, sondas, politica, politica-revertir, emisor-aal1, totp-aal2, medir, amr, smtp, smtp-revertir, limites, rendimiento, retirar, todo]
+        options: [preflight, w0, migraciones, auth, desplegar, digifact, pagina, cuenta, validar, sondas, politica, politica-revertir, emisor-aal1, totp-aal2, medir, tiempos-reales, catalogo-verificar, amr, smtp, smtp-revertir, limites, rendimiento, retirar, todo]
       confirmar:
         description: "Para toda fase que escribe (migraciones, auth, desplegar, validar, sondas, politica, emisor-aal1, medir, amr, smtp, limites, rendimiento, todo) escribe ENSAYAR-EN-NEXA-FEL-TEST; para retirar, RETIRAR-NEXA-FEL-TEST"
         type: string
@@ -91,7 +91,7 @@ jobs:
         with:
           servidor: "false"
       - uses: denoland/setup-deno@v2
-        if: inputs.fase == 'desplegar' || inputs.fase == 'digifact' || inputs.fase == 'pagina' || inputs.fase == 'sondas' || inputs.fase == 'emisor-aal1' || inputs.fase == 'totp-aal2' || inputs.fase == 'medir' || inputs.fase == 'rendimiento' || inputs.fase == 'todo'
+        if: inputs.fase == 'desplegar' || inputs.fase == 'digifact' || inputs.fase == 'pagina' || inputs.fase == 'sondas' || inputs.fase == 'emisor-aal1' || inputs.fase == 'totp-aal2' || inputs.fase == 'medir' || inputs.fase == 'catalogo-verificar' || inputs.fase == 'rendimiento' || inputs.fase == 'todo'
         with:
           deno-version: v2.x
       - uses: ./.github/actions/supabase-cli
@@ -143,7 +143,7 @@ jobs:
           FEL_TEST_CUENTA_CORREO: ${{ inputs.cuenta_correo }}
           FEL_TEST_PROXY_SECRETO: ${{ secrets.FEL_TEST_PROXY_SECRETO }}   # opcional: el mismo valor que se cargue como secreto en Cloudflare Pages; sin él se deriva de la semilla
         run: |
-          case "$FASE" in preflight|w0|migraciones|auth|desplegar|digifact|pagina|cuenta|validar|sondas|politica|politica-revertir|emisor-aal1|totp-aal2|medir|amr|smtp|smtp-revertir|limites|rendimiento|retirar|todo) ;; *) echo "Fase no válida"; exit 2;; esac
+          case "$FASE" in preflight|w0|migraciones|auth|desplegar|digifact|pagina|cuenta|validar|sondas|politica|politica-revertir|emisor-aal1|totp-aal2|medir|tiempos-reales|catalogo-verificar|amr|smtp|smtp-revertir|limites|rendimiento|retirar|todo) ;; *) echo "Fase no válida"; exit 2;; esac
           # enmascarar lo que se deriva de la semilla (GitHub solo conoce los secretos tal como se guardaron)
           if [ -n "$FEL_TEST_SEMILLA" ] && [ "${#FEL_TEST_SEMILLA}" -ge 32 ]; then
             for e in nexa_app nexa_sys tick proxy; do echo "::add-mask::$(bash -c "source fel/tools/hospedado-comun.sh; derivar $e")"; done
