@@ -19,9 +19,13 @@ function precargarPantallas() {   // tras pintar la primera pantalla y con el na
   const poner = () => { for (const m of new Set(Object.values(MODULOS))) { const l = document.createElement("link"); l.rel = "modulepreload"; l.href = m.replace("./", "/web/js/"); document.head.append(l); } };
   if ("requestIdleCallback" in globalThis) requestIdleCallback(poner, { timeout: 2500 }); else setTimeout(poner, 800);
 }
+const marcarBytes = () => { try { const r = performance.getEntriesByType("resource").filter((x) => x.initiatorType === "fetch" && x.name.includes("/api/")); globalThis.__felArranque.solicitudes = r.length; globalThis.__felArranque.bytes = r.reduce((s, x) => s + (x.transferSize || x.encodedBodySize || 0), 0); } catch { /* sin Resource Timing */ } };
+globalThis.__felMarcarBytes = marcarBytes;
+const NECESITA_CATALOGOS = new Set(["pantallaFactura", "pantallaClientes", "pantallaConceptos"]);
 const perezosa = (nombre, ...args) => {
   const marco = h("section", { class: "pantalla", "aria-busy": "true" }, h("p", { class: "mut" }, "Cargando…"));
-  import(MODULOS[nombre]).then((m) => { if (marco.isConnected) marco.replaceWith(m[nombre](...args)); }).catch(() => { marco.replaceChildren(h("p", { class: "err", role: "alert" }, "No se pudo cargar la pantalla. Revisa tu conexión e inténtalo de nuevo.")); });
+  const t0 = performance.now();   // Nueva factura, Clientes y Productos: el módulo y los catálogos completos se piden EN PARALELO (los catálogos ya pueden venir de la intención: ver «pointerdown»)
+  Promise.all([import(MODULOS[nombre]), NECESITA_CATALOGOS.has(nombre) ? args[0]?.catalogos?.() : null]).then(([m]) => { if (marco.isConnected) { marco.replaceWith(m[nombre](...args)); if (nombre === "pantallaFactura") marcasArranque.nuevaMs = Math.round(performance.now() - t0); } }).catch(() => { marco.replaceChildren(h("p", { class: "err", role: "alert" }, "No se pudo cargar la pantalla. Revisa tu conexión e inténtalo de nuevo.")); });
   return marco;
 };
 
@@ -58,12 +62,8 @@ const NAV_MAESTRO = [
 const iniciales = (n) => n.split(" ").map((x) => x[0]).slice(0, 2).join("").toUpperCase();
 
 async function iniciar(estadoInicial) {
-  // Lecturas independientes en PARALELO con el estado (antes iban una tras otra): la primera página de «Emitidos», los tipos y los pendientes. Quedan en una «precarga» de un solo uso que las pantallas consumen.
-  const precarga = (p) => p.catch(() => null);
-  // Solo lo NECESARIO para la primera pantalla viaja junto al estado (la primera página de «Emitidos»); el resto se pide justo después, para que no compita por el ancho de banda del teléfono con lo que se necesita para pintar.
-  if (!estadoInicial) globalThis.__felPrecarga = { t: Date.now(), emitidos: precarga(api.documentosPagina(`pagina=1&tam=25&categoria=emitidos`)) };
-  let estado = estadoInicial ?? await api.estado(), pendientes = [];
-  if (!estadoInicial && globalThis.__felPrecarga) { const pc = globalThis.__felPrecarga; pc.pendientes = precarga(api.documentosPagina("pagina=1&tam=25&categoria=pendientes")); pc.tipos = precarga(api.tiposDocumento()); for (const f of [() => api.correoEstado(), () => api.digifactEstado(), () => api.ventanaFecha()]) precarga(f()); }   // catálogos de TTL corto: los guarda la caché segura en memoria
+  // Al abrir solo se pide lo INDISPENSABLE (estado ligero, en UNA solicitud con la sesión). Pendientes, tipos de documento, correo, Digifact y ventana de fechas se piden cuando su pantalla o función los necesita; los catálogos de clientes y productos, al entrar a Nueva factura, Clientes o Productos.
+  let estado = estadoInicial ?? await api.arranque().catch(() => api.estado()), pendientes = [];
   const maestro = !!estado.esMaestro, conLogin = !!estado.login;
   const salir = async () => { try { await api.salir(); } catch { /* sesión ya cerrada */ } location.hash = ""; await arrancar(); };
   const contenido = h("div", { class: "contenido", tabindex: "-1" });
@@ -86,9 +86,13 @@ async function iniciar(estadoInicial) {
     tiene: (p) => estado.permisos.includes(p),
     ir: (ruta, o = {}) => { if (o.reemplazar) history.replaceState(null, "", `#${ruta}`); else location.hash = ruta; if (o.reemplazar) pintar(); },
     recargarEstado: async () => { estado = await api.estado(); estadoViejo = false; },
+    // catálogos completos (conjunto de trabajo de clientes y productos): solo al entrar a las pantallas que los usan; una sola solicitud compartida
+    catalogos: () => Array.isArray(estado.clientes) ? Promise.resolve() : (catalogosP ??= api.estado().then((e) => { estado = e; estadoViejo = false; }).finally(() => { catalogosP = null; })),
     marcarEstadoViejo: () => { estadoViejo = true; },
     repintar: () => pintar(),
   };
+  globalThis.__felCtx = ctx;
+  if (!globalThis.__felIntencion) { globalThis.__felIntencion = true; document.addEventListener("pointerdown", (e) => { if (e.target?.closest?.("[href='#/nueva'],[href='#/clientes'],[href='#/conceptos']")) globalThis.__felCtx?.catalogos?.().catch(() => {}); }, { passive: true }); }   // la INTENCIÓN (tocar el acceso) adelanta los catálogos: al abrir la pantalla ya viajan
   const rutaActual = () => location.hash.slice(1) || "/";
   const activa = (n, r) => (n.exacta ? r === n.ruta || (n.tambien ?? []).some((t) => r.startsWith(t)) : r.startsWith(n.ruta));
 
@@ -111,6 +115,12 @@ async function iniciar(estadoInicial) {
     poner(usuarioCard, h("span", { class: "avatar" }, iniciales(estado.usuario.nombre)), h("div", {}, h("strong", {}, estado.usuario.nombre), h("small", {}, maestro ? "Administrador de la plataforma" : estado.usuario.rol)),
       conLogin ? h("button", { type: "button", class: "icon-btn", id: "cerrar-sesion", title: "Cerrar sesión", "aria-label": "Cerrar sesión", onclick: salir }, icono("logout")) : null);
   }
+  // pendientes: solo cuando la persona abre la campana o el menú de la cuenta (antes se pedían en cada pantalla); al llegar se repinta la cabecera y se reabre lo que estaba abierto
+  let pendCargados = false;
+  function pendientesBajoDemanda(donde) {
+    if (maestro) return; const antes = pendEn;
+    cargarPendientes().then(() => { if (pendCargados && pendEn === antes) return; pendCargados = true; pintarCab(); if (donde === "campana") { const p = document.querySelector(".campana-panel"), b = document.querySelector(".campana .icon-circ"); if (p && b) { p.hidden = false; b.setAttribute("aria-expanded", "true"); } } else document.getElementById("menu-cuenta")?.click(); });
+  }
   function pintarCab() {
     if (!conLogin) poner(selUsuario, ...estado.usuarios.map((u) => h("option", { value: u.clave, selected: u.clave === estado.usuario.clave }, `${u.nombre} · ${u.rol}`)));
     if (!conLogin) selUsuario.value = usuarioActual();
@@ -120,7 +130,7 @@ async function iniciar(estadoInicial) {
       pendientes.length ? pendientes.map((d) => h("a", { href: `#/f/${d.id}`, onclick: () => { panel.hidden = true; } },
         h("span", {}, `BR-${String(d.numero_borrador).padStart(4, "0")} · ${d.cliente_nombre ?? "Sin receptor"}`),
         h("small", {}, d.alertas > 0 ? "Alerta fiscal abierta" : d.estado_fiscal === "por_verificar" ? "Por verificar con el proveedor" : "Envío en curso"))) : h("p", { class: "mut" }, "No hay nada pendiente."));
-    const btn = h("button", { type: "button", class: "icon-circ", "aria-label": `Pendientes: ${pendientes.length}`, "aria-expanded": "false", onclick: () => { panel.hidden = !panel.hidden; btn.setAttribute("aria-expanded", String(!panel.hidden)); } }, icono("info"), pendientes.length ? h("span", { class: "punto" }, String(pendientes.length)) : null);
+    const btn = h("button", { type: "button", class: "icon-circ", "aria-label": `Pendientes: ${pendientes.length}`, "aria-expanded": "false", onclick: () => { panel.hidden = !panel.hidden; btn.setAttribute("aria-expanded", String(!panel.hidden)); if (!panel.hidden) pendientesBajoDemanda("campana"); } }, icono("info"), pendientes.length ? h("span", { class: "punto" }, String(pendientes.length)) : null);
     poner(campana, btn, panel);
     // móvil (≤ 900 px): marca + avatar con el menú de la cuenta (nombre, empresa, estado de la demostración, pendientes y «Cerrar sesión»); en PC se conserva el encabezado de siempre
     cerrarCuenta();
@@ -137,7 +147,7 @@ async function iniciar(estadoInicial) {
       onclick: (e) => { e.stopPropagation(); menuCuenta.hidden ? abrirCuenta() : cerrarCuenta(); } }, h("span", { class: "avatar" }, iniciales(estado.usuario.nombre)), pendientes.length ? h("span", { class: "punto-av", "aria-hidden": "true" }) : null);
     const cuentaWrap = h("div", { class: "cuenta-wrap" }, bAvatar, menuCuenta);
     const fueraCuenta = (e) => { if (!cuentaWrap.contains(e.target)) cerrarCuenta(); }, teclaCuenta = (e) => { if (e.key === "Escape") { cerrarCuenta(); bAvatar.focus(); } };
-    function abrirCuenta() { menuCuenta.hidden = false; bAvatar.setAttribute("aria-expanded", "true"); document.addEventListener("click", fueraCuenta); document.addEventListener("keydown", teclaCuenta); }
+    function abrirCuenta() { pendientesBajoDemanda("cuenta"); menuCuenta.hidden = false; bAvatar.setAttribute("aria-expanded", "true"); document.addEventListener("click", fueraCuenta); document.addEventListener("keydown", teclaCuenta); }
     cerrarCuentaFn = () => { menuCuenta.hidden = true; bAvatar.setAttribute("aria-expanded", "false"); document.removeEventListener("click", fueraCuenta); document.removeEventListener("keydown", teclaCuenta); };
     poner(cab,
       h("div", { class: "cab-fila" },
@@ -152,7 +162,8 @@ async function iniciar(estadoInicial) {
     // ambiente de pruebas con Digifact TEST: el rótulo lo dice así («TEST · SIN VALOR FISCAL»); sin Digifact TEST sigue siendo «SIMULADO»
     { const dgP = api.digifactEstado(); iniciarAlEntrar(dgP, ctx.tiene); dgP.then((dg) => { if (dg?.habilitado) { const b = cab.querySelector(".banda-simulado strong"); if (b) b.textContent = "TEST · SIN VALOR FISCAL"; } }).catch(() => {}); }
   }
-  let estadoViejo = false;   // el estado general (catálogos) solo se vuelve a pedir si algo lo dejó desactualizado Y se entra a una pantalla que lo usa
+  let estadoViejo = false, catalogosP = null;
+  globalThis.__felCtx = null;   // el estado general (catálogos) solo se vuelve a pedir si algo lo dejó desactualizado Y se entra a una pantalla que lo usa
   function pintar() {
     const ruta = rutaActual();
     if (estadoViejo && /^\/(nueva|clientes|conceptos|config)/.test(ruta)) { estadoViejo = false; api.estado().then((e) => { estado = e; }).catch(() => { estadoViejo = true; }); }
@@ -174,8 +185,8 @@ async function iniciar(estadoInicial) {
     else if (ruta === "/config") vista = perezosa("pantallaConfig", ctx);
     else vista = pantallaLista(ctx);
     poner(contenido, vista); pintarMenu(); precargarPantallas();
+    if (!marcasArranque.operativoMs) { marcasArranque.operativoMs = Math.round(performance.now()); marcasArranque.primerPintadoMs = Math.round(performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0); marcarBytes(); }
     document.title = `NEXA FEL · Demostración (SIMULADO)`;
-    cargarPendientes().then(pintarCab);
   }
   async function pintarTodo() { pintarCab(); pintar(); }
   pintarCab();
@@ -184,13 +195,16 @@ async function iniciar(estadoInicial) {
   alCambiarRuta = () => { pintar(); contenido.focus({ preventScroll: true }); }; window.addEventListener("hashchange", alCambiarRuta);
   pintar();
 }
+// Marcas de arranque (solo números, en memoria): viajan con el SIGUIENTE evento de telemetría que ya existe (la certificación); no se envía nada solo para medir.
+const marcasArranque = globalThis.__felArranque = {};
 let escuchando = false;
 async function arrancar() {
   if (!escuchando) { escuchando = true; document.addEventListener("fel-refuerzo-requerido", () => { arrancar().catch(mostrar); });   // el ingreso necesita el código del correo: se vuelve a la pantalla de acceso, que lo pide
   document.addEventListener("fel-sesion-vencida", () => { toast("Tu sesión terminó. Inicia sesión de nuevo.", "error"); if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => { /* sin service worker la aplicación funciona igual */ });
 arrancar().catch(mostrar); }); }
-  let sesion = null;
-  try { sesion = await api.sesion(); } catch (e) { if (e.status !== 404) throw e; }   // 404: modo de pruebas (selector de personas, sin contraseña)
+  let sesion = null, estadoInicial = null;
+  { const t0 = performance.now(); try { estadoInicial = await api.arranque(); sesion = { autenticado: true, modo: estadoInicial.authSupabase ? "supabase" : undefined }; marcasArranque.arranqueMs = Math.round(performance.now() - t0); } catch { estadoInicial = null; } }   // UNA solicitud con sesión + estado indispensable; sin sesión completa (o servidor anterior): el camino de siempre
+  if (!sesion) { try { sesion = await api.sesion(); } catch (e) { if (e.status !== 404) throw e; } }   // 404: modo de pruebas (selector de personas, sin contraseña)
   fijarModoAuth(sesion?.modo === "supabase");   // con Supabase Auth no hay selector de personas ni cabecera de persona
   const alEntrar = () => iniciar().catch((e) => e?.codigo === "refuerzo_requerido" ? import("./seguridad.js").then((m) => m.pantallaRefuerzo(raiz, alEntrar)) : mostrar(e));
   const pc = /^#\/core\?(.*)$/.exec(location.hash);   // entrada desde NEXA CORE: pase y verificador viajan en el FRAGMENTO (no llegan al servidor) y se quitan de la barra de direcciones al leerlos (web/js/core_pase.js)
@@ -211,7 +225,7 @@ arrancar().catch(mostrar); }); }
     if (!sesion.autenticado && sesion.refuerzo_requerido) return (await import("./seguridad.js")).pantallaRefuerzo(raiz, alEntrar);   // administrador sin TOTP en un dispositivo no reconocido: falta el código del correo (tras recargar)
   }
   if (sesion && !sesion.autenticado) return pantallaLogin(raiz, sesion, alEntrar);   // al entrar no se vuelve a pedir la sesión: ya se sabe que está autenticada
-  await iniciar();
+  await iniciar(estadoInicial);
 }
 const mostrar = (e) => { console.error(e); poner(raiz, h("p", { class: "err", role: "alert", style: "padding:24px" }, mensajeError(e))); };
 // Service worker: archivos estáticos de UNA construcción desde la caché (apertura instantánea). Una versión nueva se descarga en segundo plano y se activa AL ABRIR si no hay una factura ni una ventana abiertas

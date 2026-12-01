@@ -59,7 +59,7 @@ export function pantallaLista(ctx) {
       const r = r0 ?? await api.documentosPagina(qs);
       if (mia !== peticion) return;   // llegó una respuesta más nueva: esta se descarta
       datos = r; pagina = r.pagina; if (!tiposDoc && t) { tiposDoc = t; pintarTipos(); }
-      pintarPestanas(); pintar();
+      pintarPestanas(); pintar(); { const A = globalThis.__felArranque; if (A && !A.listaMs) { A.listaMs = Math.round(performance.now()); globalThis.__felMarcarBytes?.(); } }
     } catch (e) { if (mia === peticion) poner(lista, h("p", { class: "err", role: "alert" }, mensajeError(e))); }
     finally { if (mia === peticion) lista.removeAttribute("aria-busy"); }
   }

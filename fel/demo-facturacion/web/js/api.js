@@ -37,8 +37,8 @@ async function pedir(metodo, ruta, cuerpo, opciones) {
   } catch (e) { if (e?.name === "AbortError") throw e; throw new ErrorApi("No hay conexión con el servidor de la demostración.", "red", 0); }
   let datos = null; try { datos = await r.json(); } catch { /* sin cuerpo */ }
   registrar(metodo, ruta, performance.now() - tIni, r.headers.get("server-timing"));
-  if (r.status === 401 && (datos?.codigo === "no_sesion" || (modoAuth && datos?.codigo === "mfa_requerido"))) document.dispatchEvent(new Event("fel-sesion-vencida"));
-  if (r.status === 403 && modoAuth && datos?.codigo === "refuerzo_requerido") document.dispatchEvent(new Event("fel-refuerzo-requerido"));   // el servidor pide confirmar el código del correo: main.js muestra su pantalla
+  if (!opciones?.silencioso && r.status === 401 && (datos?.codigo === "no_sesion" || (modoAuth && datos?.codigo === "mfa_requerido"))) document.dispatchEvent(new Event("fel-sesion-vencida"));
+  if (!opciones?.silencioso && r.status === 403 && modoAuth && datos?.codigo === "refuerzo_requerido") document.dispatchEvent(new Event("fel-refuerzo-requerido"));   // el servidor pide confirmar el código del correo: main.js muestra su pantalla
   if (!r.ok) {
     let msg = datos?.mensaje || "No se pudo completar la operación.";
     // La base niega lo sensible sin verificación suficiente: se le dice a la persona QUÉ hacer, no el texto técnico
@@ -66,6 +66,7 @@ export async function llamar(metodo, ruta, cuerpo, opciones = {}) {
 }
 export const api = {
   estado: () => llamar("GET", "/api/estado"),
+  arranque: () => llamar("GET", "/api/arranque", undefined, { silencioso: true }),   // sesión + estado INDISPENSABLE en UNA solicitud (sin catálogos completos); «silencioso»: sin sesión no avisa «tu sesión terminó», quien llama decide
   clientes: () => llamar("GET", "/api/clientes"),
   clientesPagina: (p) => llamar("GET", `/api/clientes?${new URLSearchParams(p)}`),   // paginado en el servidor (solo con más clientes que el conjunto de trabajo)
   conceptosPagina: (p) => llamar("GET", `/api/conceptos?${new URLSearchParams(p)}`),
