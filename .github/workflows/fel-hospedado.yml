@@ -91,7 +91,7 @@ jobs:
         with:
           servidor: "false"
       - uses: denoland/setup-deno@v2
-        if: inputs.fase == 'desplegar' || inputs.fase == 'digifact' || inputs.fase == 'pagina' || inputs.fase == 'sondas' || inputs.fase == 'emisor-aal1' || inputs.fase == 'totp-aal2' || inputs.fase == 'medir' || inputs.fase == 'catalogo-verificar' || inputs.fase == 'rendimiento' || inputs.fase == 'todo'
+        if: inputs.fase == 'desplegar' || inputs.fase == 'digifact' || inputs.fase == 'pagina' || inputs.fase == 'sondas' || inputs.fase == 'emisor-aal1' || inputs.fase == 'totp-aal2' || inputs.fase == 'medir' || inputs.fase == 'receptor-comparar' || inputs.fase == 'catalogo-verificar' || inputs.fase == 'rendimiento' || inputs.fase == 'todo'
         with:
           deno-version: v2.x
       - uses: ./.github/actions/supabase-cli
