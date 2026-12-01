@@ -399,7 +399,9 @@ export function pantallaFactura(ctx, id) {
     // queda guardado (y revisado) pase lo que pase con la certificación.
     const infoTipoCert = () => tipoPorCodigo(tipos, f.tipo_dte);
     // al abrir la pantalla (el usuario aún está capturando) se prepara por adelantado el canal de certificación de pruebas: así la primera certificación no espera ese paso (máx. una vez cada 8 minutos, en silencio)
-    if (!doc.estado_fiscal || doc.estado_fiscal === "ninguno") queueMicrotask(() => { if (certificaEnTest() && Date.now() - calentadoEn > 480000) { calentadoEn = Date.now(); api.digifactCalentar(calentarConConsulta()).catch(() => {}); } });
+    if (!doc.estado_fiscal || doc.estado_fiscal === "ninguno") queueMicrotask(() => { if (certificaEnTest() && Date.now() - calentadoEn > 150000) { calentadoEn = Date.now(); api.digifactCalentar(calentarConConsulta()).catch(() => {}); } });
+    // MANTENIMIENTO EN CALIENTE (medido en nexa-fel-test: la primera certificación tras ~4 min sin usar Digifact TEST tardó 17,7 s de su lado; con el calentamiento previo, 2,6 s): mientras la pantalla de factura está abierta y visible, se repite el calentamiento (token + consulta de SOLO LECTURA; no certifica ni cambia nada) cada ~2,5 min. El servidor limita la consulta a una por minuto y empresa.
+    if (!doc.estado_fiscal || doc.estado_fiscal === "ninguno") { const tCal = setInterval(() => { if (!document.querySelector(".pf")) { clearInterval(tCal); return; } if (document.visibilityState === "visible" && certificaEnTest() && Date.now() - calentadoEn > 140000) { calentadoEn = Date.now(); api.digifactCalentar(calentarConConsulta()).catch(() => {}); } }, 30000); }
     const certificaEnTest = () => !!dg && dg.habilitado && dg.certificacion && dg.empresaConCanal && dg.ciclo && dg.almacenamiento === "persistente" && ctx.tiene("fiscal.certificar")
       && (f.tipo_dte === "FACT" || !!infoTipoCert()?.certificacion_habilitada || !!infoTipoCert()?.certificacion_test);
     const puedeCertificarAhora = () => certificaEnTest() && doc.estado_fiscal === "ninguno" && ["borrador", "revisado"].includes(doc.estado_preparacion) && (doc.id || editable());
@@ -469,6 +471,8 @@ export function pantallaFactura(ctx, id) {
         if (extra.enviar_correo && !correoFacOk()) { await recargar(undefined, { sinEstado: true }); err.textContent = "Escribe un correo válido o desmarca «Enviar factura por correo». El documento quedó guardado."; return; }
         // UNA sola petición: el servidor revisa (si hace falta), prepara y certifica con los mismos controles de siempre (antes eran tres viajes seguidos). El éxito se muestra solo cuando vuelve la confirmación fiscal.
         const tC = performance.now();
+        // si el calentamiento está viejo (p. ej. el teléfono pausó los temporizadores con la pestaña en segundo plano), se calienta Digifact justo antes de certificar, con espera máxima de 3,5 s: la primera certificación en frío tardó 17,7 s de su lado frente a 2,6 s calentada
+        if (certificaEnTest() && Date.now() - calentadoEn > 140000) { calentadoEn = Date.now(); await Promise.race([api.digifactCalentar(calentarConConsulta()).catch(() => {}), new Promise((r) => setTimeout(r, 3500))]); }
         const r = await api.digifactCertificarTodo(doc.id, { version: doc.version, confirmacion: CONFIRMACION_TEST, ...extra });
         const totalCert = performance.now() - tC, dfx = Number(r.tiempoDigifactMs ?? 0);
         const tR = performance.now(); await recargar(r.documento_actualizado, { sinEstado: true });   // el servidor ya devolvió el documento: sin otra lectura
