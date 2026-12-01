@@ -64,8 +64,8 @@ export function abrirReenvioCorreo({ ctx, docId, etiqueta = "", alCambiar }) {
     if (etiqueta) partes.push(h("p", { class: "mut reenvio-doc" }, etiqueta));
     if (p) partes.push(h("div", { class: "reenvio-ultimo", id: "reenvio-ultimo", "data-estado": p.estado },
       h("div", { class: "celda-tags" }, insignia(ESTADO[p.estado]?.[0] ?? p.estado, ESTADO[p.estado]?.[1] ?? "gris")),
-      h("small", { class: "mut" }, `Para ${p.destinatario || "—"} · ${cuando(p.cuando)}${p.codigo ? ` · ${MOTIVO[p.codigo] ?? "El proveedor no pudo completar la solicitud."}` : ""}`)));
-    else if (cs?.solicitado) partes.push(h("p", { class: "mut", id: "reenvio-ultimo" }, `Al certificar se pidió el envío a ${cs.destinatario || "—"} · ${cuando(cs.cuando)}.`));
+      h("small", { class: "mut" }, `${cuando(p.cuando)}${p.codigo ? ` · ${MOTIVO[p.codigo] ?? "El proveedor no pudo completar la solicitud."}` : ""}`)));
+    else if (cs?.solicitado) partes.push(h("p", { class: "mut", id: "reenvio-ultimo" }, `Al certificar se pidió el envío · ${cuando(cs.cuando)}.`));
     if (previo) partes.push(h("p", { class: "mut", id: "reenvio-anterior" }, `Destinatario anterior: ${previo}`));
     if (!disp) {
       partes.push(h("p", { class: "reenvio-pendiente", id: "reenvio-limite", role: "status" }, est?.correoPosterior?.mensaje ?? "Envío posterior pendiente de habilitar con Digifact"),

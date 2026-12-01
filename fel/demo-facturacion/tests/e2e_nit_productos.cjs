@@ -62,7 +62,7 @@ async function arrancar() {
       await p.goto(srv.url + "/#/nueva"); await p.reload(); await esperarNueva(p);
       const pedidos = []; p.on("request", (r) => { if (/\/api\/conceptos\?/.test(r.url())) pedidos.push(r.url()); });
       await p.locator("#buscar-concepto").click(); await sug.waitFor({ state: "visible", timeout: 8000 }); assert.ok((await opts().count()) >= 1, `${ancho}: con el conjunto de trabajo vacío igual se ofrecen productos`);
-      assert.equal(pedidos.length, 1, `${ancho}: UNA consulta ligera paginada (${pedidos.length})`); assert.match(pedidos[0], /tam=8/);
+      assert.equal(pedidos.length, 1, `${ancho}: UNA consulta ligera paginada (${pedidos.length})`); assert.match(pedidos[0], /tam=6/);
       await p.locator("#buscar-concepto").fill("Instalación"); await p.waitForFunction(() => [...document.querySelectorAll("#buscar-sug .bp-op")].some((e) => e.textContent.includes("Instalación")), null, { timeout: 8000 });
       assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, `${ancho}: sin desborde horizontal`);
       await c.close();

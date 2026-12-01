@@ -342,15 +342,15 @@ export function pantallaFactura(ctx, id) {
       }
       let primerosCache = null;   // primera página del catálogo, una sola consulta por pantalla (caché de sesión)
       async function mostrarPrimeros() {
-        const loc = (est.conceptos ?? []).slice(0, 8); if (loc.length) { pintar(loc, ""); return; }
+        const loc = (est.conceptos ?? []).slice(0, 6); if (loc.length) { pintar(loc, ""); return; }
         if (primerosCache) { primerosCache.length ? pintar(primerosCache, "") : cerrar(); return; }
-        try { const r = await api.conceptosPagina({ pagina: 1, tam: 8, q: "", tipo: "todos", inactivos: 0 }); primerosCache = r.items ?? []; if (document.activeElement === inp && !inp.value.trim()) { primerosCache.length ? pintar(primerosCache, "") : cerrar(); } } catch { cerrar(); }
+        try { const r = await api.conceptosPagina({ pagina: 1, tam: 6, q: "", tipo: "todos", inactivos: 0 }); primerosCache = r.items ?? []; if (document.activeElement === inp && !inp.value.trim()) { primerosCache.length ? pintar(primerosCache, "") : cerrar(); } } catch { cerrar(); }
       }
       function pintar(lista, t) {
         poner(sug, ...(lista.length ? filas(lista) : [h("p", { class: "bp-vacio" }, "Sin coincidencias.")])); sug.hidden = false; inp.setAttribute("aria-expanded", "true");
       }
       const inp = h("input", { id: "buscar-concepto", type: "text", class: "inp-buscar", placeholder: "Buscar producto…", "aria-label": "Buscar producto", autocomplete: "off", autocapitalize: "off", enterkeyhint: "search", role: "combobox", "aria-expanded": "false", "aria-controls": "buscar-sug", maxlength: 60,
-        oninput: (e) => buscar(e.target.value), onfocus: () => buscar(inp.value), onblur: () => setTimeout(cerrar, 150),
+        oninput: (e) => buscar(e.target.value), onfocus: () => { buscar(inp.value); setTimeout(() => { try { inp.scrollIntoView({ block: "center", behavior: "smooth" }); } catch { /* sin soporte */ } }, 160); }, onblur: () => setTimeout(cerrar, 150),
         onkeydown: (e) => { if (e.key === "Escape") { cerrar(); return; } if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); sug.querySelector(".bp-op")?.click(); } } });
       return h("div", { class: "campo-ico campo-buscar" }, icono("search"), inp, sug);
     }

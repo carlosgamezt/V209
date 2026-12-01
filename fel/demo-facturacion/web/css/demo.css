@@ -731,8 +731,8 @@ input[readonly]{background:var(--soft);color:var(--mut)}
 .pf .resumen{min-width:0}
 
 /* NIT: botón «K» (dígito verificador) junto al campo; no cambia el diseño del campo, solo reserva sitio a la derecha cuando el tipo es NIT */
-.rc-campo .rc-k{position:absolute;right:40px;top:50%;transform:translateY(-50%);height:32px;min-width:36px;padding:0 8px;border:1px solid var(--mp-borde,#D0D2DC);border-radius:8px;background:var(--soft,#EDEEF9);color:var(--pri,#4654F5);font:inherit;font-weight:700;font-size:15px;cursor:pointer}.rc-campo .rc-k[hidden]{display:none}
-.rc-campo.con-k input{padding-right:88px}
+.rc-campo .rc-k{position:absolute;right:38px;top:50%;transform:translateY(-50%);height:40px;min-width:40px;padding:0 8px;border:1px solid var(--mp-borde,#D0D2DC);border-radius:8px;background:var(--soft,#EDEEF9);color:var(--pri,#4654F5);font:inherit;font-weight:700;font-size:15px;cursor:pointer}.rc-campo .rc-k[hidden]{display:none}
+.rc-campo.con-k input{padding-right:92px}
 
 /* Agregar ítem: lista compacta de productos bajo la descripción (en línea, no flotante: convive con el teclado) */
 .ed-sug{margin:-4px 0 8px;border:1px solid #D0D2DC;border-radius:12px;background:#fff;overflow:hidden}.ed-sug[hidden]{display:none}
