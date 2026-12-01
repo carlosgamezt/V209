@@ -251,6 +251,9 @@ def llama(m, ruta, cuerpo=None):
 s, j = llama("POST", "/auth/v1/factors", {"factor_type": "totp", "friendly_name": "diag-qr", "issuer": "NEXA FEL diag"})
 t = j.get("totp") or {}; q = t.get("qr_code")
 print("INFO  QR real de Supabase: HTTP", s, "· claves", sorted(j.keys()), "· totp", sorted(t.keys()), "· qr_code", type(q).__name__, "longitud", len(q) if isinstance(q, str) else "-", "· comienza con", (q[:34] if isinstance(q, str) else "-"))
+import re
+if isinstance(q, str):
+    print("INFO  QR real: cabecera", repr(q[:70]), "· <svg en", q.find("<svg"), "· script", bool(re.search(r"<\s*(script|foreignObject|iframe|object|embed)\b", q, re.I)), "· onXXX=", bool(re.search(r"\son[a-z]+\s*=", q, re.I)), "· javascript:", "javascript:" in q.lower(), "· regla de inicio", bool(re.match(r"^\s*(<\?xml[^>]*\?>\s*)?<svg[\s>]", q, re.I)), "· no ASCII", sum(1 for c in q if ord(c) > 127))
 if j.get("id"): llama("DELETE", "/auth/v1/factors/" + j["id"])
 PY
   fi
