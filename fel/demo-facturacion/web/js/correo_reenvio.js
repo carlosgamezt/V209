@@ -32,7 +32,7 @@ export function abrirReenvioCorreo({ ctx, docId, etiqueta = "", alCambiar }) {
   async function cargar() {
     cuerpo.replaceChildren(h("p", { class: "mut", role: "status" }, "Consultando el estado del envío…"));
     try {
-      [est, cs] = await Promise.all([api.digifactEstado(), api.correoDeDigifact(docId)]);
+      [est, cs] = await Promise.all([api.digifactEstado(), api.correoDeDigifact(docId).catch(() => null)]);   // sin Digifact habilitado no hay estado del documento: la ventana lo explica en vez de fallar
       if (ctx.tiene("fiscal.certificar")) { try { registrado = (await api.destinatarioDigifact(docId))?.correo ?? ""; } catch { registrado = ""; } }
       if (!destinatario) destinatario = registrado;
     } catch (e) { cuerpo.replaceChildren(h("p", { class: "err", role: "alert" }, mensajeError(e))); return; }
@@ -59,7 +59,7 @@ export function abrirReenvioCorreo({ ctx, docId, etiqueta = "", alCambiar }) {
   }
 
   function pintar() {
-    const disp = est?.correoPosterior?.disponible === true, p = cs?.posterior ?? null, previo = p?.destinatario || cs?.destinatario || "";
+    const sinDigifact = est?.habilitado === false, disp = !sinDigifact && est?.correoPosterior?.disponible === true, p = cs?.posterior ?? null, previo = p?.destinatario || cs?.destinatario || "";
     const partes = [];
     if (etiqueta) partes.push(h("p", { class: "mut reenvio-doc" }, etiqueta));
     if (p) partes.push(h("div", { class: "reenvio-ultimo", id: "reenvio-ultimo", "data-estado": p.estado },
@@ -68,7 +68,7 @@ export function abrirReenvioCorreo({ ctx, docId, etiqueta = "", alCambiar }) {
     else if (cs?.solicitado) partes.push(h("p", { class: "mut", id: "reenvio-ultimo" }, `Al certificar se pidió el envío · ${cuando(cs.cuando)}.`));
     if (previo) partes.push(h("p", { class: "mut", id: "reenvio-anterior" }, `Destinatario anterior: ${previo}`));
     if (!disp) {
-      partes.push(h("p", { class: "reenvio-pendiente", id: "reenvio-limite", role: "status" }, est?.correoPosterior?.mensaje ?? "Envío posterior pendiente de habilitar con Digifact"),
+      partes.push(h("p", { class: "reenvio-pendiente", id: "reenvio-limite", role: "status" }, sinDigifact ? "Digifact TEST no está habilitado en este servidor: no se puede enviar por correo." : (est?.correoPosterior?.mensaje ?? "Envío posterior pendiente de habilitar con Digifact")),
         h("small", { class: "mut" }, "No se envió nada ni se vuelve a certificar la factura."));
     } else if (!puedeEnviarPorCorreo(ctx)) {
       partes.push(h("p", { class: "mut", id: "reenvio-limite" }, "Tu rol no puede enviar ni reenviar facturas por correo."));

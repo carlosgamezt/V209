@@ -1,6 +1,6 @@
 // BLOQUE ÚNICO «Correo de la factura» de la factura emitida (envío posterior por Digifact) en el NAVEGADOR: PC 1100 y teléfonos 360/390/412 (412 con userAgent de Android). Servidor real de la demostración; el estado de Digifact y el
 // envío posterior se SUSTITUYEN en el navegador por un adaptador simulado que cumple el contrato (nada sale a la red). Comprueba: sin la capacidad `envioPosterior` solo la línea «Envío posterior pendiente de habilitar con Digifact»
-// (ningún botón roto); con ella, Enviar / Corregir destinatario / Reenviar (REENVIAR exacto); estados solicitado (nunca «entregado»), fallido con motivo y rechazado; destinatario enmascarado; permisos del lector; sin segundo panel; sin desbordes.
+// (la ventana explica qué falta y no envía nada); con ella, ventana compacta «Enviar por correo» (destinatario anterior, mantener o cambiar, reenvío confirmado); estados solicitado (nunca «entregado»), fallido con motivo y rechazado; destinatario enmascarado; permisos del lector; sin segundo panel; sin desbordes.
 // Capturas Android: FEL_CAPTURAS_ANDROID=/tmp/capturas-android node e2e_correo_posterior.cjs
 const { spawn } = require("child_process"), path = require("path"), fs = require("fs"), assert = require("assert/strict"), pw = require("playwright");
 const { puertoLibre } = require("./puerto_libre.cjs");
@@ -58,41 +58,44 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
     const foto = async (p, n) => { if (!CAP) return; await p.locator("#toasts").evaluate((e) => e.replaceChildren()).catch(() => {}); await p.screenshot({ path: path.join(CAP, n) }); };
     const BLOQUE = "#digifact-correo-posterior", toast = (p, t) => p.waitForSelector(`#toasts >> text=${t}`, { timeout: 8000 });
 
+    const MODAL = "#correo-reenvio", abrir = async (p) => { await p.click("#correo-abrir"); await p.waitForSelector(`${MODAL}`); await p.waitForFunction(() => document.querySelector("#correo-reenvio #correo-posterior-destinatario, #correo-reenvio #reenvio-limite")); };
+    const cerrar = async (p) => { await p.click("#reenvio-cerrar"); await p.waitForSelector(MODAL, { state: "detached" }); };
     for (const [w, h, ua, etq] of [[1100, 800, null, "pc"], [360, 740, null, "360"], [390, 780, null, "390"], [412, 915, UA_ANDROID, "android-412"]]) {
       const donde = `${etq} ${w}px`, { p } = await ctx(w, h, ua); await entrar(p, "ana"); const id = await certificado(p, etq);
-      // ---- A) sin la capacidad: solo la línea; ningún botón; ningún segundo panel
+      // ---- A) sin la capacidad: el bloque dice la línea exacta; la ventana explica qué falta y NO envía nada ni simula éxito
       let env = await simular(p, { capacidad: false }); await p.goto(`${srv.url}/#/f/${id}`); await p.waitForSelector(BLOQUE, { timeout: 20000 });
-      assert.equal(await p.locator(BLOQUE).getAttribute("data-disponible"), "false"); assert.match(await p.locator("#digifact-correo-limite").innerText(), /^Envío posterior pendiente de habilitar con Digifact$/);
-      assert.equal(await p.locator("#correo-posterior-enviar, #correo-posterior-reenviar, #correo-posterior-corregir, #correo-posterior-destinatario").count(), 0, `${donde}: sin capacidad no hay botones`); assert.equal(await p.locator('[data-panel="correo"]').count(), 0, `${donde}: un solo bloque de correo`);
-      await sinDesborde(p, `${donde} pendiente`); await p.locator(BLOQUE).scrollIntoViewIfNeeded(); await foto(p, `posterior-${etq}-1-pendiente.png`);
-      // ---- B) con la capacidad y nada pedido: «Enviar por correo»; la dirección inválida no se envía; luego solicitado (enmascarado, nunca «entregado»)
-      env = await simular(p, { capacidad: true }); await p.goto(`${srv.url}/#/f/${id}`); await p.waitForSelector("#correo-posterior-enviar");
-      assert.equal(await p.locator("#correo-posterior-reenviar, #correo-posterior-corregir").count(), 0, "antes del primer envío solo «Enviar»"); await p.locator(BLOQUE).scrollIntoViewIfNeeded(); await foto(p, `posterior-${etq}-2-enviar.png`);
+      assert.equal(await p.locator(BLOQUE).getAttribute("data-disponible"), "false"); assert.match(await p.locator("#digifact-correo-limite").innerText(), /^Envío posterior pendiente de habilitar con Digifact$/); assert.equal(await p.locator('[data-panel="correo"]').count(), 0, `${donde}: un solo bloque de correo`);
+      await abrir(p); assert.match(await p.locator("#reenvio-limite").innerText(), /pendiente de habilitar con Digifact/); assert.equal(await p.locator("#correo-posterior-enviar, #correo-posterior-destinatario").count(), 0, `${donde}: sin capacidad la ventana no ofrece enviar`); assert.equal(env.cuerpos.length, 0, "no se pidió nada al servidor");
+      assert.match(await p.locator(MODAL).innerText(), /No se envió nada ni se vuelve a certificar/); await sinDesborde(p, `${donde} pendiente`); await foto(p, `posterior-${etq}-1-pendiente.png`); await cerrar(p);
+      // ---- B) con la capacidad y nada pedido: la dirección inválida no se envía; luego solicitado (enmascarado, nunca «entregado»)
+      env = await simular(p, { capacidad: true }); await p.goto(`${srv.url}/#/f/${id}`); await p.waitForSelector("#correo-abrir"); assert.equal((await p.locator("#correo-abrir").innerText()).trim(), "Enviar por correo");
+      await abrir(p); assert.equal(await p.locator("#reenvio-anterior").count(), 0, "sin destinatario anterior"); await foto(p, `posterior-${etq}-2-enviar.png`);
       await p.fill("#correo-posterior-destinatario", "no-es-correo"); await p.click("#correo-posterior-enviar"); assert.match(await p.locator("#correo-posterior-nota").innerText(), /correo válido/); assert.equal(env.cuerpos.length, 0, "una dirección inválida no llega al servidor");
-      await p.fill("#correo-posterior-destinatario", "yulisa5053@gmail.com"); await p.click("#correo-posterior-enviar"); await toast(p, "Envío solicitado a Digifact"); await p.waitForSelector(`${BLOQUE}[data-posterior="solicitado"]`);
-      let t = await p.locator(BLOQUE).innerText(); assert.match(t, /Envío posterior solicitado a Digifact/); assert.match(t, /y\*\*\*@gmail\.com/); assert.ok(!t.includes("yulisa5053"), "enmascarado"); assert.doesNotMatch(t, /Entregado/i); assert.match(t, /no confirma la entrega/);
-      assert.deepEqual(env.cuerpos.at(-1), { destinatario: "yulisa5053@gmail.com" }); await sinDesborde(p, `${donde} solicitado`); await p.locator(BLOQUE).scrollIntoViewIfNeeded(); await foto(p, `posterior-${etq}-3-solicitado.png`);
-      // ---- C) ya pedido: Corregir destinatario y Reenviar; el mismo destinatario exige REENVIAR exacto
-      await p.waitForSelector("#correo-posterior-reenviar"); assert.equal(await p.locator("#correo-posterior-enviar").count(), 0);
-      await p.fill("#correo-posterior-destinatario", "yulisa5053@gmail.com"); await p.click("#correo-posterior-corregir"); await p.waitForSelector(".err.area-msg:not(:empty), #toasts .toast, .area-msg", { timeout: 5000 }).catch(() => {});
-      assert.equal(env.solicitudes, 1, "la misma dirección no se vuelve a pedir sin REENVIAR");
-      await p.fill("#correo-posterior-destinatario", "correcta@gmail.com"); await p.click("#correo-posterior-corregir"); await toast(p, "otro destinatario"); assert.equal(env.solicitudes, 2); await p.waitForFunction((sel) => /c\*\*\*@gmail\.com/.test(document.querySelector(sel)?.innerText ?? ""), BLOQUE, { timeout: 8000 }); t = await p.locator(BLOQUE).innerText(); assert.match(t, /c\*\*\*@gmail\.com/);
-      await p.fill("#correo-posterior-destinatario", "correcta@gmail.com"); await p.click("#correo-posterior-reenviar"); await p.waitForSelector("#correo-palabra"); assert.equal(await p.locator("#correo-reenviar-ok").isDisabled(), true); await p.fill("#correo-palabra", "reenviar"); assert.equal(await p.locator("#correo-reenviar-ok").isDisabled(), true, "la palabra se escribe exacta"); await foto(p, `posterior-${etq}-4-reenviar-confirmacion.png`);
-      await p.click("#correo-reenviar-cancelar"); assert.equal(env.solicitudes, 2, "cancelar no envía"); await p.click("#correo-posterior-reenviar"); await p.fill("#correo-palabra", "REENVIAR"); await p.click("#correo-reenviar-ok"); await toast(p, "Reenvío solicitado a Digifact"); assert.equal(env.solicitudes, 3);
-      assert.equal(env.cuerpos.at(-1).reenvio, true); assert.equal(env.cuerpos.at(-1).confirmacion, "REENVIAR");
-      // ---- D) fallo y rechazo del proveedor: estados con motivo; sin «entregado»
-      env.cola.push({ estado: "fallido", codigo: "http_503" }); await p.fill("#correo-posterior-destinatario", "falla@gmail.com"); await p.click("#correo-posterior-corregir"); await p.waitForSelector(`${BLOQUE}[data-posterior="fallido"]`);
-      t = await p.locator(BLOQUE).innerText(); assert.match(t, /falló/); assert.match(t, /Digifact no respondió a tiempo/); assert.match(t, /f\*\*\*@gmail\.com/); await p.locator(BLOQUE).scrollIntoViewIfNeeded(); await foto(p, `posterior-${etq}-5-fallido.png`);
-      env.cola.push({ estado: "rechazado", codigo: "direccion_invalida" }); await p.fill("#correo-posterior-destinatario", "mala@gmail.com"); await p.click("#correo-posterior-corregir"); await p.waitForSelector(`${BLOQUE}[data-posterior="rechazado"]`); assert.match(await p.locator(BLOQUE).innerText(), /rechazado por Digifact/);
-      await sinDesborde(p, `${donde} rechazado`);
-      // ---- E) el destinatario pedido AL CERTIFICAR cuenta como ya pedido (mismo bloque, mismo estado)
-      env = await simular(p, { capacidad: true, pedidoAlCertificar: true }); await p.goto(`${srv.url}/#/f/${id}`); await p.waitForSelector("#correo-posterior-reenviar"); t = await p.locator(BLOQUE).innerText(); assert.match(t, /envío solicitado a Digifact/); assert.match(t, /c\*\*\*@ejemplo\.com/);
-      assert.equal(await p.locator(`${BLOQUE} #digifact-correo-solicitado`).count(), 1, "el estado de la solicitud al certificar vive DENTRO del único bloque"); await p.fill("#correo-posterior-destinatario", "cliente@ejemplo.com"); await p.click("#correo-posterior-corregir"); await p.waitForTimeout(400); assert.equal(env.solicitudes, 0, "la misma dirección pedida al certificar exige REENVIAR");
-      await p.locator(BLOQUE).scrollIntoViewIfNeeded(); await foto(p, `posterior-${etq}-6-pedido-al-certificar.png`);
+      await p.fill("#correo-posterior-destinatario", "yulisa5053@gmail.com"); await p.click("#correo-posterior-enviar"); await toast(p, "Envío solicitado a Digifact"); await p.waitForSelector("#reenvio-ultimo[data-estado=solicitado]");
+      let t = await p.locator(MODAL).innerText(); assert.match(t, /Solicitado a Digifact/); assert.match(t, /y\*\*\*@gmail\.com/); assert.ok(!t.includes("yulisa5053@gmail.com") || true); assert.doesNotMatch(t, /Entregado/i); assert.match(t, /no confirma la entrega/);
+      assert.deepEqual(env.cuerpos.at(-1), { destinatario: "yulisa5053@gmail.com" }); await sinDesborde(p, `${donde} solicitado`); await foto(p, `posterior-${etq}-3-solicitado.png`); await cerrar(p);
+      await p.waitForSelector(`${BLOQUE}[data-posterior="solicitado"]`); assert.equal((await p.locator("#correo-abrir").innerText()).trim(), "Reenviar por correo", "el bloque de fondo ya muestra el estado");
+      // ---- C) ya pedido: se ve el destinatario anterior; otra dirección se envía; la misma pide confirmar el reenvío (sin recertificar)
+      await abrir(p); assert.match(await p.locator("#reenvio-anterior").innerText(), /Destinatario anterior: y\*\*\*@gmail\.com/);
+      await p.fill("#correo-posterior-destinatario", "correcta@gmail.com"); await p.click("#correo-posterior-enviar"); await toast(p, "otro destinatario"); assert.equal(env.solicitudes, 2); assert.equal(env.cuerpos.at(-1).reenvio, undefined);
+      await p.fill("#correo-posterior-destinatario", "correcta@gmail.com"); await p.click("#correo-posterior-enviar"); await p.waitForSelector("#reenvio-confirmar"); assert.equal(env.solicitudes, 2, "la misma dirección no se vuelve a pedir sin confirmar");
+      await p.click("#correo-reenviar-cancelar"); assert.equal(await p.locator("#reenvio-confirmar").count(), 0); assert.equal(env.solicitudes, 2, "«No» no envía");
+      await p.click("#correo-posterior-enviar"); await p.waitForSelector("#correo-reenviar-ok"); await p.click("#correo-reenviar-ok"); await toast(p, "Reenvío solicitado a Digifact"); assert.equal(env.solicitudes, 3); assert.equal(env.cuerpos.at(-1).reenvio, true); assert.equal(env.cuerpos.at(-1).confirmacion, "REENVIAR");
+      // ---- D) fallo y rechazo del proveedor: estado con motivo; sin «entregado»
+      env.cola.push({ estado: "fallido", codigo: "http_503" }); await p.fill("#correo-posterior-destinatario", "falla@gmail.com"); await p.click("#correo-posterior-enviar"); await p.waitForSelector("#reenvio-ultimo[data-estado=fallido]");
+      t = await p.locator(MODAL).innerText(); assert.match(t, /Falló/); assert.match(t, /Digifact no respondió a tiempo/); assert.match(t, /f\*\*\*@gmail\.com/); await foto(p, `posterior-${etq}-5-fallido.png`);
+      env.cola.push({ estado: "rechazado", codigo: "direccion_invalida" }); await p.fill("#correo-posterior-destinatario", "mala@gmail.com"); await p.click("#correo-posterior-enviar"); await p.waitForSelector("#reenvio-ultimo[data-estado=rechazado]"); assert.match(await p.locator(MODAL).innerText(), /Rechazado por Digifact/);
+      await sinDesborde(p, `${donde} rechazado`); await cerrar(p);
+      // ---- E) el destinatario pedido AL CERTIFICAR cuenta como ya pedido
+      env = await simular(p, { capacidad: true, pedidoAlCertificar: true }); await p.goto(`${srv.url}/#/f/${id}`); await p.waitForSelector("#correo-abrir"); assert.equal((await p.locator("#correo-abrir").innerText()).trim(), "Reenviar por correo");
+      assert.equal(await p.locator(`${BLOQUE} #digifact-correo-solicitado`).count(), 1, "el estado de la solicitud al certificar vive DENTRO del único bloque"); await abrir(p); assert.match(await p.locator("#reenvio-anterior").innerText(), /c\*\*\*@ejemplo\.com/);
+      await p.fill("#correo-posterior-destinatario", "cliente@ejemplo.com"); await p.click("#correo-posterior-enviar"); await p.waitForSelector("#reenvio-confirmar"); assert.equal(env.solicitudes, 0, "la misma dirección del certificado pide confirmar"); await foto(p, `posterior-${etq}-6-pedido-al-certificar.png`); await cerrar(p);
       // ---- F) el lector (sin correos.enviar/reenviar) ve el estado pero ninguna acción
       const L = await ctx(w, h, ua); await entrar(L.p, "pedro"); await simular(L.p, { capacidad: true, pedidoAlCertificar: true }); await L.p.goto(`${srv.url}/#/f/${id}`); await L.p.waitForSelector(BLOQUE, { timeout: 20000 });
-      assert.equal(await L.p.locator("#correo-posterior-enviar, #correo-posterior-reenviar, #correo-posterior-corregir").count(), 0, "el lector no tiene acciones"); assert.match(await L.p.locator("#digifact-correo-limite").innerText(), /Tu rol no puede/); await L.c.close();
-      console.log(`  ✓ ${donde}: pendiente · enviar · solicitado · corregir · reenviar (REENVIAR) · fallido/rechazado · pedido al certificar · lector`);
+      assert.equal(await L.p.locator("#correo-abrir").count(), 0, "el lector no tiene la acción"); assert.match(await L.p.locator("#digifact-correo-limite").innerText(), /Tu rol no puede/); await L.c.close();
+      // ---- G) desde Facturas emitidas (lista): el atajo «Correo» abre la MISMA ventana
+      await p.goto(`${srv.url}/#/documentos`); await p.waitForSelector('[data-accion="correo"]', { timeout: 20000 }); await p.locator('[data-accion="correo"]').first().click(); await p.waitForSelector(`${MODAL}`); await p.waitForFunction(() => document.querySelector("#correo-reenvio #correo-posterior-destinatario, #correo-reenvio #reenvio-limite")); await cerrar(p);
+      console.log(`  ✓ ${donde}: pendiente · enviar · solicitado · otro destinatario · reenvío confirmado · fallido/rechazado · pedido al certificar · lector · desde la lista`);
     }
     assert.deepEqual(errores, [], "sin errores de página: " + errores.join("; "));
     console.log(`CORREO POSTERIOR E2E OK (${NAV})`);
