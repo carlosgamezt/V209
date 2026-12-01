@@ -23,6 +23,8 @@ FEL_JWT_EMISOR=$PUB/auth/v1"
       emisor=$(printf '%s' "$FEL_TEST_DIGIFACT_EMISOR" | python3 -c 'import sys,base64; t=sys.stdin.read().strip(); print(t if not t.startswith("{") else base64.b64encode(t.encode()).decode())')
       { printf "FEL_DIGIFACT_TEST='habilitado'\n"; printf "FEL_DIGIFACT_TEST_EMPRESA='%s'\n" "$(digifact_empresa)"; printf "DIGIFACT_TEST_USERNAME='%s'\n" "$FEL_TEST_DIGIFACT_USERNAME"; printf "DIGIFACT_TEST_PASSWORD='%s'\n" "$FEL_TEST_DIGIFACT_PASSWORD"
         printf "DIGIFACT_TEST_NIT='%s'\n" "$FEL_TEST_DIGIFACT_NIT"; printf "FEL_DIGIFACT_TEST_EMISOR='%s'\n" "$emisor"; printf "FEL_DIGIFACT_TEST_HUELLA='%s'\n" "$FEL_TEST_DIGIFACT_HUELLA"; printf "FEL_DIGIFACT_AUTORIZA_REFERENCIA='%s'\n" "$(digifact_referencia)"
+        # Consultas REALES de NIT y de CUI por Digifact TEST (integración ya existente, independiente de la certificación): SOLO para la empresa de pruebas, con las mismas credenciales; sin ellas el receptor caía al simulador
+        printf "FEL_DIGIFACT_NIT='habilitado'\n"; printf "FEL_DIGIFACT_NIT_EMPRESA='%s'\n" "$(digifact_empresa)"; printf "FEL_DIGIFACT_CUI='habilitado'\n"; printf "FEL_DIGIFACT_CUI_EMPRESA='%s'\n" "$(digifact_empresa)"
         if correo_pedido; then printf "FEL_DIGIFACT_CORREO='habilitado'\n"; printf "FEL_DIGIFACT_CORREO_EMPRESA='%s'\n" "$(digifact_empresa)"; fi; } >> "$out"   # sin lista de destinatarios: rige el consentimiento TEST de la base (M-X2)
       ok "Digifact TEST incluido en nexa-api (valores no impresos)$(correo_pedido && echo '; correo de la factura por Digifact con consentimiento TEST')"
     elif correo_pedido; then fallo "digifact_correo=habilitado exige digifact=habilitado"; fi
