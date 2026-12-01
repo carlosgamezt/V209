@@ -35,7 +35,7 @@ const DESC_LARGA = "Tubo PVC presión 1/2 pulgada, norma ASTM, varilla de 6 metr
       assert.equal(await p.locator("#agregar-item").count(), 1, `${donde}: un solo «Agregar»`); const [t0, a0] = [await caja("#items-titulo"), await caja("#agregar-item")]; assert.ok(Math.abs(t0.y + t0.height / 2 - (a0.y + a0.height / 2)) < 14, `${donde}: «+ Agregar» en la fila del encabezado`);
       // campos de 40–48 px, táctiles
       for (const sel of [ID, NOMBRE, "#escanear-codigo", "#buscar-concepto", ".sv", ".fv"]) { const b = await caja(sel); assert.ok(b.height >= 40 && b.height <= 52, `${donde}: altura de ${sel} = ${Math.round(b.height)} px`); }
-      const [est, fec] = [await caja(".sv"), await caja(".fv")]; if (w >= 320) assert.ok(Math.abs(est.y - fec.y) < 2, `${donde}: establecimiento y fecha en una sola fila`);
+      const [est, fec] = [await caja(".sv"), await caja(".fv")]; if (w >= 320) assert.ok(w <= 340 ? fec.y >= est.y + est.height - 2 : Math.abs(est.y - fec.y) < 2, `${donde}: establecimiento y fecha ${w <= 340 ? "apilados a 320 px (no caben en una fila sin recortar)" : "en una sola fila"}`);
       await sinDesborde("estructura");
 
       // ---- 2) nombre largo: una línea al inicio, crece, sin desplazamiento horizontal ni recorte

@@ -720,6 +720,7 @@ input[readonly]{background:var(--soft);color:var(--mut)}
   .pf .sv,.pf .fv{font-size:14px;padding:0 8px}
   .pf .barra-acciones .acciones-sec{gap:8px}.pf .barra-acciones .acciones-sec .btn{font-size:14px;padding:0 6px}.pf .barra-acciones .acciones-sec .btn svg{width:16px;height:16px}
 }
+@media(max-width:340px){.pf .rc-emision{grid-template-columns:minmax(0,1fr)}}   /* después del bloque de 360 px (mismo peso, gana el último): la fecha dd/mm/aaaa cabe aunque la tipografía sea de respaldo */
 @media(min-width:1001px){.pf .doc-grid:has(>.tipo-card-cont:empty):not(:has(>.proceso-emitido)){grid-template-areas:"datos side" "items side" "proceso side";grid-template-rows:auto auto 1fr}}
 /* en teléfono los campos miden 16 px: con menos, iOS hace zoom al enfocarlos */
 @media(max-width:900px){.pf .rc-campo input,.pf .rc-nombre,.pf .rc-mini select,.pf .rc-mini input,.pf .sv,.pf .fv,.pf .campo-ico input,.pf .correo-fac input[type=email],.pf .rc-nombre:placeholder-shown{font-size:16px}}
