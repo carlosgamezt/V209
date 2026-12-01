@@ -297,7 +297,7 @@ smtp() {
 medir() {
   guardas_destino; simulado || requerir FEL_TEST_ACCESS_TOKEN
   if ! simulado; then   # la base de nexa-fel-test a veces deja de aceptar conexiones tras una racha de pruebas (observado dos veces): se espera hasta 6 min y, si sigue sin responder, se reinicia UNA vez el proyecto (solo este; Free, sin costo)
-    local _i reinicio=0; for _i in $(seq 1 24); do psql_admin -At -c "select 1" >/dev/null 2>&1 && break; if [ "$_i" = 8 ] && [ "$reinicio" = 0 ]; then reinicio=1; echo "INFO  la base no acepta conexiones: se solicita el reinicio del proyecto"; (api POST "/v1/projects/$FEL_TEST_REF/restart" "{}" >/dev/null) 2>&1 | head -2; fi; sleep 15; done
+    local _i reinicio=0; for _i in $(seq 1 40); do psql_admin -At -c "select 1" >/dev/null 2>&1 && { echo "INFO  la base acepta conexiones (espera ${_i}×15 s)"; break; }; [ $((_i % 4)) = 1 ] && echo "INFO  salud: $(api GET "/v1/projects/$FEL_TEST_REF/health?services=db&services=pooler" 2>&1 | python3 -c 'import sys,json; print([(x.get("name"),x.get("status")) for x in json.load(sys.stdin)])' 2>&1 | tail -1 | cut -c1-120)"; if [ "$_i" = 8 ] && [ "$reinicio" = 0 ]; then reinicio=1; echo "INFO  la base no acepta conexiones: se solicita el reinicio del proyecto"; (api POST "/v1/projects/$FEL_TEST_REF/restart" "{}" >/dev/null) 2>&1 | head -2; fi; sleep 15; done
     psql_admin -At -c "select 1" >/dev/null 2>&1 || fallo "la base no acepta conexiones (¿reinicio del proyecto en curso?): repite la fase en unos minutos"
   fi
   [ "$(param auth_emisor_certifica_aal1)" = 1 ] || fallo "la excepción del emisor no está activa (fase politica)"
