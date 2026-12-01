@@ -20,7 +20,7 @@ if [ "$Q" = r1 ] || [ "$Q" = r2 ] || [ "$Q" = todo ]; then
   else echo "ESTADO R1 ABIERTO (M-W aplicada: $mw)"; [ "${FEL_EXIGE_R1:-0}" = 1 ] && bad "R1 sigue abierto"; fi
 fi
 if [ "$Q" = r3 ] || [ "$Q" = todo ]; then
-  psql_admin -f $D/prueba-cierre-r3.sql 2>&1 | grep -q "PRUEBAS DE CIERRE LOCAL DE R3 OK" && ok "R3: prueba-cierre-r3 en verde (lecturas por funciones, privilegios mínimos de nexa_sys)" || bad "R3: prueba-cierre-r3 falló"
+  SAL=$(psql_admin -f $D/prueba-cierre-r3.sql 2>&1 || true); if printf '%s\n' "$SAL" | grep -q "PRUEBAS DE CIERRE LOCAL DE R3 OK"; then ok "R3: prueba-cierre-r3 en verde (lecturas por funciones, privilegios mínimos de nexa_sys)"; else printf '%s\n' "$SAL" | grep -v -iE "password|postgres://" | tail -8 | cut -c1-240 | sed 's/^/   | /'; bad "R3: prueba-cierre-r3 falló"; fi
   if command -v deno >/dev/null; then cp docs/multiempresa/R3-INVENTARIO-LECTURAS.md /tmp/r3-antes.$$ && deno run -A tools/inventario-lecturas.ts >/dev/null 2>&1 && { diff -q /tmp/r3-antes.$$ docs/multiempresa/R3-INVENTARIO-LECTURAS.md >/dev/null && ok "R3: inventario estático regenerado idéntico al del repositorio" || aviso "R3: el inventario regenerado difiere (revisar el diff antes de declarar R3 cerrado)"; cp /tmp/r3-antes.$$ docs/multiempresa/R3-INVENTARIO-LECTURAS.md; }; rm -f /tmp/r3-antes.$$
   else aviso "R3: sin deno no se regenera el inventario"; fi
 fi
