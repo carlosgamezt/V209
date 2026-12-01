@@ -11,6 +11,8 @@ import { cajaConsentimiento, controlConsentimiento } from "./consentimiento.js";
 import { ivaIncluido } from "./iva.js";
 import { panelProceso } from "./proceso.js";
 import { instalarLector, buscarPorCodigo } from "./lector_barras.js";
+// Teclado en el teléfono: NIT y CUI usan el MISMO teclado numérico («calculadora»); el NIT puede terminar en K (dígito verificador), que se agrega con el botón «K». Nunca type="number": conserva ceros iniciales y la K.
+const teclado = (t) => (t === "NIT" || t === "CUI" ? "numeric" : "text");
 import { editarItem, problemaLinea, resumenLinea, RE_MONTO, lineaVacia, qz } from "./item_editor.js";
 import { selectorTipo, panelTipo, problemasTipo, tipoInicial, aplicarTipo, tipoPorCodigo, tituloDocumento } from "./tipos.js";
 import { crearAutollenado, textoEstado, ETIQUETAS, RE_CUI, RE_NIT, normalizarCui, normalizarId } from "./receptor_nit.js";
@@ -140,6 +142,9 @@ export function pantallaFactura(ctx, id) {
         oninput: (e) => alEscribir(e.target.value), onfocus: () => mostrarSugerencias(), onblur: () => { setTimeout(ocultarSugerencias, 120); if (f.nuevo && ctrl) ctrl.alSalirIdentificacion(); },
         onkeydown: (e) => { if (e.key === "Escape") { ocultarSugerencias(); return; } if (e.key !== "Enter" || e.isComposing) return; e.preventDefault(); ocultarSugerencias(); if (f.nuevo && ctrl) { ctrl.alConfirmarIdentificacion(); nit.nombre?.focus(); } } });
       nit.ok = h("span", { class: "rc-ok", hidden: true, "aria-hidden": "true" }, icono("check"));
+      nit.k = h("button", { type: "button", class: "rc-k", id: "receptor-k", hidden: f.tipo !== "NIT", disabled: !ed, "aria-label": "Agregar la letra K, dígito verificador del NIT", title: "Letra K del NIT",
+        onpointerdown: (e) => e.preventDefault(), onmousedown: (e) => e.preventDefault(),   // no le quita el foco al campo: el teclado numérico sigue abierto
+        onclick: () => { if (!ed || f.tipo !== "NIT") return; const v = nit.numero.value.replace(/\s+$/, ""); if (!/^\d{1,11}$/.test(v.replace(/-/g, ""))) return; nit.numero.value = `${v}K`; nit.numero.dispatchEvent(new Event("input", { bubbles: true })); nit.numero.focus({ preventScroll: true }); } }, "K");
       nit.sug = h("div", { class: "rc-sug", id: "rc-sug", role: "listbox", "aria-label": "Clientes y opciones", hidden: true });
       nit.ayuda = h("small", { class: "rc-ayuda" }, "Escribe el NIT o CUI: busco entre tus clientes o lo consulto.");
       // ---- receptor elegido o nuevo (tarjeta sin marco: nombre, etiqueta Existente/Nuevo, origen y «Cambiar»)
@@ -168,7 +173,7 @@ export function pantallaFactura(ctx, id) {
       function sincronizar() {   // vuelca el modelo en los campos (lo llama el controlador y las acciones de esta función)
         for (const b of nit.seg.querySelectorAll(".st-op")) b.setAttribute("aria-checked", String(b.dataset.tipo === f.tipo));
         nit.numero.placeholder = textoDe(f.tipo); nit.numero.readOnly = f.tipo === "CF";   // en CF la identificación es fija («CF»): escribir ahí nunca cambia el tipo; para otro tipo se usa el selector
-         nit.numero.setAttribute("inputmode", f.tipo === "CUI" ? "numeric" : "text");
+         nit.numero.setAttribute("inputmode", teclado(f.tipo)); nit.k.hidden = f.tipo !== "NIT"; nit.numero.parentElement?.classList.toggle("con-k", f.tipo === "NIT");
         if (f.nuevo && nit.numero.value !== f.numero) nit.numero.value = f.numero;
         nit.nombre.value = f.nombre;
         pintarTarjeta(); actualizarOk(); actualizarNombre();
@@ -230,7 +235,7 @@ export function pantallaFactura(ctx, id) {
       function ocultarSugerencias() { if (!nit.sug) return; nit.sug.hidden = true; nit.numero.setAttribute("aria-expanded", "false"); }
       if (f.cliente_id) { const c = clienteActual(); nit.numero.value = c ? (c.tipo_identificacion === "CF" ? "CF" : c.numero_identificacion) : ""; if (c && c.tipo_identificacion !== "CF") f.tipo = c.tipo_identificacion; for (const b of nit.seg.querySelectorAll(".st-op")) b.setAttribute("aria-checked", String(b.dataset.tipo === f.tipo)); }
       if (f.nuevo) asegurarCtrl();
-      nit.numero.setAttribute("inputmode", f.tipo === "CUI" ? "numeric" : "text");
+      nit.numero.setAttribute("inputmode", teclado(f.tipo));
       pintarTarjeta(); actualizarOk();
 
       // ---- establecimiento y fecha en una fila; observaciones plegadas
@@ -270,7 +275,7 @@ export function pantallaFactura(ctx, id) {
       const obs = h("input", { value: f.observaciones, maxlength: 500, "aria-label": "Observaciones", disabled: !ed, placeholder: "Observaciones (opcional)", oninput: (e) => { f.observaciones = e.target.value; sucio = true; pintarBarra(); } });
       const bloqueObs = (f.observaciones || verObs) ? obs : (ed ? h("button", { type: "button", class: "rc-obs-btn", id: "agregar-observaciones", onclick: () => { verObs = true; pintarReceptor(); document.querySelector('input[aria-label="Observaciones"]')?.focus(); } }, "+ Observaciones") : null);
       poner(cuerpoReceptor,
-        h("div", { class: "rc-sec" }, h("span", { class: "rc-et" }, "Receptor"), nit.seg, h("div", { class: "rc-campo" }, nit.numero, nit.ok, nit.sug), nit.ayuda, nit.tarjeta),
+        h("div", { class: "rc-sec" }, h("span", { class: "rc-et" }, "Receptor"), nit.seg, h("div", { class: `rc-campo${f.tipo === "NIT" ? " con-k" : ""}` }, nit.numero, nit.ok, nit.k, nit.sug), nit.ayuda, nit.tarjeta),
         h("div", { class: "rc-emision" }, h("label", { class: "rc-mini" }, h("span", {}, "Establecimiento"), campoEst), h("label", { class: "rc-mini" }, h("span", {}, "Fecha"), fecha)),
         aviso,
         bloqueObs);
@@ -280,7 +285,7 @@ export function pantallaFactura(ctx, id) {
     function abrirEditor(i) {
       if (!editable()) return;
       const nuevo = i < 0;
-      editarItem({ item: nuevo ? lineaVacia() : { ...f.lineas[i] }, numero: nuevo ? f.lineas.length + 1 : i + 1, nuevo, conceptos: est.conceptos ?? [],
+      editarItem({ item: nuevo ? lineaVacia() : { ...f.lineas[i] }, numero: nuevo ? f.lineas.length + 1 : i + 1, nuevo, conceptos: est.conceptos ?? [], buscar: async (q) => (await api.conceptosPagina({ pagina: 1, tam: 6, q, tipo: "todos", inactivos: 0 })).items ?? [],
         onGuardar: (it) => { if (nuevo) f.lineas.push(it); else f.lineas[i] = it; sucio = true; pintarLineas(); pintarBarra(); },
         onQuitar: () => { f.lineas.splice(i, 1); sucio = true; pintarLineas(); pintarBarra(); } });
     }
@@ -326,14 +331,20 @@ export function pantallaFactura(ctx, id) {
       let temporizador = 0, ultima = "";
       function buscar(q) {
         const t = norm(q.trim()); clearTimeout(temporizador);
-        if (!t) { const primeros = (est.conceptos ?? []).slice(0, 6); if (primeros.length) pintar(primeros, t); else cerrar(); return; }   // sin texto: se ofrecen los primeros del catálogo (sin consultas)
+        if (!t) { mostrarPrimeros(); return; }   // sin texto (al tocar el campo): se ofrecen los primeros productos, sin obligar a escribir
         const locales = (est.conceptos ?? []).filter((c) => norm(c.descripcion).includes(t) || norm(c.codigo).includes(t)).slice(0, 6);
         pintar(locales, t);
-        if (locales.length < 6 && (est.conceptos_total ?? 0) > (est.conceptos?.length ?? 0) && t.length >= 2 && q.trim() !== ultima) {
+        if (locales.length < 6 && t.length >= 2 && q.trim() !== ultima) {   // consulta ligera paginada también cuando el conjunto de trabajo está vacío o es parcial (antes dependía de conceptos_total y podía no buscar nunca)
           temporizador = setTimeout(async () => { ultima = q.trim();
             try { const r = await api.conceptosPagina({ pagina: 1, tam: 6, q: q.trim().slice(0, 60), tipo: "todos", inactivos: 0 }); if (inp.value.trim() !== q.trim()) return;
               const vistos = new Set(locales.map((c) => c.id)); pintar([...locales, ...r.items.filter((c) => !vistos.has(c.id))].slice(0, 6), t); } catch { /* sin conexión: se queda lo local */ } }, 250);
         }
+      }
+      let primerosCache = null;   // primera página del catálogo, una sola consulta por pantalla (caché de sesión)
+      async function mostrarPrimeros() {
+        const loc = (est.conceptos ?? []).slice(0, 8); if (loc.length) { pintar(loc, ""); return; }
+        if (primerosCache) { primerosCache.length ? pintar(primerosCache, "") : cerrar(); return; }
+        try { const r = await api.conceptosPagina({ pagina: 1, tam: 8, q: "", tipo: "todos", inactivos: 0 }); primerosCache = r.items ?? []; if (document.activeElement === inp && !inp.value.trim()) { primerosCache.length ? pintar(primerosCache, "") : cerrar(); } } catch { cerrar(); }
       }
       function pintar(lista, t) {
         poner(sug, ...(lista.length ? filas(lista) : [h("p", { class: "bp-vacio" }, "Sin coincidencias.")])); sug.hidden = false; inp.setAttribute("aria-expanded", "true");

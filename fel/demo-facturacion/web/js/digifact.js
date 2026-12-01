@@ -5,6 +5,7 @@ import { icono } from "/app/js/icons.js";
 import { api } from "./api.js";
 import { descargarArchivo } from "./descarga.js";
 import { cajaConsentimiento, controlConsentimiento } from "./consentimiento.js";
+import { abrirReenvioCorreo, puedeEnviarPorCorreo } from "./correo_reenvio.js";
 import { bloquePlazo, confirmarAnulacion, plazoBloquea } from "./anular.js";
 
 const MOTIVO_POST = { http_503: "Digifact no respondió a tiempo.", tiempo_agotado: "Digifact no respondió a tiempo.", red: "No hubo conexión con Digifact.", direccion_invalida: "Digifact no aceptó la dirección." };
@@ -85,36 +86,10 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
     if (p) hijos.push(h("div", { class: "celda-tags" }, insignia(ESTADO_POST[p.estado]?.[0] ?? p.estado, ESTADO_POST[p.estado]?.[1] ?? "gris")),
       h("dl", { class: "datos-sim" }, h("dt", {}, "Para"), h("dd", {}, p.destinatario || "—"), h("dt", {}, "Cuándo"), h("dd", {}, cuandoGt(p.cuando)), p.codigo ? h("dt", {}, "Motivo") : null, p.codigo ? h("dd", {}, MOTIVO_POST[p.codigo] ?? "El proveedor no pudo completar la solicitud.") : null),
       h("small", { class: "mut" }, "Digifact no confirma la entrega: revisa el buzón."));
+    // La acción vive en una ventana compacta (correo_reenvio.js): destinatario anterior, mantener o cambiar, enviar y resultado. Aquí solo el estado y el botón.
     if (!disp) hijos.push(h("p", { class: "mut", id: "digifact-correo-limite" }, est?.correoPosterior?.mensaje ?? "Envío posterior pendiente de habilitar con Digifact"));
-    else if (!puedeEnviar && !puedeReenviar) hijos.push(h("p", { class: "mut", id: "digifact-correo-limite" }, "Tu rol no puede enviar ni reenviar facturas por correo."));
-    else {
-      const entrada = h("input", { type: "email", inputmode: "email", autocomplete: "off", autocapitalize: "none", spellcheck: "false", maxlength: 50, id: "correo-posterior-destinatario", "aria-label": "Correo del destinatario", placeholder: "correo@ejemplo.com" });
-      const nota = h("small", { class: "campo-ayuda", id: "correo-posterior-nota", role: "status" });
-      const valido = () => entrada.value.trim().length <= 50 && RE_CORREO.test(entrada.value.trim());
-      const pedir = (extra = {}) => {
-        if (ocupado) return; if (!valido()) { nota.className = "err"; nota.textContent = "Escribe un correo válido (hasta 50 caracteres)."; entrada.focus(); return; }
-        nota.className = "campo-ayuda"; nota.textContent = "Solicitando el envío a Digifact…";
-        return (async () => {   // TEST: si el destinatario necesita confirmación, se muestra ya (consulta rápida), sin pedir nada a Digifact
-          const v = entrada.value.trim();
-          if (enTestPanel && !(await cons.asegurar(v))) { pendPost = { datos: cons.datosDe(v), destinatario: v, extra }; await pintar(); return; }
-          return enviarPosterior(v, extra);
-        })();
-      };
-      const reenviar = () => {
-        if (!valido()) { nota.className = "err"; nota.textContent = "Escribe el correo al que se reenviará."; entrada.focus(); return; }
-        const palabra = h("input", { "aria-label": "Escribe REENVIAR para confirmar", placeholder: "REENVIAR", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", id: "correo-palabra" }); let m;
-        const ok = boton("Reenviar factura", { tipo: "pri", id: "correo-reenviar-ok", disabled: true, onclick: () => { m.cerrar(); pedir({ reenvio: true, confirmacion: "REENVIAR" }); } });
-        palabra.addEventListener("input", () => { ok.disabled = palabra.value.trim() !== "REENVIAR"; });
-        m = modal({ titulo: "Reenviar factura por correo", ancho: "sm", contenido: [h("p", { class: "mut" }, "Ya se pidió el envío de esta factura. Se pedirá a Digifact enviarla de nuevo a esa dirección; el documento no se vuelve a certificar."), campo("Para confirmar, escribe REENVIAR", palabra)],
-          pie: [boton("Cancelar", { tipo: "sec", id: "correo-reenviar-cancelar", onclick: () => m.cerrar() }), ok] });
-      };
-      hijos.push(h("div", { class: "form" }, campo("Correo del destinatario", entrada), nota,
-        h("div", { class: "acciones-fila" },
-          !yaPedido && puedeEnviar ? boton("Enviar por correo", { tipo: "pri", id: "correo-posterior-enviar", disabled: ocupado, onclick: () => pedir() }) : null,
-          yaPedido && puedeEnviar ? boton("Corregir destinatario", { tipo: "sec", id: "correo-posterior-corregir", disabled: ocupado, onclick: () => pedir() }) : null,
-          yaPedido && puedeReenviar ? boton("Reenviar", { tipo: "sec", id: "correo-posterior-reenviar", disabled: ocupado, onclick: reenviar }) : null)));
-    }
-    if (pendPost) hijos.push(cajaConsentimiento({ datos: pendPost.datos, destinatario: pendPost.destinatario, alConfirmar: (r) => { const x = pendPost; pendPost = null; cons.marcarConfirmado(x.destinatario, r); return enviarPosterior(x.destinatario, x.extra); } }));
+    else if (!puedeEnviarPorCorreo(ctx)) hijos.push(h("p", { class: "mut", id: "digifact-correo-limite" }, "Tu rol no puede enviar ni reenviar facturas por correo."));
+    if (puedeEnviarPorCorreo(ctx)) hijos.push(h("div", { class: "acciones-fila" }, boton(yaPedido ? "Reenviar por correo" : "Enviar por correo", { tipo: disp ? "pri" : "sec", icon: "mail", id: "correo-abrir", onclick: () => abrirReenvioCorreo({ ctx, docId: doc.id, etiqueta: [doc.serie ? `Serie ${doc.serie}` : "", doc.numero_fiscal ? `No. ${doc.numero_fiscal}` : ""].filter(Boolean).join(" · "), alCambiar: () => { pintar(); } }) })));
     return h("div", { class: "bloqueo bloqueo-azul", id: "digifact-correo-posterior", "data-posterior": p?.estado ?? "ninguno", "data-disponible": String(disp) }, h("strong", {}, "Correo de la factura"), ...hijos);
   }
 

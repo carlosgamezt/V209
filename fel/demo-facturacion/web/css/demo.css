@@ -729,3 +729,17 @@ input[readonly]{background:var(--soft);color:var(--mut)}
 .pf .tot-principal,.pf .tot-det>summary.tot-principal{flex-wrap:wrap;row-gap:2px}
 .pf .tot-total{margin-left:auto;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:right}
 .pf .resumen{min-width:0}
+
+/* NIT: botón «K» (dígito verificador) junto al campo; no cambia el diseño del campo, solo reserva sitio a la derecha cuando el tipo es NIT */
+.rc-campo .rc-k{position:absolute;right:40px;top:50%;transform:translateY(-50%);height:32px;min-width:36px;padding:0 8px;border:1px solid var(--mp-borde,#D0D2DC);border-radius:8px;background:var(--soft,#EDEEF9);color:var(--pri,#4654F5);font:inherit;font-weight:700;font-size:15px;cursor:pointer}.rc-campo .rc-k[hidden]{display:none}
+.rc-campo.con-k input{padding-right:88px}
+
+/* Agregar ítem: lista compacta de productos bajo la descripción (en línea, no flotante: convive con el teclado) */
+.ed-sug{margin:-4px 0 8px;border:1px solid #D0D2DC;border-radius:12px;background:#fff;overflow:hidden}.ed-sug[hidden]{display:none}
+.ed-op{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:6px 12px;border:0;border-top:1px solid #EDEEF9;background:none;text-align:left;cursor:pointer;font:inherit;color:#19191D}.ed-op:first-child{border-top:0}.ed-op:hover{background:#EDEEF9}
+.ed-op-t{display:flex;flex-direction:column;min-width:0}.ed-op-t strong{font-size:14px;overflow-wrap:anywhere}.ed-op-t small{color:#8B8D9B;font-size:12px;font-weight:500}.ed-op-p{font-weight:700;font-size:14px;white-space:nowrap}
+
+/* Ventana compacta «Enviar por correo» (factura ya certificada) */
+.reenvio{display:grid;gap:10px}.reenvio .reenvio-doc{margin:0;font-size:13px}.reenvio .reenvio-ultimo{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sup)}
+.reenvio .reenvio-pendiente{margin:0;padding:10px 12px;border-radius:10px;background:#FFF4DC;color:#7A5200;font-size:14px;line-height:1.4}.reenvio .reenvio-confirmar{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}.reenvio .reenvio-confirmar p{margin:0;font-size:14px}
+.reenvio .acciones-fila{display:flex;gap:8px;flex-wrap:wrap}.reenvio #correo-posterior-enviar{width:100%}.reenvio input[type=email]{width:100%;box-sizing:border-box}

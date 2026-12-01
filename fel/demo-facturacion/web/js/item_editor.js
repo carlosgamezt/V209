@@ -50,7 +50,7 @@ function confirmarDescarte() {
  * Abre el editor. `item` es una copia editable; `onGuardar(item)` recibe cada ítem confirmado (en modo «nuevo» puede llamarse varias veces).
  * `onQuitar()` solo se ofrece al editar uno existente. Cerrar con la X, Escape o tocando fuera pide confirmación si hay cambios sin guardar.
  */
-export function editarItem({ item, numero, nuevo, conceptos = [], onGuardar, onQuitar }) {
+export function editarItem({ item, numero, nuevo, conceptos = [], buscar, onGuardar, onQuitar }) {
   instalarVisualViewport();
   let n = numero, l = { ...item }, agregados = 0, m, confirmando = false, base = JSON.stringify(l);
   const aviso = h("p", { class: "ed-ok", role: "status", "aria-live": "polite" }), err = h("p", { class: "err", role: "alert" }), neto = h("strong", { class: "num", id: "ed-neto" }, "—");
@@ -61,6 +61,23 @@ export function editarItem({ item, numero, nuevo, conceptos = [], onGuardar, onQ
     oninput: (e) => { const v = e.target.value.replace(/[\r\n]+/g, " "); if (v !== e.target.value) e.target.value = v; l.descripcion = v; err.textContent = ""; crecer(e.target); actualizar(); },
     onchange: (e) => { const c = conceptos.find((x) => x.descripcion.toLowerCase() === e.target.value.trim().toLowerCase()); if (c && !String(l.precio_unitario).trim()) { l.precio_unitario = c.precio_unitario; precio.value = l.precio_unitario; actualizar(); } },
     onfocus: (e) => mostrar(e.target), onkeydown: siguiente }, l.descripcion);
+  // Productos del catálogo bajo la descripción (solo al AGREGAR un ítem): al tocar el campo se ofrecen los primeros; al escribir se filtra por nombre, código interno (va en la descripción) y código de barras (campo `codigo`).
+  // Elegir uno carga descripción y precio; la cantidad y el descuento se siguen editando como siempre. Lo local primero; si no basta, UNA consulta ligera paginada tras 250 ms sin teclas.
+  const sugBox = h("div", { class: "ed-sug", id: "ed-sug", role: "listbox", "aria-label": "Productos del catálogo", hidden: true });
+  const normT = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  let tSug = 0, ultimaQ = "", primeros = null;
+  const cerrarSug = () => { sugBox.hidden = true; };
+  function elegir(c) { l.descripcion = c.descripcion; desc.value = c.descripcion; crecer(desc); l.precio_unitario = String(c.precio_unitario ?? ""); precio.value = l.precio_unitario; err.textContent = ""; actualizar(); cerrarSug(); cant.focus(); try { cant.select(); } catch { /* sin selección */ } }
+  const pintarSug = (lista) => { if (!lista.length) { cerrarSug(); return; } sugBox.replaceChildren(...lista.slice(0, 5).map((c) => h("button", { type: "button", role: "option", class: "ed-op", "data-i": c.id, onmousedown: (e) => e.preventDefault(), onpointerdown: (e) => e.preventDefault(), onclick: () => elegir(c) },
+    h("span", { class: "ed-op-t" }, h("strong", {}, c.descripcion), h("small", {}, `${c.tipo === "bien" ? "Bien" : "Servicio"}${c.codigo ? ` · ${c.codigo}` : ""}`)), h("span", { class: "ed-op-p num" }, qz(c.precio_unitario))))); sugBox.hidden = false; };
+  function sugerir() {
+    if (!nuevo) return; clearTimeout(tSug); const q = desc.value.trim(), t = normT(q);
+    if (!t) { const loc = conceptos.slice(0, 5); if (loc.length) { pintarSug(loc); return; } if (primeros) { pintarSug(primeros); return; } if (!buscar) return;
+      buscar("").then((r) => { primeros = r ?? []; if (document.activeElement === desc && !desc.value.trim()) pintarSug(primeros); }).catch(() => {}); return; }
+    const locales = conceptos.filter((c) => normT(c.descripcion).includes(t) || normT(c.codigo).includes(t)); pintarSug(locales);
+    if (locales.length < 5 && t.length >= 2 && buscar && q !== ultimaQ) tSug = setTimeout(async () => { ultimaQ = q; try { const r = await buscar(q.slice(0, 60)); if (desc.value.trim() !== q) return; const vistos = new Set(locales.map((c) => c.id)); pintarSug([...locales, ...(r ?? []).filter((c) => !vistos.has(c.id))]); } catch { /* sin conexión: queda lo local */ } }, 250);
+  }
+  desc.addEventListener("input", sugerir); desc.addEventListener("focus", sugerir); desc.addEventListener("blur", () => setTimeout(cerrarSug, 150)); desc.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sugBox.hidden) { e.stopPropagation(); cerrarSug(); } });
   const cant = campoTxt("cantidad", "Cantidad", { inputmode: "decimal", enterkeyhint: "next" }), precio = campoTxt("precio_unitario", "Precio unitario (Q)", { inputmode: "decimal", placeholder: "0.00", enterkeyhint: "next" });
   const dtipo = h("select", { "aria-label": "Tipo de descuento", "data-campo": "descuento_tipo", onchange: (e) => { l.descuento_tipo = e.target.value; if (l.descuento_tipo === "ninguno") l.descuento_valor = "0"; dval.hidden = l.descuento_tipo === "ninguno"; mostrarValor(); err.textContent = ""; actualizar(); if (!dval.hidden) dval.focus(); } },
     ...[["ninguno", "Sin descuento"], ["monto", "Descuento en Q"], ["porcentaje", "Descuento en %"]].map(([v, t]) => h("option", { value: v, selected: l.descuento_tipo === v }, t)));
@@ -90,6 +107,7 @@ export function editarItem({ item, numero, nuevo, conceptos = [], onGuardar, onQ
   const sucio = () => JSON.stringify(l) !== base;
   const cuerpo = h("form", { class: "ed-form", onsubmit: (e) => { e.preventDefault(); guardar(nuevo); } },
     h("label", { class: "campo" }, h("span", { class: "campo-et" }, "Descripción"), desc),
+    sugBox,
     h("div", { class: "ed-fila" }, h("label", { class: "campo" }, h("span", { class: "campo-et" }, "Cantidad"), cant), h("label", { class: "campo" }, h("span", { class: "campo-et" }, "Precio (Q)"), precio)),
     (filaDesc.append(h("label", { class: "campo" }, h("span", { class: "campo-et" }, "Descuento"), dtipo), lblVal), filaDesc),
     h("div", { class: "ed-neto" }, h("span", {}, "Neto del ítem"), neto), aviso, err);
