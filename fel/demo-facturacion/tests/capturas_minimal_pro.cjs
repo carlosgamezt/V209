@@ -22,7 +22,13 @@ const NOMBRE_LARGO = "Corporación Distribuidora Centroamericana de Materiales d
       const fuentes = async () => { await p.evaluate(() => document.fonts.ready); return p.evaluate(() => document.fonts.check("16px 'Plus Jakarta Sans'")); };
       const nueva = async () => { await p.goto(srv.url + "/#/"); await p.waitForSelector(".cab-demo"); await p.goto(srv.url + "/#/nueva"); await esperarNueva(p); };
       const anadir = async (d, q, pr) => { await p.click("#agregar-item"); await p.waitForSelector(".hoja-item"); await p.fill('[data-campo="descripcion"]', d); await p.fill('[data-campo="cantidad"]', q); await p.fill('[data-campo="precio_unitario"]', pr); await p.click("#ed-guardar"); await p.waitForSelector(".hoja-item", { state: "detached" }); };
-      const foto = async (n, o = {}) => { await p.waitForTimeout(250); await p.screenshot({ path: path.join(SAL, `${n}-${w}.png`), fullPage: o.completa !== false }); };
+      // la barra inferior es fija: en una captura de página completa aparecería a mitad de la imagen, así que en esas capturas se oculta y se añade una captura de ventana al final (con la barra)
+      const foto = async (n, o = {}) => { await p.waitForTimeout(250);
+        if (o.completa === false) { await p.screenshot({ path: path.join(SAL, `${n}-${w}.png`) }); return; }
+        await p.evaluate(() => window.scrollTo(0, 0)); await p.evaluate(() => document.querySelectorAll(".nav-movil,.hoja-mas").forEach((e) => { e.style.visibility = "hidden"; }));
+        await p.screenshot({ path: path.join(SAL, `${n}-${w}.png`), fullPage: true });
+        await p.evaluate(() => document.querySelectorAll(".nav-movil,.hoja-mas").forEach((e) => { e.style.visibility = ""; }));
+        if (movil && o.final !== false) { await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await p.waitForTimeout(150); await p.screenshot({ path: path.join(SAL, `${n}-final-con-barra-${w}.png`) }); } };
       // 1) referencia 02: CF con 3 ítems
       await nueva(); await elegirTipo(p, "CF"); await anadir("Cemento gris 42.5 kg", "2", "85"); await anadir("Varilla de hierro 3/8", "3", "35"); await anadir("Tornillo para madera", "10", "1.50");
       console.log(w, "tipografía real cargada:", await fuentes()); await foto("01-nueva-cf-3-items");

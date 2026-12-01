@@ -37,9 +37,9 @@ async function copiar(texto) {
 }
 let alCambiarRuta = null;
 const NAV = [
-  { ruta: "/panel", titulo: "Panel", icon: "file", permiso: "borradores.ver", practico: true },
+  { ruta: "/panel", titulo: "Panel", icon: "grid", permiso: "borradores.ver", practico: true },
   { ruta: "/nueva", titulo: "Nueva factura", corto: "Nueva", icon: "plus", permiso: "borradores.crear" },
-  { ruta: "/", titulo: "Facturas emitidas", icon: "file", permiso: "borradores.ver", exacta: true, tambien: ["/f/"] },
+  { ruta: "/", titulo: "Facturas emitidas", corto: "Facturas", icon: "file", permiso: "borradores.ver", exacta: true, tambien: ["/f/"] },
   { ruta: "/clientes", titulo: "Clientes", icon: "users", permiso: "clientes.ver" },
   { ruta: "/conceptos", titulo: "Conceptos", icon: "package", permiso: "conceptos.ver" },
   { ruta: "/core", titulo: "Personas de NEXA", corto: "NEXA", icon: "users", permiso: "core.vincular", practico: true, login: true, bandera: "authSupabase" },   // solo con Supabase Auth y con el permiso (la base lo decide; propietario y administrador lo tienen)
@@ -103,7 +103,7 @@ async function iniciar(estadoInicial) {
     const enlacesMovil = () => items.map((n) => h("a", { href: `#${n.ruta}`, class: `nv${activa(n, r) ? " act" : ""}`, "aria-current": activa(n, r) ? "page" : null, "aria-label": n.titulo }, icono(n.icon), h("span", {}, n.corto ?? n.titulo)));
     const todos = enlaces(), movilTodos = enlacesMovil(), principales = movilTodos.slice(0, 4), resto = todos.slice(4), restoActivo = items.slice(4).some((n) => activa(n, r));
     poner(nav, ...enlaces());
-    const masBtn = h("button", { type: "button", class: `nv nv-mas${restoActivo || masAbierto ? " act" : ""}`, id: "nav-mas", "aria-expanded": String(masAbierto), "aria-label": "Más secciones", onclick: () => { masAbierto = !masAbierto; pintarMenu(); } }, icono("info"), h("span", {}, "Más"));
+    const masBtn = h("button", { type: "button", class: `nv nv-mas${restoActivo || masAbierto ? " act" : ""}`, id: "nav-mas", "aria-expanded": String(masAbierto), "aria-label": "Más secciones", onclick: () => { masAbierto = !masAbierto; pintarMenu(); } }, icono("menu"), h("span", {}, "Más"));
     const hoja = h("div", { class: "hoja-mas", role: "menu", hidden: !masAbierto, onclick: () => { masAbierto = false; } }, ...resto, h("button", { type: "button", class: "nv", id: "reportar-problema-mas", onclick: reportar }, icono("info"), h("span", {}, "Reportar un problema")));
     poner(movil, ...principales, ...(resto.length ? [masBtn, hoja] : []));
     poner(usuarioCard, h("span", { class: "avatar" }, iniciales(estado.usuario.nombre)), h("div", {}, h("strong", {}, estado.usuario.nombre), h("small", {}, maestro ? "Administrador de la plataforma" : estado.usuario.rol)),
