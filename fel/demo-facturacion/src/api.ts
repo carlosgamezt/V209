@@ -271,8 +271,8 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
     if (estPedido) await bd.rpc("fel_op_documento_establecimiento", { p_actor: a.id, p_empresa: emp(), p_doc: doc.id, p_est: estPedido });   // ya validado ANTES de escribir; con la función encendida el establecimiento lo decide el servidor
     // el tipo se asigna DESPUÉS (la base copia el receptor y la referencia fiscal del origen y valida habilitación, origen certificado, tope y duplicados)
     if (!tp.mantener) {
-      const ver = (await docRef(doc.id as string)) as { version: number; tipo_dte: string };
-      if (tp.tipo !== "FACT" || ver.tipo_dte !== "FACT") await bd.rpc("fel_op_documento_tipo", { p_actor: a.id, p_empresa: emp(), p_doc: doc.id, p_tipo: tp.tipo, p_origen: tp.origen, p_motivo: tp.motivo, p_tipo_recibo: tp.recibo, p_version: ver.version });
+      // el tipo ACTUAL viene en la fila que devolvió el guardado: solo si hay que cambiarlo (nota, recibo…) se lee la versión vigente (la del establecimiento ya la subió); una factura nueva no necesita esa lectura
+      if (tp.tipo !== "FACT" || String(doc.tipo_dte ?? "FACT") !== "FACT") { const ver = (await docRef(doc.id as string)) as { version: number; tipo_dte: string }; await bd.rpc("fel_op_documento_tipo", { p_actor: a.id, p_empresa: emp(), p_doc: doc.id, p_tipo: tp.tipo, p_origen: tp.origen, p_motivo: tp.motivo, p_tipo_recibo: tp.recibo, p_version: ver.version }); }
     }
     return doc.id as string;
   }
@@ -284,7 +284,7 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
     const id = (p: string) => { const x = p; if (!uuidOk(x)) throw new ErrorHttp(400, "Identificador no válido", "entrada_invalida"); return x; };
     const a = await actor(req); let r: RegExpExecArray | null;
     // Las rutas de empresa del módulo práctico (Digifact, correo…) se llaman SIEMPRE con el mismo contexto de la petición: la ruta unificada «guardar-certificar» reutiliza exactamente «certificar-todo» con él (misma autenticación, mismos permisos, mismos controles).
-    const llamarPr = (ruta2: string, cuerpo2: () => Promise<Obj>) => pr!.rutasEmpresa({ req, url, a, ruta: ruta2, m, cuerpo: cuerpo2, id, json, canalDe, detalle, permisos: () => permisosDe(a), alcance: alc(), revisar: async (docId, version) => { await exigirFechaVigente(docId); await bd.rpc("fel_op_documento_preparacion", { p_actor: a.id, p_empresa: emp(), p_id: docId, p_nuevo: "revisado", p_motivo: null, p_version: version }); } });
+    const llamarPr = (ruta2: string, cuerpo2: () => Promise<Obj>, opc: { fechaYaValidada?: boolean } = {}) => pr!.rutasEmpresa({ req, url, a, ruta: ruta2, m, cuerpo: cuerpo2, id, json, canalDe, detalle, permisos: () => permisosDe(a), alcance: alc(), revisar: async (docId, version) => { if (!opc.fechaYaValidada) await exigirFechaVigente(docId); await bd.rpc("fel_op_documento_preparacion", { p_actor: a.id, p_empresa: emp(), p_id: docId, p_nuevo: "revisado", p_motivo: null, p_version: version }); } });
 
     if (m === "GET" && ruta === "/api/estado") {
       const permisos = await permisosDe(a);
@@ -453,7 +453,7 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
         const detLazy = () => detalle(docId);   // el documento completo se lee SOLO si hace falta (error o repetición); el camino normal no lo pide
         guardadoPorPeticion.set(req, detLazy);
         const version = Number(((await docRef(docId)) as { version?: number } | null)?.version);   // UNA lectura ligera: la versión que exige la revisión (antes: el detalle completo)
-        const x = await llamarPr(`/api/documentos/${docId}/digifact/certificar-todo`, async () => ({ ...(certificacion as Obj), version }));
+        const x = await llamarPr(`/api/documentos/${docId}/digifact/certificar-todo`, async () => ({ ...(certificacion as Obj), version }), { fechaYaValidada: !datos.id });   // documento NUEVO: su fecha ya se validó al crearlo, en esta misma petición (un borrador existente se sigue juzgando al revisar)
         if (!x) throw new ErrorHttp(404, "Ruta no encontrada", "no_encontrado");
         let j: Obj = {}; try { j = await x.json() as Obj; } catch { /* sin cuerpo */ }
         // repetición de una solicitud que YA certificó el documento: la respuesta es la misma de entonces (no un error), sin enviar nada

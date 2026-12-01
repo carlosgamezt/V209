@@ -1,6 +1,7 @@
 // R2 · FASE F1 — identidad de SESIÓN en las funciones de empresa `fel_op_*`: envoltorios `fel_ses_*` (M-I) + capa del servidor (`identidadSesion`). PostgreSQL en memoria con M-D…M-I y sesiones reales guardadas en la base.
 // Comprueba: el catálogo (los envoltorios generados son EXACTAMENTE la lista del servidor), flujo completo con el interruptor encendido, identidad solo de la sesión (token inventado, vencido, otra empresa), el servidor no puede enviar otra persona
 // u otra empresa, y los permisos efectivos (rol, extras y revocados) que decide la base. Nada toca la red.
+Deno.env.set("FEL_PROPUESTA_Z9", "1");   // M-Z9 forma parte de las propuestas aplicadas: su función y su envoltorio entran en el catálogo (M-I y M-N generan fel_ses_* y api.* a partir de ella)
 import assert from "node:assert/strict";
 import { crearBd } from "../src/bd_memoria.ts";
 import { prepararBase } from "../src/aprovisionar.ts";

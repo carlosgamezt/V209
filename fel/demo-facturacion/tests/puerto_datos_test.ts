@@ -1,6 +1,7 @@
 // W3 · PUERTO DE DATOS con doble implementación (pooler / Data API) — PostgreSQL en memoria con M-D…M-N y un EMULADOR de PostgREST que verifica la firma del JWT y fija rol y claims.
 // Comprueba: (1) el catálogo (todo nombre del servidor tiene su función en `api`), (2) equivalencia entre las dos implementaciones, (3) que la capa de compatibilidad NO permite eludir restricciones:
 // sin JWT, JWT falsificado/vencido/«none», sesión cerrada, aal1 en operación sensible, identidad distinta, funciones de sistema y esquemas distintos de `api`; cada rechazo por SU defensa, nunca por error de datos.
+Deno.env.set("FEL_PROPUESTA_Z9", "1");   // M-Z9 forma parte de las propuestas aplicadas: su función y su envoltorio entran en el catálogo (M-I y M-N generan fel_ses_* y api.* a partir de ella)
 import assert from "node:assert/strict";
 import { crearBd } from "../src/bd_memoria.ts";
 import { prepararBase } from "../src/aprovisionar.ts";
