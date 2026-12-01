@@ -5,6 +5,7 @@ import { icono } from "/app/js/icons.js";
 import { api, cambiarUsuario, usuarioActual, escrituras, fijarModoAuth } from "./api.js";
 import { pantallaLista } from "./lista.js";
 import { pantallaLogin } from "./login.js";
+import { iniciarAlEntrar } from "./calentamiento.js";
 
 // Carga diferida de pantallas: el navegador solo descarga el código de la pantalla que se abre (la carga inicial trae solo el marco, la lista y el inicio de sesión).
 const MODULOS = { pantallaFactura: "./factura.js", pantallaClientes: "./clientes.js", pantallaConceptos: "./conceptos.js", pantallaConfig: "./config.js", pantallaPlan: "./plan.js", pantallaPanel: "./panel.js", pantallaCuenta: "./cuenta.js", pantallaUsuarios: "./usuarios.js", pantallaEstablecimientos: "./establecimientos.js",
@@ -148,7 +149,7 @@ async function iniciar(estadoInicial) {
         cuentaWrap),
       h("div", { class: "banda-simulado", role: "status" }, icono("lock"), h("strong", {}, "SIMULADO - SIN VALOR FISCAL"), h("span", { class: "tag-demo" }, estado.persistente ? "DEMO · datos persistentes de prueba" : "DEMO · datos NO persistentes"), h("span", { class: "banda-det" }, "No se conecta a SAT ni a ningún certificador; nada de lo que ves se emite de verdad.")));
     // ambiente de pruebas con Digifact TEST: el rótulo lo dice así («TEST · SIN VALOR FISCAL»); sin Digifact TEST sigue siendo «SIMULADO»
-    api.digifactEstado().then((dg) => { if (dg?.habilitado) { const b = cab.querySelector(".banda-simulado strong"); if (b) b.textContent = "TEST · SIN VALOR FISCAL"; } }).catch(() => {});
+    { const dgP = api.digifactEstado(); iniciarAlEntrar(dgP, ctx.tiene); dgP.then((dg) => { if (dg?.habilitado) { const b = cab.querySelector(".banda-simulado strong"); if (b) b.textContent = "TEST · SIN VALOR FISCAL"; } }).catch(() => {}); }
   }
   function pintar() {
     const ruta = rutaActual();

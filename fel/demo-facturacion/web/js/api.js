@@ -109,6 +109,7 @@ export const api = {
   // Digifact TEST: el navegador solo habla con NEXA; el servidor es quien llama a Digifact
   digifactCalentar: (consulta) => llamar("POST", "/api/digifact/calentar", consulta ? { consulta: true } : {}),
   digifactEstado: () => llamar("GET", "/api/digifact/estado"),
+  digifactTelemetria: (datos) => llamar("POST", "/api/digifact/telemetria", datos),
   digifactNit: (nit) => llamar("POST", "/api/digifact/nit", { nit }),
   /** Autollenado del receptor: la consulta la hace el SERVIDOR (CF local, Digifact TEST o simulador con datos ficticios). */
   receptorNit: (nit, opciones) => llamar("POST", "/api/receptores/nit", { nit }, opciones),

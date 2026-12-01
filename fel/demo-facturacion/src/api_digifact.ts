@@ -23,6 +23,9 @@ export interface CtxDigifact {
   revisar?: (id: string, version: number) => Promise<void>;   // marca el borrador como revisado (misma regla que POST …/estado)   // el documento ya armado: la respuesta de «certificar» lo lleva para que la pantalla NO tenga que pedirlo de nuevo
 }
 const limitadores = new WeakMap<BdDemo, (empresa: string) => boolean>();   // un tope de consultas de NIT por minuto y por empresa (simulador), por base de datos
+const limitadoresTelem = new WeakMap<BdDemo, (empresa: string) => boolean>();   // mediciones del cliente: tope por minuto y por empresa
+const CAMPOS_TELEMETRIA_MS = ["calDurMs", "calEdadMs", "esperaMs", "totalMs", "redMs", "preparacionMs", "certificacionMs", "digifactMs", "descargaMs", "presentacionMs", "tiempoDesdeOkMs"];
+const CAMPOS_TELEMETRIA_BOOL = ["terminoAntes", "topeAlcanzado", "calOk"];
 const limitadoresCui = new WeakMap<BdDemo, { sim: (e: string) => boolean; empresa: (e: string) => boolean; global: () => boolean }>();   // consulta de CUI (dato personal): simulador 20/min por empresa; REAL 5/min por empresa + tope global
 const limitesCorreo = new WeakMap<BdDemo, { empresa: (k: string) => boolean; persona: (k: string) => boolean }>();   // solicitudes de envío del correo a Digifact: 120/min por empresa y 30/min por persona (cada certificación con correo cuenta 1–3: validar, preparar, certificar; freno de abusos; un solo NUC por referencia lo garantiza aparte)
 const enCursoPosterior = new Set<string>();   // solicitudes de envío posterior en vuelo (empresa|documento|destinatario): dos pestañas o un doble clic no envían dos veces
@@ -63,6 +66,21 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
   if (esCalentar) {   // pide por adelantado el TOKEN de Digifact TEST (solo inicio de sesión: no envía ni consulta ningún documento) para que la primera certificación no espere ese paso
     const ctxK: ContextoFel = { empresaId: c.empresa, actorId: c.a.id, permisos: await c.permisos() };
     if (svc && ctxK.permisos.includes("fiscal.certificar")) { const b = await c.cuerpo().catch(() => ({} as Record<string, unknown>)); try { await svc.calentar(ctxK, { consulta: b.consulta === true }); } catch { /* la certificación mostrará el motivo real */ } }
+    return c.json({ ok: true });
+  }
+  if (m === "POST" && ruta === "/api/digifact/telemetria") {   // mediciones LIGERAS del cliente (calentamiento y tiempo de «Certificar»): solo números y etiquetas de una lista; sin datos personales, credenciales ni contenido fiscal
+    if (!(await c.permisos()).includes("fiscal.certificar")) return c.json({ ok: true });
+    const b = await c.cuerpo().catch(() => ({} as Record<string, unknown>));
+    if (!limitadoresTelem.has(bd)) limitadoresTelem.set(bd, crearLimitador(30));
+    if (!limitadoresTelem.get(bd)!(c.empresa)) return c.json({ ok: true });
+    const evento = b.evento === "calentamiento" ? "digifact_test.calentamiento_tiempos" : b.evento === "certificacion" ? "digifact_test.certificacion_cliente" : null;
+    if (!evento) return c.json({ ok: true });
+    const datos: Record<string, number | string | boolean> = {};
+    for (const k of CAMPOS_TELEMETRIA_MS) { const v = Number((b as Record<string, unknown>)[k]); if (Number.isFinite(v)) datos[k] = Math.min(600000, Math.max(0, Math.round(v))); }
+    for (const k of CAMPOS_TELEMETRIA_BOOL) if (typeof (b as Record<string, unknown>)[k] === "boolean") datos[k] = (b as Record<string, unknown>)[k] as boolean;
+    const o = String(b.origen ?? ""); if (["entrada", "pantalla", "periodico", "antes"].includes(o)) datos.origen = o;
+    const rs = String(b.resultado ?? ""); if (["ok", "error", "tiempo", "omitido", "caliente", "terminado", "esperando"].includes(rs)) datos.resultado = rs;
+    try { await bd.rpc("fel_auditar", { p_empresa: c.empresa, p_actor: c.a.id, p_accion: evento, p_entidad: "digifact_test", p_entidad_id: "", p_origen: "fel-cliente", p_datos: datos }); } catch { /* la medición nunca bloquea */ }
     return c.json({ ok: true });
   }
   if (!esNit && !esEstado && !esReceptor && !esReceptorCui && !rd) return null;
