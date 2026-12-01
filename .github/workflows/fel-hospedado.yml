@@ -80,7 +80,7 @@ jobs:
           case "$FASE" in
             preflight|w0|tiempos-reales) exit 0;;
             retirar) [ "$CONFIRMAR" = "RETIRAR-NEXA-FEL-TEST" ] || { echo "Para retirar escribe RETIRAR-NEXA-FEL-TEST en «confirmar»."; exit 1; };;
-            migraciones|auth|desplegar|digifact|pagina|cuenta|validar|sondas|politica|politica-revertir|emisor-aal1|totp-aal2|medir|receptor-comparar|catalogo-verificar|amr|smtp|smtp-revertir|limites|rendimiento|todo) [ "$CONFIRMAR" = "ENSAYAR-EN-NEXA-FEL-TEST" ] || { echo "Para esta fase escribe ENSAYAR-EN-NEXA-FEL-TEST en «confirmar»."; exit 1; };;
+            migraciones|auth|desplegar|digifact|pagina|cuenta|validar|sondas|politica|politica-revertir|emisor-aal1|totp-aal2|medir|receptor-comparar|idempotencia|catalogo-verificar|amr|smtp|smtp-revertir|limites|rendimiento|todo) [ "$CONFIRMAR" = "ENSAYAR-EN-NEXA-FEL-TEST" ] || { echo "Para esta fase escribe ENSAYAR-EN-NEXA-FEL-TEST en «confirmar»."; exit 1; };;
             *) echo "Fase no válida"; exit 2;;
           esac
       - uses: actions/checkout@v4
