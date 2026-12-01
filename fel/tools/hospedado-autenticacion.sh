@@ -360,6 +360,9 @@ select case when actor_user_id in (select id from dueno) then 'propietario (real
   from public.auditoria where empresa_id = :'e'::uuid and accion = 'correo.tiempos' and ocurrido_en > now() - interval '7 days' group by 1 order by 1;
 \echo '-- DIAGNÓSTICO de la telemetría del cliente (solo números y etiquetas permitidas; hora de Guatemala):'
 select to_char(ocurrido_en at time zone 'America/Guatemala', 'DD HH24:MI:SS') as fecha_gt, regexp_replace(accion, '^digifact_test\.', '') as evento, origen, datos from public.auditoria where empresa_id = :'e'::uuid and accion in ('digifact_test.calentamiento_tiempos','digifact_test.certificacion_cliente') and ocurrido_en > now() - interval '7 days' order by ocurrido_en desc limit 20;
+\echo '-- IDEMPOTENCIA PERSISTENTE (solo conteos): documentos creados en los últimos 7 días con y sin solicitud_id, y qué funciones existen:'
+select count(*) filter (where solicitud_id is not null) as con_solicitud_id, count(*) filter (where solicitud_id is null) as sin_solicitud_id, count(*) filter (where solicitud_huella is not null) as con_huella from public.documentos where empresa_id = :'e'::uuid and creado_en > now() - interval '7 days';
+select to_regprocedure('api.documento_guardar_solicitud(uuid,text,uuid,date,text,jsonb,numeric,numeric,numeric,jsonb,text,text,text)') is not null as api_existe, to_regprocedure('public.fel_ses_documento_guardar_solicitud(text,uuid,text,uuid,date,text,jsonb,numeric,numeric,numeric,jsonb,text,text,text)') is not null as sesion_existe;
 \echo '-- acciones de auditoría de certificación de los últimos 7 días (solo nombres y conteos):'
 select accion, count(*) n from public.auditoria where empresa_id = :'e'::uuid and (accion like 'digifact_test.%' or accion like 'correo.%') and ocurrido_en > now() - interval '7 days' group by 1 order by 2 desc limit 20;
 SQL
