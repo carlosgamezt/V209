@@ -352,6 +352,8 @@ select case when actor_user_id in (select id from dueno) then 'propietario (real
        round(percentile_cont(0.5) within group (order by (datos->>'prevuelo_ms')::numeric)) prevuelo_p50, round(percentile_cont(0.95) within group (order by (datos->>'prevuelo_ms')::numeric)) prevuelo_p95,
        round(percentile_cont(0.5) within group (order by (datos->>'digifact_ms')::numeric)) digifact_total_p50, round(percentile_cont(0.95) within group (order by (datos->>'digifact_ms')::numeric)) digifact_total_p95
   from public.auditoria where empresa_id = :'e'::uuid and accion = 'correo.tiempos' and ocurrido_en > now() - interval '7 days' group by 1 order by 1;
+\echo '-- DIAGNÓSTICO de la telemetría del cliente (solo números y etiquetas permitidas; hora de Guatemala):'
+select to_char(ocurrido_en at time zone 'America/Guatemala', 'DD HH24:MI:SS') as fecha_gt, regexp_replace(accion, '^digifact_test\.', '') as evento, origen, datos from public.auditoria where empresa_id = :'e'::uuid and accion in ('digifact_test.calentamiento_tiempos','digifact_test.certificacion_cliente') and ocurrido_en > now() - interval '7 days' order by ocurrido_en desc limit 20;
 \echo '-- acciones de auditoría de certificación de los últimos 7 días (solo nombres y conteos):'
 select accion, count(*) n from public.auditoria where empresa_id = :'e'::uuid and (accion like 'digifact_test.%' or accion like 'correo.%') and ocurrido_en > now() - interval '7 days' group by 1 order by 2 desc limit 20;
 SQL
