@@ -3,6 +3,7 @@
 import { h, boton, insignia, vacio, cabecera, modal, campo, toast, mensajeError, poner } from "/app/js/ui.js";
 import { icono } from "/app/js/icons.js";
 import { api } from "./api.js";
+import { instalarMayusculas, mayus } from "./mayusculas.js";
 import { crearAutollenado, textoEstado, ETIQUETAS, RE_CUI, normalizarCui } from "./receptor_nit.js";
 
 const POR_PAGINA = 5;
@@ -70,7 +71,7 @@ export function pantallaClientes(ctx) {
   }
   function formulario(c) {
     const f = { tipo: c?.tipo_identificacion ?? "NIT", numero: c?.numero_identificacion ?? "", nombre: c?.nombre ?? "", direccion: c?.direccion ?? "", email: c?.email ?? "", telefono: c?.telefono ?? "" };
-    const err = h("p", { class: "err", role: "alert" }); let m; const refs = {};
+    const err = h("p", { class: "err", role: "alert" }); let m, nombreEditado = false; const refs = {};
     const inp = (k, et, extra = {}) => (refs[k] = h("input", { value: f[k], "aria-label": et, oninput: (e) => { f[k] = e.target.value; }, ...extra }));
     // autollenado del nombre al escribir el NIT (solo clientes nuevos): lo consulta el SERVIDOR (Digifact TEST o simulador con datos ficticios); «CF» se resuelve sin consulta; nunca se pisa un nombre escrito a mano
     const estadoNit = h("small", { class: "nit-estado", role: "status", "aria-live": "polite" }), etiquetaNit = h("small", { class: "nit-etiqueta", hidden: true });
@@ -84,7 +85,7 @@ export function pantallaClientes(ctx) {
       if (f.tipo === "CUI" && !RE_CUI.test(normalizarCui(f.numero))) { err.textContent = "El CUI debe tener 13 dígitos (solo números)."; return; }
       if (f.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) { err.textContent = "El correo no es válido."; return; }
       guardar.disabled = true;
-      try { await api.guardarCliente({ id: c?.id, version: c?.version, tipo_identificacion: f.tipo, numero_identificacion: f.numero, nombre: f.nombre, direccion: f.direccion, email: f.email, telefono: f.telefono }); await ctx.recargarEstado(); m.cerrar(); toast(c ? "Cliente actualizado" : "Cliente creado"); await cargar(); }
+      try { await api.guardarCliente({ id: c?.id, version: c?.version, tipo_identificacion: f.tipo, numero_identificacion: f.numero, nombre: (nombreEditado || !ctrl?.interno?.auto) ? mayus(f.nombre) : f.nombre, direccion: f.direccion, email: f.email, telefono: f.telefono }); await ctx.recargarEstado(); m.cerrar(); toast(c ? "Cliente actualizado" : "Cliente creado"); await cargar(); }
       catch (e) { err.textContent = mensajeError(e); guardar.disabled = false; }
     } });
     m = modal({ titulo: c ? "Editar cliente" : "Nuevo cliente", contenido: h("div", { class: "form" },
@@ -95,6 +96,7 @@ export function pantallaClientes(ctx) {
       h("div", { class: "grid2" }, campo("Teléfono", inp("telefono", "Teléfono del cliente", { maxlength: 40 })), campo("Correo", inp("email", "Correo del cliente", { maxlength: 200, type: "email" }))), err),
       pie: [c ? boton(c.activo ? "Desactivar" : "Reactivar", { tipo: c.activo ? "peligro" : "sec", id: "estado-cliente", onclick: async () => { try { await api.estadoCliente(c.id, !c.activo); await ctx.recargarEstado(); m.cerrar(); toast(c.activo ? "Cliente desactivado" : "Cliente reactivado"); await cargar(); } catch (e) { err.textContent = mensajeError(e); } } }) : null,
         boton("Cancelar", { tipo: "sec", onclick: () => m.cerrar() }), guardar] });
+    instalarMayusculas(refs.nombre, () => { nombreEditado = true; });   // nombres en MAYÚSCULAS al escribir o pegar (local); el servidor vuelve a normalizar al guardar
   }
   async function cargarSrv() { const r = await api.clientesPagina(paramsSrv(pagina, POR_PAGINA)); datos = r.items; totalSrv = r.total; paginasSrv = r.paginas; pagina = r.pagina; conteosSrv = r.conteos; pintarIndicadores(); pintarTabla(); }
   const refrescar = () => { if (!srv) { pintarTabla(); return; } clearTimeout(temporizador); temporizador = setTimeout(() => cargarSrv().catch((e) => toast(mensajeError(e), "error")), 200); };   // la búsqueda espera 200 ms tras la última tecla

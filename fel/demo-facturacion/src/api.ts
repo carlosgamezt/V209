@@ -228,11 +228,11 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       if (tipo === "CUI") { num = normalizarCui(num); if (!RE_CUI.test(num)) throw new ErrorHttp(400, "El CUI debe tener exactamente 13 dígitos (sin letras).", "entrada_invalida"); }
       // CF: la identificación SIEMPRE es «CF»; el nombre es «CONSUMIDOR FINAL» por omisión pero la persona puede escribir otro (p. ej. «Juan Pérez») sin que cambie la identificación. Un receptor CF con ese nombre se reutiliza si ya existe en la empresa.
       let nombreCF = NOMBRE_CF;
-      if (tipo === "CF" && typeof nuevo.nombre === "string" && nuevo.nombre.trim() !== "" && nuevo.nombre.trim().toUpperCase() !== NOMBRE_CF) nombreCF = texto(nuevo.nombre, 1, 200, "Nombre del receptor");
+      if (tipo === "CF" && typeof nuevo.nombre === "string" && nuevo.nombre.trim() !== "" && nuevo.nombre.trim().toUpperCase() !== NOMBRE_CF) nombreCF = texto(nuevo.nombre, 1, 200, "Nombre del receptor").toLocaleUpperCase("es");   // nombres de receptores SIEMPRE en mayúsculas (defensa en profundidad; conserva tildes y Ñ)
       const previo = tipo === "CF" ? await clienteCf(nombreCF) : undefined;
       if (previo) clienteId = previo.id;
       else {
-        const r = await bd.rpc("fel_op_cliente_guardar", { p_actor: a.id, p_empresa: emp(), p_id: null, p_tipo_identificacion: tipo, p_numero_identificacion: num, p_nombre: tipo === "CF" ? nombreCF : texto(nuevo.nombre, 1, 200, "Nombre del receptor"), p_direccion: null, p_email: null, p_telefono: null, p_version: null }) as Obj;
+        const r = await bd.rpc("fel_op_cliente_guardar", { p_actor: a.id, p_empresa: emp(), p_id: null, p_tipo_identificacion: tipo, p_numero_identificacion: num, p_nombre: tipo === "CF" ? nombreCF : texto(nuevo.nombre, 1, 200, "Nombre del receptor").toLocaleUpperCase("es"), p_direccion: null, p_email: null, p_telefono: null, p_version: null }) as Obj;
         clienteId = r.id as string;
       }
     }
@@ -302,7 +302,7 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       let num = tipo === "CF" ? "CF" : texto(b.numero_identificacion, 1, 30, "Identificación");
       if (tipo === "CUI") { num = normalizarCui(num); if (!RE_CUI.test(num)) throw new ErrorHttp(400, "El CUI debe tener exactamente 13 dígitos (sin letras).", "entrada_invalida"); }   // 13 dígitos es lo que exige el documento fiscal (TaxIDType=\"CUI\"); sin algoritmos no confirmados
       const opc = (x: unknown, max: number) => (typeof x === "string" && x.trim() ? x.trim().slice(0, max) : null);
-      const r = await bd.rpc("fel_op_cliente_guardar", { p_actor: a.id, p_empresa: emp(), p_id: uuidOk(b.id) ? b.id : null, p_tipo_identificacion: tipo, p_numero_identificacion: num, p_nombre: tipo === "CF" ? "Consumidor final" : texto(b.nombre, 1, 200, "Nombre"), p_direccion: opc(b.direccion, 300), p_email: opc(b.email, 200), p_telefono: opc(b.telefono, 40), p_version: b.id ? Number(b.version) : null });
+      const r = await bd.rpc("fel_op_cliente_guardar", { p_actor: a.id, p_empresa: emp(), p_id: uuidOk(b.id) ? b.id : null, p_tipo_identificacion: tipo, p_numero_identificacion: num, p_nombre: tipo === "CF" ? NOMBRE_CF : texto(b.nombre, 1, 200, "Nombre").toLocaleUpperCase("es"), p_direccion: opc(b.direccion, 300), p_email: opc(b.email, 200), p_telefono: opc(b.telefono, 40), p_version: b.id ? Number(b.version) : null });
       return json(r);
     }
     if (m === "GET" && ruta === "/api/conceptos" && bd.lecturaApi) return json(await bd.lecturaApi("conceptos_listar"));

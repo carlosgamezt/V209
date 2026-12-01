@@ -11,8 +11,10 @@ import { cajaConsentimiento, controlConsentimiento } from "./consentimiento.js";
 import { ivaIncluido } from "./iva.js";
 import { panelProceso } from "./proceso.js";
 import { instalarLector, buscarPorCodigo } from "./lector_barras.js";
+import { instalarMayusculas, mayus } from "./mayusculas.js";
 // Teclado en el teléfono: NIT y CUI usan el MISMO teclado numérico («calculadora»); el NIT puede terminar en K (dígito verificador), que se agrega con el botón «K». Nunca type="number": conserva ceros iniciales y la K.
-const teclado = (t) => (t === "NIT" || t === "CUI" ? "numeric" : "text");
+// Con «Otro» (identificación extranjera: letras y números) el teclado es alfanumérico por omisión; el botón de teclado alterna (estado POR FACTURA, no persistente).
+const teclado = (t, alfa) => (t === "NIT" || t === "CUI" ? "numeric" : t === "EXT" ? (alfa ? "text" : "numeric") : "text");
 import { editarItem, problemaLinea, resumenLinea, RE_MONTO, lineaVacia, qz } from "./item_editor.js";
 import { selectorTipo, panelTipo, problemasTipo, tipoInicial, aplicarTipo, tipoPorCodigo, tituloDocumento } from "./tipos.js";
 import { crearAutollenado, textoEstado, ETIQUETAS, RE_CUI, RE_NIT, normalizarCui, normalizarId } from "./receptor_nit.js";
@@ -139,12 +141,33 @@ export function pantallaFactura(ctx, id) {
         ...TIPOS.map(([v, t]) => h("button", { type: "button", role: "radio", class: "st-op", "data-tipo": v, disabled: !ed, "aria-checked": String(f.tipo === v), title: v === "EXT" ? "Extranjero u otro tipo de identificación" : null, onclick: () => elegirTipo(v) }, t)));
       // ---- identificación
       nit.numero = h("input", { value: f.numero, "aria-label": "Identificación del receptor", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": "rc-sug", maxlength: 30, disabled: !ed, readOnly: f.tipo === "CF", autocomplete: "off", enterkeyhint: "next", placeholder: textoDe(f.tipo),
-        oninput: (e) => alEscribir(e.target.value), onfocus: () => mostrarSugerencias(), onblur: () => { setTimeout(ocultarSugerencias, 120); if (f.nuevo && ctrl) ctrl.alSalirIdentificacion(); },
+        oninput: (e) => alEscribir(e.target.value), onfocus: () => mostrarSugerencias(), onblur: () => { if (nit.cambiandoTeclado) return; setTimeout(ocultarSugerencias, 120); if (f.nuevo && ctrl) ctrl.alSalirIdentificacion(); },
         onkeydown: (e) => { if (e.key === "Escape") { ocultarSugerencias(); return; } if (e.key !== "Enter" || e.isComposing) return; e.preventDefault(); ocultarSugerencias(); if (f.nuevo && ctrl) { ctrl.alConfirmarIdentificacion(); nit.nombre?.focus(); } } });
       nit.ok = h("span", { class: "rc-ok", hidden: true, "aria-hidden": "true" }, icono("check"));
+      nit.alfa = f.tipo === "EXT";   // por factura: una factura nueva vuelve al teclado numérico (NIT) por omisión
       nit.k = h("button", { type: "button", class: "rc-k", id: "receptor-k", hidden: f.tipo !== "NIT", disabled: !ed, "aria-label": "Agregar la letra K, dígito verificador del NIT", title: "Letra K del NIT",
         onpointerdown: (e) => e.preventDefault(), onmousedown: (e) => e.preventDefault(),   // no le quita el foco al campo: el teclado numérico sigue abierto
         onclick: () => { if (!ed || f.tipo !== "NIT") return; const v = nit.numero.value.replace(/\s+$/, ""); if (!/^\d{1,11}$/.test(v.replace(/-/g, ""))) return; nit.numero.value = `${v}K`; nit.numero.dispatchEvent(new Event("input", { bubbles: true })); nit.numero.focus({ preventScroll: true }); } }, "K");
+      // Botón de teclado: alterna numérico ↔ alfanumérico conservando el valor, el cursor y el foco. Con NIT, activar el alfanumérico pasa EXPLÍCITAMENTE a «Otro» (identificación extranjera): nunca se consulta como NIT guatemalteco.
+      nit.t = h("button", { type: "button", class: "rc-t", id: "receptor-teclado", hidden: !(f.tipo === "NIT" || f.tipo === "EXT"), disabled: !ed, "aria-pressed": String(nit.alfa), "aria-label": "Cambiar a teclado alfanumérico",
+        onpointerdown: (e) => e.preventDefault(), onmousedown: (e) => e.preventDefault(), onclick: () => alternarTeclado() }, icono("keyboard"));
+      nit.acc = h("div", { class: "rc-acc" }, nit.k, nit.t);
+      function pintarTeclas() {
+        const esNit = f.tipo === "NIT", esExt = f.tipo === "EXT";
+        nit.k.hidden = !esNit; nit.t.hidden = !(esNit || esExt); nit.acc.hidden = nit.k.hidden && nit.t.hidden;
+        nit.t.setAttribute("aria-pressed", String(!!nit.alfa)); nit.t.setAttribute("aria-label", esExt && nit.alfa ? "Cambiar a teclado numérico" : "Cambiar a teclado alfanumérico");
+        const w = nit.numero.parentElement; if (w) { w.classList.toggle("con-k", esNit); w.classList.toggle("con-t", esExt); }
+      }
+      function alternarTeclado() {
+        if (!ed || !(f.tipo === "NIT" || f.tipo === "EXT")) return;
+        const el = nit.numero, v = el.value, a = el.selectionStart, b = el.selectionEnd; nit.cambiandoTeclado = true;
+        try {
+          if (f.tipo === "NIT") { nit.alfa = true; elegirTipo("EXT"); toast("Identificación extranjera: el tipo pasó a «Otro» (letras y números). El valor se conservó."); }   // explícito y visible; sin consulta
+          else { nit.alfa = !nit.alfa; sincronizar(); }
+          if (el.value !== v) el.value = v;   // el valor escrito no se pierde
+          el.blur(); el.focus({ preventScroll: true }); try { el.setSelectionRange(a ?? v.length, b ?? v.length); } catch { /* sin selección */ }   // reenfocar hace que el teléfono cambie de teclado
+        } finally { nit.cambiandoTeclado = false; }
+      }
       nit.sug = h("div", { class: "rc-sug", id: "rc-sug", role: "listbox", "aria-label": "Clientes y opciones", hidden: true });
       nit.ayuda = h("small", { class: "rc-ayuda" }, "Escribe el NIT o CUI: busco entre tus clientes o lo consulto.");
       // ---- receptor elegido o nuevo (tarjeta sin marco: nombre, etiqueta Existente/Nuevo, origen y «Cambiar»)
@@ -156,6 +179,7 @@ export function pantallaFactura(ctx, id) {
         oninput: (e) => { nit.sinTeclear = false; const v = e.target.value.replace(/[\r\n]+/g, " "); if (v !== e.target.value) e.target.value = v; ctrl?.alEscribirNombre(v); crecer(); cambio(); },
         onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } } });
       nit.nombre.value = f.nombre;
+      instalarMayusculas(nit.nombre, () => { nit.editado = true; });   // nombres de receptores SIEMPRE en mayúsculas al escribir/pegar (local, con el cursor conservado); los nombres oficiales de Digifact se asignan por programa y no se tocan
       function actualizarNombre() { crecer(); }   // el nombre es SIEMPRE un campo con borde fino (crece con el texto): sin botón de edición intermedio
       nit.estado = h("small", { class: "nit-estado", role: "status", "aria-live": "polite" }, textoEstado(nit.info));
       nit.etiqueta = h("small", { class: "nit-etiqueta", hidden: true }); pintarEtiqueta(nit.etiqueta, nit.et);
@@ -173,7 +197,7 @@ export function pantallaFactura(ctx, id) {
       function sincronizar() {   // vuelca el modelo en los campos (lo llama el controlador y las acciones de esta función)
         for (const b of nit.seg.querySelectorAll(".st-op")) b.setAttribute("aria-checked", String(b.dataset.tipo === f.tipo));
         nit.numero.placeholder = textoDe(f.tipo); nit.numero.readOnly = f.tipo === "CF";   // en CF la identificación es fija («CF»): escribir ahí nunca cambia el tipo; para otro tipo se usa el selector
-         nit.numero.setAttribute("inputmode", teclado(f.tipo)); nit.k.hidden = f.tipo !== "NIT"; nit.numero.parentElement?.classList.toggle("con-k", f.tipo === "NIT");
+         nit.numero.setAttribute("inputmode", teclado(f.tipo, nit.alfa)); pintarTeclas();
         if (f.nuevo && nit.numero.value !== f.numero) nit.numero.value = f.numero;
         nit.nombre.value = f.nombre;
         pintarTarjeta(); actualizarOk(); actualizarNombre();
@@ -181,6 +205,7 @@ export function pantallaFactura(ctx, id) {
       // ---- acciones
       function elegirTipo(t) {
         if (!ed) return;
+        if (t === "EXT" && !nit.cambiandoTeclado) nit.alfa = true; else if (t === "NIT" || t === "CUI") nit.alfa = false;   // «Otro»: alfanumérico; NIT/CUI: numérico
         if (f.cliente_id) { f.cliente_id = ""; f.numero = ""; f.nombre = ""; nit.numero.value = ""; ctrl = null; }
         f.nuevo = true; asegurarCtrl(); ctrl.alElegirTipo(t); if (t === "CF") nit.numero.value = f.numero;
         ocultarSugerencias(); sincronizar(); cambio(); if (t !== "CF") nit.numero.focus();
@@ -235,7 +260,7 @@ export function pantallaFactura(ctx, id) {
       function ocultarSugerencias() { if (!nit.sug) return; nit.sug.hidden = true; nit.numero.setAttribute("aria-expanded", "false"); }
       if (f.cliente_id) { const c = clienteActual(); nit.numero.value = c ? (c.tipo_identificacion === "CF" ? "CF" : c.numero_identificacion) : ""; if (c && c.tipo_identificacion !== "CF") f.tipo = c.tipo_identificacion; for (const b of nit.seg.querySelectorAll(".st-op")) b.setAttribute("aria-checked", String(b.dataset.tipo === f.tipo)); }
       if (f.nuevo) asegurarCtrl();
-      nit.numero.setAttribute("inputmode", teclado(f.tipo));
+      nit.numero.setAttribute("inputmode", teclado(f.tipo, nit.alfa)); pintarTeclas();
       pintarTarjeta(); actualizarOk();
 
       // ---- establecimiento y fecha en una fila; observaciones plegadas
@@ -275,7 +300,7 @@ export function pantallaFactura(ctx, id) {
       const obs = h("input", { value: f.observaciones, maxlength: 500, "aria-label": "Observaciones", disabled: !ed, placeholder: "Observaciones (opcional)", oninput: (e) => { f.observaciones = e.target.value; sucio = true; pintarBarra(); } });
       const bloqueObs = (f.observaciones || verObs) ? obs : (ed ? h("button", { type: "button", class: "rc-obs-btn", id: "agregar-observaciones", onclick: () => { verObs = true; pintarReceptor(); document.querySelector('input[aria-label="Observaciones"]')?.focus(); } }, "+ Observaciones") : null);
       poner(cuerpoReceptor,
-        h("div", { class: "rc-sec" }, h("span", { class: "rc-et" }, "Receptor"), nit.seg, h("div", { class: `rc-campo${f.tipo === "NIT" ? " con-k" : ""}` }, nit.numero, nit.ok, nit.k, nit.sug), nit.ayuda, nit.tarjeta),
+        h("div", { class: "rc-sec" }, h("span", { class: "rc-et" }, "Receptor"), nit.seg, h("div", { class: `rc-campo${f.tipo === "NIT" ? " con-k" : f.tipo === "EXT" ? " con-t" : ""}` }, nit.numero, nit.ok, nit.acc, nit.sug), nit.ayuda, nit.tarjeta),
         h("div", { class: "rc-emision" }, h("label", { class: "rc-mini" }, h("span", {}, "Establecimiento"), campoEst), h("label", { class: "rc-mini" }, h("span", {}, "Fecha"), fecha)),
         aviso,
         bloqueObs);
@@ -536,7 +561,7 @@ export function pantallaFactura(ctx, id) {
         const nuevo = !doc.id;
         const cuerpo = { id: doc.id, version: doc.version, establecimiento_id: f.establecimiento_id, fecha: f.fecha, observaciones: f.observaciones, lineas: f.lineas,
           tipo_dte: f.tipo_dte, documento_origen_id: f.documento_origen_id || undefined, motivo_ajuste: f.motivo_ajuste || undefined, tipo_recibo: f.tipo_recibo || undefined,
-          ...(f.nuevo ? { cliente_nuevo: { tipo_identificacion: f.tipo, numero_identificacion: f.numero, nombre: f.nombre } } : { cliente_id: f.cliente_id }) };
+          ...(f.nuevo ? { cliente_nuevo: { tipo_identificacion: f.tipo, numero_identificacion: f.numero, nombre: (nit.editado || !ctrl?.interno?.auto) ? mayus(f.nombre) : f.nombre } } : { cliente_id: f.cliente_id }) };
         const r = await api.guardar(cuerpo);
         if (nuevo && opc.certificar) {   // camino rápido de «Guardar y certificar»: no se espera la recarga del estado general ni se vuelve a pedir el documento (ya viene en la respuesta); la certificación sale de inmediato
           const cid = r.documento.cliente_id; if (f.nuevo && cid && !ctx.estado.clientes.some((c) => c.id === cid)) ctx.estado.clientes.push({ id: cid, tipo_identificacion: f.tipo, numero_identificacion: f.numero, nombre: f.nombre, direccion: null, email: null, telefono: null, frecuente: false });
