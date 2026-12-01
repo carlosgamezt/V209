@@ -18,16 +18,22 @@ const login = await ll("POST", "/api/auth/login", { correo, clave }); if (login.
 const est = await ll("GET", "/api/estado"); const estab = (est.json.establecimientos ?? []) as J[]; if (!estab[0]) { console.error("FALLO sin establecimientos."); Deno.exit(1); }
 const conceptos = (await ll("GET", "/api/conceptos?pagina=1&tam=3")).json; const lista = (conceptos.items ?? conceptos.filas ?? conceptos) as J[];
 const hoyGt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guatemala" }).format(new Date());
-const casos: { nombre: string; cli: J }[] = [
-  { nombre: "receptor CF", cli: { tipo_identificacion: "CF", numero_identificacion: "CF", nombre: "Consumidor Final" } },
-  { nombre: "receptor NIT (el de la cuenta TEST)", cli: { tipo_identificacion: "NIT", numero_identificacion: nitR, nombre: "RECEPTOR DE PRUEBA NIT" } },
-];
-console.log("== Comparación de receptor (2 certificaciones de PRUEBA en Digifact TEST, sin correo) · ms");
-for (const c of casos) {
-  const g = await ll("POST", "/api/documentos", { cliente_nuevo: c.cli, establecimiento_id: estab[0].id, fecha: hoyGt, observaciones: "PRUEBA de comparación de receptor", lineas: [{ descripcion: "Servicio de prueba (comparación)", cantidad: "1", precio_unitario: "100.00" }] });
-  const id = g.json.documento?.id; if (g.status !== 200 || !id) { console.log(`FALLO ${c.nombre}: no se pudo guardar el borrador (HTTP ${g.status} ${String(g.json.codigo ?? "")})`); continue; }
+const CF = { tipo_identificacion: "CF", numero_identificacion: "CF", nombre: "Consumidor Final" };
+const NIT = { tipo_identificacion: "NIT", numero_identificacion: nitR, nombre: "RECEPTOR DE PRUEBA NIT" };
+const pausa = async (s: number) => { console.log(`   … pausa de ${s} s sin ninguna llamada a Digifact (inactividad)`); await new Promise((r) => setTimeout(r, s * 1000)); };
+async function certificar(etiqueta: string, cli: J) {
+  const g = await ll("POST", "/api/documentos", { cliente_nuevo: cli, establecimiento_id: estab[0].id, fecha: hoyGt, observaciones: "PRUEBA de comparación de receptor", lineas: [{ descripcion: "Servicio de prueba (comparación)", cantidad: "1", precio_unitario: "100.00" }] });
+  const id = g.json.documento?.id; if (g.status !== 200 || !id) { console.log(`FALLO ${etiqueta}: no se pudo guardar el borrador (HTTP ${g.status} ${String(g.json.codigo ?? "")})`); return; }
   const t = await ll("POST", `/api/documentos/${id}/digifact/certificar-todo`, { version: g.json.documento.version, confirmacion: "CERTIFICAR-TEST" });
   const estado = t.json.operacion?.estado ?? `HTTP ${t.status} ${String(t.json.codigo ?? "")}`;
-  console.log(`| ${c.nombre.padEnd(36)} | total ${String(t.ms).padStart(6)} | función ${String(t.st.fn ?? "–").padStart(6)} | digifact token ${String(t.st.dfx_token ?? 0).padStart(5)} · envío/certificación ${String(t.st.dfx_envio ?? 0).padStart(6)} · otro ${String(t.st.dfx_otro ?? 0).padStart(5)} | estado ${estado}`);
+  console.log(`| ${etiqueta.padEnd(44)} | total ${String(t.ms).padStart(6)} | función ${String(t.st.fn ?? "–").padStart(6)} | digifact token ${String(t.st.dfx_token ?? 0).padStart(5)} · certificación ${String(t.st.dfx_envio ?? 0).padStart(6)} · otro ${String(t.st.dfx_otro ?? 0).padStart(5)} | ${estado}`);
 }
+const PAUSA = Math.max(30, Math.min(600, Number(Deno.env.get("FEL_PRUEBA_PAUSA_S") ?? "240")));
+console.log("== Experimento de orden/inactividad (3 certificaciones de PRUEBA en Digifact TEST, sin correo) · ms");
+await pausa(PAUSA);
+await certificar("1) NIT primero, tras inactividad, SIN calentar", NIT);
+await certificar("2) CF inmediatamente después (ya caliente)", CF);
+await pausa(PAUSA);
+{ const t0 = performance.now(); const w = await ll("POST", "/api/digifact/calentar", { consulta: true }); console.log(`   calentamiento existente (token + consulta de solo lectura): HTTP ${w.status} en ${Math.round(performance.now() - t0)} ms`); }
+await certificar("3) CF tras inactividad CON el calentamiento", CF);
 void lista;
