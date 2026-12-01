@@ -24,7 +24,7 @@ const casos: { nombre: string; cli: J }[] = [
 ];
 console.log("== Comparación de receptor (2 certificaciones de PRUEBA en Digifact TEST, sin correo) · ms");
 for (const c of casos) {
-  const g = await ll("POST", "/api/documentos", { cliente_nuevo: c.cli, establecimiento_id: estab[0].id, fecha: hoyGt, observaciones: "[PRUEBA] comparación de receptor", lineas: [{ descripcion: "[PRUEBA] ítem de comparación", cantidad: 1, precio_unitario: 10 }] });
+  const g = await ll("POST", "/api/documentos", { cliente_nuevo: c.cli, establecimiento_id: estab[0].id, fecha: hoyGt, observaciones: "PRUEBA de comparación de receptor", lineas: [{ descripcion: "Servicio de prueba (comparación)", cantidad: "1", precio_unitario: "100.00" }] });
   const id = g.json.documento?.id; if (g.status !== 200 || !id) { console.log(`FALLO ${c.nombre}: no se pudo guardar el borrador (HTTP ${g.status} ${String(g.json.codigo ?? "")})`); continue; }
   const t = await ll("POST", `/api/documentos/${id}/digifact/certificar-todo`, { version: g.json.documento.version, confirmacion: "CERTIFICAR-TEST" });
   const estado = t.json.operacion?.estado ?? `HTTP ${t.status} ${String(t.json.codigo ?? "")}`;
