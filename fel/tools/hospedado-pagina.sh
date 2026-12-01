@@ -23,6 +23,10 @@ case "$MODO" in
     PROXY=${FEL_TEST_PROXY_SECRETO:-$(derivar proxy)}
     printf '%s' "$PUB/functions/v1/nexa-api" | "${WR[@]}" pages secret put FUNCION_URL --project-name "$PAGES_PROYECTO" >/dev/null || fallo "no se fijó FUNCION_URL en Pages"
     printf '%s' "$PROXY" | "${WR[@]}" pages secret put PROXY_SECRETO --project-name "$PAGES_PROYECTO" >/dev/null || fallo "no se fijó PROXY_SECRETO en Pages"
+    # Región de la función = región de la base (buena práctica ya aplicada en nexa-demo, publicar-nube.sh): sin ella cada consulta de la función a la base cruza regiones. Sale del pooler de la cadena de administración o, si no está, de la API de gestión (campo «region»); si no se puede, se omite (la función corre donde decida Supabase).
+    REGION_BD=$(printf '%s' "${FEL_TEST_URL_ADMIN:-}" | sed -nE 's#.*@aws-[0-9]+-([a-z0-9-]+)\.pooler\.supabase\.com.*#\1#p')
+    if [ -z "$REGION_BD" ] && [ -n "${FEL_TEST_ACCESS_TOKEN:-}" ] && ! simulado; then REGION_BD=$( (api GET "/v1/projects/$FEL_TEST_REF" 2>/dev/null) | python3 -c 'import sys,json; print(json.load(sys.stdin).get("region",""))' 2>/dev/null); fi
+    if [[ "$REGION_BD" =~ ^[a-z]{2}-[a-z]+-[0-9]$ ]]; then printf '%s' "$REGION_BD" | "${WR[@]}" pages secret put FUNCION_REGION --project-name "$PAGES_PROYECTO" >/dev/null || fallo "no se fijó FUNCION_REGION en Pages"; ok "región de la función fijada a la de la base: $REGION_BD"; else aviso "no se pudo determinar la región de la base: la función corre donde decida Supabase"; fi
     ok "secretos de Pages fijados (FUNCION_URL, PROXY_SECRETO; valores no impresos)"
     "${WR[@]}" pages deploy dist/hospedado/pagina --project-name "$PAGES_PROYECTO" --branch main --commit-dirty=true >/dev/null || fallo "no se desplegó la página"
     ok "página desplegada en https://$HOST"

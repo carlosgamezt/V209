@@ -72,8 +72,8 @@ export function crearManejador(env: EntornoFuncion, bdExterna?: BdDemo): (req: R
     // W5 (APAGADO por defecto): la Data API con el JWT de la persona. Exige FEL_IDENTIDAD_SESION=1 (transición), la URL pública del proyecto, su llave PÚBLICA y el JWKS (ES256/RS256) para VERIFICAR la firma en cada petición.
     const datosApi = env.get("FEL_DATOS") === "dataapi" ? (() => {
       const url = env.get("FEL_DATA_API_URL"), apikey = env.get("FEL_DATA_API_KEY"), jwks = env.get("FEL_JWKS_URL"); if (!url || !apikey || !jwks) throw new Error("FEL_DATOS=dataapi exige FEL_DATA_API_URL, FEL_DATA_API_KEY (llave pública) y FEL_JWKS_URL");
-      const verificarJwt = crearVerificadorJwt({ jwks: async () => await (await fetch(jwks)).json(), emisor: env.get("FEL_JWT_EMISOR") || undefined, audiencia: "authenticated" });
-      return { datosApi: { url, apikey }, verificarJwt, jwtDe: (r: Request) => /^Bearer (\S+)$/.exec(r.headers.get("x-usuario-jwt") ?? "")?.[1] ?? null };   // el JWT de la persona viaja en x-usuario-jwt (Authorization lo usa la pasarela de la función)
+      const verificarJwt = crearVerificadorJwt({ jwks: async () => await (await fetchMedido()(jwks)).json(), emisor: env.get("FEL_JWT_EMISOR") || undefined, audiencia: "authenticated" });
+      return { datosApi: { url, apikey, fetch: fetchMedido() }, verificarJwt, jwtDe: (r: Request) => /^Bearer (\S+)$/.exec(r.headers.get("x-usuario-jwt") ?? "")?.[1] ?? null };   // el JWT de la persona viaja en x-usuario-jwt (Authorization lo usa la pasarela de la función)
     })() : {};
     // W6 (cuentas): registro de accesos, política de MFA por rol, recuperación de contraseña e invitaciones (todo bajo FEL_AUTH=supabase; ver docs/multiempresa/W6-LOGIN-SUPABASE-AUTH.md)
     const appUrl = env.get("FEL_AUTH_APP_URL") || (cfg.hosts[0] ? `https://${cfg.hosts[0]}` : ""); if (authSb && appUrl && !/^https:\/\/|^http:\/\/127\.0\.0\.1|^http:\/\/localhost/.test(appUrl)) throw new Error("FEL_AUTH_APP_URL debe ser https");

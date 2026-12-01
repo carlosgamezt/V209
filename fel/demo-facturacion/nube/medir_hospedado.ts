@@ -63,13 +63,17 @@ if (directo && proxy) {
   if (dbRegion) { const rg = await rep(N, () => c.ll("GET", "/api/estado", undefined, { directo: true, region: dbRegion })); fila(`GET /api/estado DIRECTO con x-region=${dbRegion}`, rg); console.log(`   región del borde que atendió (x-region=${dbRegion}): ${[...new Set(rg.map((x) => x.region))].join(", ")} · HTTP ${[...new Set(rg.map((x) => x.status))].join("/")}`); }
 }
 // ---- ciclo de facturación de PRUEBA (sin correo): guardar → revisar → validar destinatario → preparar → certificar → XML → PDF
-const ciclo: Record<string, M[]> = { guardar: [], revisar: [], "validar destinatario": [], preparar: [], certificar: [], "XML certificado": [], "PDF certificado": [] };
+const ciclo: Record<string, M[]> = { guardar: [], revisar: [], "validar destinatario": [], preparar: [], certificar: [], "certificar-todo (la acción de la pantalla)": [], "XML certificado": [], "PDF certificado": [] };
 const hoyGt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guatemala" }).format(new Date());
 const cliente = ((est.clientes ?? []) as J[]).find((x) => x.tipo_identificacion === "CF");
 for (let i = 0; i < CICLOS; i++) {
-  const d = await c.ll("POST", "/api/documentos", { ...(cliente ? { cliente_id: cliente.id } : { cliente_nuevo: { tipo_identificacion: "CF", numero_identificacion: "CF", nombre: "Consumidor Final" } }), establecimiento_id: estab[0]?.id, fecha: hoyGt, observaciones: `PRUEBA de medición ${i + 1}`, lineas: [{ descripcion: "Producto de prueba (medición)", cantidad: 1, precio_unitario: "10.00", tipo: "B", unidad_medida: "UND" }] });
+  const d = await c.ll("POST", "/api/documentos", { ...(cliente ? { cliente_id: cliente.id } : { cliente_nuevo: { tipo_identificacion: "CF", numero_identificacion: "CF", nombre: "Consumidor Final" } }), establecimiento_id: estab[0]?.id, fecha: hoyGt, observaciones: `PRUEBA de medición ${i + 1}`, lineas: [{ descripcion: "Servicio de prueba (medición)", cantidad: "1", precio_unitario: "100.00" }] });
   ciclo.guardar.push(d); if (d.status !== 200) { console.error(`El borrador de prueba falló (HTTP ${d.status} ${String(d.json.codigo ?? "").slice(0, 40)}): no se sigue con el ciclo.`); break; }
   const id = d.json.documento.id as string;
+  if (i > 0) {   // la acción de «Certificar en TEST» de la pantalla: UNA petición (revisar → preparar → certificar); el primer ciclo se mide por pasos
+    const todo = await c.ll("POST", `/api/documentos/${id}/digifact/certificar-todo`, { version: d.json.documento.version, confirmacion: "CERTIFICAR-TEST" }); ciclo["certificar-todo (la acción de la pantalla)"].push(todo);
+    if (todo.json.operacion?.estado !== "certificada") { console.error(`certificar-todo no terminó certificada (HTTP ${todo.status}, estado ${String(todo.json.operacion?.estado ?? "?")}).`); break; }
+    ciclo["XML certificado"].push(await c.ll("GET", `/api/documentos/${id}/digifact/xml`)); ciclo["PDF certificado"].push(await c.ll("GET", `/api/documentos/${id}/digifact/pdf`)); continue; }
   ciclo.revisar.push(await c.ll("POST", `/api/documentos/${id}/estado`, { estado: "revisado", version: d.json.documento.version }));
   ciclo["validar destinatario"].push(await c.ll("POST", `/api/documentos/${id}/digifact/validar`, { correo: "destinatario-de-prueba@nexa-test.example" }));   // solo valida; no envía nada
   const prep = await c.ll("POST", `/api/documentos/${id}/digifact/preparar`, {}); ciclo.preparar.push(prep); if (prep.status !== 200) { console.error(`Preparar falló (HTTP ${prep.status} ${String(prep.json.codigo ?? "").slice(0, 40)}).`); break; }

@@ -221,13 +221,14 @@ export function crearAuthSupabase(o: OpcionesAuthSupabase) {
   async function login(req: Request): Promise<Response> {
     const b = await cuerpo(req); const correo = typeof b?.correo === "string" ? b.correo.trim().toLowerCase() : "", clave = typeof b?.clave === "string" ? b.clave : "";
     if (!b || correo.length < 3 || correo.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(correo) || clave.length < 1 || clave.length > 200) return entradaInvalida();
-    const li = await limIp.permitir(`auth-ip:${ipDe(req)}`), lc = await limCorreo.permitir(`auth-correo:${correo}`);   // el límite por correo vale igual exista o no la cuenta: no revela nada
+    const [li, lc] = await Promise.all([limIp.permitir(`auth-ip:${ipDe(req)}`), limCorreo.permitir(`auth-correo:${correo}`)]);   // el límite por correo vale igual exista o no la cuenta: no revela nada. Los DOS contadores se consultan siempre (antes uno tras otro: un viaje a la base de más)
     if (!li.ok || !lc.ok) { reg("login_limitado"); await auditar({ evento: "login_bloqueado", datos: { huella: (await huella(correo)).slice(0, 16), ip: (await huella(ipDe(req))).slice(0, 8) } }); return limitado(Math.max(li.reintentarEnS, lc.reintentarEnS)); }
     const r = await go.clave(correo, clave);
     if (!r.ok) { reg("login_fallido", { estado: r.estado }); if (r.estado !== 0 && r.estado < 500) await auditar({ evento: "login_fallido", datos: { huella: (await huella(correo)).slice(0, 16), ip: (await huella(ipDe(req))).slice(0, 8) } }); return r.estado === 0 || r.estado >= 500 ? json({ codigo: "no_disponible", mensaje: "El servicio de acceso no está disponible. Inténtalo de nuevo en un momento." }, 503) : r.estado === 429 ? limitado(60) : json({ codigo: "credenciales", mensaje: MSG_GENERICO }, 401); }
     const claims = await o.verificarJwt(r.v.acceso); if (!claims) { reg("login_token_invalido"); return json({ codigo: "no_disponible", mensaje: "El servicio de acceso no está disponible." }, 503); }
-    await auditar({ evento: "login_ok", jwt: r.v.acceso, datos: { aal: "aal1", ip: (await huella(ipDe(req))).slice(0, 8) } });   // contraseña aceptada (si hay factor, falta el código)
-    return await responderSesion(r.v, 200, req);
+    // la auditoría (contraseña aceptada; si hay factor, falta el código) y la lectura de la persona son independientes: van en paralelo (la auditoría nunca tumba la petición: `auditar` captura sus errores)
+    const [, resp] = await Promise.all([auditar({ evento: "login_ok", jwt: r.v.acceso, datos: { aal: "aal1", ip: (await huella(ipDe(req))).slice(0, 8) } }), responderSesion(r.v, 200, req)]);
+    return resp;
   }
   /** Pone las cookies de los tokens y responde con el estado (qué sigue: entrar, código TOTP o aviso). */
   async function responderSesion(t: Tokens, status: number, req?: Request): Promise<Response> {
