@@ -724,3 +724,7 @@ input[readonly]{background:var(--soft);color:var(--mut)}
 /* en teléfono los campos miden 16 px: con menos, iOS hace zoom al enfocarlos */
 @media(max-width:900px){.pf .rc-campo input,.pf .rc-nombre,.pf .rc-mini select,.pf .rc-mini input,.pf .sv,.pf .fv,.pf .campo-ico input,.pf .correo-fac input[type=email],.pf .rc-nombre:placeholder-shown{font-size:16px}}
 @media(max-width:900px){.pf .campo-ico .inp-escaner,.pf .campo-ico .inp-buscar{font-size:16px}}
+/* importes muy grandes: el total baja a su propia línea (alineado a la derecha) en vez de desbordar la tarjeta del resumen */
+.pf .tot-principal,.pf .tot-det>summary.tot-principal{flex-wrap:wrap;row-gap:2px}
+.pf .tot-total{margin-left:auto;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:right}
+.pf .resumen{min-width:0}

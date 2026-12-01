@@ -34,7 +34,7 @@ function instalarVisualViewport() {
   const ajustar = () => document.documentElement.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
   vv.addEventListener("resize", ajustar); vv.addEventListener("scroll", ajustar); ajustar();
 }
-const crecer = (t) => { t.style.height = "auto"; t.style.height = `${t.scrollHeight}px`; };
+const crecer = (t) => { t.style.height = "auto"; t.style.height = `${t.scrollHeight + (t.offsetHeight - t.clientHeight)}px`; };
 
 /** ¿Descartar los cambios? Devuelve una promesa con true (descartar) o false (seguir editando). */
 function confirmarDescarte() {

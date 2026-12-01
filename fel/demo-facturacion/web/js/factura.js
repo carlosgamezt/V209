@@ -155,7 +155,7 @@ export function pantallaFactura(ctx, id) {
       nit.estado = h("small", { class: "nit-estado", role: "status", "aria-live": "polite" }, textoEstado(nit.info));
       nit.etiqueta = h("small", { class: "nit-etiqueta", hidden: true }); pintarEtiqueta(nit.etiqueta, nit.et);
             nit.tarjeta = h("div", { class: "rc-card", "data-modo": modo() });
-      const crecer = () => { if (!nit.nombre.isConnected || nit.nombre.offsetParent === null) return; nit.nombre.style.height = "auto"; nit.nombre.style.height = `${nit.nombre.scrollHeight}px`; };
+      const crecer = () => { if (!nit.nombre.isConnected || nit.nombre.offsetParent === null) return; nit.nombre.style.height = "auto"; nit.nombre.style.height = `${nit.nombre.scrollHeight + (nit.nombre.offsetHeight - nit.nombre.clientHeight)}px`; };
 
       function pintarTarjeta() {
         const m = modo(), c = clienteActual(); nit.tarjeta.dataset.modo = m; nit.tarjeta.hidden = m === "vacio"; nit.ayuda.hidden = m !== "vacio";

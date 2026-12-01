@@ -93,7 +93,7 @@ const A = "10000011", NOM_A = "CONTRIBUYENTE DE PRUEBA UNO, S.A.", B = "10000038
     for (const w of [320, 360, 390, 430]) {
       const { c, p: q } = await nuevoCtx(w, 800); await entrar(q); await q.goto(srv.url + "/#/nueva"); await esperarNueva(q); await elegirTipo(q, "NIT");
       await teclear(q, ID, A); await esperarValor(q, NOM, (v) => v !== ""); await sinDesborde(q, `${w}px con nombre autollenado`);
-      const caja = await q.evaluate(([i, n, e]) => { const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }; return { id: r(i), n: r(n), e: r(e) }; }, [ID, NOMBRE, EST]);   // el nombre confirmado se ve como texto: se mide la fila del nombre
+      const caja = await q.evaluate(([i, n, e]) => { const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }; return { id: r(i), n: r(n), e: r(e) }; }, [ID, NOM, EST]);   // el nombre confirmado se ve como texto: se mide la fila del nombre
       assert.ok(caja.id.b <= caja.n.t + 1 && caja.n.b <= caja.e.t + 1, `${w}px: identificación, nombre y mensaje en orden y sin solaparse`); assert.ok(caja.n.r <= w + 1 && caja.id.r <= w + 1, `${w}px: los campos caben`);
       await q.fill(ID, "cf"); await sinDesborde(q, `${w}px con CF`);
       await elegirTipo(q, "CUI"); await teclear(q, ID, C1); await q.locator(ID).press("Enter"); await esperarValor(q, NOM, (v) => v !== ""); await sinDesborde(q, `${w}px con CUI autollenado`); await c.close();

@@ -107,7 +107,7 @@ const caja = (pdf) => { const m = /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)
 
       // ---- guardar (el borrador no pierde nada), recargar y recuperar
       await p.click("#guardar"); await p.waitForURL(/#\/f\/[0-9a-f-]{36}$/); await p.waitForSelector(".doc-cab"); const url = p.url();
-      await p.reload(); await p.waitForSelector(".doc-cab"); assert.equal(await p.locator("button.it").count(), 3, donde("el borrador conserva sus ítems")); assert.match(await p.locator('button.it[data-linea="1"]').innerText(), /Servicio de consultoría[\s\S]*2 × Q ?150\.50 · −10%[\s\S]*Q 270\.90/, donde("descuento conservado"));
+      await p.reload(); await p.waitForSelector(".doc-cab"); assert.equal(await p.locator("button.it").count(), 3, donde("el borrador conserva sus ítems")); assert.match(await p.locator('button.it[data-linea="1"]').innerText(), /Servicio de consultoría[\s\S]*2 × Q ?150\.50 · −10%[\s\S]*Q ?270\.90/, donde("descuento conservado"));
       await p.click('button.it[data-linea="3"]'); await p.waitForSelector(".hoja-item"); await p.fill('.hoja-item [aria-label="Cantidad"]', "2"); await p.click("#ed-guardar"); await p.waitForSelector(".sucio"); await p.click("#guardar"); await p.waitForSelector(".sucio", { state: "detached" });
       assert.match(await p.locator(".totales").textContent(), /Total provisional\s*Q 741\.90/, donde("edición guardada y recalculada")); await sinDesborde("factura guardada"); await foto("06-guardada");
 
