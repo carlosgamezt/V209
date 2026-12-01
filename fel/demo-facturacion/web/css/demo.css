@@ -670,7 +670,7 @@ input[readonly]{background:var(--soft);color:var(--mut)}
   .pf .doc-grid>.totales,.pf .doc-grid>.area-proceso{margin-top:0}
 }
 @media(max-width:900px){.contenido:has(.pf){padding:6px 12px calc(14px + env(safe-area-inset-bottom))}}
-@media(max-width:340px){.pf .doc-cab h1{font-size:20px}.pf .tot-total{font-size:24px}.pf .rc-emision{gap:8px}.pf .st-op{font-size:13px}}
+@media(max-width:340px){.pf .doc-cab h1{font-size:20px}.pf .tot-total{font-size:24px}.pf .rc-emision{gap:8px;grid-template-columns:minmax(0,1fr) 142px}.pf .st-op{font-size:13px}}
 /* pie de la demostración: no estorba en la pantalla de factura en teléfono */
 @media(max-width:900px){.principal:has(.pf) .pie-demo{display:none}}
 
