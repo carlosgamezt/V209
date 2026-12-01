@@ -271,6 +271,9 @@ print(len(muts))
 PY
   local n i; n=$(ls "$WORK"/zmut4_*.sql | wc -l)
   for i in $(seq 0 $((n - 1))); do con_copia_datos cp_mutz4 mutacion_limites "$(cat "$WORK/zmut4_$i.nom")" "$WORK/zmut4_$i.sql" || return 1; done; }
+cp_M_Z8() { prueba "M-Z8: índices del flujo (existen y las lecturas devuelven lo mismo)" "PRUEBAS DE M-Z8 (ÍNDICES DEL FLUJO) OK" PSQL $DATOS -f $D/prueba-indices-flujo.sql || return 1
+  local previo=${APLICADOS[$((${#APLICADOS[@]} - 2))]}
+  [ "$(diff <(grep -E '^[PT]\|' "$WORK/h.$previo") <(grep -E '^[PT]\|' "$WORK/h.M-Z8") | grep -c '^[<>]')" = 0 ] && ok "M-Z8 no cambia ninguna política ni tabla (solo índices)" || { echo "FALLO: M-Z8 cambió políticas o tablas"; return 1; }; }
 cp_M_Z4() { regresion_limites $DATOS || return 1
   mutaciones_limites || return 1
   local previo=${APLICADOS[$((${#APLICADOS[@]} - 2))]}

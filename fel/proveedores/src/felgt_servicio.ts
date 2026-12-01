@@ -155,7 +155,7 @@ export class AlmacenGtMemoria implements AlmacenGt {
 }
 
 /** Lo único que el servicio necesita del cliente de Digifact (así las pruebas usan el cliente REAL con un transporte falso). */
-export type ClienteGt = Pick<DigifactGt, "consultarNit" | "certificar" | "conciliarPorReferencia" | "obtenerDocumento">;
+export type ClienteGt = Pick<DigifactGt, "consultarNit" | "certificar" | "conciliarPorReferencia" | "obtenerDocumento"> & Partial<Pick<DigifactGt, "token">>;   // «token» (opcional): precalentar la sesión de Digifact sin enviar nada
 /** Lo que además necesita la anulación (opcional: un cliente que no lo traiga simplemente no puede anular). */
 export type ClienteAnulacionGt = ClienteGt & Pick<DigifactGt, "anular" | "consultarDte">;
 
@@ -285,6 +285,12 @@ export class ServicioFelGt {
     const cliente = this.d.clienteDe(ctx.empresaId), emisor = this.#emisorDe(ctx.empresaId, doc);
     if (!cliente || !emisor) throw new ErrorFelGt("SIN_CANAL", doc && this.d.emisorPorEstablecimiento ? "El establecimiento de este documento no tiene un emisor aprobado y un canal Digifact TEST habilitado" : "Esta empresa no tiene un canal Digifact TEST habilitado");
     return { cliente, emisor };
+  }
+
+  /** Precalienta la sesión de Digifact (inicia sesión y deja el token en memoria de ESTE cliente, que es de ESTA empresa) para que la certificación no pague el login. NO envía nada, NO cambia estado, NO audita;
+   *  exige el mismo permiso que certificar y nunca falla hacia afuera (si Digifact no responde, la certificación lo vuelve a intentar por su cuenta). */
+  async precalentarSesion(ctx: ContextoFel, doc?: DocumentoFel): Promise<void> {
+    try { this.#exigir(ctx, "fiscal.certificar"); const { cliente } = this.#canal(ctx, doc); await cliente.token?.(); } catch { /* silencioso: es solo una optimización */ }
   }
 
   /* ---------------------------------------------------------------- 1. consulta de NIT (solo lectura) */
@@ -418,9 +424,10 @@ export class ServicioFelGt {
     // write-ahead: el estado «enviando» se guarda ANTES de la llamada; si otro proceso ganó la carrera, no se envía
     const ganada = await this.d.almacen.transicion(ctx.empresaId, op0.id, ["preparada"], { estado: "enviando", actualizada: this.#ahora().getTime() });
     if (!ganada) { const ya = await this.d.almacen.obtener(ctx.empresaId, op0.id); return { reutilizada: true as const, operacion: this.#publica(ya ?? op0) }; }
-    await this.#aud("digifact_test.envio_iniciado", ctx, { operacion: op0.id, referencia: op0.referencia });
+    // las dos auditorías previas al envío son INDEPENDIENTES: van a la vez y ambas deben estar escritas ANTES de llamar a Digifact (si alguna falla, no se envía nada, como antes).
     // «envío SOLICITADO a Digifact»: el correo viaja en el NUC y lo envía Digifact al certificar. NEXA no recibe confirmación de entrega y por eso nunca registra «entregado».
-    if (correo) await this.#aud("digifact_test.correo_solicitado", ctx, { documento: doc.id, operacion: op0.id, referencia: op0.referencia, destinatario: enmascararCorreo(correo) });
+    await Promise.all([this.#aud("digifact_test.envio_iniciado", ctx, { operacion: op0.id, referencia: op0.referencia }),
+      ...(correo ? [this.#aud("digifact_test.correo_solicitado", ctx, { documento: doc.id, operacion: op0.id, referencia: op0.referencia, destinatario: enmascararCorreo(correo) })] : [])]);
 
     // formatos que Digifact devuelve en la MISMA respuesta: siempre el XML (el documento fiscal); el PDF de Digifact es opcional (si no se pide, se recupera de Digifact al descargarlo: ya es un caso previsto y reparable)
     const formatos: ("XML" | "PDF")[] = Array.isArray(c.formatos) && c.formatos.length && c.formatos.every((x) => x === "XML" || x === "PDF") && c.formatos.includes("XML") ? [...new Set(c.formatos as ("XML" | "PDF")[])] : ["XML", "PDF"];
@@ -447,8 +454,9 @@ export class ServicioFelGt {
     }
     else if (res.tipo === "rechazado_confirmado") n = await this.d.almacen.transicion(ctx.empresaId, op0.id, ["enviando"], { estado: "rechazada", actualizada: ahora, resultado: { codigo: res.codigo, mensaje: res.mensaje } });
     else n = await this.d.almacen.transicion(ctx.empresaId, op0.id, ["enviando"], { estado: "desconocida", actualizada: ahora, resultado: { motivoDesconocido: res.motivo } });
-    await this.#aud(`digifact_test.${res.tipo === "certificado" ? "certificada" : res.tipo === "rechazado_confirmado" ? "rechazada" : "desconocida"}`, ctx, { operacion: op0.id, referencia: op0.referencia });
-    const sello = res.tipo === "certificado" && n && n.estado === "certificada" ? await this.#sellar(ctx, n, res.artefactos) : {};   // datos fiscales al documento y XML/PDF reales al almacén
+    // el estado ya quedó registrado (write-ahead + transición): la auditoría del resultado y el sellado (datos fiscales al documento y XML/PDF reales al almacén) son independientes y van a la vez
+    const [, sello] = await Promise.all([this.#aud(`digifact_test.${res.tipo === "certificado" ? "certificada" : res.tipo === "rechazado_confirmado" ? "rechazada" : "desconocida"}`, ctx, { operacion: op0.id, referencia: op0.referencia }),
+      (async () => (res.tipo === "certificado" && n && n.estado === "certificada" ? await this.#sellar(ctx, n, res.artefactos) : {}))()]);
     return { reutilizada: false as const, operacion: this.#publica(n ?? op0), ...sello, tiempoDigifactMs: Math.round(performance.now() - t0Digifact), prevueloMs };
   }
 
@@ -505,23 +513,31 @@ export class ServicioFelGt {
 
   /** Tras una certificación válida: la aplica al documento y guarda los XML/PDF reales. Nunca revierte lo fiscal: si algo falla queda «pendiente» y se repara (idempotente) en la siguiente consulta, conciliación o descarga. */
   async #sellar(ctx: ContextoFel, op: OperacionGt, arts?: ArtefactosB64): Promise<{ aplicacion: "aplicada" | "ya_aplicada" | "pendiente" | "no_disponible"; artefactos: "guardados" | "pendientes" | "invalidos" | "no_disponible" }> {
-    let aplicacion: "aplicada" | "ya_aplicada" | "pendiente" | "no_disponible" = "no_disponible";
-    if (this.d.almacen.aplicarCertificacion) {
-      try { aplicacion = await this.d.almacen.aplicarCertificacion(ctx.empresaId, op.id); if (aplicacion === "aplicada") await this.#aud("digifact_test.aplicada_al_documento", ctx, { operacion: op.id, documento: op.documentoId }); }
-      catch (e) { aplicacion = "pendiente"; await this.#aud("digifact_test.aplicacion_pendiente", ctx, { operacion: op.id, motivo: String((e as Error)?.message ?? e).slice(0, 80).replace(/[^\w :.-]/g, "") }); }
-    }
-    let artefactos: "guardados" | "pendientes" | "invalidos" | "no_disponible" = "no_disponible";
-    if (this.d.almacen.guardarArtefactos) {
-      const lista: ArtefactoGt[] = []; artefactos = "pendientes";
-      for (const tipo of ["xml", "pdf"] as const) {
-        const b = arts?.[tipo]; if (!b) continue;
-        try { lista.push(await artefactoValido(tipo, b, op)); } catch (e) { artefactos = "invalidos"; await this.#aud("digifact_test.artefacto_invalido", ctx, { operacion: op.id, tipo, motivo: (e as Error).message.slice(0, 120) }); }
+    // aplicar al documento y guardar los artefactos son INDEPENDIENTES (el artefacto solo necesita la operación, que ya existe): van a la vez; cada rama conserva su manejo de errores y su auditoría
+    const aplicar = async (): Promise<"aplicada" | "ya_aplicada" | "pendiente" | "no_disponible"> => {
+      let aplicacion: "aplicada" | "ya_aplicada" | "pendiente" | "no_disponible" = "no_disponible";
+      if (this.d.almacen.aplicarCertificacion) {
+        try { aplicacion = await this.d.almacen.aplicarCertificacion(ctx.empresaId, op.id); if (aplicacion === "aplicada") await this.#aud("digifact_test.aplicada_al_documento", ctx, { operacion: op.id, documento: op.documentoId }); }
+        catch (e) { aplicacion = "pendiente"; await this.#aud("digifact_test.aplicacion_pendiente", ctx, { operacion: op.id, motivo: String((e as Error)?.message ?? e).slice(0, 80).replace(/[^\w :.-]/g, "") }); }
       }
-      if (lista.length) {
-        try { await this.d.almacen.guardarArtefactos(ctx.empresaId, op, lista); if (artefactos !== "invalidos" && lista.length === 2) artefactos = "guardados"; await this.#aud("digifact_test.artefactos_guardados", ctx, { operacion: op.id, tipos: lista.map((x) => x.tipo).join(",") }); }
-        catch { artefactos = "pendientes"; await this.#aud("digifact_test.artefactos_pendientes", ctx, { operacion: op.id }); }
+      return aplicacion;
+    };
+    const guardar = async (): Promise<"guardados" | "pendientes" | "invalidos" | "no_disponible"> => {
+      let artefactos: "guardados" | "pendientes" | "invalidos" | "no_disponible" = "no_disponible";
+      if (this.d.almacen.guardarArtefactos) {
+        const lista: ArtefactoGt[] = []; artefactos = "pendientes";
+        for (const tipo of ["xml", "pdf"] as const) {
+          const b = arts?.[tipo]; if (!b) continue;
+          try { lista.push(await artefactoValido(tipo, b, op)); } catch (e) { artefactos = "invalidos"; await this.#aud("digifact_test.artefacto_invalido", ctx, { operacion: op.id, tipo, motivo: (e as Error).message.slice(0, 120) }); }
+        }
+        if (lista.length) {
+          try { await this.d.almacen.guardarArtefactos(ctx.empresaId, op, lista); if (artefactos !== "invalidos" && lista.length === 2) artefactos = "guardados"; await this.#aud("digifact_test.artefactos_guardados", ctx, { operacion: op.id, tipos: lista.map((x) => x.tipo).join(",") }); }
+          catch { artefactos = "pendientes"; await this.#aud("digifact_test.artefactos_pendientes", ctx, { operacion: op.id }); }
+        }
       }
-    }
+      return artefactos;
+    };
+    const [aplicacion, artefactos] = await Promise.all([aplicar(), guardar()]);
     return { aplicacion, artefactos };
   }
 
