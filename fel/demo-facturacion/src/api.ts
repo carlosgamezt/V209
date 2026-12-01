@@ -11,7 +11,7 @@ import { esCF, NOMBRE_CF } from "./receptor_nit.ts";
 import { tiposDisponibles } from "./tipos_disponibles.ts";
 import { leerFiltros, listarDocumentos } from "./lista_documentos.ts";
 import type { AdminEst } from "./admin_establecimientos.ts";
-import { conIdentidadDeSesion, peticion, ErrorIdentidad } from "./identidad_sesion.ts";
+import { conIdentidadDeSesion, peticion, ErrorIdentidad, contextoActual } from "./identidad_sesion.ts";
 import { conDataApi, type OpcionesDataApi } from "./puerto_datos.ts";
 import { crearAuditorDataApi } from "./auditoria_jwt.ts";
 import { acotarBd } from "./acceso_bd.ts";
@@ -57,7 +57,7 @@ export const ESCENARIOS: { id: Escenario; nombre: string; explicacion: string }[
 const ESC_IDS = new Set(ESCENARIOS.map((e) => e.id));
 const canonico = (v: unknown): unknown => Array.isArray(v) ? v.map(canonico) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined).sort(([x], [y]) => x < y ? -1 : x > y ? 1 : 0).map(([k, x]) => [k, canonico(x)])) : v;
 const huellaSolicitud = async (o: unknown): Promise<string> => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(canonico(o)))))].map((x) => x.toString(16).padStart(2, "0")).join("");
-const guardadoPorPeticion = new WeakMap<Request, unknown>();   // documento guardado por «guardar-certificar» (si algo falla después, la respuesta de error lo lleva)
+const guardadoPorPeticion = new WeakMap<Request, () => Promise<unknown>>();   // documento guardado por «guardar-certificar» (si algo falla después, la respuesta de error lo lleva)
 export class ErrorHttp extends Error { constructor(public status: number, mensaje: string, public codigo = "error") { super(mensaje); } }
 
 const STATUS: Record<string, number> = { FEL_NO_AUTORIZADO: 403, FEL_NO_ENCONTRADO: 404, FEL_CONFLICTO: 409, FEL_OPERACION_ABIERTA: 409, FEL_POR_VERIFICAR: 409, FEL_ALERTA_ABIERTA: 409,
@@ -100,7 +100,8 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
   const todasPersonasLeer = async (): Promise<Record<string, Persona>> => extras.auth ? await extras.auth.persona().then((p) => ({ [p.id]: p })) : extras.sesiones ? Object.fromEntries((await extras.sesiones.almacen.cuentas()).map((c) => [c.usuario, c.persona])) : personas();
   // Los nombres de las personas (para «Registrado por…») casi no cambian: se reutilizan 30 s en lugar de leer todas las cuentas en cada detalle de documento.
   let todasCache: { hasta: number; p: Promise<Record<string, Persona>> } | null = null;
-  const todasPersonas = (): Promise<Record<string, Persona>> => { if (extras.auth) return todasPersonasLeer(); /* con Auth no hay memoria compartida entre personas ni empresas */ const t = Date.now(); if (todasCache && todasCache.hasta > t) return todasCache.p; const p = todasPersonasLeer(); todasCache = { hasta: t + 30_000, p }; p.catch(() => { todasCache = null; }); return p; };
+  const personasPorPeticion = new WeakMap<object, Promise<Record<string, Persona>>>();   // con Auth: SOLO dentro de UNA petición (nunca entre personas ni empresas): el segundo «detalle» de la misma solicitud reutiliza la lectura del primero
+  const todasPersonas = (): Promise<Record<string, Persona>> => { if (extras.auth) { const c = contextoActual(); if (!c) return todasPersonasLeer(); let p = personasPorPeticion.get(c); if (!p) { p = todasPersonasLeer(); personasPorPeticion.set(c, p); p.catch(() => personasPorPeticion.delete(c)); } return p; } const t = Date.now(); if (todasCache && todasCache.hasta > t) return todasCache.p; const p = todasPersonasLeer(); todasCache = { hasta: t + 30_000, p }; p.catch(() => { todasCache = null; }); return p; };
   const actor = async (req: Request): Promise<{ clave: string; id: string }> => {
     if (extras.auth) return await extras.auth.actor();   // W6: la persona del JWT verificado (la base ya confirmó sesión viva, empresa y MFA); ninguna cookie ni cabecera de persona cuenta
     if (extras.sesiones) {
@@ -440,20 +441,24 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       const solicitudOk = typeof solicitud === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(solicitud) ? solicitud.toLowerCase() : null;
       const huella = solicitudOk && !datos.id ? await huellaSolicitud({ datos, certificacion }) : null;   // SHA-256 del contenido: el mismo identificador con otro contenido se rechaza en la base
       if (!certificacion || typeof certificacion !== "object" || Array.isArray(certificacion)) throw new ErrorHttp(400, "Falta la certificación", "entrada_invalida");
+      if (!datos.id && !huella) throw new ErrorHttp(400, "Falta el identificador de la solicitud (necesario para no duplicar la factura si se repite)", "solicitud_requerida");   // un documento NUEVO se crea SIEMPRE con idempotencia persistente
       const ejecutar = async (): Promise<{ status: number; cuerpo: Obj }> => {
         let docId: string; const idemArg = huella ? { solicitud: solicitudOk!, huella, repetida: false } : undefined;
         try { docId = await guardar(a, datos, idemArg); }
-        catch (e) {   // sin M-Z9 aplicada (p. ej. tras su reversión) la función no existe: nada se guardó todavía; se usa el guardado de siempre
-          if (huella && /42883|PGRST202|could not find the function|function .* does not exist/i.test(`${(e as { codigo?: unknown }).codigo ?? ""} ${(e as Error).message ?? ""}`)) docId = await guardar(a, datos); else throw e;
+        catch (e) {   // la protección PERSISTENTE no está disponible (falta la función o su publicación en api): se FALLA CERRADO, no se guarda ni se certifica nada (jamás se degrada a un guardado sin idempotencia)
+          if (idemArg && /42883|PGRST202|PGRST203|could not find the function|function .* does not exist/i.test(`${(e as { codigo?: unknown }).codigo ?? ""} ${(e as Error).message ?? ""}`)) throw new ErrorHttp(503, "La protección contra facturas duplicadas no está disponible; no se inició la certificación. Inténtalo de nuevo en unos minutos.", "idempotencia_no_disponible");
+          throw e;
         }
-        const det = await detalle(docId) as unknown as { documento: { version: number } };
-        guardadoPorPeticion.set(req, det);
-        const x = await llamarPr(`/api/documentos/${docId}/digifact/certificar-todo`, async () => ({ ...(certificacion as Obj), version: det.documento.version }));
+        const idempotencia = { persistente: !!idemArg, repetida: !!idemArg?.repetida };
+        const detLazy = () => detalle(docId);   // el documento completo se lee SOLO si hace falta (error o repetición); el camino normal no lo pide
+        guardadoPorPeticion.set(req, detLazy);
+        const version = Number(((await docRef(docId)) as { version?: number } | null)?.version);   // UNA lectura ligera: la versión que exige la revisión (antes: el detalle completo)
+        const x = await llamarPr(`/api/documentos/${docId}/digifact/certificar-todo`, async () => ({ ...(certificacion as Obj), version }));
         if (!x) throw new ErrorHttp(404, "Ruta no encontrada", "no_encontrado");
         let j: Obj = {}; try { j = await x.json() as Obj; } catch { /* sin cuerpo */ }
         // repetición de una solicitud que YA certificó el documento: la respuesta es la misma de entonces (no un error), sin enviar nada
-        if (idemArg?.repetida && !x.ok && j.codigo === "estado" && /ya fue certificado/.test(String(j.mensaje ?? ''))) return { status: 200, cuerpo: { reutilizada: true, operacion: { estado: "certificada" }, documento_actualizado: det } };
-        return { status: x.status, cuerpo: x.ok && j.documento_actualizado ? j : { ...j, documento_guardado: det } };
+        if (idemArg?.repetida && !x.ok && j.codigo === "estado" && /ya fue certificado/.test(String(j.mensaje ?? ''))) return { status: 200, cuerpo: { reutilizada: true, operacion: { estado: "certificada" }, documento_actualizado: await detLazy(), idempotencia } };
+        return { status: x.status, cuerpo: x.ok && j.documento_actualizado ? { ...j, idempotencia } : { ...j, idempotencia, documento_guardado: await detLazy() } };
       };
       // Reintento tras perder la conexión: la MISMA solicitud (identificador del navegador y mismo contenido) devuelve el mismo resultado; si cambia de instancia o se reinicia, la base devuelve el MISMO documento y certificar-todo continúa sin duplicar
       const clave = huella ? `${emp()}|${a.id}|${solicitudOk}|${huella}` : null;   // memoria de instancia: SOLO una optimización (la garantía es el índice único de la base)
@@ -555,9 +560,14 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       if (req.method === "POST" && !negocio) permisosCache.clear();   // puede cambiar roles o membresías: los permisos reutilizados no sobreviven
       const atender = async () => {
         if (pr && esMaestro(a.clave)) return await peticion.run({ token: extras.auth ? extras.auth.tokenDe(req) : Sesiones.idDeCookie(req), actor: a.id, empresa: null, jwt: extras.jwtDe?.(req) ?? null }, () => pr.rutasMaestro(req, url, a));   // el administrador de la plataforma opera desde «Plataforma», no dentro de una empresa
-        const empresaP = (await personaDe(a.clave))?.empresa ?? EMPRESA, alcP = extras.alcance ? await extras.alcance(req, a, empresaP) : null;   // la identidad y el alcance salen de la sesión validada, no de la petición
-        return await alcance.run({ empresa: empresaP, alc: alcP }, () => peticion.run({ token: extras.auth ? extras.auth.tokenDe(req) : Sesiones.idDeCookie(req), actor: a.id, empresa: empresaP, jwt: extras.jwtDe?.(req) ?? null }, async () => {
-          if (extras.datosApi && RUTAS_DE_SISTEMA.test(url.pathname)) await bd.lecturaApi!("empresa_contexto");   // estas rutas ejecutan pasos del sistema que no pasan por la Data API: la base comprueba AHORA que la sesión siga viva (cerrar sesión surte efecto de inmediato)
+        const empresaP = (await personaDe(a.clave))?.empresa ?? EMPRESA;
+        const ctxPeticion = { token: extras.auth ? extras.auth.tokenDe(req) : Sesiones.idDeCookie(req), actor: a.id, empresa: empresaP, jwt: extras.jwtDe?.(req) ?? null };
+        // la comprobación de sesión viva (rutas de sistema) y el alcance de establecimientos son INDEPENDIENTES: salen a la vez y NADA se usa hasta que AMBAS terminen (si la sesión no está viva, se rechaza antes de tocar el alcance)
+        const sesionViva = extras.datosApi && RUTAS_DE_SISTEMA.test(url.pathname) ? peticion.run(ctxPeticion, () => bd.lecturaApi!("empresa_contexto")) : null;   // estas rutas ejecutan pasos del sistema que no pasan por la Data API: la base comprueba AHORA que la sesión siga viva (cerrar sesión surte efecto de inmediato)
+        sesionViva?.catch(() => {});
+        const alcP = extras.alcance ? await extras.alcance(req, a, empresaP).catch(async (e) => { await sesionViva?.catch(() => {}); throw e; }) : null;   // la identidad y el alcance salen de la sesión validada, no de la petición
+        if (sesionViva) await sesionViva;
+        return await alcance.run({ empresa: empresaP, alc: alcP }, () => peticion.run(ctxPeticion, async () => {
           if (restringido(alcP)) {   // un documento fuera del alcance de establecimientos de la persona NO EXISTE para ella (lectura, modificación, certificación, descargas, correo…)
             const mDoc = /^\/api\/documentos\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/|$)/i.exec(url.pathname);
             if (mDoc && !/\/digifact\//.test(url.pathname)) { const r = await docRef(mDoc[1], empresaP) as { establecimiento_id: string | null } | null; if (r && !enAlcance(alcP, r.establecimiento_id)) throw new ErrorHttp(404, "Documento no encontrado", "no_encontrado"); }
@@ -594,7 +604,7 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
   const conGuardado = async (req: Request): Promise<Response> => {
     const r = await (extras.auth ? extras.auth.envolver(req, atenderPeticion) : atenderPeticion(req)), g = guardadoPorPeticion.get(req);
     if (!g || r.ok) return r;
-    try { const j = await r.clone().json() as Record<string, unknown>; if (j.documento_guardado) return r; const h = new Headers(r.headers); h.delete("content-length"); return new Response(JSON.stringify({ ...j, documento_guardado: g }), { status: r.status, headers: h }); } catch { return r; }   // un error DESPUÉS de guardar: la persona recibe el documento guardado para recuperarlo
+    try { const j = await r.clone().json() as Record<string, unknown>; if (j.documento_guardado) return r; const h = new Headers(r.headers); h.delete("content-length"); return new Response(JSON.stringify({ ...j, documento_guardado: await g() }), { status: r.status, headers: h }); } catch { return r; }   // un error DESPUÉS de guardar: la persona recibe el documento guardado para recuperarlo
   };
   return (req: Request): Promise<Response> => Sesiones.enPeticion(() => conGuardado(req));   // sesión y persona se consultan una sola vez por petición
 }

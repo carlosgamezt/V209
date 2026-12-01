@@ -75,3 +75,5 @@ R|mig31|docs/migracion-31/reversion-31.sql|mig31|final|-
 R|correo|docs/migracion-correo/reversion-correo.sql|correo|final|-
 P|40|M-Z9|docs/multiempresa/propuesta/M-Z9_idempotencia_solicitud.sql|M-Z8|0|-|Idempotencia persistente de «Guardar y certificar»: solicitud_id y huella en documentos, índice único por empresa y función nueva con envoltorio de sesión; aditiva, sin RLS ni tablas nuevas.
 R|M-Z9|docs/multiempresa/propuesta/reversion-M-Z9.sql|M-Z9|laxa|Retira la función y su envoltorio; CONSERVA las columnas y los identificadores registrados (no se pierden claves de idempotencia).
+P|41|M-Z10|docs/multiempresa/propuesta/M-Z10_api_guardar_solicitud.sql|M-Z9|0|-|Publica api.documento_guardar_solicitud (la Data API solo ve el esquema api): corrige que M-Z9 no la publicó. Aditiva; sin RLS ni tablas.
+R|M-Z10|docs/multiempresa/propuesta/reversion-M-Z10.sql|M-Z10|laxa|Retira solo la publicación en api (M-Z9 y las claves registradas se conservan).

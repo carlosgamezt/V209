@@ -25,7 +25,8 @@ export interface CtxDigifact {
 const limitadores = new WeakMap<BdDemo, (empresa: string) => boolean>();   // un tope de consultas de NIT por minuto y por empresa (simulador), por base de datos
 const limitadoresTelem = new WeakMap<BdDemo, (empresa: string) => boolean>();   // mediciones del cliente: tope por minuto y por empresa
 const CAMPOS_TELEMETRIA_MS = ["calDurMs", "calEdadMs", "esperaMs", "totalMs", "redMs", "preparacionMs", "certificacionMs", "digifactMs", "descargaMs", "presentacionMs", "tiempoDesdeOkMs", "totalPulsarMs", "validacionMs", "consentimientoMs", "consentimiento2Ms", "guardarPetMs", "guardarFnMs", "guardarAuthMs", "guardarDbMs", "guardarDatapiMs", "pantallaMs", "estadoMs", "nPeticiones", "nGuardar", "nEstado", "nDoc", "nOtras", "certFnMs", "certAuthMs", "certDbMs", "certDatapiMs", "certSysMs", "unificadaMs", "nPostPeticiones", "listoMs", "certSysN", "certDatapiN", "certAuthN"];
-const CAMPOS_TELEMETRIA_BOOL = ["terminoAntes", "topeAlcanzado", "calOk", "estadoDiferido", "unificada"];
+const CAMPOS_TELEMETRIA_BOOL = ["terminoAntes", "topeAlcanzado", "calOk", "estadoDiferido", "unificada", "idemPersistente", "idemRepetida"];
+const CAMPOS_TELEMETRIA_TXT = ["ops", "postOps"];   // solo etiquetas «nombre:cantidad[:ms]» separadas por comas (nombres de funciones internas o clases de petición; nunca datos)
 const limitadoresCui = new WeakMap<BdDemo, { sim: (e: string) => boolean; empresa: (e: string) => boolean; global: () => boolean }>();   // consulta de CUI (dato personal): simulador 20/min por empresa; REAL 5/min por empresa + tope global
 const limitesCorreo = new WeakMap<BdDemo, { empresa: (k: string) => boolean; persona: (k: string) => boolean }>();   // solicitudes de envío del correo a Digifact: 120/min por empresa y 30/min por persona (cada certificación con correo cuenta 1–3: validar, preparar, certificar; freno de abusos; un solo NUC por referencia lo garantiza aparte)
 const enCursoPosterior = new Set<string>();   // solicitudes de envío posterior en vuelo (empresa|documento|destinatario): dos pestañas o un doble clic no envían dos veces
@@ -78,6 +79,7 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
     const datos: Record<string, number | string | boolean> = {};
     for (const k of CAMPOS_TELEMETRIA_MS) { const v = Number((b as Record<string, unknown>)[k]); if (Number.isFinite(v)) datos[k] = Math.min(600000, Math.max(0, Math.round(v))); }
     for (const k of CAMPOS_TELEMETRIA_BOOL) if (typeof (b as Record<string, unknown>)[k] === "boolean") datos[k] = (b as Record<string, unknown>)[k] as boolean;
+    for (const k of CAMPOS_TELEMETRIA_TXT) { const v = String((b as Record<string, unknown>)[k] ?? "").toLowerCase(); if (v && /^[a-z0-9_:,]{1,900}$/.test(v)) datos[k] = v; }
     const o = String(b.origen ?? ""); if (["entrada", "pantalla", "periodico", "antes"].includes(o)) datos.origen = o;
     const rs = String(b.resultado ?? ""); if (["ok", "error", "tiempo", "omitido", "caliente", "terminado", "esperando"].includes(rs)) datos.resultado = rs;
     try { await bd.rpc("fel_auditar", { p_empresa: c.empresa, p_actor: c.a.id, p_accion: evento, p_entidad: "digifact", p_entidad_id: "", p_origen: "fel-correo", p_datos: datos }); } catch { /* la medición nunca bloquea */ }
@@ -235,7 +237,7 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
       if (d0.estadoPreparacion === "borrador") {
         if (!ctx.permisos.includes("borradores.revisar")) throw new ErrorFelGt("NO_AUTORIZADO", "Tu rol no puede marcar el documento como revisado, paso previo a certificar");
         const v = Number(b.version); if (!Number.isInteger(v) || v < 1) throw new ErrorFelGt("ENTRADA", "Falta la versión del documento");
-        await c.revisar(docId, v); d0 = await doc();
+        await c.revisar(docId, v); d0 = { ...d0, estadoPreparacion: "revisado" };   // revisar solo cambia el estado de preparación (y la versión): no hace falta releer el documento completo
       }
       // La reserva de los topes (TEST) y la preparación son INDEPENDIENTES: van a la vez (la preparación no envía nada a Digifact; si la reserva se rechaza, la operación queda solo «preparada», como tras cualquier reintento). Digifact se llama únicamente con la reserva ya concedida.
       // Además, la sesión de Digifact se precalienta EN PARALELO (login ≈ 0,6 s solo en frío; sin enviar nada, sin permisos nuevos: exige el mismo de certificar y nunca falla hacia afuera): al llegar a certificar, el token ya está.

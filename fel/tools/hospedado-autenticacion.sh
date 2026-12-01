@@ -57,6 +57,11 @@ politica() {
   psql_admin -f "$PROP/prueba-idempotencia-solicitud.sql" 2>&1 | grep -q "PRUEBAS DE M-Z9 (IDEMPOTENCIA POR SOLICITUD) OK" || fallo "M-Z9: la prueba de idempotencia por solicitud no pasó (ver prueba-idempotencia-solicitud.sql)"
   [ "$(psql_admin -At -c "select to_regprocedure('public.fel_ses_documento_guardar_solicitud(text,uuid,text,uuid,date,text,jsonb,numeric,numeric,numeric,jsonb,text,text,text)') is not null and has_function_privilege('nexa_app', 'public.fel_ses_documento_guardar_solicitud(text,uuid,text,uuid,date,text,jsonb,numeric,numeric,numeric,jsonb,text,text,text)', 'execute') and not has_function_privilege('nexa_app', 'public.fel_op_documento_guardar_solicitud(uuid,uuid,uuid,text,uuid,date,text,jsonb,numeric,numeric,numeric,jsonb,text,text,text)', 'execute') and exists (select 1 from pg_indexes where indexname = 'documentos_solicitud_uk')" | tail -1)" = t ] || fallo "M-Z9: falta el envoltorio de sesión, su privilegio para nexa_app o el índice único"
   ok "M-Z9: «Guardar y certificar» es idempotente por solicitud en la BASE (mismo contenido → mismo documento; contenido distinto → conflicto; entre instancias, reinicios y solicitudes simultáneas); nexa_app solo ejecuta el envoltorio de sesión"
+  # M-Z10: publica api.documento_guardar_solicitud (la Data API solo ve el esquema api; M-Z9 no la había publicado). Aditiva; M-Z9 no se modifica; la verificación REAL por la Data API es la fase «idempotencia».
+  if [ "$(psql_admin -At -c "select count(*) from public.zz_cadena_registro where id = 'M-Z10'" | tail -1)" = 0 ]; then
+    psql_admin --single-transaction -f "$PROP/M-Z10_api_guardar_solicitud.sql" >/dev/null || fallo "no se pudo aplicar M-Z10"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z10') on conflict do nothing" >/dev/null; fi
+  psql_admin -f "$PROP/prueba-api-guardar-solicitud.sql" 2>&1 | grep -q "PRUEBAS DE M-Z10 OK" || fallo "M-Z10: la prueba de la función de api no pasó (ver prueba-api-guardar-solicitud.sql)"
+  ok "M-Z10: api.documento_guardar_solicitud publicada (solo authenticated; sin actor ni empresa por parámetro; identidad del JWT)"
   limites_consumo
 }
 
@@ -331,6 +336,25 @@ esperar_base() {   # igual que en «medir»: espera hasta 6 min a que la base ac
   fi
 }
 
+# ---- idempotencia (M-Z9 + M-Z10) por la DATA API REAL: solo crea borradores de prueba (observaciones «ZZ prueba idempotencia»); no certifica ni llama a Digifact
+idempotencia() {
+  guardas_destino; simulado || requerir FEL_TEST_ACCESS_TOKEN
+  psql_admin -At -c "select to_regprocedure('api.documento_guardar_solicitud(uuid,text,uuid,date,text,jsonb,numeric,numeric,numeric,jsonb,text,text,text)') is not null" | tail -1 | grep -q '^t$' || fallo "falta api.documento_guardar_solicitud: ejecuta antes la fase politica (M-Z10)"
+  llave_servicio; ANON=$(anon_key) || fallo "no se pudo leer la llave pública"
+  asegurar_persona prueba-emisor-a "$EMPRESA_FIXTURE_A" emisor >/dev/null || return 1; asegurar_persona prueba-lector-a "$EMPRESA_FIXTURE_A" lector >/dev/null || return 1
+  local te tl; te=$(token_de "$(correo_de prueba-emisor-a)" "$(clave_de prueba-emisor-a)") || true; tl=$(token_de "$(correo_de prueba-lector-a)" "$(clave_de prueba-lector-a)") || true
+  [ -n "$te" ] && [ -n "$tl" ] || fallo "las personas de prueba (emisor y lector) no pudieron iniciar sesión"
+  echo "::add-mask::$te"; echo "::add-mask::$tl"
+  local out; out=$(FEL_PUB="$PUB" FEL_ANON="$ANON" FEL_T_EMISOR="$te" FEL_T_LECTOR="$tl" python3 tools/hospedado_idempotencia.py 2>&1) || { echo "$out" | grep -v "^SOL=" | sed 's/Bearer [A-Za-z0-9._-]*/Bearer ***/g'; fallo "la verificación por la Data API no pasó"; }
+  echo "$out" | grep -v "^SOL="
+  local s1 s2 s3; s1=$(echo "$out" | grep '^SOL=' | sed -n 1p | cut -d= -f2); s2=$(echo "$out" | grep '^SOL=' | sed -n 2p | cut -d= -f2); s3=$(echo "$out" | grep '^SOL=' | sed -n 3p | cut -d= -f2)
+  local f; f=$(psql_admin -At -v a="$s1" -v b="$s2" -v c="$s3" -v e="$EMPRESA_FIXTURE_A" <<'SQL' | tail -1
+select (select count(*) from public.documentos where empresa_id = :'e'::uuid and solicitud_id = :'a'::uuid) || '|' || (select count(*) from public.documentos where empresa_id = :'e'::uuid and solicitud_id = :'b'::uuid) || '|' || (select count(*) from public.documentos where solicitud_id = :'c'::uuid) || '|' || (select count(*) from public.documentos where solicitud_id in (:'a'::uuid, :'b'::uuid) and solicitud_huella ~ '^[0-9a-f]{64}$')
+SQL
+)
+  [ "$f" = "1|1|0|2" ] && ok "base: UN documento por solicitud (la repetida y las simultáneas no crearon otro), el del lector NO existe y los documentos nuevos tienen solicitud_id y solicitud_huella (SHA-256)" || fallo "conteos en la base inesperados (solicitud 1 | solicitud 2 | lector | con huella): $f"
+}
+
 # ---- tiempos-reales (SOLO LECTURA): qué tardó de verdad cada certificación de los últimos 7 días, separando propietario/personas de prueba y con/sin correo; sin direcciones ni datos personales (solo milisegundos, fechas y conteos)
 tiempos_reales() {
   guardas_destino; local c=${FEL_TEST_CUENTA_CORREO:-}; [[ "$c" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || fallo "indica cuenta_correo (el propietario cuyas certificaciones se miden)"
@@ -395,6 +419,6 @@ SQL
 }
 
 case "${1:-}" in
-  politica) politica;; medir) medir;; receptor-comparar) receptor_comparar;; tiempos-reales) tiempos_reales;; catalogo-verificar) catalogo_verificar;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
+  politica) politica;; medir) medir;; receptor-comparar) receptor_comparar;; tiempos-reales) tiempos_reales;; idempotencia) idempotencia;; catalogo-verificar) catalogo_verificar;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
   *) echo "uso: hospedado-autenticacion.sh politica|emisor-aal1|medir|amr|smtp|limites|tiempos-reales|catalogo-verificar"; exit 2;;
 esac

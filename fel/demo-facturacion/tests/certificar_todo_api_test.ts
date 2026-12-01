@@ -133,7 +133,7 @@ Deno.test("guardar-certificar: UNA solicitud guarda, revisa, prepara y certifica
   assert.equal(b.status, a.status); assert.equal(b.json.documento_actualizado?.documento?.id, a.json.documento_actualizado?.documento?.id, "mismo documento"); assert.equal(e.envios(), env1, "el reintento NO envía otra vez"); assert.equal((await lista(e)).length, n1, "el reintento NO guarda otro documento");
   // sin la confirmación explícita: el documento SÍ queda guardado (recuperable) y NO sale nada a Digifact; la respuesta lo trae
   const env2 = e.envios(), n2 = (await lista(e)).length, cu3 = await cuerpoNuevo(e);
-  const mal = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu3, certificacion: { confirmacion: "otra cosa" } });
+  const mal = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu3, solicitud: crypto.randomUUID(), certificacion: { confirmacion: "otra cosa" } });
   assert.ok(mal.status >= 400 || mal.json.error, JSON.stringify(mal.json)); assert.equal(e.envios(), env2, "sin confirmación no sale nada"); assert.equal((await lista(e)).length, n2 + 1, "el documento quedó guardado");
   const gid = mal.json.documento_guardado?.documento?.id; assert.ok(gid, "la respuesta de error lleva el documento guardado para recuperarlo");
   const rec = await certTodo(e.ana, mal.json.documento_guardado.documento); assert.equal(rec.status, 200, JSON.stringify(rec.json)); assert.equal(rec.json.operacion.estado, "certificada"); assert.equal(e.envios(), env2 + 1, "recuperado con el camino de siempre: UN envío");
@@ -143,15 +143,15 @@ Deno.test("guardar-certificar: UNA solicitud guarda, revisa, prepara y certifica
 
 Deno.test("guardar-certificar: Digifact rechaza → documento guardado y resultado «rechazada» (sin segundo envío); un lector no puede guardar ni certificar", async () => {
   const e = await entorno({ certificar: () => ok({ code: "0", message: "NIT inválido" }, 200) }); const cu = await cuerpoNuevo(e), n0 = (await lista(e)).length;
-  const r = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu, certificacion: CONF });
+  const r = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu, solicitud: crypto.randomUUID(), certificacion: CONF });
   assert.ok(r.json.operacion?.estado === "rechazada" || r.status >= 400, JSON.stringify(r.json).slice(0, 200)); assert.equal(e.envios(), 1); assert.equal((await lista(e)).length, n0 + 1, "el documento quedó guardado");
-  const l = await e.pedro.llamar("POST", "/api/documentos/guardar-certificar", { ...(await cuerpoNuevo(e)), certificacion: CONF }); assert.ok(l.status === 403 || l.status === 401 || l.status === 422, `lector: ${l.status}`); assert.equal(e.envios(), 1, "el lector no envía nada");
+  const l = await e.pedro.llamar("POST", "/api/documentos/guardar-certificar", { ...(await cuerpoNuevo(e)), solicitud: crypto.randomUUID(), certificacion: CONF }); assert.ok(l.status === 403 || l.status === 401 || l.status === 422, `lector: ${l.status}`); assert.equal(e.envios(), 1, "el lector no envía nada");
 });
 
 Deno.test("guardar-certificar: reduce invocaciones y consultas frente a «guardar» + «certificar-todo» (medición local, simulada)", async () => {
   const e = await entorno(); await e.ana.llamar("GET", "/api/estado");
   const separado = await contar(e, async () => { const cu = await cuerpoNuevo(e); const g = await e.ana.llamar("POST", "/api/documentos", cu); await certTodo(e.ana, g.json.documento); });
-  const unico = await contar(e, async () => { const cu = await cuerpoNuevo(e); await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu, certificacion: CONF }); });
+  const unico = await contar(e, async () => { const cu = await cuerpoNuevo(e); await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu, solicitud: crypto.randomUUID(), certificacion: CONF }); });
   console.log(`MEDICION guardar+certificar (simulado, local): separado = 2 invocaciones y ${separado} consultas a la base; unificado = 1 invocación y ${unico} consultas (incluye la lectura del estado para armar el cuerpo en ambos casos)`);
   assert.ok(unico <= separado, `la unificada no hace más consultas (${unico} vs ${separado})`);
 });
@@ -181,14 +181,22 @@ Deno.test("idempotencia persistente: OTRA instancia, reinicio, solicitudes simul
   { const q = await e.bd.filas<{ n: number }>("select count(*)::int as n from public.clientes where nombre = $1", [nombre.toUpperCase()]); assert.equal(q[0].n, 1, "el receptor nuevo se creó UNA vez"); } assert.ok(k0 >= 1);
 });
 
-Deno.test("M-Z9: reversión conserva los identificadores; sin la función la operación unificada sigue con el guardado de siempre; compatibilidad con los endpoints anteriores", async () => {
+Deno.test("M-Z9: reversión conserva los identificadores; sin la función la operación unificada FALLA CERRADO (503); los endpoints anteriores siguen igual", async () => {
   const e = await entorno(), cu = await cuerpoNuevo(e), sol = crypto.randomUUID();
   const r1 = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu, solicitud: sol, certificacion: CONF }); assert.equal(r1.status, 200, JSON.stringify(r1.json));
   const antes = await e.bd.filas<{ n: number }>("select count(*)::int as n from public.documentos where solicitud_id is not null"); assert.ok(antes[0].n >= 1, "hay identificadores registrados");
   for (const sentencia of (await Deno.readTextFile(new URL("../../docs/multiempresa/propuesta/reversion-M-Z9.sql", import.meta.url).pathname)).split("\n").filter((l) => /^drop /.test(l))) await e.bd.ejecutar(sentencia);   // el archivo real, una sentencia por vez
   assert.equal((await e.bd.filas<{ f: string | null }>("select to_regprocedure('public.fel_op_documento_guardar_solicitud(uuid,uuid,uuid,text,uuid,date,text,jsonb,numeric,numeric,numeric,jsonb,text,text,text)')::text as f"))[0].f, null, "la función se retiró");
   assert.equal((await e.bd.filas<{ n: number }>("select count(*)::int as n from public.documentos where solicitud_id is not null"))[0].n, antes[0].n, "las claves de idempotencia ya registradas se CONSERVAN");
-  const env0 = e.envios(), r2 = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...(await cuerpoNuevo(e)), solicitud: crypto.randomUUID(), certificacion: CONF });
-  assert.equal(r2.status, 200, JSON.stringify(r2.json).slice(0, 200)); assert.equal(e.envios(), env0 + 1, "sin M-Z9 la operación unificada sigue funcionando (guardado de siempre)");
+  const env0 = e.envios(), n0 = (await lista(e)).length, r2 = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...(await cuerpoNuevo(e)), solicitud: crypto.randomUUID(), certificacion: CONF });
+  assert.equal(r2.status, 503, JSON.stringify(r2.json).slice(0, 200)); assert.equal(r2.json.codigo, "idempotencia_no_disponible"); assert.equal(e.envios(), env0, "sin la protección persistente NO se certifica"); assert.equal((await lista(e)).length, n0, "ni se guarda: falla CERRADO (nunca se degrada a un guardado sin idempotencia)");
   const g = await e.ana.llamar("POST", "/api/documentos", await cuerpoNuevo(e)); assert.equal(g.status, 200, "el endpoint de guardado anterior sigue igual");
+});
+
+Deno.test("guardar-certificar: sin identificador de solicitud se rechaza (400) y no guarda nada; con solicitud la respuesta declara la protección persistente", async () => {
+  const e = await entorno(), n0 = (await lista(e)).length;
+  const sin = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...(await cuerpoNuevo(e)), certificacion: CONF }); assert.equal(sin.status, 400); assert.equal(sin.json.codigo, "solicitud_requerida"); assert.equal((await lista(e)).length, n0); assert.equal(e.envios(), 0);
+  const con = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...(await cuerpoNuevo(e)), solicitud: crypto.randomUUID(), certificacion: CONF }); assert.equal(con.status, 200, JSON.stringify(con.json).slice(0, 200));
+  assert.deepEqual(con.json.idempotencia, { persistente: true, repetida: false }, "uso efectivo de la idempotencia persistente");
+  const docs = await e.bd.filas<{ n: number }>("select count(*)::int as n from public.documentos where solicitud_id is not null and solicitud_huella ~ '^[0-9a-f]{64}$'"); assert.ok(docs[0].n >= 1, "los documentos nuevos contienen solicitud_id y solicitud_huella");
 });

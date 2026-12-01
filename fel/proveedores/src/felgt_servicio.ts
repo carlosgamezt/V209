@@ -345,12 +345,13 @@ export class ServicioFelGt {
     this.#exigir(ctx, "fiscal.certificar"); this.#mismaEmpresa(ctx, doc); this.#exigirTipoCertificable(doc);
     const correo = this.#correo(o.correo);   // solo se valida y se repite enmascarado: el correo NO entra en la huella, así que la referencia y la operación preparada no cambian
     const { emisor } = this.#canal(ctx, doc);
+    const hashP = this.#hashDoc(ctx, doc, emisor.huella); hashP.catch(() => {});   // el hash del documento y la lectura de sus operaciones previas son INDEPENDIENTES: salen a la vez (el control de bloqueo se aplica ANTES de usar el hash, igual que siempre)
     const previas = await this.d.almacen.deDocumento(ctx.empresaId, doc.id);
     const bloquea = previas.find((o) => BLOQUEAN.includes(o.estado));
     if (bloquea) throw new ErrorFelGt("ESTADO", bloquea.estado === "certificada" ? "Este documento ya fue certificado" : `Este documento tiene una operación «${bloquea.estado}»: no se prepara otra (concilia primero)`);
     const fecha = this.#fechaEmisionDe(doc);   // la fecha ELEGIDA (nunca se cambia sola); si está fuera de la ventana, se rechaza aquí
     const intento = previas.filter((o) => o.estado === "rechazada" || o.estado === "no_enviada").length;   // solo los intentos ya resueltos: preparar dos veces lo mismo da la MISMA referencia
-    const hash = await this.#hashDoc(ctx, doc, emisor.huella);
+    const hash = await hashP;
     const referencia = await guidDe("nexa-fel-gt", ctx.empresaId, doc.id, hash, String(intento));
     const v = await this.validar(ctx, doc, { fechaEmision: fecha, referencia, correo });
     if (!v.ok) throw new ErrorFelGt("VALIDACION", "El documento no cumple los requisitos de Digifact", v.errores);

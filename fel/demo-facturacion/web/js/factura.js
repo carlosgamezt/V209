@@ -30,9 +30,11 @@ async function solicitudPara(cuerpo, extra) {
 }
 const limpiarSolicitud = () => { try { globalThis.localStorage?.removeItem(SOL_CLAVE); } catch { /* ignorado */ } };
 // Resumen NUMÉRICO del flujo «Guardar y certificar» (sin rutas con identificadores, cuerpos ni datos personales): se envía junto a la medición existente.
+// «ops»: las llamadas internas de la petición por NOMBRE de función (solo etiquetas permitidas: nombre:cantidad:ms), de la más lenta a la más rápida; sin datos de ningún tipo.
+const opsDe = (k, kn) => Object.keys(k).filter((x) => /^(fsys|da)_[a-z0-9_]{2,60}$/.test(x)).sort((x, y) => k[y] - k[x]).slice(0, 30).map((x) => `${x}:${kn[x] ?? 1}:${k[x]}`).join(",");
 function resumenMedida(M) {
-  const n = (c) => M.reg.filter((e) => e.c === c), suma = (c) => n(c).reduce((a, e) => a + e.ms, 0), g = n("guardar")[0]?.st ?? {}, u = n("unificada")[0], k = (n("cert")[0] ?? u)?.st ?? {};
-  return { validacionMs: M.validMs, consentimientoMs: M.consentMs, consentimiento2Ms: M.consent2Ms, guardarPetMs: M.guardarPetMs, estadoDiferido: !!M.estadoPendiente, unificada: !!u, unificadaMs: u?.ms, guardarFnMs: g.fn, guardarAuthMs: g.auth, guardarDbMs: g.db, guardarDatapiMs: g.datapi, pantallaMs: M.pantallaMs, estadoMs: suma("estado"), nPeticiones: M.reg.length, nGuardar: n("guardar").length, nEstado: n("estado").length, nDoc: n("doc").length, nOtras: n("otra").length, certFnMs: k.fn, certAuthMs: k.auth, certDbMs: k.db, certDatapiMs: k.datapi, certSysMs: k.sys, certSysN: k.sys_n, certDatapiN: k.datapi_n, certAuthN: k.auth_n };
+  const n = (c) => M.reg.filter((e) => e.c === c), suma = (c) => n(c).reduce((a, e) => a + e.ms, 0), g = n("guardar")[0]?.st ?? {}, u = n("unificada")[0], k = (n("cert")[0] ?? u)?.st ?? {}, kn = (n("cert")[0] ?? u)?.sn ?? {};
+  return { validacionMs: M.validMs, consentimientoMs: M.consentMs, consentimiento2Ms: M.consent2Ms, guardarPetMs: M.guardarPetMs, estadoDiferido: !!M.estadoPendiente, unificada: !!u, unificadaMs: u?.ms, guardarFnMs: g.fn, guardarAuthMs: g.auth, guardarDbMs: g.db, guardarDatapiMs: g.datapi, pantallaMs: M.pantallaMs, estadoMs: suma("estado"), nPeticiones: M.reg.length, nGuardar: n("guardar").length, nEstado: n("estado").length, nDoc: n("doc").length, nOtras: n("otra").length, certFnMs: k.fn, certAuthMs: k.auth, certDbMs: k.db, certDatapiMs: k.datapi, certSysMs: k.sys, certSysN: kn.sys, certDatapiN: kn.datapi, certAuthN: kn.auth, ops: opsDe(k, kn), idemPersistente: M.idem?.persistente, idemRepetida: M.idem?.repetida };
 }
 /** Etiqueta del origen del nombre (Digifact TEST / simulado / manual / consumidor final). */
 const pintarEtiqueta = (el, t) => { if (!el) return; el.hidden = !t || t === "cf";   // en CF la nota fiscal basta: no se repite «Consumidor final» bajo el campo
@@ -494,7 +496,7 @@ export function pantallaFactura(ctx, id) {
         let r;
         if (unico) {   // UNA sola solicitud: guardar + revisar + preparar + certificar (el servidor reutiliza «guardar» y «certificar-todo»); el documento guardado vuelve en la respuesta
           const cu = cuerpoGuardar(), sol = await solicitudPara(cu, extra);   // el identificador sobrevive a una recarga de la página si se repite EXACTAMENTE la misma factura
-          r = await api.digifactGuardarCertificar({ ...cu, solicitud: sol, certificacion: { confirmacion: CONFIRMACION_TEST, ...extra } }); limpiarSolicitud();
+          r = await api.digifactGuardarCertificar({ ...cu, solicitud: sol, certificacion: { confirmacion: CONFIRMACION_TEST, ...extra } }); limpiarSolicitud(); M.idem = r.idempotencia;
           const det = r.documento_actualizado ?? r.documento_guardado; if (det) { adoptarGuardado(det); r.documento_actualizado = det; }
         } else r = await api.digifactCertificarTodo(doc.id, { version: doc.version, confirmacion: CONFIRMACION_TEST, ...extra });
         const petMs = performance.now() - tPet, totalCert = performance.now() - tC, dfx = Number(r.tiempoDigifactMs ?? 0);
@@ -506,7 +508,7 @@ export function pantallaFactura(ctx, id) {
           const pres = performance.now() - tR, srv = Number(r.prevueloMs ?? 0) + dfx;
           const med = resumenMedida(M), tRes = performance.now(), nAntes = M.reg.length; M.enviando = true;
           // UN solo evento: se envía 1,5 s después del resultado para contar TAMBIÉN las lecturas que dispara la pantalla ya pintada y el instante en que la interfaz quedó realmente disponible
-          requestAnimationFrame(() => setTimeout(() => { const post = M.reg.slice(nAntes), listo = Math.max(tRes, ...post.map((x) => x.fin ?? 0)) - M.t0; globalThis.__felMedida = null; calentamiento.enviarMedicion({ ...med, nPostPeticiones: post.length, listoMs: listo, totalPulsarMs: tRes - M.t0 + 0, evento: "certificacion", resultado: cal.resultado, terminoAntes: cal.terminoAntes, topeAlcanzado: cal.topeAlcanzado, esperaMs: cal.esperaMs, tiempoDesdeOkMs: cal.tiempoDesdeOkMs ?? undefined, totalMs: tRes - t0, redMs: Math.max(0, petMs - srv), preparacionMs: Number(r.prevueloMs ?? 0), digifactMs: dfx, certificacionMs: petMs, presentacionMs: pres }); }, 1500));
+          requestAnimationFrame(() => setTimeout(() => { const post = M.reg.slice(nAntes), listo = Math.max(tRes, ...post.map((x) => x.fin ?? 0)) - M.t0; globalThis.__felMedida = null; calentamiento.enviarMedicion({ ...med, nPostPeticiones: post.length, postOps: Object.entries(post.reduce((a, x) => { a[x.n] = (a[x.n] ?? 0) + 1; return a; }, {})).map(([x, y]) => `${x}:${y}`).join(","), listoMs: listo, totalPulsarMs: tRes - M.t0 + 0, evento: "certificacion", resultado: cal.resultado, terminoAntes: cal.terminoAntes, topeAlcanzado: cal.topeAlcanzado, esperaMs: cal.esperaMs, tiempoDesdeOkMs: cal.tiempoDesdeOkMs ?? undefined, totalMs: tRes - t0, redMs: Math.max(0, petMs - srv), preparacionMs: Number(r.prevueloMs ?? 0), digifactMs: dfx, certificacionMs: petMs, presentacionMs: pres }); }, 1500));
         }
         const op = r.operacion?.estado;
         if (r.error) err.textContent = `No se envió a Digifact: ${r.error.mensaje} El documento quedó guardado.`;

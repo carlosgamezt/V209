@@ -290,6 +290,7 @@ SQL
    local k; k=$(PSQL $DATOS -At -c "select count(*) from public.clientes where empresa_id = '$e' and nombre = 'CARRERA $s'")
   if [ "$n" = 1 ] && [ "$k" = 1 ] && grep -q '^false$' "$WORK/carrera.A" && grep -q '^true$' "$WORK/carrera.B" && [ "$dt" -ge 1 ]; then ok "concurrencia real: la segunda sesión esperó al índice único (${dt} s), recuperó el documento de la primera y hay UN solo documento"; echo "prueba de concurrencia M-Z9" >> "$OKS"
   else echo "FALLO concurrencia: documentos=$n A=$(tr '\n' ' ' < "$WORK/carrera.A") B=$(tr '\n' ' ' < "$WORK/carrera.B") espera=${dt}s"; return 1; fi; }
+cp_M_Z10() { prueba "M-Z10: api.documento_guardar_solicitud existe, solo la ejecuta authenticated y no recibe actor ni empresa" "PRUEBAS DE M-Z10 OK" PSQL $DATOS -f $D/prueba-api-guardar-solicitud.sql || return 1; }
 cp_M_Z4() { regresion_limites $DATOS || return 1
   mutaciones_limites || return 1
   local previo=${APLICADOS[$((${#APLICADOS[@]} - 2))]}
