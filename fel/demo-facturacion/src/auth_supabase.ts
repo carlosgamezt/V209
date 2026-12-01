@@ -32,6 +32,16 @@ const sha256 = async (t: string) => Array.from(new Uint8Array(await crypto.subtl
 const MSG_GENERICO = "Correo o contraseña incorrectos.";
 
 /** Cliente mínimo de GoTrue (Supabase Auth). Solo lo que usa el BFF; la llave es la PÚBLICA (anon/publishable). */
+/** CONTRATO REAL de Supabase Auth (verificado en nexa-fel-test): `totp.qr_code` NO es un `data:` sino el SVG en crudo («<?xml version="1.0"?><svg …»), de ~360 KB. Se entrega a la interfaz como `data:image/svg+xml;base64,…` (se muestra con <img>, donde no ejecuta
+ *  scripts; el base64 evita que un «#» corte la dirección). También se acepta un `data:image/svg+xml` ya armado (el simulador de las pruebas). Cualquier otra cosa, o un SVG con elementos activos, se descarta (queda la clave escrita). */
+export function normalizarQr(q: unknown): string {
+  if (typeof q !== "string" || q.length === 0 || q.length > 700_000) return "";
+  if (/^data:image\/svg\+xml[;,]/.test(q)) return q.length <= 700_000 ? q : "";
+  if (!/^\s*(<\?xml[^>]*\?>\s*)?<svg[\s>]/i.test(q) || /<\s*(script|foreignObject|iframe|object|embed)\b|\son[a-z]+\s*=|javascript:/i.test(q)) return "";
+  let bin = ""; const u8 = new TextEncoder().encode(q); for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+  return "data:image/svg+xml;base64," + btoa(bin);
+}
+
 export function crearClienteGoTrue(o: { url: string; apikey: string; fetch?: typeof fetch }) {
   const f = o.fetch ?? fetch, base = o.url.replace(/\/$/, "");
   if (!/^https:\/\/|^http:\/\/127\.0\.0\.1|^http:\/\/localhost/.test(base)) throw new Error("La dirección de Supabase Auth debe ser https (o local)");
@@ -70,7 +80,7 @@ export function crearClienteGoTrue(o: { url: string; apikey: string; fetch?: typ
       const r = await pedir("POST", "/factors", { factor_type: "totp", friendly_name: nombre, issuer: emisor }, acceso); if (!r.ok) return r;
       const t = (r.v.totp ?? {}) as { secret?: unknown; uri?: unknown; qr_code?: unknown };
       if (typeof r.v.id !== "string" || typeof t.secret !== "string" || typeof t.uri !== "string") return { ok: false, estado: 502, codigo: "respuesta_invalida" };
-      const qr = typeof t.qr_code === "string" && /^data:image\/svg\+xml[;,]/.test(t.qr_code) && t.qr_code.length <= 250_000 ? t.qr_code : "";   // solo una imagen SVG en data: (se muestra con <img>, donde no ejecuta scripts; el SVG real de Supabase pesa decenas de KB: el tope anterior de 20 KB lo descartaba y solo quedaba la clave escrita), donde no ejecuta scripts)
+      const qr = normalizarQr(t.qr_code);
       return { ok: true, v: { id: r.v.id, secreto: t.secret, uri: t.uri, qr } };
     },
     borrarFactor: async (acceso: string, factor: string) => await pedir("DELETE", `/factors/${encodeURIComponent(factor)}`, undefined, acceso),

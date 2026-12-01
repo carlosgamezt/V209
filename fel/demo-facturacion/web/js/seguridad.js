@@ -20,6 +20,7 @@ export function bloqueInscripcion({ alListo, textoIniciar = "Configurar verifica
   }
   /** El QR llega como `data:image/svg+xml…` (Supabase). Se reconstruye con el SVG codificado: un «#» sin codificar (colores) cortaría la dirección y el QR no se vería. Solo imágenes SVG; en <img> no ejecutan scripts. */
   function srcQr(qr) {
+    if (typeof qr === "string" && /^data:image\/svg\+xml;base64,[A-Za-z0-9+\/=]+$/.test(qr)) return qr;   // Supabase real: SVG de ~360 KB que el servidor entrega en base64 (un «#» no puede cortar la dirección)
     const m = typeof qr === "string" ? /^data:image\/svg\+xml[^,]*,([\s\S]*)$/.exec(qr) : null; if (!m) return null;
     let svg = m[1]; try { if (/^%3C/i.test(svg)) svg = decodeURIComponent(svg); } catch { return null; }
     return /^\s*<svg[\s>]/i.test(svg) ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg) : null;
