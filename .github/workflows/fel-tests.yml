@@ -134,6 +134,8 @@ jobs:
         run: node fel/demo-facturacion/tests/e2e_lector_barras.cjs
       - name: Rediseño Minimal Pro de Nueva factura y Agregar ítem (320 a 1440 px; nombres y descripciones largas, importes grandes, teclado simulado, confirmación de descarte; simulado y local)
         run: node fel/demo-facturacion/tests/e2e_minimal_pro.cjs
+      - name: Teclado numérico del NIT con botón K y productos al tocar el buscador (PC y móvil; simulado y local)
+        run: node fel/demo-facturacion/tests/e2e_nit_productos.cjs
       - name: "Correo de facturas (proveedor SIMULADO, nada sale a la red) · servicio, Resend con fetch falso, plantilla, duplicados, permisos, aislamiento, envío automático apagado por defecto y navegador (teléfono 320–430 px)"
         run: |
           deno test -A fel/demo-facturacion/tests/correo_test.ts
