@@ -24,6 +24,7 @@ globalThis.__felMarcarBytes = marcarBytes;
 const NECESITA_CATALOGOS = new Set(["pantallaFactura", "pantallaClientes", "pantallaConceptos"]);
 const perezosa = (nombre, ...args) => {
   const marco = h("section", { class: "pantalla", "aria-busy": "true" }, h("p", { class: "mut" }, "Cargando…"));
+  if (nombre === "pantallaFactura") args[0]?.anticiparFactura?.();
   const t0 = performance.now();   // Nueva factura, Clientes y Productos: el módulo y los catálogos completos se piden EN PARALELO (los catálogos ya pueden venir de la intención: ver «pointerdown»)
   Promise.all([import(MODULOS[nombre]), NECESITA_CATALOGOS.has(nombre) ? args[0]?.catalogos?.() : null]).then(([m]) => { if (marco.isConnected) { marco.replaceWith(m[nombre](...args)); if (nombre === "pantallaFactura") marcasArranque.nuevaMs = Math.round(performance.now() - t0); } }).catch(() => { marco.replaceChildren(h("p", { class: "err", role: "alert" }, "No se pudo cargar la pantalla. Revisa tu conexión e inténtalo de nuevo.")); });
   return marco;
@@ -87,12 +88,14 @@ async function iniciar(estadoInicial) {
     ir: (ruta, o = {}) => { if (o.reemplazar) history.replaceState(null, "", `#${ruta}`); else location.hash = ruta; if (o.reemplazar) pintar(); },
     recargarEstado: async () => { estado = await api.estado(); estadoViejo = false; },
     // catálogos completos (conjunto de trabajo de clientes y productos): solo al entrar a las pantallas que los usan; una sola solicitud compartida
+    // Nueva factura: catálogos, ventana de fechas y tipos de documento se piden EN PARALELO desde la intención (tocar el acceso) o al abrir la pantalla, no uno detrás de otro; la pantalla reutiliza lo que ya viaja (caché y solicitudes en vuelo)
+    anticiparFactura: () => { ctx.catalogos().catch(() => {}); api.ventanaFecha().catch(() => {}); api.tiposDocumento().catch(() => {}); },
     catalogos: () => Array.isArray(estado.clientes) ? Promise.resolve() : (catalogosP ??= api.estado().then((e) => { estado = e; estadoViejo = false; }).finally(() => { catalogosP = null; })),
     marcarEstadoViejo: () => { estadoViejo = true; },
     repintar: () => pintar(),
   };
   globalThis.__felCtx = ctx;
-  if (!globalThis.__felIntencion) { globalThis.__felIntencion = true; document.addEventListener("pointerdown", (e) => { if (e.target?.closest?.("[href='#/nueva'],[href='#/clientes'],[href='#/conceptos']")) globalThis.__felCtx?.catalogos?.().catch(() => {}); }, { passive: true }); }   // la INTENCIÓN (tocar el acceso) adelanta los catálogos: al abrir la pantalla ya viajan
+  if (!globalThis.__felIntencion) { globalThis.__felIntencion = true; document.addEventListener("pointerdown", (e) => { const a = e.target?.closest?.("[href='#/nueva'],[href='#/clientes'],[href='#/conceptos']"); if (a) { if (a.getAttribute("href") === "#/nueva") globalThis.__felCtx?.anticiparFactura?.(); else globalThis.__felCtx?.catalogos?.().catch(() => {}); } }, { passive: true }); }   // la INTENCIÓN (tocar el acceso) adelanta los catálogos: al abrir la pantalla ya viajan
   const rutaActual = () => location.hash.slice(1) || "/";
   const activa = (n, r) => (n.exacta ? r === n.ruta || (n.tambien ?? []).some((t) => r.startsWith(t)) : r.startsWith(n.ruta));
 

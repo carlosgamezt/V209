@@ -18,7 +18,7 @@ const dormir = (ms) => new Promise((r) => setTimeout(r, ms)), mediana = (v) => [
     api = []; const p = await c.newPage(); const t0 = Date.now(); await p.goto(url, { waitUntil: "commit" }); await p.waitForSelector(".cab-demo", { timeout: 60000 }); r.shell.push(Date.now() - t0);
     await p.waitForLoadState("networkidle"); await dormir(800); r.fcp.push(Math.round(await p.evaluate(() => performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0)));
     r.reqs.push(api.length); r.bytes.push(api.reduce((s, x) => s + x.bytes, 0)); rutas = api.map((x) => x.ruta);
-    api = []; const t1 = Date.now(); await p.locator('a[href="#/nueva"]').locator('visible=true').first().click(); await p.waitForSelector("#guardar-certificar, #guardar", { timeout: 60000 }); r.nueva.push(Date.now() - t1); await p.waitForLoadState("networkidle"); await dormir(500);
+    api = []; const t1 = Date.now(); await p.locator('a[href="#/nueva"] >> visible=true').first().click(); await p.waitForSelector("#guardar-certificar, #guardar", { timeout: 60000 }); r.nueva.push(Date.now() - t1); await p.waitForLoadState("networkidle"); await dormir(500);
     r.reqsNueva.push(api.length); r.bytesNueva.push(api.reduce((s, x) => s + x.bytes, 0)); rutasNueva = api.map((x) => x.ruta); await p.close();
   }
   console.log(JSON.stringify({ carpeta: path.basename(path.dirname(DIR)), latencia_api_ms: LAT, repeticiones: N, medianas: Object.fromEntries(Object.entries(r).map(([k, v]) => [k, mediana(v)])), todas: r, solicitudes_al_abrir: rutas, solicitudes_al_entrar_a_nueva: rutasNueva }, null, 1));
