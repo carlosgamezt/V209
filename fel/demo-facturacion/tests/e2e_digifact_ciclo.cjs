@@ -97,7 +97,7 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
         assert.equal(vistas.filter((x) => /guardar-certificar$/.test(x)).length, 1, `${donde}: UNA sola solicitud al servidor para guardar y certificar`); assert.equal(vistas.filter((x) => x === "POST /api/documentos" || /certificar-todo$/.test(x)).length, 0, `${donde}: ni guardado ni certificación por separado`);
         assert.equal(await p.evaluate(() => document.querySelector(".pf")?.__marca === 1), true, `${donde}: el formulario NO se reconstruyó entre «Guardar y certificar» y el resultado (misma pantalla, sin parpadeo)`);
         assert.equal(previas.filter((x) => /^GET /.test(x)).length, 0, `${donde}: ninguna lectura entre pulsar y certificar (ni documento, ni tipos, ni fecha, ni estado de Digifact): ${previas.join(" | ")}`);
-        assert.equal(tras.filter((x) => x === "GET /api/estado").length <= 1, true, `${donde}: el estado general se recarga como máximo UNA vez y DESPUÉS del resultado`);
+        assert.equal(tras.filter((x) => x === "GET /api/estado").length, 0, `${donde}: el estado general NO se recarga tras certificar (se marca desactualizado y se pide solo al entrar a una pantalla que lo usa)`);
         assert.equal(tras.filter((x) => /^GET \/api\/(tipos-documento|fecha-emision|digifact\/estado)/.test(x)).length, 0, `${donde}: las lecturas eliminadas (tipos, fecha, estado de Digifact) tampoco se trasladan a después (la relectura del documento aquí es del sustituto, que no devuelve el documento actualizado): ${tras.join(" | ")}`); }
       assert.equal((await listaApi()).length, antes + 1, `${donde}: el documento quedó GUARDADO`);
       const cert = env.llamadas.find((l) => l.accion === "certificar-todo").cuerpo;

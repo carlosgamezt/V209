@@ -73,3 +73,5 @@ R|M-X2|docs/multiempresa/propuesta/reversion-M-X2.sql|M-X2|final|Se NIEGA con co
 R|M-X|docs/multiempresa/propuesta/reversion-M-X.sql|M-X|final|-
 R|mig31|docs/migracion-31/reversion-31.sql|mig31|final|-
 R|correo|docs/migracion-correo/reversion-correo.sql|correo|final|-
+P|40|M-Z9|docs/multiempresa/propuesta/M-Z9_idempotencia_solicitud.sql|M-Z8|0|-|Idempotencia persistente de «Guardar y certificar»: solicitud_id y huella en documentos, índice único por empresa y función nueva con envoltorio de sesión; aditiva, sin RLS ni tablas nuevas.
+R|M-Z9|docs/multiempresa/propuesta/reversion-M-Z9.sql|M-Z9|laxa|Retira la función y su envoltorio; CONSERVA las columnas y los identificadores registrados (no se pierden claves de idempotencia).

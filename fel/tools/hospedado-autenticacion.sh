@@ -51,6 +51,12 @@ politica() {
     psql_admin --single-transaction -f "$PROP/M-Z7_catalogo_tipos_nexa_app.sql" >/dev/null || fallo "no se pudo aplicar M-Z7"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z7') on conflict do nothing" >/dev/null; fi
   psql_admin -f "$PROP/prueba-catalogo-tipos.sql" 2>&1 | grep -q "PRUEBAS DE M-Z7 OK" || fallo "M-Z7: la prueba del catálogo de tipos no pasó"
   ok "M-Z7: nexa_app lee el catálogo de tipos (solo SELECT con política propia): PREPARAR ya no choca con el privilegio"
+  # M-Z9: idempotencia PERSISTENTE de «Guardar y certificar» (solicitud_id + huella en documentos, índice único por empresa, función nueva y su envoltorio de sesión). Aditiva; registrada como paso propio; la reversión CONSERVA las claves.
+  if [ "$(psql_admin -At -c "select count(*) from public.zz_cadena_registro where id = 'M-Z9'" | tail -1)" = 0 ]; then
+    psql_admin --single-transaction -f "$PROP/M-Z9_idempotencia_solicitud.sql" >/dev/null || fallo "no se pudo aplicar M-Z9"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z9') on conflict do nothing" >/dev/null; fi
+  psql_admin -f "$PROP/prueba-idempotencia-solicitud.sql" 2>&1 | grep -q "PRUEBAS DE M-Z9 (IDEMPOTENCIA POR SOLICITUD) OK" || fallo "M-Z9: la prueba de idempotencia por solicitud no pasó (ver prueba-idempotencia-solicitud.sql)"
+  [ "$(psql_admin -At -c "select to_regprocedure('public.fel_ses_documento_guardar_solicitud(text,uuid,text,uuid,date,text,jsonb,numeric,numeric,numeric,jsonb,text,text,text)') is not null and has_function_privilege('nexa_app', 'public.fel_ses_documento_guardar_solicitud(text,uuid,text,uuid,date,text,jsonb,numeric,numeric,numeric,jsonb,text,text,text)', 'execute') and not has_function_privilege('nexa_app', 'public.fel_op_documento_guardar_solicitud(uuid,uuid,uuid,text,uuid,date,text,jsonb,numeric,numeric,numeric,jsonb,text,text,text)', 'execute') and exists (select 1 from pg_indexes where indexname = 'documentos_solicitud_uk')" | tail -1)" = t ] || fallo "M-Z9: falta el envoltorio de sesión, su privilegio para nexa_app o el índice único"
+  ok "M-Z9: «Guardar y certificar» es idempotente por solicitud en la BASE (mismo contenido → mismo documento; contenido distinto → conflicto; entre instancias, reinicios y solicitudes simultáneas); nexa_app solo ejecuta el envoltorio de sesión"
   limites_consumo
 }
 

@@ -21,6 +21,7 @@ const TOKEN = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: "x", exp: Math.
 const ok = (o: unknown, estado = 200): RespuestaHttp => ({ estado, cuerpo: JSON.stringify(o) });
 type J = Record<string, any>; // deno-lint-ignore no-explicit-any
 
+Deno.env.set("FEL_PROPUESTA_Z9", "1");   // M-Z9 (idempotencia por solicitud) se aplica a la base EN MEMORIA de estas pruebas
 async function entorno(opc: { certificar?: () => RespuestaHttp; reporte?: () => RespuestaHttp } = {}) {
   const bd = await crearBd(); const mundo = await prepararBase(bd, { sembrar: true });
   const sesiones = new Sesiones(undefined, new AlmacenMemoria(PERSONAS)); sesiones.claveDemoPublica = CLAVE_DEMO;
@@ -38,9 +39,9 @@ async function entorno(opc: { certificar?: () => RespuestaHttp; reporte?: () => 
   const svc = new ServicioFelGt({ clienteDe: (e) => (e === EMPRESA ? cliente : null), emisorDe: (e) => (e === EMPRESA ? { emisor: facturaPrueba().emisor, huella: HUELLA } : null), almacen: AlmacenGtMemoria.persistenteSimulado(), autorizaPrueba: () => AUTORIZACION_CICLO,
     auditar: async (evento, ctx, d) => { await bd.filas("select public.fel_auditar($1, $2, $3, 'documento', $4, $5::jsonb)", [ctx.empresaId, ctx.actorId, evento, String(d.documento ?? d.operacion ?? ""), JSON.stringify(d)]); } });
   const api = crearApi(bd, mundo, { sesiones, practico: true, digifact: svc });
-  class Cli { cookie = ""; constructor(public usuario: string) {}
+  class Cli { cookie = ""; constructor(public usuario: string, private apiX: typeof api = api) {}
     async llamar(m: string, ruta: string, cuerpo?: unknown) {
-      const r = await api(new Request("http://127.0.0.1" + ruta, { method: m, headers: { "x-demo": "1", "content-type": "application/json", ...(this.cookie ? { cookie: this.cookie } : {}) }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) }));
+      const r = await this.apiX(new Request("http://127.0.0.1" + ruta, { method: m, headers: { "x-demo": "1", "content-type": "application/json", ...(this.cookie ? { cookie: this.cookie } : {}) }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) }));
       const sc = r.headers.get("set-cookie"); if (sc) this.cookie = sc.split(";")[0]; const t = await r.text(); let json: J = {}; try { json = JSON.parse(t); } catch { /* sin cuerpo */ } return { status: r.status, json };
     }
     async entrar() { assert.equal((await this.llamar("POST", "/api/sesion/entrar", { usuario: this.usuario, clave: CLAVE_DEMO })).status, 200); return this; } }
@@ -48,7 +49,8 @@ async function entorno(opc: { certificar?: () => RespuestaHttp; reporte?: () => 
   const est = (await ana.llamar("GET", "/api/estado")).json, cf = est.clientes.find((c: J) => c.tipo_identificacion === "CF") ?? est.clientes[0], es = est.establecimientos[0];
   const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guatemala" }).format(new Date());
   const nuevo = async () => { const r = await ana.llamar("POST", "/api/documentos", { cliente_id: cf.id, establecimiento_id: es.id, lineas: [{ descripcion: "Servicio de prueba", cantidad: "1", precio_unitario: "100" }], fecha: hoy }); assert.equal(r.status, 200, JSON.stringify(r.json)); return r.json.documento as J; };
-  return { ana, pedro, bd, llamadas, envios: () => envios, nuevo, svc };
+  const otraInstancia = async () => new Cli("ana", crearApi(bd, mundo, { sesiones, practico: true, digifact: svc })).entrar();   // OTRA instancia de la función: misma base, memoria propia
+  return { ana, pedro, bd, llamadas, envios: () => envios, nuevo, svc, otraInstancia };
 }
 const CONF = { confirmacion: "CERTIFICAR-TEST" };
 const certTodo = (c: { llamar: (m: string, r: string, b?: unknown) => Promise<{ status: number; json: J }> }, d: J, extra: J = {}) => c.llamar("POST", `/api/documentos/${d.id}/digifact/certificar-todo`, { version: d.version, ...CONF, ...extra });
@@ -152,4 +154,41 @@ Deno.test("guardar-certificar: reduce invocaciones y consultas frente a «guarda
   const unico = await contar(e, async () => { const cu = await cuerpoNuevo(e); await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu, certificacion: CONF }); });
   console.log(`MEDICION guardar+certificar (simulado, local): separado = 2 invocaciones y ${separado} consultas a la base; unificado = 1 invocación y ${unico} consultas (incluye la lectura del estado para armar el cuerpo en ambos casos)`);
   assert.ok(unico <= separado, `la unificada no hace más consultas (${unico} vs ${separado})`);
+});
+
+// ---------------------------------------------------------------- IDEMPOTENCIA PERSISTENTE (M-Z9): la garantía vive en la BASE, no en la memoria de una instancia
+Deno.test("idempotencia persistente: OTRA instancia, reinicio, solicitudes simultáneas y contenido distinto → un solo documento y UNA certificación", async () => {
+  const e = await entorno(); const otra = await e.otraInstancia(), cu = await cuerpoNuevo(e), sol = crypto.randomUUID(), n0 = (await lista(e)).length;
+  const r1 = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu, solicitud: sol, certificacion: CONF });
+  assert.equal(r1.status, 200, JSON.stringify(r1.json)); assert.equal(e.envios(), 1); const id = r1.json.documento_actualizado.documento.id;
+  // la misma solicitud llega a OTRA instancia (memoria vacía): mismo documento, sin segundo envío ni documento nuevo
+  const r2 = await otra.llamar("POST", "/api/documentos/guardar-certificar", { ...cu, solicitud: sol, certificacion: CONF });
+  assert.equal(r2.status, 200, JSON.stringify(r2.json).slice(0, 200)); assert.equal((r2.json.documento_actualizado ?? r2.json.documento_guardado).documento.id, id, "el mismo documento"); assert.equal(e.envios(), 1, "NO se certifica otra vez"); assert.equal((await lista(e)).length, n0 + 1, "un solo documento");
+  // el mismo identificador con OTRO contenido se rechaza y no guarda ni envía nada
+  const dist = { ...cu, lineas: [{ descripcion: "Otro servicio", cantidad: "2", precio_unitario: "55" }] };
+  const r3 = await otra.llamar("POST", "/api/documentos/guardar-certificar", { ...dist, solicitud: sol, certificacion: CONF });
+  assert.equal(r3.status, 409, JSON.stringify(r3.json)); assert.equal(e.envios(), 1); assert.equal((await lista(e)).length, n0 + 1, "contenido distinto: no se creó nada");
+  // dos solicitudes IDÉNTICAS simultáneas desde dos instancias: un documento y una sola certificación
+  const cu2 = await cuerpoNuevo(e), sol2 = crypto.randomUUID(), env0 = e.envios(), n1 = (await lista(e)).length;
+  const [a, b] = await Promise.all([e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu2, solicitud: sol2, certificacion: CONF }), otra.llamar("POST", "/api/documentos/guardar-certificar", { ...cu2, solicitud: sol2, certificacion: CONF })]);
+  assert.equal((await lista(e)).length, n1 + 1, "simultáneas: UN solo documento"); assert.equal(e.envios(), env0 + 1, "simultáneas: UNA sola certificación");
+  assert.ok([a, b].some((x) => x.status === 200 && x.json.operacion?.estado === "certificada"), `una de las dos certifica: ${a.status}/${b.status}`);
+  const ids = [a, b].map((x) => (x.json.documento_actualizado ?? x.json.documento_guardado)?.documento?.id).filter(Boolean); assert.ok(ids.every((x) => x === ids[0]), "ambas hablan del mismo documento");
+  // receptor nuevo dentro de la solicitud: se crea una sola vez aunque se repita
+  const nombre = "RECEPTOR UNICO " + sol2.slice(0, 6), { cliente_id: _c, ...sinCli } = await cuerpoNuevo(e), cu3 = { ...sinCli, cliente_nuevo: { tipo_identificacion: "CF", numero_identificacion: "CF", nombre } }, sol3 = crypto.randomUUID();
+  const k0 = ((await e.ana.llamar("GET", "/api/estado")).json.clientes as J[]).length;
+  const c1 = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu3, solicitud: sol3, certificacion: CONF }), c2 = await otra.llamar("POST", "/api/documentos/guardar-certificar", { ...cu3, solicitud: sol3, certificacion: CONF }); assert.equal(c1.status, 200, JSON.stringify(c1.json).slice(0, 300)); assert.equal(c2.status, 200, JSON.stringify(c2.json).slice(0, 300));
+  { const q = await e.bd.filas<{ n: number }>("select count(*)::int as n from public.clientes where nombre = $1", [nombre.toUpperCase()]); assert.equal(q[0].n, 1, "el receptor nuevo se creó UNA vez"); } assert.ok(k0 >= 1);
+});
+
+Deno.test("M-Z9: reversión conserva los identificadores; sin la función la operación unificada sigue con el guardado de siempre; compatibilidad con los endpoints anteriores", async () => {
+  const e = await entorno(), cu = await cuerpoNuevo(e), sol = crypto.randomUUID();
+  const r1 = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...cu, solicitud: sol, certificacion: CONF }); assert.equal(r1.status, 200, JSON.stringify(r1.json));
+  const antes = await e.bd.filas<{ n: number }>("select count(*)::int as n from public.documentos where solicitud_id is not null"); assert.ok(antes[0].n >= 1, "hay identificadores registrados");
+  for (const sentencia of (await Deno.readTextFile(new URL("../../docs/multiempresa/propuesta/reversion-M-Z9.sql", import.meta.url).pathname)).split("\n").filter((l) => /^drop /.test(l))) await e.bd.ejecutar(sentencia);   // el archivo real, una sentencia por vez
+  assert.equal((await e.bd.filas<{ f: string | null }>("select to_regprocedure('public.fel_op_documento_guardar_solicitud(uuid,uuid,uuid,text,uuid,date,text,jsonb,numeric,numeric,numeric,jsonb,text,text,text)')::text as f"))[0].f, null, "la función se retiró");
+  assert.equal((await e.bd.filas<{ n: number }>("select count(*)::int as n from public.documentos where solicitud_id is not null"))[0].n, antes[0].n, "las claves de idempotencia ya registradas se CONSERVAN");
+  const env0 = e.envios(), r2 = await e.ana.llamar("POST", "/api/documentos/guardar-certificar", { ...(await cuerpoNuevo(e)), solicitud: crypto.randomUUID(), certificacion: CONF });
+  assert.equal(r2.status, 200, JSON.stringify(r2.json).slice(0, 200)); assert.equal(e.envios(), env0 + 1, "sin M-Z9 la operación unificada sigue funcionando (guardado de siempre)");
+  const g = await e.ana.llamar("POST", "/api/documentos", await cuerpoNuevo(e)); assert.equal(g.status, 200, "el endpoint de guardado anterior sigue igual");
 });

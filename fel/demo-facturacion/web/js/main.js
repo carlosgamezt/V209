@@ -85,7 +85,8 @@ async function iniciar(estadoInicial) {
     get estado() { return estado; },
     tiene: (p) => estado.permisos.includes(p),
     ir: (ruta, o = {}) => { if (o.reemplazar) history.replaceState(null, "", `#${ruta}`); else location.hash = ruta; if (o.reemplazar) pintar(); },
-    recargarEstado: async () => { estado = await api.estado(); },
+    recargarEstado: async () => { estado = await api.estado(); estadoViejo = false; },
+    marcarEstadoViejo: () => { estadoViejo = true; },
     repintar: () => pintar(),
   };
   const rutaActual = () => location.hash.slice(1) || "/";
@@ -151,8 +152,10 @@ async function iniciar(estadoInicial) {
     // ambiente de pruebas con Digifact TEST: el rótulo lo dice así («TEST · SIN VALOR FISCAL»); sin Digifact TEST sigue siendo «SIMULADO»
     { const dgP = api.digifactEstado(); iniciarAlEntrar(dgP, ctx.tiene); dgP.then((dg) => { if (dg?.habilitado) { const b = cab.querySelector(".banda-simulado strong"); if (b) b.textContent = "TEST · SIN VALOR FISCAL"; } }).catch(() => {}); }
   }
+  let estadoViejo = false;   // el estado general (catálogos) solo se vuelve a pedir si algo lo dejó desactualizado Y se entra a una pantalla que lo usa
   function pintar() {
     const ruta = rutaActual();
+    if (estadoViejo && /^\/(nueva|clientes|conceptos|config)/.test(ruta)) { estadoViejo = false; api.estado().then((e) => { estado = e; }).catch(() => { estadoViejo = true; }); }
     let vista;
     if (maestro) {
       if (ruta.startsWith("/empresa/")) vista = perezosa("pantallaEmpresa", ctx, ruta.split("/")[2]); else if (ruta === "/planes") vista = perezosa("pantallaPlanes", ctx); else if (ruta === "/bolson") vista = perezosa("pantallaBolson", ctx); else vista = perezosa("pantallaEmpresas", ctx);

@@ -55,8 +55,9 @@ export const ESCENARIOS: { id: Escenario; nombre: string; explicacion: string }[
   { id: "accion_humana", nombre: "Canal asistido (una persona termina)", explicacion: "Imita al futuro canal de Playwright: el sistema llena y una persona emite en el portal." },
 ];
 const ESC_IDS = new Set(ESCENARIOS.map((e) => e.id));
+const canonico = (v: unknown): unknown => Array.isArray(v) ? v.map(canonico) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined).sort(([x], [y]) => x < y ? -1 : x > y ? 1 : 0).map(([k, x]) => [k, canonico(x)])) : v;
+const huellaSolicitud = async (o: unknown): Promise<string> => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(canonico(o)))))].map((x) => x.toString(16).padStart(2, "0")).join("");
 const guardadoPorPeticion = new WeakMap<Request, unknown>();   // documento guardado por «guardar-certificar» (si algo falla después, la respuesta de error lo lleva)
-const solicitudesUnificadas = new Map<string, Promise<{ status: number; cuerpo: Record<string, unknown> }>>();
 export class ErrorHttp extends Error { constructor(public status: number, mensaje: string, public codigo = "error") { super(mensaje); } }
 
 const STATUS: Record<string, number> = { FEL_NO_AUTORIZADO: 403, FEL_NO_ENCONTRADO: 404, FEL_CONFLICTO: 409, FEL_OPERACION_ABIERTA: 409, FEL_POR_VERIFICAR: 409, FEL_ALERTA_ABIERTA: 409,
@@ -138,6 +139,7 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
     const p = Promise.resolve(bd.rpc("fel_permisos_efectivos", { p_empresa: emp(), p_user: a.id }) as Promise<string[]>); permisosCache.set(k, { hasta: t + 5000, p }); p.catch(() => permisosCache.delete(k)); return p;
   };
   // Escrituras de datos de NEGOCIO: no cambian roles ni permisos ni el estado de los simuladores, así que no vacían lo reutilizado ni necesitan la sección crítica de los simuladores.
+  const solicitudesUnificadas = new Map<string, Promise<{ status: number; cuerpo: Record<string, unknown> }>>();   // memoria de ESTA instancia (solo optimización; la garantía de idempotencia es el índice único de la base)
   const NEGOCIO_POST = [/^\/api\/(documentos|clientes|conceptos|establecimientos|empresa|tipos-documento)$|^\/api\/empresa\/logotipo(\/quitar)?$|^\/api\/correo\/destinatarios-prueba(\/importar)?$/, /^\/api\/admin\/(establecimientos\/[^/]+\/nombre|asignaciones|asignaciones\/revocar|supervisor)$/, /^\/api\/documentos\/[^/]+\/(estado|reabrir|correo|digifact\/(validar|preparar|certificar|certificar-todo|conciliar|correo|destinatario))$/, /^\/api\/documentos\/guardar-certificar$/, /^\/api\/(clientes|conceptos)\/[^/]+\/(frecuente|estado)$/, /^\/api\/(receptores\/(nit|cui)|digifact\/(nit|calentar))$/];
   const LECTURA_SIN_SIM = /^\/api\/(estado|sesion|fecha-emision|tipos-documento|clientes|conceptos|correo\/estado|digifact\/estado|empresa\/logotipo(\/estado)?|correo\/destinatarios-prueba(\/historial)?)$|^\/api\/documentos$|^\/api\/documentos\/[^/]+\/correos$/;
 
@@ -199,7 +201,7 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
     if (!v.ok) throw new ErrorHttp(422, `${v.mensaje} Elige otra fecha de emisión: el borrador no se cambia solo.`, "fecha_emision");
   }
 
-  async function guardar(a: { id: string }, b: Obj) {
+  async function guardar(a: { id: string }, b: Obj, idem?: { solicitud: string; huella: string; repetida?: boolean }): Promise<string> {
     const tp = await prevalidarTipo(a, b);   // antes de tocar nada
     // ESTABLECIMIENTO (antes de escribir nada: una petición rechazada no modifica el documento). Restringido: el pedido solo vale si es el suyo; uno ajeno se RECHAZA (nunca se cambia en silencio); un documento que ya tiene establecimiento no lo cambia.
     let estPedido: string | undefined;
@@ -225,14 +227,17 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
     // Aquí el monto es la base de este documento (los precios incluyen IVA; los impuestos finales siguen pendientes). Es una regla de la DEMO; no habilita la emisión real, que sigue bloqueada.
     const esReceptorCF = nuevo && !clienteId ? tipoNuevo === "CF" : clienteId && uuidOk(clienteId) ? (await clienteTipo(clienteId)) === "CF" : false;
     if (esReceptorCF && tp.tipo === "FACT" && aInterno(c.base_imponible) >= aInterno("2500")) throw new ErrorHttp(422, "Consumidor final solo se admite en facturas menores a Q2,500.00. Identifica al receptor con su NIT (o con su CUI si es persona individual sin NIT).", "regla");
+    let clienteNuevoIdem: { tipo: string; num: string; nombre: string } | null = null;
     if (!clienteId && nuevo) {
       const tipo = tipoNuevo!; let num = tipo === "CF" ? "CF" : texto(nuevo.numero_identificacion, 1, 30, "Identificación del receptor");
       if (tipo === "CUI") { num = normalizarCui(num); if (!RE_CUI.test(num)) throw new ErrorHttp(400, "El CUI debe tener exactamente 13 dígitos (sin letras).", "entrada_invalida"); }
       // CF: la identificación SIEMPRE es «CF»; el nombre es «CONSUMIDOR FINAL» por omisión pero la persona puede escribir otro (p. ej. «Juan Pérez») sin que cambie la identificación. Un receptor CF con ese nombre se reutiliza si ya existe en la empresa.
       let nombreCF = NOMBRE_CF;
       if (tipo === "CF" && typeof nuevo.nombre === "string" && nuevo.nombre.trim() !== "" && nuevo.nombre.trim().toUpperCase() !== NOMBRE_CF) nombreCF = texto(nuevo.nombre, 1, 200, "Nombre del receptor").toLocaleUpperCase("es");   // nombres de receptores SIEMPRE en mayúsculas (defensa en profundidad; conserva tildes y Ñ)
-      const previo = tipo === "CF" ? await clienteCf(nombreCF) : undefined;
-      if (previo) clienteId = previo.id;
+      const nombreFinal = tipo === "CF" ? nombreCF : texto(nuevo.nombre, 1, 200, "Nombre del receptor").toLocaleUpperCase("es");
+      const previo = idem && !b.id ? undefined : tipo === "CF" ? await clienteCf(nombreCF) : undefined;
+      if (idem && !b.id) clienteNuevoIdem = { tipo, num, nombre: nombreFinal };   // solicitud IDEMPOTENTE: la base busca o crea el receptor dentro de la misma transacción que el documento (una repetición no lo vuelve a crear)
+      else if (previo) clienteId = previo.id;
       else {
         const r = await bd.rpc("fel_op_cliente_guardar", { p_actor: a.id, p_empresa: emp(), p_id: null, p_tipo_identificacion: tipo, p_numero_identificacion: num, p_nombre: tipo === "CF" ? nombreCF : texto(nuevo.nombre, 1, 200, "Nombre del receptor").toLocaleUpperCase("es"), p_direccion: null, p_email: null, p_telefono: null, p_version: null }) as Obj;
         clienteId = r.id as string;
@@ -250,8 +255,13 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       fecha = b.fecha;
       if (fecha !== previaFecha) { const v = validarFechaEmision(fecha, ahoraSrv); if (!v.ok) throw new ErrorHttp(422, v.mensaje, "fecha_emision"); }
     }
-    const doc = await bd.rpc("fel_op_documento_guardar", { p_actor: a.id, p_empresa: emp(), p_id: b.id ?? null, p_cliente: clienteId ?? null, p_fecha: fecha, p_observaciones: typeof b.observaciones === "string" && b.observaciones.trim() ? b.observaciones.trim().slice(0, 500) : null,
-      p_lineas: lineas.map((l, i) => ({ orden: i + 1, ...l, importes: c.lineas[i] })), p_subtotal: c.subtotal, p_descuento_total: c.descuento_total, p_base: c.base_imponible, p_calculo: c.meta, p_version: b.id ? Number(b.version) : null }) as Obj;
+    const argsDoc = { p_actor: a.id, p_empresa: emp(), p_id: b.id ?? null, p_cliente: clienteId ?? null, p_fecha: fecha, p_observaciones: typeof b.observaciones === "string" && b.observaciones.trim() ? b.observaciones.trim().slice(0, 500) : null,
+      p_lineas: lineas.map((l, i) => ({ orden: i + 1, ...l, importes: c.lineas[i] })), p_subtotal: c.subtotal, p_descuento_total: c.descuento_total, p_base: c.base_imponible, p_calculo: c.meta, p_version: b.id ? Number(b.version) : null };
+    let repetida = false;
+    const doc = idem && !b.id
+      ? await (async () => { const { p_id: _i, p_version: _v, ...resto } = argsDoc; const r = await bd.rpc("fel_op_documento_guardar_solicitud", { ...resto, p_solicitud: idem.solicitud, p_huella: idem.huella, ...(clienteNuevoIdem ? { p_cliente_tipo: clienteNuevoIdem.tipo, p_cliente_numero: clienteNuevoIdem.num, p_cliente_nombre: clienteNuevoIdem.nombre } : {}) }) as { repetida: boolean; documento: Obj }; repetida = r.repetida; return r.documento; })()
+      : await bd.rpc("fel_op_documento_guardar", argsDoc) as Obj;
+    if (repetida) { idem!.repetida = true; return doc.id as string; }   // la solicitud ya había creado este documento (misma instancia u otra): sus pasos posteriores ya se hicieron; se sigue con certificar-todo, que es idempotente
     // AUDITORÍA de la fecha de emisión (las fechas de creación, emisión y certificación son tres cosas distintas): se registra cuando se fija una distinta de hoy o cuando cambia
     if (previaFecha ? fecha !== previaFecha : fecha !== hoyGt(ahoraSrv)) {
       const v = validarFechaEmision(fecha, ahoraSrv);
@@ -427,18 +437,26 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       // GUARDAR Y CERTIFICAR en UNA solicitud: autenticación y permisos UNA vez; el documento se guarda con «guardar» (su propia transacción, YA CONFIRMADA antes de salir a Digifact); luego se ejecuta EXACTAMENTE «certificar-todo»
       // (revisión, preparación, reserva, envío, conciliación y auditoría de siempre). Nunca queda una transacción abierta esperando a Digifact. Si la certificación falla o queda incierta, el documento guardado viaja en la respuesta («documento_guardado») y sigue recuperable.
       const b = await cuerpo(); const { certificacion, solicitud, ...datos } = b;
+      const solicitudOk = typeof solicitud === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(solicitud) ? solicitud.toLowerCase() : null;
+      const huella = solicitudOk && !datos.id ? await huellaSolicitud({ datos, certificacion }) : null;   // SHA-256 del contenido: el mismo identificador con otro contenido se rechaza en la base
       if (!certificacion || typeof certificacion !== "object" || Array.isArray(certificacion)) throw new ErrorHttp(400, "Falta la certificación", "entrada_invalida");
       const ejecutar = async (): Promise<{ status: number; cuerpo: Obj }> => {
-        const docId = await guardar(a, datos);
+        let docId: string; const idemArg = huella ? { solicitud: solicitudOk!, huella, repetida: false } : undefined;
+        try { docId = await guardar(a, datos, idemArg); }
+        catch (e) {   // sin M-Z9 aplicada (p. ej. tras su reversión) la función no existe: nada se guardó todavía; se usa el guardado de siempre
+          if (huella && /42883|PGRST202|could not find the function|function .* does not exist/i.test(`${(e as { codigo?: unknown }).codigo ?? ""} ${(e as Error).message ?? ""}`)) docId = await guardar(a, datos); else throw e;
+        }
         const det = await detalle(docId) as unknown as { documento: { version: number } };
         guardadoPorPeticion.set(req, det);
         const x = await llamarPr(`/api/documentos/${docId}/digifact/certificar-todo`, async () => ({ ...(certificacion as Obj), version: det.documento.version }));
         if (!x) throw new ErrorHttp(404, "Ruta no encontrada", "no_encontrado");
         let j: Obj = {}; try { j = await x.json() as Obj; } catch { /* sin cuerpo */ }
+        // repetición de una solicitud que YA certificó el documento: la respuesta es la misma de entonces (no un error), sin enviar nada
+        if (idemArg?.repetida && !x.ok && j.codigo === "estado" && /ya fue certificado/.test(String(j.mensaje ?? ''))) return { status: 200, cuerpo: { reutilizada: true, operacion: { estado: "certificada" }, documento_actualizado: det } };
         return { status: x.status, cuerpo: x.ok && j.documento_actualizado ? j : { ...j, documento_guardado: det } };
       };
-      // Reintento tras perder la conexión: la MISMA solicitud (identificador del navegador) devuelve el mismo resultado sin guardar ni certificar otra vez (en esta instancia, 15 min)
-      const clave = typeof solicitud === "string" && /^[0-9a-f-]{36}$/i.test(solicitud) ? `${emp()}|${a.id}|${solicitud.toLowerCase()}` : null;
+      // Reintento tras perder la conexión: la MISMA solicitud (identificador del navegador y mismo contenido) devuelve el mismo resultado; si cambia de instancia o se reinicia, la base devuelve el MISMO documento y certificar-todo continúa sin duplicar
+      const clave = huella ? `${emp()}|${a.id}|${solicitudOk}|${huella}` : null;   // memoria de instancia: SOLO una optimización (la garantía es el índice único de la base)
       if (!clave) { const r0 = await ejecutar(); return json(r0.cuerpo, r0.status); }
       let p = solicitudesUnificadas.get(clave); if (!p) { p = ejecutar(); solicitudesUnificadas.set(clave, p); p.then(() => { setTimeout(() => solicitudesUnificadas.delete(clave), 900_000); }, () => solicitudesUnificadas.delete(clave)); }
       const r1 = await p; return json(r1.cuerpo, r1.status);

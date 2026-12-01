@@ -20,10 +20,19 @@ import { editarItem, problemaLinea, resumenLinea, RE_MONTO, lineaVacia, qz } fro
 import { selectorTipo, panelTipo, problemasTipo, tipoInicial, aplicarTipo, tipoPorCodigo, tituloDocumento } from "./tipos.js";
 import { crearAutollenado, textoEstado, ETIQUETAS, RE_CUI, RE_NIT, normalizarCui, normalizarId } from "./receptor_nit.js";
 
+// Identificador de la solicitud «Guardar y certificar»: se guarda (con la huella SHA-256 del contenido, nunca el contenido) hasta tener respuesta del servidor; tras perder la conexión o recargar la página, la MISMA factura reutiliza el MISMO identificador y el servidor no la duplica.
+const SOL_CLAVE = "nexa_solicitud_pendiente";
+async function solicitudPara(cuerpo, extra) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([cuerpo, extra]))), h = [...new Uint8Array(bytes)].map((x) => x.toString(16).padStart(2, "0")).join("");
+  try { const g = JSON.parse(globalThis.localStorage?.getItem(SOL_CLAVE) ?? "null"); if (g && g.h === h && typeof g.id === "string" && Date.now() - g.t < 86400000) return g.id; } catch { /* sin almacenamiento */ }
+  const id = crypto.randomUUID(); try { globalThis.localStorage?.setItem(SOL_CLAVE, JSON.stringify({ h, id, t: Date.now() })); } catch { /* solo esta pestaña */ }
+  return id;
+}
+const limpiarSolicitud = () => { try { globalThis.localStorage?.removeItem(SOL_CLAVE); } catch { /* ignorado */ } };
 // Resumen NUMÉRICO del flujo «Guardar y certificar» (sin rutas con identificadores, cuerpos ni datos personales): se envía junto a la medición existente.
 function resumenMedida(M) {
   const n = (c) => M.reg.filter((e) => e.c === c), suma = (c) => n(c).reduce((a, e) => a + e.ms, 0), g = n("guardar")[0]?.st ?? {}, u = n("unificada")[0], k = (n("cert")[0] ?? u)?.st ?? {};
-  return { validacionMs: M.validMs, consentimientoMs: M.consentMs, consentimiento2Ms: M.consent2Ms, guardarPetMs: M.guardarPetMs, estadoDiferido: !!M.estadoPendiente, unificada: !!u, unificadaMs: u?.ms, guardarFnMs: g.fn, guardarAuthMs: g.auth, guardarDbMs: g.db, guardarDatapiMs: g.datapi, pantallaMs: M.pantallaMs, estadoMs: suma("estado"), nPeticiones: M.reg.length, nGuardar: n("guardar").length, nEstado: n("estado").length, nDoc: n("doc").length, nOtras: n("otra").length, certFnMs: k.fn, certAuthMs: k.auth, certDbMs: k.db, certDatapiMs: k.datapi, certSysMs: k.sys };
+  return { validacionMs: M.validMs, consentimientoMs: M.consentMs, consentimiento2Ms: M.consent2Ms, guardarPetMs: M.guardarPetMs, estadoDiferido: !!M.estadoPendiente, unificada: !!u, unificadaMs: u?.ms, guardarFnMs: g.fn, guardarAuthMs: g.auth, guardarDbMs: g.db, guardarDatapiMs: g.datapi, pantallaMs: M.pantallaMs, estadoMs: suma("estado"), nPeticiones: M.reg.length, nGuardar: n("guardar").length, nEstado: n("estado").length, nDoc: n("doc").length, nOtras: n("otra").length, certFnMs: k.fn, certAuthMs: k.auth, certDbMs: k.db, certDatapiMs: k.datapi, certSysMs: k.sys, certSysN: k.sys_n, certDatapiN: k.datapi_n, certAuthN: k.auth_n };
 }
 /** Etiqueta del origen del nombre (Digifact TEST / simulado / manual / consumidor final). */
 const pintarEtiqueta = (el, t) => { if (!el) return; el.hidden = !t || t === "cf";   // en CF la nota fiscal basta: no se repite «Consumidor final» bajo el campo
@@ -484,18 +493,20 @@ export function pantallaFactura(ctx, id) {
         const tPet = performance.now();
         let r;
         if (unico) {   // UNA sola solicitud: guardar + revisar + preparar + certificar (el servidor reutiliza «guardar» y «certificar-todo»); el documento guardado vuelve en la respuesta
-          const cu = cuerpoGuardar(), huella = JSON.stringify([cu, extra]); if (solicitudUnica?.huella !== huella) solicitudUnica = { huella, id: crypto.randomUUID() };
-          r = await api.digifactGuardarCertificar({ ...cu, solicitud: solicitudUnica.id, certificacion: { confirmacion: CONFIRMACION_TEST, ...extra } }); solicitudUnica = null;
+          const cu = cuerpoGuardar(), sol = await solicitudPara(cu, extra);   // el identificador sobrevive a una recarga de la página si se repite EXACTAMENTE la misma factura
+          r = await api.digifactGuardarCertificar({ ...cu, solicitud: sol, certificacion: { confirmacion: CONFIRMACION_TEST, ...extra } }); limpiarSolicitud();
           const det = r.documento_actualizado ?? r.documento_guardado; if (det) { adoptarGuardado(det); r.documento_actualizado = det; }
         } else r = await api.digifactCertificarTodo(doc.id, { version: doc.version, confirmacion: CONFIRMACION_TEST, ...extra });
         const petMs = performance.now() - tPet, totalCert = performance.now() - tC, dfx = Number(r.tiempoDigifactMs ?? 0);
-        const tR = performance.now(); await recargar(r.documento_actualizado, { sinEstado: true });   // el servidor ya devolvió el documento: sin otra lectura
+        const tR = performance.now(); globalThis.__felPostCert = r.documento_actualizado?.documento?.id ?? doc.id; try { await recargar(r.documento_actualizado, { sinEstado: true }); } finally { globalThis.__felPostCert = null; }   // el servidor ya devolvió el documento: sin otra lectura
         const total = performance.now() - t0, nexa = Math.max(0, total - dfx);
         globalThis.__felTiempos = { doc: doc.id, totalMs: Math.round(total), digifactMs: Math.round(dfx), nexaMs: Math.round(nexa), preparacionMs: 0, certificarMs: Math.round(totalCert), recargaMs: Math.round(performance.now() - tR) };
         console.info("Certificación (ms)", globalThis.__felTiempos);
         if (certificaEnTest()) {   // medición ligera (solo números): de «Certificar» a resultado visible, por etapas; lo no medido NO se atribuye al teléfono
           const pres = performance.now() - tR, srv = Number(r.prevueloMs ?? 0) + dfx;
-          const med = resumenMedida(M); requestAnimationFrame(() => calentamiento.enviarMedicion({ ...med, totalPulsarMs: performance.now() - M.t0, evento: "certificacion", resultado: cal.resultado, terminoAntes: cal.terminoAntes, topeAlcanzado: cal.topeAlcanzado, esperaMs: cal.esperaMs, tiempoDesdeOkMs: cal.tiempoDesdeOkMs ?? undefined, totalMs: performance.now() - t0, redMs: Math.max(0, petMs - srv), preparacionMs: Number(r.prevueloMs ?? 0), digifactMs: dfx, certificacionMs: petMs, presentacionMs: pres }));
+          const med = resumenMedida(M), tRes = performance.now(), nAntes = M.reg.length; M.enviando = true;
+          // UN solo evento: se envía 1,5 s después del resultado para contar TAMBIÉN las lecturas que dispara la pantalla ya pintada y el instante en que la interfaz quedó realmente disponible
+          requestAnimationFrame(() => setTimeout(() => { const post = M.reg.slice(nAntes), listo = Math.max(tRes, ...post.map((x) => x.fin ?? 0)) - M.t0; globalThis.__felMedida = null; calentamiento.enviarMedicion({ ...med, nPostPeticiones: post.length, listoMs: listo, totalPulsarMs: tRes - M.t0 + 0, evento: "certificacion", resultado: cal.resultado, terminoAntes: cal.terminoAntes, topeAlcanzado: cal.topeAlcanzado, esperaMs: cal.esperaMs, tiempoDesdeOkMs: cal.tiempoDesdeOkMs ?? undefined, totalMs: tRes - t0, redMs: Math.max(0, petMs - srv), preparacionMs: Number(r.prevueloMs ?? 0), digifactMs: dfx, certificacionMs: petMs, presentacionMs: pres }); }, 1500));
         }
         const op = r.operacion?.estado;
         if (r.error) err.textContent = `No se envió a Digifact: ${r.error.mensaje} El documento quedó guardado.`;
@@ -504,7 +515,7 @@ export function pantallaFactura(ctx, id) {
         else err.textContent = "No se sabe si Digifact TEST lo certificó. El documento quedó guardado y BLOQUEADO para no duplicarlo: usa «Consultar a Digifact» en el panel de abajo.";
       } catch (e) {
         const dg = e?.detalle?.documento_guardado;   // la solicitud unificada guardó el documento y la certificación falló: se recupera el guardado desde la respuesta (sin otra lectura)
-        if (e?.status > 0) solicitudUnica = null;   // respuesta definitiva del servidor: no se reutiliza la solicitud
+        if (e?.status > 0) limpiarSolicitud();   // respuesta definitiva del servidor: no se reutiliza la solicitud (sin respuesta —conexión perdida— se conserva para el reintento)
         if (dg) { adoptarGuardado(dg); try { await recargar(dg, { sinEstado: true }); } catch { /* se queda la pantalla */ } }
         else if (doc.id) { try { await recargar(undefined, { sinEstado: true }); } catch { /* se queda la pantalla */ } }   // primero se recarga (limpia los mensajes)
         else { err.textContent = ""; }
@@ -514,7 +525,7 @@ export function pantallaFactura(ctx, id) {
         }
         err.textContent = (unico && !dg) ? `${mensajeError(e)}${e?.codigo === "red" ? " Vuelve a pulsar el botón: se reutiliza la misma solicitud para no duplicar la factura." : ""}` : `${mensajeError(e)} El documento quedó guardado.`; err.scrollIntoView?.({ block: "center" });   // el aviso (p. ej. tope por día) queda a la vista, no escondido bajo el botón fijo
       }
-      finally { certificando = false; globalThis.__felMedida = null; if (M.estadoPendiente) { M.estadoPendiente = false; setTimeout(() => ctx.recargarEstado().catch(() => {}), 0); }   // la recarga del estado general, diferida a DESPUÉS del resultado
+      finally { certificando = false; if (!M.enviando) globalThis.__felMedida = null; if (M.estadoPendiente) { M.estadoPendiente = false; ctx.marcarEstadoViejo?.(); }   // SIN solicitud: el estado general (catálogos) se marca desactualizado y se vuelve a pedir solo al entrar a «Nueva factura», clientes, conceptos o configuración
         const b2 = document.getElementById("guardar-certificar") ?? document.getElementById("certificar-test"); if (b2) b2.disabled = consBloquea(); }
     }
     async function guardarYCertificar() {
@@ -596,7 +607,6 @@ export function pantallaFactura(ctx, id) {
           ...(f.nuevo ? { cliente_nuevo: { tipo_identificacion: f.tipo, numero_identificacion: f.numero, nombre: (nit.editado || !ctrl?.interno?.auto) ? mayus(f.nombre) : f.nombre } } : { cliente_id: f.cliente_id }) });
     // el documento guardado (viene del servidor) pasa a ser el de esta pantalla SIN reconstruirla: dirección, cliente nuevo en memoria y recarga del estado general al final
     function adoptarGuardado(det) { const cid = det.documento.cliente_id; if (f.nuevo && cid && !ctx.estado.clientes.some((c) => c.id === cid)) ctx.estado.clientes.push({ id: cid, tipo_identificacion: f.tipo, numero_identificacion: f.numero, nombre: f.nombre, direccion: null, email: null, telefono: null, frecuente: false }); if (!doc.id) history.replaceState(null, "", `#/f/${det.documento.id}`); const MU = globalThis.__felMedida; if (MU) MU.estadoPendiente = true; }
-    let solicitudUnica = null;   // identificador de la solicitud unificada: se reutiliza SOLO si se repite exactamente la misma factura tras perder la conexión
     async function guardar(opc = {}) {
       const tG0 = performance.now(); if (!listoParaGuardar()) return null;
       const b = document.getElementById("guardar"); if (b) b.disabled = true;

@@ -9,7 +9,7 @@ import type { AuditarJwt } from "./auditoria_jwt.ts";
 
 /** Funciones `fel_op_*` (y `fel_tipos_empresa`) con envoltorio `fel_ses_*` (M-I). Se verifica contra el catálogo de la base en `tests/identidad_sesion_test.ts`: si M-I genera uno más o uno menos, la prueba falla. */
 export const CON_ENVOLTORIO: ReadonlySet<string> = new Set(["agente_codigo_crear", "agente_metricas", "agente_revocar", "agentes_listar", "alerta_resolver", "anulacion_iniciar", "anulacion_simulada_iniciar", "canal_configurar", "certificacion_iniciar",
-  "certificacion_solicitar", "cliente_estado", "cliente_frecuente", "cliente_guardar", "concepto_estado", "concepto_guardar", "conciliacion_decidir", "conciliacion_proponer", "documento_establecimiento", "documento_guardar", "documento_origenes",
+  "certificacion_solicitar", "cliente_estado", "cliente_frecuente", "cliente_guardar", "concepto_estado", "concepto_guardar", "conciliacion_decidir", "conciliacion_proponer", "documento_establecimiento", "documento_guardar", "documento_guardar_solicitud", "documento_origenes",
   "documento_preparacion", "documento_reabrir", "correo_config_guardar", "correo_consentir", "correo_destinatario_baja", "correo_config_leer", "correo_destinatario_agregar", "correo_destinatario_quitar", "correo_destinatarios_historial", "correo_destinatarios_importar", "correo_destinatarios_listar", "logotipo_guardar", "logotipo_leer", "logotipo_meta", "logotipo_quitar", "documento_tipo", "empresa_datos_guardar", "establecimiento_guardar", "invitacion_registrar", "invitacion_revocar", "miembro_actualizar", "miembros_listar", "operacion_desconocida", "operacion_resolver",
   "orden_confirmacion_autorizar", "orden_vista_previa", "tipos_empresa_guardar"].map((n) => `fel_op_${n}`).concat(["fel_tipos_empresa"]));
 

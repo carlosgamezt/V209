@@ -1,5 +1,6 @@
 // Envío de la factura certificada por correo desde el detalle del documento. El servidor decide TODO (permisos, estado, destinatarios autorizados, duplicados, límites):
 // esta pantalla solo pide el envío, muestra el resultado real y el historial. Digifact no interviene: solo certificó. En TEST el correo lleva el rótulo «DOCUMENTO DE PRUEBA — SIN VALIDEZ FISCAL».
+import { diferir } from "./diferido.js";
 import { h, boton, campo, insignia, modal } from "/app/js/ui.js";
 import { api } from "./api.js";
 import { fechaHora } from "./plan.js";
@@ -101,6 +102,6 @@ export function panelCorreo({ ctx, doc, mostrarError, avisar }) {
       certificado ? (btn ? h("div", { class: "form" }, campo("Correo del destinatario", entrada), xmlFilaServidor(), h("div", { class: "acciones-fila" }, btn), aviso) : h("p", { class: "mut" }, "Tu rol no puede enviar facturas por correo.")) : h("p", { class: "aviso" }, "La factura está anulada o con anulación solicitada: no se envía por correo."),
       filas.length ? h("div", { class: "correo-hist" }, h("h3", { class: "correo-sub" }, "Historial de envíos"), h("ul", { class: "correo-lista", "aria-label": "Historial de envíos por correo" }, ...filas)) : h("p", { class: "mut" }, "Todavía no se ha enviado por correo."));
   }
-  cargar();
+  diferir(doc.id, cargar);   // un documento recién certificado carga su historial al interactuar (ver diferido.js)
   return raiz;
 }

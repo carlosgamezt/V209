@@ -25,7 +25,7 @@ export const estadisticasCache = { aciertos: 0, fallos: 0, compartidas: 0 };
 function registrar(metodo, ruta, ms, st) {
   const M = globalThis.__felMedida; if (!M) return;
   const c = metodo === "POST" && ruta === "/api/documentos" ? "guardar" : ruta === "/api/documentos/guardar-certificar" ? "unificada" : /\/digifact\/certificar-todo$/.test(ruta) ? "cert" : ruta === "/api/estado" ? "estado" : metodo === "GET" && /^\/api\/documentos\/[^/]+$/.test(ruta) ? "doc" : ruta === "/api/digifact/calentar" ? "calentar" : "otra";
-  const e = { c, ms: Math.round(ms) }; if ((c === "guardar" || c === "cert" || c === "unificada") && st) { e.st = {}; for (const p of String(st).split(",")) { const m = /^\s*([a-z_]+);dur=([\d.]+)/.exec(p); if (m) e.st[m[1]] = Math.round(Number(m[2])); } }
+  const e = { c, ms: Math.round(ms), fin: performance.now() }; if ((c === "guardar" || c === "cert" || c === "unificada") && st) { e.st = {}; for (const p of String(st).split(",")) { const m = /^\s*([a-z_]+);dur=([\d.]+)/.exec(p); if (m) e.st[m[1]] = Math.round(Number(m[2])); } }
   M.reg.push(e);
 }
 async function pedir(metodo, ruta, cuerpo, opciones) {

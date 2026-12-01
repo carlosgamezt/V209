@@ -274,6 +274,22 @@ PY
 cp_M_Z8() { prueba "M-Z8: índices del flujo (existen y las lecturas devuelven lo mismo)" "PRUEBAS DE M-Z8 (ÍNDICES DEL FLUJO) OK" PSQL $DATOS -f $D/prueba-indices-flujo.sql || return 1
   local previo=${APLICADOS[$((${#APLICADOS[@]} - 2))]}
   [ "$(diff <(grep -E '^[PT]\|' "$WORK/h.$previo") <(grep -E '^[PT]\|' "$WORK/h.M-Z8") | grep -c '^[<>]')" = 0 ] && ok "M-Z8 no cambia ninguna política ni tabla (solo índices)" || { echo "FALLO: M-Z8 cambió políticas o tablas"; return 1; }; }
+cp_M_Z9() { prueba "M-Z9: idempotencia por solicitud (mismo contenido, contenido distinto, otra persona, sin huecos, privilegios)" "PRUEBAS DE M-Z9 (IDEMPOTENCIA POR SOLICITUD) OK" PSQL $DATOS -f $D/prueba-idempotencia-solicitud.sql || return 1
+  concurrencia_solicitud || return 1; }
+# dos SESIONES REALES a la vez con el mismo identificador: la segunda espera al índice único, recupera el documento de la primera y NO crea otro
+concurrencia_solicitud() {
+  local f a e c s h; f=$(PSQL $DATOS -At -c "select m.user_id || '|' || m.empresa_id || '|' || coalesce((select id::text from public.clientes c where c.empresa_id = m.empresa_id limit 1), '') from public.miembros m join public.rol_permisos rp on rp.rol = m.rol and rp.permiso = 'borradores.crear' where m.activo limit 1" | head -1)
+  a=${f%%|*}; e=${f#*|}; e=${e%%|*}; c=${f##*|}; s=$(cat /proc/sys/kernel/random/uuid); h=$(printf 'c%.0s' $(seq 64))
+  cat > "$WORK/carrera.sql" <<SQL
+select public.fel_op_documento_guardar_solicitud('$a', '$e', '$s', '$h', null, current_date, 'carrera', jsonb_build_array(jsonb_build_object('orden', 1, 'descripcion', 'Servicio', 'cantidad', 1, 'precio_unitario', 10)), 10, 0, 10, '{"oficial":false}'::jsonb, 'CF', 'CF', 'CARRERA $s') ->> 'repetida';
+SQL
+  { echo "begin;"; cat "$WORK/carrera.sql"; echo "select pg_sleep(3);"; echo "commit;"; } > "$WORK/carrera.A.sql"
+  ( PSQL $DATOS -At -f "$WORK/carrera.A.sql" > "$WORK/carrera.A" 2>&1 ) & local pa=$!
+  sleep 1; local t0=$SECONDS; PSQL $DATOS -At -f "$WORK/carrera.sql" > "$WORK/carrera.B" 2>&1; local dt=$((SECONDS - t0)); wait $pa
+  local n; n=$(PSQL $DATOS -At -c "select count(*) from public.documentos where empresa_id = '$e' and solicitud_id = '$s'")
+   local k; k=$(PSQL $DATOS -At -c "select count(*) from public.clientes where empresa_id = '$e' and nombre = 'CARRERA $s'")
+  if [ "$n" = 1 ] && [ "$k" = 1 ] && grep -q '^false$' "$WORK/carrera.A" && grep -q '^true$' "$WORK/carrera.B" && [ "$dt" -ge 1 ]; then ok "concurrencia real: la segunda sesión esperó al índice único (${dt} s), recuperó el documento de la primera y hay UN solo documento"; echo "prueba de concurrencia M-Z9" >> "$OKS"
+  else echo "FALLO concurrencia: documentos=$n A=$(tr '\n' ' ' < "$WORK/carrera.A") B=$(tr '\n' ' ' < "$WORK/carrera.B") espera=${dt}s"; return 1; fi; }
 cp_M_Z4() { regresion_limites $DATOS || return 1
   mutaciones_limites || return 1
   local previo=${APLICADOS[$((${#APLICADOS[@]} - 2))]}

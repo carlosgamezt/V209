@@ -1,5 +1,6 @@
 // Panel «Digifact TEST» de una factura. El navegador SOLO habla con la API de NEXA (misma sesión); jamás con Digifact, y nunca recibe credenciales ni tokens.
 // Certificar exige tres pasos manuales: Validar → Preparar (muestra referencia y huella) → escribir la confirmación y repetir referencia y huella.
+import { diferir } from "./diferido.js";
 import { h, boton, insignia, campo, mensajeError, poner, modal, toast } from "/app/js/ui.js";
 import { icono } from "/app/js/icons.js";
 import { api } from "./api.js";
@@ -201,6 +202,6 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
     if (pr?.vigenteHasta && !vencida(pr)) temporizador = setTimeout(() => { if (tarjeta.isConnected) pintar(); }, Math.min(2_147_000_000, pr.vigenteHasta - Date.now() + 500));
     poner(cuerpo, ...partes);
   }
-  pintar();
+  diferir(doc.id, pintar);   // un documento recién certificado carga su detalle al interactuar (ver diferido.js)
   return tarjeta;
 }
