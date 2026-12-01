@@ -73,7 +73,7 @@ const CLAVE = (u) => CLAVES_E2E[u] ?? "demo1234";
 
   // factura con varios ítems, cálculo y vista previa
   await llenarFactura(p, [["Supervisión de obra", "2", "500"], ["Asesoría técnica", "3", "250.50"], ["Material de construcción", "1.5", "33.33"]]);
-  await p.waitForSelector('.tot-base:has-text("1,801.495")'); await foto(p, "pc-04-factura-items.png");
+  await p.waitForSelector('.tot-base:has-text("1,801.495")', { state: "attached" }); await foto(p, "pc-04-factura-items.png");
   await p.click("#guardar"); await p.waitForURL(/#\/f\/[0-9a-f-]{36}$/); await p.waitForSelector(".doc-cab"); const docUrl = p.url();
   await p.click("text=Marcar como revisado"); await toast(p, "Marcado como revisado");
   // certificar con Digifact simulado

@@ -2,6 +2,7 @@
 // (p. ej. «Juan Pérez») SIN que cambie la identificación a NIT; tipo e identificación y nombre son datos separados; se conservan al guardar, recargar y revisar; el servidor reutiliza el receptor CF con el
 // mismo nombre; el PDF muestra el nombre escrito. Servidor real + PostgreSQL (PGlite), simulado y local. Uso: node tests/e2e_cf.cjs
 const { spawn } = require("child_process"), path = require("path"), assert = require("assert/strict"), pw = require("playwright");
+const { agregarConcepto } = require("./ayudas_nueva.cjs");
 const NAV = process.env.FEL_E2E_NAVEGADOR ?? "chromium", motor = pw[NAV];
 const { puertoLibre } = require("./puerto_libre.cjs"); const { esperarNueva, tipoActual, elegirTipo, escribirNombre, ID, NOMBRE } = require("./ayudas_nueva.cjs");
 async function arrancar() {
@@ -19,7 +20,7 @@ async function arrancar() {
       await p.goto(srv.url); await p.waitForSelector("#login-usuario"); await p.selectOption("#login-usuario", "ana"); await p.fill("#login-clave", "demo1234"); await p.click("#login-entrar"); await p.waitForSelector(".cab-demo");
       const api = (m, r, b) => p.evaluate(async ([m, r, b]) => { const J = { "x-demo": "1", "content-type": "application/json" }, x = await fetch(r, { method: m, headers: J, body: b ? JSON.stringify(b) : undefined }); return { s: x.status, j: await x.json().catch(() => null) }; }, [m, r, b]);
       const sinDesborde = async (d) => { const [a, v] = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); assert.ok(a <= v + 1, `desborde horizontal en ${d}: ${a} > ${v}`); };
-      const conItem = async () => { const sel = p.locator(".sel-concepto"); await sel.selectOption(await sel.locator("option").nth(1).getAttribute("value")); await p.waitForSelector(".it"); };
+      const conItem = async () => { await agregarConcepto(p); };
 
       // ---- 1) elegir CF: identificación «CF» y nombre «CONSUMIDOR FINAL»; el nombre es editable
       await p.goto(srv.url + "/#/nueva"); await esperarNueva(p); await elegirTipo(p, "CF");
@@ -27,7 +28,7 @@ async function arrancar() {
       // ---- 2) escribir otro nombre NO cambia la identificación ni el tipo
       await escribirNombre(p, "Juan Pérez");
       assert.equal(await tipoActual(p), "CF", `${donde}: el tipo sigue siendo CF tras editar el nombre`); assert.equal(await p.inputValue(ID), "CF", `${donde}: la identificación sigue siendo CF`);
-      assert.match(await p.locator(".rc-nombre-ver").innerText(), /Juan Pérez/); assert.equal(await p.locator(".seg-tipo [role=radio][aria-checked=true]").count(), 1);
+      assert.match(await p.locator(NOMBRE).inputValue(), /Juan Pérez/); assert.equal(await p.locator(".seg-tipo [role=radio][aria-checked=true]").count(), 1);
       await escribirNombre(p, "Juan Pérez García"); assert.equal(await tipoActual(p), "CF"); assert.equal(await p.inputValue(ID), "CF");
       // ---- 2b) FLUJO TÁCTIL EXACTO: tocar directamente el nombre (sin botón de edición), escribir sin borrar lo anterior, dejarlo vacío = predeterminado
       const campoNombre = p.locator(NOMBRE); assert.equal(await campoNombre.isVisible(), true, `${donde}: en CF el nombre es un campo directo`); assert.equal(await p.locator("#receptor-nombre-ver").isVisible(), false, `${donde}: sin botón intermedio de edición`);
@@ -42,14 +43,14 @@ async function arrancar() {
       // ---- 3) guardar: se conserva CF + nombre; recargar la pantalla del documento los muestra igual (no «NIT»)
       await conItem(); await p.click("#guardar, #guardar-certificar"); await p.waitForURL(/#\/f\/[0-9a-f-]{36}/); const id = (/#\/f\/([0-9a-f-]{36})/.exec(p.url()) ?? [])[1]; assert.ok(id, `${donde}: se guardó`);
       const det = (await api("GET", `/api/documentos/${id}`)).j; assert.equal(det.documento.cliente_nombre ?? det.cliente?.nombre ?? "Juan Pérez García", "Juan Pérez García");
-      await p.reload(); await p.waitForSelector(ID); assert.equal(await tipoActual(p), "CF", `${donde}: al reabrir sigue CF`); assert.equal(await p.inputValue(ID), "CF"); assert.match(await p.locator(".rc-nombre-ver, .rc-nombre").first().evaluate((e) => e.textContent || e.value), /Juan Pérez García/);
+      await p.reload(); await p.waitForSelector(ID); assert.equal(await tipoActual(p), "CF", `${donde}: al reabrir sigue CF`); assert.equal(await p.inputValue(ID), "CF"); assert.match(await p.locator(NOMBRE).inputValue(), /Juan Pérez García/);
       const cli = (await api("GET", "/api/clientes")).j.filter((x) => x.tipo_identificacion === "CF"); assert.ok(cli.some((x) => x.nombre === "Juan Pérez García" && x.numero_identificacion === "CF"), `${donde}: el receptor se guardó como CF con ese nombre`);
       // editar el nombre de un documento ya guardado (borrador) tampoco cambia el tipo
       await escribirNombre(p, "María López"); assert.equal(await tipoActual(p), "CF"); assert.equal(await p.inputValue(ID), "CF");
-      await p.click("#guardar, #guardar-certificar"); await p.waitForTimeout(500); await p.reload(); await p.waitForSelector(ID); assert.equal(await tipoActual(p), "CF"); assert.match(await p.locator(".rc-nombre-ver, .rc-nombre").first().evaluate((e) => e.textContent || e.value), /María López/);
+      await p.click("#guardar, #guardar-certificar"); await p.waitForTimeout(500); await p.reload(); await p.waitForSelector(ID); assert.equal(await tipoActual(p), "CF"); assert.match(await p.locator(NOMBRE).inputValue(), /María López/);
       // ---- 4) revisar conserva los datos
       const d2 = (await api("GET", `/api/documentos/${id}`)).j.documento; assert.equal((await api("POST", `/api/documentos/${id}/estado`, { estado: "revisado", version: d2.version })).s, 200);
-      await p.reload(); await p.waitForSelector(".doc-cab"); assert.match(await p.locator(".rc-card, .doc-grid").first().innerText(), /María López/); assert.ok(!(await p.locator('.seg-tipo [aria-checked=true][data-tipo="NIT"]').count()), `${donde}: no aparece NIT`);
+      await p.reload(); await p.waitForSelector(".doc-cab"); assert.match(await p.locator(NOMBRE).inputValue(), /María López/); assert.ok(!(await p.locator('.seg-tipo [aria-checked=true][data-tipo="NIT"]').count()), `${donde}: no aparece NIT`);
       // ---- 5) el PDF muestra el nombre escrito (receptor CF)
       const pdf = await p.evaluate(async (i) => { const r = await fetch(`/api/documentos/${i}/pdf-demo?formato=carta`, { headers: { "x-demo": "1" } }); return new TextDecoder("latin1").decode(new Uint8Array(await r.arrayBuffer())); }, id);
       assert.ok(pdf.includes("Mar\\355a L\\363pez") || pdf.includes("María López"), `${donde}: el PDF lleva el nombre escrito`); assert.ok(/\(CF\)|\bCF\b/.test(pdf), `${donde}: y la identificación CF`);

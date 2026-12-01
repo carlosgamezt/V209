@@ -1,6 +1,7 @@
 // Fluidez en un teléfono de gama media (CPU 4× más lenta, red 1.6 Mb/s y 150 ms): tareas largas del hilo principal (bloqueos), solicitudes por acción y tiempos de las acciones principales. Servidor real (PGlite), todo local.
 // Uso: node tests/medir_fluidez.cjs   (FEL_CPU=1 para no frenar la CPU; FEL_RED=rapida para no frenar la red)
 const { spawn } = require("child_process"), path = require("path"), pw = require("playwright");
+const { agregarConcepto } = require("./ayudas_nueva.cjs");
 const { puertoLibre } = require("./puerto_libre.cjs"); const { esperarNueva, elegirTipo, ID } = require("./ayudas_nueva.cjs");
 (async () => {
   const puerto = await puertoLibre();
@@ -19,7 +20,7 @@ const { puertoLibre } = require("./puerto_libre.cjs"); const { esperarNueva, ele
   await fase("iniciar sesión → lista", async () => { await p.selectOption("#login-usuario", "ana"); await p.fill("#login-clave", "demo1234"); await p.tap("#login-entrar"); await p.waitForSelector(".cab-demo"); await p.locator(".lista:not([aria-busy])").waitFor({ state: "attached" }); });
   await fase("abrir Nueva factura", async () => { await p.evaluate(() => { location.hash = "#/nueva"; }); await esperarNueva(p); });
   await fase("elegir CF", async () => { await elegirTipo(p, "CF"); });
-  await fase("agregar concepto", async () => { const sel = p.locator(".sel-concepto"); await sel.selectOption(await sel.locator("option").nth(1).getAttribute("value")); await p.waitForSelector(".it"); });
+  await fase("agregar concepto", async () => { await agregarConcepto(p); });
   const teclas = await fase("escribir 30 caracteres en observaciones/nombre", async () => { await p.tap(".rc-nombre-ver:visible, .rc-nombre:visible"); const campo = p.locator('[aria-label="Nombre del receptor"]'); await campo.pressSequentially("Juan Pérez García de los Montes ", { delay: 15 }); });
   console.log("solicitudes durante el tecleo:", teclas.length ? [...new Set(teclas)].join(", ") + ` (${teclas.length})` : "ninguna");
   await fase("Guardar borrador", async () => { await p.tap("#guardar, #guardar-certificar"); await p.waitForURL(/#\/f\//); await p.waitForSelector(".doc-cab"); });

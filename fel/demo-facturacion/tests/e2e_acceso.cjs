@@ -2,6 +2,7 @@
 // Servidor propio en modo de pruebas (sin credenciales, sin red externa). Uso: node e2e_acceso.cjs   (FEL_DEMO_URL para usar un servidor ya iniciado)
 const { spawn } = require("child_process"), path = require("path"), assert = require("assert/strict");
 const { chromium } = require("playwright");
+const { cerrarEditorItem } = require("./ayudas_nueva.cjs");
 const { esperarNueva, elegirReceptor, receptorNuevo, elegirTipo, tipoActual, ID: ID_RECEPTOR } = require("./ayudas_nueva.cjs");
 const { puertoLibre } = require("./puerto_libre.cjs");
 async function arrancar() {
@@ -50,7 +51,7 @@ async function arrancar() {
     await editar(pc, null, "0.00"); await pc.waitForSelector(".hoja-item", { state: "detached" }); await pc.waitForSelector("#aviso-precio-cero");
     assert.match(await pc.locator("#aviso-precio-cero").innerText(), /Q0\.00.*línea 1.*solo en esta DEMO.*No es válido para certificar/s);
     await editar(pc, 1, "25.50"); await pc.waitForSelector("#aviso-precio-cero", { state: "detached" });
-    await editar(pc, 1, "-5"); await pc.waitForSelector(".hoja-item .err:has-text('el precio debe ser un número')"); await pc.click("#ed-cancelar"); await pc.waitForSelector(".hoja-item", { state: "detached" }); assert.equal(await pc.locator("#aviso-precio-cero").count(), 0, "el negativo no recibe el aviso de DEMO: se rechaza");
+    await editar(pc, 1, "-5"); await pc.waitForSelector(".hoja-item .err:has-text('el precio debe ser un número')"); await cerrarEditorItem(pc); assert.equal(await pc.locator("#aviso-precio-cero").count(), 0, "el negativo no recibe el aviso de DEMO: se rechaza");
     await editar(pc, 1, "0"); await pc.waitForSelector(".hoja-item", { state: "detached" }); await pc.waitForSelector("#aviso-precio-cero");
     await pc.getByRole("button", { name: /Guardar borrador/ }).click(); await pc.waitForSelector("#toasts >> text=/guardad/i");   // en DEMO se puede guardar con Q0.00
     // ---- responsive en 3 tamaños (móvil pequeño, móvil grande, escritorio): sin desborde, objetivos táctiles, barra de acciones sin texto cortado, botón flotante «Agregar ítem», teclado virtual
@@ -77,10 +78,10 @@ async function arrancar() {
         await q.setViewportSize({ width: vp.width, height: 330 });   // teclado virtual abierto (≈ mitad de la pantalla)
         await q.click("#agregar-item"); await q.waitForSelector(".hoja-item"); await q.locator('.hoja-item [aria-label="Precio unitario (Q)"]').click(); await q.waitForTimeout(300);
         const visible = await q.evaluate(() => { const b = document.activeElement.getBoundingClientRect(), pie = document.querySelector(".hoja-item .modal-pie").getBoundingClientRect(); return b.top >= 0 && b.bottom <= pie.top + 1; }); assert.equal(visible, true, `${nom}: con teclado virtual el campo activo no queda tapado por los botones de la hoja`);
-        await q.click("#ed-cancelar"); await q.setViewportSize(vp);
+        await cerrarEditorItem(q); await q.setViewportSize(vp);
         // la barra de acciones no se superpone con la navegación inferior ni consigo misma; el menú «Más acciones» cabe en la pantalla
         await q.evaluate(() => window.scrollTo(0, 0)); await q.waitForTimeout(150);
-        const caj = await q.evaluate(() => { const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }; return { barra: r(".barra-acciones"), nav: r(".nav-movil"), prim: r(".barra-acciones > .btn"), mas: r(".acciones-sec") }; });
+        const caj = await q.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }; return { barra: r(".barra-acciones"), nav: r(".nav-movil"), prim: r(".barra-acciones > .btn"), mas: r(".acciones-sec") }; });
         assert.ok(caj.barra.b <= caj.nav.t + 1, `${nom}: la barra de acciones queda sobre la navegación inferior (${caj.barra.b} ≤ ${caj.nav.t})`); assert.ok(caj.prim.r <= caj.mas.l + 1 || caj.mas.r <= caj.prim.l + 1 || caj.prim.b <= caj.mas.t + 1 || caj.mas.b <= caj.prim.t + 1, `${nom}: la acción principal y «Más acciones» no se superponen`);
         assert.equal(await q.locator("#mas-acciones").count(), 0, `${nom}: sin menú «Más» en las acciones de facturación`);
       }

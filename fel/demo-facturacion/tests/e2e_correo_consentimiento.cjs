@@ -5,6 +5,7 @@
 // la baja con motivo y su reversión; sin desbordes y objetivos táctiles ≥ 44 px.
 // Capturas Android: FEL_CAPTURAS_ANDROID=/tmp/capturas-android node e2e_correo_consentimiento.cjs
 const { spawn } = require("child_process"), path = require("path"), fs = require("fs"), assert = require("assert/strict"), pw = require("playwright");
+const { agregarConcepto } = require("./ayudas_nueva.cjs");
 const { puertoLibre } = require("./puerto_libre.cjs"), { esperarNueva, elegirReceptor } = require("./ayudas_nueva.cjs");
 const NAV = process.env.FEL_E2E_NAVEGADOR ?? "chromium", motor = pw[NAV], CAP = process.env.FEL_CAPTURAS_ANDROID ?? null;
 const UA_ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
@@ -58,7 +59,7 @@ const hasta = async (cond, msg) => { for (let i = 0; i < 80; i++) { if (await co
     };
     const nueva = async (p, correo) => {
       await p.goto(srv.url + "/#/nueva"); await esperarNueva(p); await elegirReceptor(p);
-      { const sel = p.locator(".sel-concepto"); await sel.selectOption(await sel.locator("option").nth(1).getAttribute("value")); await p.waitForSelector(".it"); }
+      { await agregarConcepto(p); }
       await p.waitForSelector("#correo-fac", { state: "visible" }); await p.locator(".chk-correo").first().click(); await p.fill("#correo-fac-texto", correo);
     };
     const tactil = async (p, sel, w, donde) => { const b = await p.locator(sel).first().boundingBox(); assert.ok(b && b.x >= 0 && b.x + b.width <= w + 0.5, `${donde}: ${sel} dentro del ancho (${JSON.stringify(b)})`); if (w < 900) assert.ok(b.height >= 44 - 0.5, `${donde}: ${sel} táctil ≥ 44 px (${b.height})`); };

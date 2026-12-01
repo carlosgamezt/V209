@@ -4,6 +4,8 @@
 import { h, boton, modal, quetzales } from "/app/js/ui.js";
 import { calcular } from "/app/js/calculo.js";
 
+/** Importe en quetzales sin espacio tras la Q («Q170.00»), como en las referencias de diseño. */
+export const qz = (v) => quetzales(v).replace(/^Q\s*/, "Q");
 export const RE_MONTO = /^\d{1,12}(\.\d{1,6})?$/;
 export const lineaVacia = () => ({ descripcion: "", cantidad: "1", precio_unitario: "", descuento_tipo: "ninguno", descuento_valor: "0" });
 
@@ -22,27 +24,51 @@ export function problemaLinea(l, n) {
 export function resumenLinea(l) {
   const cant = String(l.cantidad).replace(/\.?0+$/, "") || "0";
   const d = l.descuento_tipo === "porcentaje" ? ` · −${l.descuento_valor}%` : l.descuento_tipo === "monto" ? ` · −${quetzales(l.descuento_valor)}` : "";
-  return `${cant} × ${quetzales(l.precio_unitario)}${d}`;
+  return `${cant} × ${qz(l.precio_unitario)}${d.replace(quetzales(l.descuento_valor), qz(l.descuento_valor))}`;
+}
+
+// Teclado en pantalla (Android/iOS): la hoja se mide con la ALTURA VISIBLE (visualViewport), no con la del diseño, para que ni el teclado ni la barra del navegador tapen botones o campos.
+let vvInstalado = false;
+function instalarVisualViewport() {
+  const vv = globalThis.visualViewport; if (vvInstalado || !vv) return; vvInstalado = true;
+  const ajustar = () => document.documentElement.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
+  vv.addEventListener("resize", ajustar); vv.addEventListener("scroll", ajustar); ajustar();
+}
+const crecer = (t) => { t.style.height = "auto"; t.style.height = `${t.scrollHeight}px`; };
+
+/** ¿Descartar los cambios? Devuelve una promesa con true (descartar) o false (seguir editando). */
+function confirmarDescarte() {
+  return new Promise((ok) => {
+    let resuelto = false; const fin = (v) => { if (resuelto) return; resuelto = true; mc.cerrar(); ok(v); };
+    const mc = modal({ titulo: "¿Descartar los cambios?", ancho: "sm", contenido: h("p", { class: "mut" }, "Escribiste datos en este ítem que todavía no se agregan."),
+      pie: [boton("Seguir editando", { tipo: "sec", id: "ed-seguir", onclick: () => fin(false) }), boton("Descartar", { tipo: "peligro", id: "ed-descartar", onclick: () => fin(true) })], antesDeCerrar: () => { fin(false); return false; } });
+    mc.caja.parentElement.classList.add("conf-descarte");
+  });
 }
 
 /**
  * Abre el editor. `item` es una copia editable; `onGuardar(item)` recibe cada ítem confirmado (en modo «nuevo» puede llamarse varias veces).
- * `onQuitar()` solo se ofrece al editar uno existente.
+ * `onQuitar()` solo se ofrece al editar uno existente. Cerrar con la X, Escape o tocando fuera pide confirmación si hay cambios sin guardar.
  */
 export function editarItem({ item, numero, nuevo, conceptos = [], onGuardar, onQuitar }) {
-  let n = numero, l = { ...item }, agregados = 0, m;
+  instalarVisualViewport();
+  let n = numero, l = { ...item }, agregados = 0, m, confirmando = false, base = JSON.stringify(l);
   const aviso = h("p", { class: "ed-ok", role: "status", "aria-live": "polite" }), err = h("p", { class: "err", role: "alert" }), neto = h("strong", { class: "num", id: "ed-neto" }, "—");
-  const dl = h("datalist", { id: "conceptos-dl" }, ...conceptos.map((c) => h("option", { value: c.descripcion })));
   const campoTxt = (k, et, extra = {}) => h("input", { value: l[k], "aria-label": et, "data-campo": k, autocomplete: "off", ...extra,
-    oninput: (e) => { l[k] = e.target.value; err.textContent = ""; actualizar(); }, onfocus: (e) => { if (extra.inputmode) e.target.select(); }, onkeydown: siguiente });
-  const desc = campoTxt("descripcion", "Descripción", { maxlength: 300, list: "conceptos-dl", placeholder: "Descripción o concepto", enterkeyhint: "next", autocapitalize: "sentences",
-    onchange: (e) => { const c = conceptos.find((x) => x.descripcion === e.target.value); if (c && !String(l.precio_unitario).trim()) { l.precio_unitario = c.precio_unitario; precio.value = l.precio_unitario; actualizar(); } } });
+    oninput: (e) => { l[k] = e.target.value; err.textContent = ""; actualizar(); }, onfocus: (e) => { if (extra.inputmode) e.target.select(); mostrar(e.target); }, onkeydown: siguiente });
+  // la descripción es un campo de varias líneas que CRECE con el texto (una línea al inicio, sin barra de desplazamiento)
+  const desc = h("textarea", { rows: 1, maxlength: 300, "aria-label": "Descripción", "data-campo": "descripcion", autocomplete: "off", placeholder: "Descripción o concepto", enterkeyhint: "next", autocapitalize: "sentences", spellcheck: "false", class: "ed-desc",
+    oninput: (e) => { const v = e.target.value.replace(/[\r\n]+/g, " "); if (v !== e.target.value) e.target.value = v; l.descripcion = v; err.textContent = ""; crecer(e.target); actualizar(); },
+    onchange: (e) => { const c = conceptos.find((x) => x.descripcion.toLowerCase() === e.target.value.trim().toLowerCase()); if (c && !String(l.precio_unitario).trim()) { l.precio_unitario = c.precio_unitario; precio.value = l.precio_unitario; actualizar(); } },
+    onfocus: (e) => mostrar(e.target), onkeydown: siguiente }, l.descripcion);
   const cant = campoTxt("cantidad", "Cantidad", { inputmode: "decimal", enterkeyhint: "next" }), precio = campoTxt("precio_unitario", "Precio unitario (Q)", { inputmode: "decimal", placeholder: "0.00", enterkeyhint: "next" });
   const dtipo = h("select", { "aria-label": "Tipo de descuento", "data-campo": "descuento_tipo", onchange: (e) => { l.descuento_tipo = e.target.value; if (l.descuento_tipo === "ninguno") l.descuento_valor = "0"; dval.hidden = l.descuento_tipo === "ninguno"; mostrarValor(); err.textContent = ""; actualizar(); if (!dval.hidden) dval.focus(); } },
     ...[["ninguno", "Sin descuento"], ["monto", "Descuento en Q"], ["porcentaje", "Descuento en %"]].map(([v, t]) => h("option", { value: v, selected: l.descuento_tipo === v }, t)));
   const dval = campoTxt("descuento_valor", "Valor del descuento", { inputmode: "decimal", enterkeyhint: "done", placeholder: "0" }); dval.hidden = l.descuento_tipo === "ninguno";
   const lblVal = h("label", { class: "campo", hidden: dval.hidden }, h("span", { class: "campo-et" }, "Valor"), dval), filaDesc = h("div", { class: `ed-fila${dval.hidden ? " ed-solo" : ""}` });
   const mostrarValor = () => { lblVal.hidden = dval.hidden; filaDesc.classList.toggle("ed-solo", dval.hidden); };
+  // con el teclado abierto, el campo con foco se lleva a la zona visible de la hoja
+  const mostrar = (el) => setTimeout(() => { try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch { /* navegador sin soporte */ } }, 280);
   // «Siguiente»/Intro: descripción → cantidad → precio; en el precio, Intro guarda (o pasa al valor del descuento si se eligió uno); en el valor del descuento, Intro guarda.
   const orden = () => [desc, cant, precio, ...(dval.hidden ? [] : [dval])];
   function siguiente(ev) {
@@ -51,31 +77,32 @@ export function editarItem({ item, numero, nuevo, conceptos = [], onGuardar, onQ
     if (i >= 0 && i < o.length - 1) { o[i + 1].focus(); return; }
     guardar(nuevo);   // último campo: guarda (y en modo nuevo, deja lista la hoja para el siguiente ítem)
   }
-  function actualizar() { try { neto.textContent = quetzales(calcular([l]).lineas[0].neto); } catch { neto.textContent = "—"; } }
+  function actualizar() { try { neto.textContent = qz(calcular([l]).lineas[0].neto); } catch { neto.textContent = "—"; } }
   function guardar(otro) {
     if (agregados > 0 && !String(l.descripcion).trim() && !String(l.precio_unitario).trim()) { m.cerrar(); return; }   // la hoja quedó en blanco tras «Agregar y otro»: Agregar/Intro = terminar
     const p = problemaLinea(l, n);
     if (p) { err.textContent = p.msg; m.caja.querySelector(`[data-campo="${p.campo}"]`)?.focus(); return; }
     onGuardar({ ...l }); agregados++;
-    if (otro) { n++; l = lineaVacia(); desc.value = ""; cant.value = l.cantidad; precio.value = ""; dtipo.value = "ninguno"; dval.value = "0"; dval.hidden = true; mostrarValor(); err.textContent = "";
-      aviso.textContent = `Ítem ${n - 1} agregado.`; titulo.textContent = `Ítem ${n}`; actualizar(); desc.focus(); }
+    if (otro) { n++; l = lineaVacia(); base = JSON.stringify(l); desc.value = ""; crecer(desc); cant.value = l.cantidad; precio.value = ""; dtipo.value = "ninguno"; dval.value = "0"; dval.hidden = true; mostrarValor(); err.textContent = "";
+      aviso.textContent = `Ítem ${n - 1} agregado.`; actualizar(); desc.focus(); }
     else m.cerrar();
   }
-  const titulo = h("span", {}, `Ítem ${n}`);
+  const sucio = () => JSON.stringify(l) !== base;
   const cuerpo = h("form", { class: "ed-form", onsubmit: (e) => { e.preventDefault(); guardar(nuevo); } },
-    h("label", { class: "campo" }, h("span", { class: "campo-et" }, "Descripción"), desc), dl,
+    h("label", { class: "campo" }, h("span", { class: "campo-et" }, "Descripción"), desc),
     h("div", { class: "ed-fila" }, h("label", { class: "campo" }, h("span", { class: "campo-et" }, "Cantidad"), cant), h("label", { class: "campo" }, h("span", { class: "campo-et" }, "Precio (Q)"), precio)),
     (filaDesc.append(h("label", { class: "campo" }, h("span", { class: "campo-et" }, "Descuento"), dtipo), lblVal), filaDesc),
     h("div", { class: "ed-neto" }, h("span", {}, "Neto del ítem"), neto), aviso, err);
+  // Sin «Cancelar»: la X de arriba cierra (y confirma el descarte si hay cambios). Agregar y otro + Agregar en UNA fila; al editar, Quitar + Guardar.
   const pie = [
     !nuevo && onQuitar ? boton("Quitar", { tipo: "peligro", id: "ed-quitar", onclick: () => { m.cerrar(); onQuitar(); } }) : null,
-    boton("Cancelar", { tipo: "sec", id: "ed-cancelar", onclick: () => m.cerrar() }),
     nuevo ? boton("Agregar y otro", { tipo: "sec", id: "ed-otro", onclick: () => guardar(true) }) : null,
     boton(nuevo ? "Agregar" : "Guardar", { id: "ed-guardar", onclick: () => guardar(false) }),
   ].filter(Boolean);
-  m = modal({ titulo: "Ítem", ancho: "md", contenido: cuerpo, pie });
-  const cab = m.caja.querySelector(".modal-cab h2"); cab.replaceChildren(titulo); m.caja.setAttribute("aria-label", "Editor de ítem");
-  m.caja.parentElement.classList.add("hoja"); m.caja.classList.add("hoja-item");
-  actualizar(); desc.focus();
+  m = modal({ titulo: nuevo ? "Agregar ítem" : "Editar ítem", ancho: "md", contenido: cuerpo, pie,
+    antesDeCerrar: async () => { if (confirmando) return false; if (!sucio()) return true; confirmando = true; try { return (await confirmarDescarte()) ? true : false; } finally { confirmando = false; } } });
+  m.caja.setAttribute("aria-label", "Editor de ítem");
+  m.caja.parentElement.classList.add("hoja"); m.caja.classList.add("hoja-item"); m.caja.querySelector(".modal-pie")?.classList.add("ed-pie");
+  actualizar(); crecer(desc); desc.focus();
   return m;
 }

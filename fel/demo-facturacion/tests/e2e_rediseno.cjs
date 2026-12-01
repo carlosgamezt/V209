@@ -53,33 +53,31 @@ async function arrancar() {
     // ================= ETAPA 2 · receptor inteligente
     // estado vacío: control segmentado con NIT activo, ayuda y SIN tarjeta; «Vista previa» junto al título
     assert.deepEqual((await p.locator(".seg-tipo [role=radio]").allInnerTexts()).map((t) => t.trim()), ["NIT", "CUI", "CF", "Otro"]); assert.equal(await tipoActual(p), "NIT"); assert.equal(await p.locator(".rc-card").isHidden(), true); assert.equal(await p.locator(".rc-ayuda").isVisible(), true);
-    const tit = await p.locator("h1").boundingBox(), vp = await p.locator("#previa-titulo").boundingBox(); assert.ok(Math.abs((tit.y + tit.height / 2) - (vp.y + vp.height / 2)) < 18, "«Vista previa» está en la fila del título"); assert.ok(vp.height >= 40 && vp.x + vp.width <= 391, "visible, táctil y dentro de la pantalla");
-    await p.click("#previa-titulo"); await p.waitForSelector(".previa-modal .papel"); await p.keyboard.press("Escape"); await p.waitForSelector(".previa-modal", { state: "detached" });
+    assert.equal(await p.locator("#previa-titulo").count(), 0, "«Vista previa» ya no se duplica en la cabecera"); const tit = await p.locator("h1").boundingBox(), vp = await p.locator("#menu-doc").boundingBox(); assert.ok(Math.abs((tit.y + tit.height / 2) - (vp.y + vp.height / 2)) < 18, "el menú «…» está en la fila del título"); assert.ok(vp.height >= 40 && vp.x + vp.width <= 391, "visible, táctil y dentro de la pantalla");
+    await p.click("#mi-previa"); await p.waitForSelector(".previa-modal .papel"); await p.keyboard.press("Escape"); await p.waitForSelector(".previa-modal", { state: "detached" });
     assert.equal((await p.locator("#guardar").count()) + (await p.locator(".barra-acciones").count()) > 0, true, "la barra de acciones sigue (etapa 3 pendiente)");
     await foto(p, "m2-nueva-vacia.png");
 
     // cliente EXISTENTE: se busca por nombre y se toca la sugerencia «Existente»; tarjeta con nombre, etiqueta y «Cambiar»; nada se consulta fuera
     await p.fill(ID, "Comerc"); await p.waitForSelector(".rc-sug .sg-ex"); assert.match(await p.locator(".rc-sug .sg-ex").first().innerText(), /Existente/); await foto(p, "m3-sugerencias.png");
     const cli = await elegirReceptor(p, /Comercial Los Pinos/);
-    assert.equal((await p.locator('.rc-card[data-modo="existente"] .tg').innerText()).trim(), "Existente"); assert.match(await p.locator(".rc-card").innerText(), /Comercial Los Pinos/); assert.match(await p.locator(".rc-card .rc-meta").innerText(), /Cliente guardado/); assert.equal(await p.inputValue(ID), cli.numero_identificacion);
-    assert.ok((await altura(p, "#receptor-cambiar")) >= 40, "«Cambiar» táctil"); await foto(p, "m4-existente.png"); await sinDesborde(p, "receptor existente");
+    assert.match(await p.locator(NOMBRE).inputValue(), /Comercial Los Pinos/); assert.equal(await p.locator(NOMBRE).evaluate((e) => e.readOnly), true, "el nombre de un cliente guardado se ve en el campo, sin edición"); assert.match(await p.locator(".rc-card .nit-estado").innerText(), /Cliente guardado/); assert.equal(await p.locator("#receptor-cambiar").count(), 0, "sin botón «Cambiar»: se cambia de receptor editando la identificación"); assert.equal(await p.inputValue(ID), cli.numero_identificacion);
+    await foto(p, "m4-existente.png"); await sinDesborde(p, "receptor existente");
     // NIT idéntico al de un cliente guardado: se elige sin consultar nada
-    await p.click("#receptor-cambiar"); assert.equal(await p.inputValue(ID), ""); assert.equal(await p.locator(".rc-card").isHidden(), true, "«Cambiar» vuelve al estado vacío"); pet.length = 0;
+    await p.fill(ID, ""); assert.equal(await p.inputValue(ID), ""); pet.length = 0;
     await p.fill(ID, cli.numero_identificacion); await p.waitForSelector('.rc-card[data-modo="existente"]'); await p.waitForTimeout(900); assert.deepEqual(pet, [], "un identificación guardada no se consulta a Digifact");
     // NUEVO por NIT (autollenado del servidor, igual que antes): una sola consulta, etiqueta «Nuevo»
-    await p.click("#receptor-cambiar"); await p.fill(ID, "10000011"); await p.waitForSelector('.rc-card[data-modo="nuevo"] .nit-etiqueta:not([hidden])');
+    await p.fill(ID, "10000011"); await p.waitForSelector('.rc-card[data-modo="nuevo"] .nit-etiqueta:not([hidden])');
     for (let i = 0; i < 60 && (await p.inputValue(NOMBRE)) === ""; i++) await p.waitForTimeout(150);
-    assert.equal(await p.inputValue(NOMBRE), "CONTRIBUYENTE DE PRUEBA UNO, S.A."); assert.equal((await p.locator(".rc-card .tg").innerText()).trim(), "Nuevo"); assert.deepEqual(pet, ["nit"], "una sola consulta de NIT"); assert.match(await p.locator(".rc-card .nit-etiqueta").innerText(), /Datos simulados/);
-    assert.equal(await p.locator("#receptor-nombre-ver").isVisible(), true, "el nombre consultado se ve como texto confirmado"); assert.equal(await p.locator(NOMBRE).isHidden(), true, "sin campo de edición a la vista");
-    assert.equal(await p.locator("#receptor-nombre-ver").evaluate((e) => getComputedStyle(e).borderTopWidth), "0px", "sin recuadro alrededor del nombre");
-    await p.click("#receptor-nombre-ver"); assert.equal(await p.locator(NOMBRE).isVisible(), true, "al tocarlo se puede corregir"); assert.equal(await p.evaluate((s) => document.activeElement === document.querySelector(s), NOMBRE), true);
-    const altoTexto = await p.locator(".rc-l1").evaluate((e) => e.getBoundingClientRect().height); await p.locator(NOMBRE).blur(); assert.equal(Math.round(await p.locator(".rc-l1").evaluate((e) => e.getBoundingClientRect().height)), Math.round(altoTexto), "editar y salir no cambia la altura (un toque siguiente nunca se pierde)");
+    assert.equal(await p.inputValue(NOMBRE), "CONTRIBUYENTE DE PRUEBA UNO, S.A."); assert.deepEqual(pet, ["nit"], "una sola consulta de NIT"); assert.match(await p.locator(".rc-card .nit-etiqueta").innerText(), /Datos simulados/);
+    assert.equal(await p.locator(NOMBRE).isVisible(), true, "el nombre consultado se ve SIEMPRE en su campo con borde fino"); assert.equal(await p.locator(NOMBRE).evaluate((e) => getComputedStyle(e).borderTopWidth), "1px", "campo con borde fino");
+    const altoTexto = await p.locator(NOMBRE).evaluate((e) => e.getBoundingClientRect().height); await p.locator(NOMBRE).focus(); await p.locator(NOMBRE).blur(); assert.equal(Math.round(await p.locator(NOMBRE).evaluate((e) => e.getBoundingClientRect().height)), Math.round(altoTexto), "enfocar y salir no cambia la altura");
     assert.equal(await p.inputValue(NOMBRE), "CONTRIBUYENTE DE PRUEBA UNO, S.A.", "tocar y salir sin cambios conserva el nombre");
     await foto(p, "m5-nuevo-nit.png"); await sinDesborde(p, "receptor nuevo por NIT");
     // NUEVO por CUI: solo al confirmar (Enter)
     pet.length = 0; await elegirTipo(p, "CUI"); assert.equal(await tipoActual(p), "CUI"); assert.equal(await p.locator(ID).getAttribute("inputmode"), "numeric"); await p.fill(ID, "1000000000101"); await p.waitForTimeout(900); assert.deepEqual(pet, [], "el CUI no se consulta mientras se escribe");
     await p.locator(ID).press("Enter"); for (let i = 0; i < 60 && (await p.inputValue(NOMBRE)) === ""; i++) await p.waitForTimeout(150); assert.equal(await p.inputValue(NOMBRE), "PERSONA FICTICIA DE PRUEBA CUI UNO"); assert.deepEqual(pet, ["cui"], "una sola consulta de CUI");
-    assert.equal((await p.locator(".rc-card .tg").innerText()).trim(), "Nuevo"); await p.locator(NOMBRE).blur(); await foto(p, "m6-nuevo-cui.png");
+    await p.locator(NOMBRE).blur(); await foto(p, "m6-nuevo-cui.png");
     // CF: sin consulta, nombre fijo y sin etiqueta «Nuevo»
     pet.length = 0; await elegirTipo(p, "CF"); assert.equal(await p.inputValue(ID), "CF"); assert.equal(await p.inputValue(NOMBRE), "CONSUMIDOR FINAL"); assert.equal(await p.locator(NOMBRE).evaluate((e) => e.readOnly), false);   // el nombre de CF se puede editar; la identificación sigue siendo CF
      assert.equal(await p.locator(".rc-card .tg").isHidden(), true); await p.waitForTimeout(700); assert.deepEqual(pet, [], "CF no consulta nada");
@@ -110,7 +108,7 @@ async function arrancar() {
       await m.p.locator(NOMBRE).blur(); await foto(m.p, `n${w}-nuevo-cui.png`);
       const fb = await m.p.locator(".fv").boundingBox(), sb = await m.p.locator('select[aria-label="Establecimiento"]').boundingBox(); assert.equal(await m.p.locator(".fv").evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && e.querySelector(".fv-t").getBoundingClientRect().right <= e.querySelector(".fv-i").getBoundingClientRect().left + 1), true, `${w}px: la fecha dd/mm/aaaa cabe sin recortarse (${Math.round(fb.width)} px)`); assert.ok(sb.width >= 110, `${w}px: el establecimiento es legible (${Math.round(sb.width)} px)`); { const med = await m.p.locator("#establecimiento-vista").evaluate((e) => { const cs = getComputedStyle(e), p = e.parentElement.getBoundingClientRect(), n = e.querySelector(".sv-nom"); return { scrollWidth: e.scrollWidth, clientWidth: e.clientWidth, fuente: cs.fontFamily.slice(0, 40), tam: cs.fontSize, padre: Math.round(p.width), nombre: n ? Math.round(n.getBoundingClientRect().width) : null, codigoVisible: !!e.querySelector(".sv-cod") && getComputedStyle(e.querySelector(".sv-cod")).display !== "none", texto: e.textContent.slice(0, 40) }; }); assert.equal(med.scrollWidth <= med.clientWidth + 1, true, `${w}px: el nombre del establecimiento se ve completo (sin «…») · medidas: ${JSON.stringify(med)}`); } assert.match(await m.p.locator("#establecimiento-vista").innerText(), /Casa matriz/); assert.ok(fb.x + fb.width <= w && Math.abs(fb.y - sb.y) < 2, `${w}px: establecimiento y fecha en una fila`);
       await escribirNombre(m.p, "NOMBRE MUY LARGO DE UN RECEPTOR NUEVO ".repeat(4).trim().slice(0, 200)); await sinDesborde(m.p, `${w}px · receptor nuevo con nombre largo`);
-      const caja = await m.p.evaluate(([i, n]) => { const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }; return { id: r(i), n: r(n) }; }, [ID, ".rc-card .rc-l1"]);
+      const caja = await m.p.evaluate(([i, n]) => { const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }; return { id: r(i), n: r(n) }; }, [ID, NOMBRE]);
       assert.ok(caja.id.b <= caja.n.t + 1 && caja.n.r <= w + 1 && caja.id.r <= w + 1, `${w}px: identificación y nombre en orden y dentro de la pantalla`);
       const seg = await m.p.locator(".seg-tipo").boundingBox(); assert.ok(seg.x >= 0 && seg.x + seg.width <= w, `${w}px: el control segmentado cabe`);
       for (const t of ["NIT", "CUI", "CF", "EXT"]) {
@@ -123,12 +121,12 @@ async function arrancar() {
       { const cs = await m.p.evaluate(() => { const r = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }; return { segs: [...document.querySelectorAll(".seg-tipo .st-op")].map(r), cont: r(document.querySelector(".seg-tipo")), id: r(document.querySelector('input[aria-label="Identificación del receptor"]')) }; });
         for (let i = 0; i < cs.segs.length; i++) { assert.ok(cs.segs[i].l >= cs.cont.l - 0.5 && cs.segs[i].r <= cs.cont.r + 0.5 && cs.segs[i].t >= cs.cont.t - 0.5 && cs.segs[i].b <= cs.cont.b + 0.5, `${w}px: el segmento ${i} queda dentro de su contenedor`); if (i) assert.ok(cs.segs[i - 1].r <= cs.segs[i].l + 0.5, `${w}px: los segmentos ${i - 1} y ${i} no se superponen`); }
         assert.ok(cs.cont.b <= cs.id.t + 0.5, `${w}px: el control segmentado no pisa la identificación`); }
-      const tt = await m.p.locator("h1").boundingBox(), vp2 = await m.p.locator("#previa-titulo").boundingBox(); assert.ok(Math.abs((tt.y + tt.height / 2) - (vp2.y + vp2.height / 2)) < 20, `${w}px: título, estado y «Vista previa» en una sola fila`); assert.ok(vp2.x >= 0 && vp2.x + vp2.width <= w && vp2.height >= 40, `${w}px: «Vista previa» visible y táctil`); if (w < 380) assert.ok(vp2.width <= 44, `${w}px: «Vista previa» pasa a icono`); else assert.ok(vp2.width > 70, `${w}px: «Vista previa» con texto`);
+      const tt = await m.p.locator("h1").boundingBox(), vp2 = await m.p.locator("#menu-doc").boundingBox(); assert.ok(Math.abs((tt.y + tt.height / 2) - (vp2.y + vp2.height / 2)) < 20, `${w}px: título, estado y menú «…» en una sola fila`); assert.ok(vp2.x >= 0 && vp2.x + vp2.width <= w && vp2.height >= 40, `${w}px: menú «…» visible y táctil`);
       await foto(m.p, `n${w}-nombre-largo.png`);
       // importes grandes en una factura guardada: la fila del ítem, el resumen y la barra no se salen ni se cortan
       await m.p.goto(`${srv.url}/#/f/${idGrande}`); await m.p.waitForSelector('button.it[data-linea="1"]'); await sinDesborde(m.p, `${w}px · importes grandes`);
       const cortes = await m.p.evaluate(() => [...document.querySelectorAll(".it-neto, .tot strong")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)); assert.deepEqual(cortes, [], `${w}px: importes sin cortar`);
-      assert.match(await m.p.locator(".tot-base").innerText(), /Q\s?[\d,]+\.\d\d/); await foto(m.p, `n${w}-importes-grandes.png`);
+      assert.match(await m.p.locator(".tot-base").textContent(), /Q\s?[\d,]+\.\d\d/); await foto(m.p, `n${w}-importes-grandes.png`);
       const b = await m.p.locator("#guardar, #revisar, #ver-previa").first().boundingBox(); assert.ok(b.x >= 0 && b.x + b.width <= w + 0.5, `${w}px: la acción principal cabe`);
       await m.c.close();
     }

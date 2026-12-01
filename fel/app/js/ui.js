@@ -39,16 +39,17 @@ export function toast(texto, tipo = "ok") {
 }
 
 // Modal accesible: Escape y clic fuera cierran; devuelve { cerrar, cuerpo }.
-export function modal({ titulo, ancho = "md", contenido, pie }) {
+export function modal({ titulo, ancho = "md", contenido, pie, antesDeCerrar }) {   // antesDeCerrar(): si devuelve false (o una promesa que resuelve false) el cierre por X, Escape o fondo se cancela; cerrar() directo siempre cierra
   const previo = document.activeElement;
   const fondo = h("div", { class: "modal-fondo" });
   const caja = h("div", { class: `modal modal-${ancho}`, role: "dialog", "aria-modal": "true", "aria-label": titulo },
-    h("div", { class: "modal-cab" }, h("h2", {}, titulo), h("button", { type: "button", class: "icon-btn", "aria-label": "Cerrar", onclick: () => cerrar() }, icono("x"))),
+    h("div", { class: "modal-cab" }, h("h2", {}, titulo), h("button", { type: "button", class: "icon-btn", "aria-label": "Cerrar", onclick: () => pedirCierre() }, icono("x"))),
     h("div", { class: "modal-cuerpo" }, contenido), pie ? h("div", { class: "modal-pie" }, pie) : null);
   fondo.append(caja);
-  const tecla = (ev) => { if (ev.key === "Escape") cerrar(); };
+  const pedirCierre = async () => { if (antesDeCerrar && (await antesDeCerrar()) === false) return; cerrar(); };
+  const tecla = (ev) => { if (ev.key === "Escape") pedirCierre(); };
   function cerrar() { document.removeEventListener("keydown", tecla); fondo.remove(); previo?.focus?.(); }
-  fondo.addEventListener("mousedown", (ev) => { if (ev.target === fondo) cerrar(); });
+  fondo.addEventListener("mousedown", (ev) => { if (ev.target === fondo) pedirCierre(); });
   document.addEventListener("keydown", tecla);
   document.body.append(fondo);
   caja.querySelector("input,select,textarea,button.btn")?.focus();

@@ -37,7 +37,7 @@ export function textoEstado(info) {
     case "no_encontrado": return info.simulado ? `La consulta real de ${doc} no está habilitada para esta empresa (solo hay datos de prueba). Escribe el nombre manualmente.` : `No se encontró este ${doc} en Digifact TEST. Escribe el nombre manualmente.`;
     case "error": return `No se pudo consultar el ${doc} ahora. Puedes escribir el nombre manualmente.`;
     case "conservado": return "Se conservó el nombre que escribiste.";
-    case "cf": return "Consumidor final: sin consulta. Solo para facturas menores a Q 2,500.00.";
+    case "cf": return "CF: facturas menores a Q2,500.";
     case "cui_invalido": return "El CUI debe tener 13 dígitos (solo números). Puedes escribir el nombre manualmente.";
     case "parece_cui": return "Son 13 dígitos: parece un CUI. Elige el tipo CUI para consultarlo.";
     default: return "";

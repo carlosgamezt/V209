@@ -2,6 +2,7 @@
 // la barra de acciones fija no tapa la navegación inferior ni el contenido interactivo, y la acción principal visible. Con FEL_FOTOS=<carpeta> guarda capturas para inspección humana.
 // Servidor real + PostgreSQL (PGlite); simulado y local. Uso: node tests/e2e_vistas.cjs
 const { spawn } = require("child_process"), path = require("path"), assert = require("assert/strict"), pw = require("playwright");
+const { agregarConcepto } = require("./ayudas_nueva.cjs");
 const NAV = process.env.FEL_E2E_NAVEGADOR ?? "chromium", motor = pw[NAV];
 const { puertoLibre } = require("./puerto_libre.cjs"); const { esperarNueva, elegirReceptor } = require("./ayudas_nueva.cjs");
 async function arrancar() {
@@ -24,7 +25,7 @@ async function arrancar() {
         const r = await p.evaluate(() => {
           const v = innerWidth, anchos = [...document.querySelectorAll("body *")].filter((e) => { const b = e.getBoundingClientRect(), cs = getComputedStyle(e); return b.width > 0 && cs.visibility !== "hidden" && cs.display !== "none" && !e.closest("[hidden]") && b.right > v + 1 && !e.closest(".scroll-x, .pestanas, table"); }).slice(0, 5).map((e) => `${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""}.${String(e.className).split(" ")[0]}`);
           const peq = [...document.querySelectorAll("button, a.btn, input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, .nav-movil a")].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.height < 40 && !e.closest("[hidden]") && getComputedStyle(e).visibility !== "hidden" && !e.closest(".cab-demo, .lateral"); }).slice(0, 6).map((e) => `${e.tagName.toLowerCase()}#${e.id || e.getAttribute("aria-label") || (e.textContent || "").trim().slice(0, 18)} (${Math.round(e.getBoundingClientRect().height)}px)`);
-          const barra = document.querySelector(".barra-acciones"), nv = document.querySelector(".nav-movil");
+          window.scrollTo(0, document.documentElement.scrollHeight); const barra = document.querySelector(".barra-acciones"), nv = document.querySelector(".nav-movil");   // la barra va dentro del flujo: con la página al final no debe quedar bajo la navegación
           const solapa = barra && nv && getComputedStyle(nv).display !== "none" ? barra.getBoundingClientRect().bottom > nv.getBoundingClientRect().top + 1 : false;
           return { desborde: document.documentElement.scrollWidth - v, anchos, peq, solapa };
         });
@@ -39,7 +40,7 @@ async function arrancar() {
       await p.locator("details.filtros-mas > summary").click(); await revisar("Documentos · filtros"); await foto("lista-filtros");
       await p.fill('input[aria-label="Buscar documentos"]', "zzzz-no-existe"); await p.waitForSelector("text=Ningún documento coincide"); await revisar("Documentos · sin resultados");
       // Nueva factura con un ítem (barra fija, totales, resumen)
-      await p.goto(srv.url + "/#/nueva"); await esperarNueva(p); await elegirReceptor(p); const sel = p.locator(".sel-concepto"); await sel.selectOption(await sel.locator("option").nth(1).getAttribute("value")); await p.waitForSelector(".it");
+      await p.goto(srv.url + "/#/nueva"); await esperarNueva(p); await elegirReceptor(p); await agregarConcepto(p);
       await revisar("Nueva factura"); await foto("nueva");
       // otras pantallas
       for (const [ruta, sel2, nombre] of [["#/clientes", ".indicadores, .vacio, .lista", "Clientes"], ["#/conceptos", ".indicadores, .vacio, .lista", "Conceptos"], ["#/config", "h1, .ph-t", "Configuración"], ["#/panel", "h1, .ph-t", "Panel"]]) {

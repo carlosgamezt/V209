@@ -48,6 +48,7 @@ export function selectorTipo({ tipos, f, editable, alCambiar }) {
   const el = h("div", { class: "tipo-bar", "data-tipo-bar": "1" }), disp = tiposElegibles(tipos), actual = tipoPorCodigo(tipos, f.tipo_dte);
   const enLista = disp.some((t) => t.codigo === f.tipo_dte);
   const opciones = enLista || !actual ? disp : [actual, ...disp];   // un documento ya guardado con un tipo que hoy no está habilitado se sigue mostrando
+  if ((opciones.length <= 1 || !editable) && (actual?.codigo ?? "FACT") === "FACT" && opciones.length <= 1) { el.hidden = true; return el; }   // solo «Factura»: el título ya lo dice, sin fila adicional
   if (opciones.length <= 1 || !editable) {
     el.append(h("span", { class: "tipo-et" }, "Documento"), h("strong", { class: "tipo-chip", id: "tipo-actual" }, actual?.nombre ?? "Factura"));
   } else {

@@ -44,8 +44,8 @@ async function arrancar() {
     assert.ok(!pedidos.some((u) => /\/api\/conceptos$/.test(u)), "NUNCA pidió la lista completa de conceptos");
     // ---- Factura: un cliente que no está en el conjunto de trabajo se encuentra en el servidor
     await p.goto(srv.url + "/#/nueva"); await esperarNueva(p); await p.fill(ID, "Zzz Remoto"); const fila = p.locator(".rc-sug .sg-ex", { hasText: "Zzz Remoto" }).first(); await fila.waitFor({ state: "visible", timeout: 8000 }); await fila.click();
-    await p.waitForFunction(() => /Zzz Remoto/.test(document.body.innerText), null, { timeout: 8000 });
-    await p.goto(srv.url + "/#/nueva"); await esperarNueva(p); await p.fill(ID, "9999999-9"); await p.waitForFunction(() => /Zzz Remoto/.test(document.body.innerText), null, { timeout: 8000 });   // NIT exacto: se elige solo
+    await p.waitForFunction(() => (document.querySelector('[aria-label="Nombre del receptor"]')?.value ?? '').includes('Zzz Remoto'), null, { timeout: 8000 });
+    await p.goto(srv.url + "/#/nueva"); await esperarNueva(p); await p.fill(ID, "9999999-9"); await p.waitForFunction(() => (document.querySelector('[aria-label="Nombre del receptor"]')?.value ?? '').includes('Zzz Remoto'), null, { timeout: 8000 });   // NIT exacto: se elige solo
     assert.deepEqual(errores, [], "sin errores de JavaScript: " + errores.join(" | "));
     console.log("OK e2e_paginacion: clientes y conceptos paginados en el servidor (indicadores, búsqueda, CSV), sin pedir listas completas, y la factura encuentra un cliente fuera del conjunto de trabajo");
   } finally { await nav?.close(); srv.parar(); }

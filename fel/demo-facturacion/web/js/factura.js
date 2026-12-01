@@ -11,11 +11,12 @@ import { cajaConsentimiento, controlConsentimiento } from "./consentimiento.js";
 import { ivaIncluido } from "./iva.js";
 import { panelProceso } from "./proceso.js";
 import { instalarLector, buscarPorCodigo } from "./lector_barras.js";
-import { editarItem, problemaLinea, resumenLinea, RE_MONTO, lineaVacia } from "./item_editor.js";
+import { editarItem, problemaLinea, resumenLinea, RE_MONTO, lineaVacia, qz } from "./item_editor.js";
 import { selectorTipo, panelTipo, problemasTipo, tipoInicial, aplicarTipo, tipoPorCodigo, tituloDocumento } from "./tipos.js";
 import { crearAutollenado, textoEstado, ETIQUETAS, RE_CUI, RE_NIT, normalizarCui, normalizarId } from "./receptor_nit.js";
 /** Etiqueta del origen del nombre (Digifact TEST / simulado / manual / consumidor final). */
-const pintarEtiqueta = (el, t) => { if (!el) return; el.hidden = !t; el.textContent = t ? ETIQUETAS[t] : ""; el.className = `nit-etiqueta${t ? ` nit-et-${t}` : ""}`; };
+const pintarEtiqueta = (el, t) => { if (!el) return; el.hidden = !t || t === "cf";   // en CF la nota fiscal basta: no se repite «Consumidor final» bajo el campo
+   el.textContent = t ? ETIQUETAS[t] : ""; el.className = `nit-etiqueta${t ? ` nit-et-${t}` : ""}`; };
 
 // Fecha de emisión: el servidor dice qué día es hoy en Guatemala y hasta cuántos días atrás se admite (api.ventanaFecha). Si no responde, se calcula con la zona de Guatemala (NUNCA con UTC: desde las 18:00 de Guatemala, UTC ya marca el día siguiente).
 const hoyGuatemala = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guatemala", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -63,7 +64,7 @@ export function pantallaFactura(ctx, id) {
 
     const cardDatos = h("div", { class: "card card-datos" }), cardItems = h("div", { class: "card card-items" });
     const cab = h("div", { class: "doc-cab" }), err = h("p", { class: "err area-msg", role: "alert" });
-    const cuerpoReceptor = h("div", { class: "form" }), cuerpoLineas = h("div", { class: "lineas-d" }), totales = h("aside", { class: "totales" }), barra = h("div", { class: "barra-acciones" }), accionesDoc = h("div", { class: "acciones-doc" }), proceso = h("div", { class: "area-proceso" });
+    const cuerpoReceptor = h("div", { class: "form" }), cuerpoLineas = h("div", { class: "lineas-d" }), totales = h("div", { class: "tot-cont" }), barra = h("div", { class: "barra-acciones" }), accionesDoc = h("div", { class: "acciones-doc", role: "menu", hidden: true }), proceso = h("div", { class: "area-proceso" });
 
     // ---------------------------------------------------------------- validación local (vista previa; el servidor y la base vuelven a validar)
     function problemas() {
@@ -98,12 +99,17 @@ export function pantallaFactura(ctx, id) {
     };
 
     // ---------------------------------------------------------------- pintado
+    // Cabecera compacta: título, indicador de estado y menú «…» (acciones del documento y regreso a documentos, sin fila adicional). La franja «TEST · SIN VALOR FISCAL» ya vive en el encabezado de la aplicación.
+    let menuAbierto = false;
+    const cerrarMenuDoc = () => { menuAbierto = false; accionesDoc.hidden = true; btnMenu.setAttribute("aria-expanded", "false"); };
+    const btnMenu = h("button", { type: "button", class: "icon-btn menu-doc-btn", id: "menu-doc", "aria-label": "Más acciones del documento", "aria-haspopup": "menu", "aria-expanded": "false",
+      onclick: (e) => { e.stopPropagation(); menuAbierto = !menuAbierto; accionesDoc.hidden = !menuAbierto; btnMenu.setAttribute("aria-expanded", String(menuAbierto)); } }, icono("more"));
+    document.addEventListener("click", (e) => { if (menuAbierto && !accionesDoc.contains(e.target) && e.target !== btnMenu) cerrarMenuDoc(); });
     function pintarCab() {
       const [pt, ptono] = PREPARACION[doc.estado_preparacion];
-      const sim = insignia("SIMULADO", "ambar"); sim.classList.add("tag-solo-pc");   // en el teléfono la franja de simulación ya lo dice
       poner(cab, h("div", { class: "doc-tit" }, h("h1", { class: "mono", title: "Número interno de borrador: no es un número fiscal" }, doc.numero_borrador ? codigoBorrador(doc.numero_borrador) : (f.tipo_dte && f.tipo_dte !== "FACT" ? "Nuevo documento" : "Nueva factura")),
-        h("div", { class: "celda-tags" }, doc.numero_borrador && f.tipo_dte !== "FACT" ? insignia(tituloDocumento(tipos, f), "gris") : null, insignia(pt, ptono), doc.estado_fiscal !== "ninguno" ? insignia(FISCAL[doc.estado_fiscal][0], FISCAL[doc.estado_fiscal][1]) : null, sim)),
-        h("button", { type: "button", class: "btn btn-sec btn-previa", id: "previa-titulo", "aria-label": "Vista previa", title: "Vista previa e impresión", onclick: abrirPrevia }, icono("eye"), h("span", { class: "bp-txt" }, "Vista previa")));
+        h("div", { class: "celda-tags" }, doc.numero_borrador && f.tipo_dte !== "FACT" ? insignia(tituloDocumento(tipos, f), "gris") : null, insignia(pt, ptono), doc.estado_fiscal !== "ninguno" ? insignia(FISCAL[doc.estado_fiscal][0], FISCAL[doc.estado_fiscal][1]) : null)),
+        h("div", { class: "menu-doc-cont" }, btnMenu, accionesDoc));
     }
     // Q0.00 se acepta SOLO en la demostración simulada (decisión de DEMO); nunca para certificar de verdad
     const lineasPrecioCero = () => f.lineas.map((l, i) => (RE_MONTO.test(l.precio_unitario) && Number(l.precio_unitario) === 0 ? i + 1 : 0)).filter(Boolean);
@@ -145,30 +151,18 @@ export function pantallaFactura(ctx, id) {
         oninput: (e) => { nit.sinTeclear = false; const v = e.target.value.replace(/[\r\n]+/g, " "); if (v !== e.target.value) e.target.value = v; ctrl?.alEscribirNombre(v); crecer(); cambio(); },
         onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } } });
       nit.nombre.value = f.nombre;
-      nit.nombreVer = h("button", { type: "button", class: "rc-nombre-ver", id: "receptor-nombre-ver", "aria-label": "Editar el nombre del receptor", disabled: !ed, onclick: () => { nit.editando = true; actualizarNombre(); nit.nombre.focus(); nit.nombre.setSelectionRange(nit.nombre.value.length, nit.nombre.value.length); } });
-      function actualizarNombre() {
-        const v = f.nombre.trim(), texto = v !== "" && !nit.editando && (f.tipo !== "CF" || !ed);   // en CF el nombre es SIEMPRE el campo editable (sin botón intermedio)
-        nit.nombreVer.textContent = f.nombre; nit.nombreVer.hidden = !texto; nit.nombre.hidden = texto; nit.nombreVer.disabled = !ed; if (!texto) crecer();
-      }
+      function actualizarNombre() { crecer(); }   // el nombre es SIEMPRE un campo con borde fino (crece con el texto): sin botón de edición intermedio
       nit.estado = h("small", { class: "nit-estado", role: "status", "aria-live": "polite" }, textoEstado(nit.info));
       nit.etiqueta = h("small", { class: "nit-etiqueta", hidden: true }); pintarEtiqueta(nit.etiqueta, nit.et);
-      nit.chip = h("span", { class: "tg" }); nit.cuando = h("span", { class: "rc-meta" }, "· se creará al guardar"); nit.nombreFijo = h("strong", { class: "rc-nombre-fijo" }); nit.meta = h("span", { class: "rc-meta" });
-      nit.cambiar = h("button", { type: "button", class: "rc-cambiar", id: "receptor-cambiar", hidden: !ed, onclick: cambiarReceptor }, "Cambiar");
-      nit.tarjeta = h("div", { class: "rc-card", "data-modo": modo() });
+            nit.tarjeta = h("div", { class: "rc-card", "data-modo": modo() });
       const crecer = () => { if (!nit.nombre.isConnected || nit.nombre.offsetParent === null) return; nit.nombre.style.height = "auto"; nit.nombre.style.height = `${nit.nombre.scrollHeight}px`; };
 
       function pintarTarjeta() {
         const m = modo(), c = clienteActual(); nit.tarjeta.dataset.modo = m; nit.tarjeta.hidden = m === "vacio"; nit.ayuda.hidden = m !== "vacio";
-        if (nit.render === m && m === "nuevo") { nit.chip.hidden = nit.cuando.hidden = f.tipo === "CF"; actualizarNombre(); return; }   // mismo modo: no se reconstruye (así no se pierde el foco del nombre)
-        nit.render = m;
-        if (m === "existente") {
-          nit.chip.className = "tg t-ex"; nit.chip.textContent = "Existente"; nit.chip.hidden = false; nit.nombreFijo.textContent = c?.nombre ?? "Receptor"; nit.meta.textContent = c ? `Cliente guardado · ${c.tipo_identificacion === "CF" ? "CF" : `${c.tipo_identificacion} ${c.numero_identificacion}`}` : "";
-          poner(nit.tarjeta, h("div", { class: "rc-l1" }, nit.nombreFijo, nit.cambiar), h("div", { class: "rc-l2" }, nit.chip, nit.meta));
-        } else if (m === "nuevo") {
-          nit.chip.className = "tg t-nu"; nit.chip.textContent = "Nuevo"; nit.chip.hidden = nit.cuando.hidden = f.tipo === "CF";
-          poner(nit.tarjeta, h("div", { class: "rc-l1" }, nit.nombreVer, nit.nombre, nit.cambiar), h("div", { class: "rc-l2" }, nit.chip, nit.etiqueta, nit.cuando), nit.estado);
-          actualizarNombre();
-        } else poner(nit.tarjeta);
+        if (nit.render !== m) { nit.render = m; poner(nit.tarjeta, nit.nombre, nit.etiqueta, nit.estado); }   // los mismos elementos en todos los modos: el campo del nombre no se reconstruye (conserva foco y cursor)
+        if (m === "existente") { nit.nombre.value = c?.nombre ?? "Receptor"; nit.nombre.readOnly = true; nit.nombre.classList.add("rc-nombre-ro"); pintarEtiqueta(nit.etiqueta, null); nit.estado.textContent = c ? `Cliente guardado · ${c.tipo_identificacion === "CF" ? "CF" : `${c.tipo_identificacion} ${c.numero_identificacion}`}` : ""; }   // cliente guardado: se ve su nombre; para cambiar de receptor se edita la identificación
+        else if (m === "nuevo") { nit.nombre.readOnly = false; nit.nombre.classList.remove("rc-nombre-ro"); }
+        crecer();
       }
       function actualizarOk() { nit.ok.hidden = !(f.cliente_id || nit.info?.fase === "ok" || (f.tipo === "CF" && f.nuevo)); }
       function sincronizar() {   // vuelca el modelo en los campos (lo llama el controlador y las acciones de esta función)
@@ -176,7 +170,7 @@ export function pantallaFactura(ctx, id) {
         nit.numero.placeholder = textoDe(f.tipo); nit.numero.readOnly = f.tipo === "CF";   // en CF la identificación es fija («CF»): escribir ahí nunca cambia el tipo; para otro tipo se usa el selector
          nit.numero.setAttribute("inputmode", f.tipo === "CUI" ? "numeric" : "text");
         if (f.nuevo && nit.numero.value !== f.numero) nit.numero.value = f.numero;
-        nit.nombre.value = f.nombre; nit.chip.hidden = f.tipo === "CF" && modo() === "nuevo";
+        nit.nombre.value = f.nombre;
         pintarTarjeta(); actualizarOk(); actualizarNombre();
       }
       // ---- acciones
@@ -201,10 +195,6 @@ export function pantallaFactura(ctx, id) {
         if (c.tipo_identificacion === "CF") { f.cliente_id = ""; f.nuevo = true; f.tipo = "CF"; f.numero = "CF"; f.nombre = c.nombre; nit.numero.value = "CF"; ocultarSugerencias(); asegurarCtrl(); sincronizar(); cambio(); return; }
         f.cliente_id = c.id; f.nuevo = false; f.tipo = c.tipo_identificacion; f.numero = ""; f.nombre = "";
         nit.numero.value = c.tipo_identificacion === "CF" ? "CF" : c.numero_identificacion; ocultarSugerencias(); sincronizar(); cambio();
-      }
-      function cambiarReceptor() {
-        if (!ed) return; ctrl?.cancelar(); ctrl = null; f.cliente_id = ""; f.nuevo = false; f.numero = ""; f.nombre = ""; nit.info = null; nit.et = null;
-        nit.numero.value = ""; nit.estado.textContent = ""; pintarEtiqueta(nit.etiqueta, null); ocultarSugerencias(); sincronizar(); cambio(); nit.numero.focus();
       }
       // Con más clientes que el conjunto de trabajo de /api/estado (500), lo que no está en memoria se busca en el servidor (con espera de 250 ms) y se incorpora a la lista; con menos, nunca se llama.
       let temporizadorRemoto = 0, ultimaRemota = "";
@@ -278,7 +268,7 @@ export function pantallaFactura(ctx, id) {
       const icoFecha = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>', "image/svg+xml").documentElement; icoFecha.classList.add("fv-i"); icoFecha.setAttribute("aria-hidden", "true");
       const fecha = h("div", { class: `fv${ed ? "" : " fv-off"}`, onclick: () => { if (!ed) return; try { nativo.showPicker(); } catch { nativo.focus(); } api.ventanaFecha().then((v) => { if (v && v.hoy) { VEN = v; nativo.min = v.minima; nativo.max = v.hoy; pintarAviso(); } }).catch(() => {}); } }, vistaFecha, icoFecha, nativo);
       const obs = h("input", { value: f.observaciones, maxlength: 500, "aria-label": "Observaciones", disabled: !ed, placeholder: "Observaciones (opcional)", oninput: (e) => { f.observaciones = e.target.value; sucio = true; pintarBarra(); } });
-      const bloqueObs = (f.observaciones || verObs) ? obs : (ed ? h("button", { type: "button", class: "rc-obs-btn", id: "agregar-observaciones", onclick: () => { verObs = true; pintarReceptor(); document.querySelector('input[aria-label="Observaciones"]')?.focus(); } }, "+ Agregar observaciones") : null);
+      const bloqueObs = (f.observaciones || verObs) ? obs : (ed ? h("button", { type: "button", class: "rc-obs-btn", id: "agregar-observaciones", onclick: () => { verObs = true; pintarReceptor(); document.querySelector('input[aria-label="Observaciones"]')?.focus(); } }, "+ Observaciones") : null);
       poner(cuerpoReceptor,
         h("div", { class: "rc-sec" }, h("span", { class: "rc-et" }, "Receptor"), nit.seg, h("div", { class: "rc-campo" }, nit.numero, nit.ok, nit.sug), nit.ayuda, nit.tarjeta),
         h("div", { class: "rc-emision" }, h("label", { class: "rc-mini" }, h("span", {}, "Establecimiento"), campoEst), h("label", { class: "rc-mini" }, h("span", {}, "Fecha"), fecha)),
@@ -294,16 +284,17 @@ export function pantallaFactura(ctx, id) {
         onGuardar: (it) => { if (nuevo) f.lineas.push(it); else f.lineas[i] = it; sucio = true; pintarLineas(); pintarBarra(); },
         onQuitar: () => { f.lineas.splice(i, 1); sucio = true; pintarLineas(); pintarBarra(); } });
     }
+    const tituloItems = h("h2", { class: "card-t items-t", id: "items-titulo" }, "ÍTEMS (0)");
     function pintarLineas() {
       const ed = editable(), calc = calcularSeguro();
+      tituloItems.textContent = `ÍTEMS (${f.lineas.length})`;
       const filas = f.lineas.map((l, i) => {
-        const hijos = [h("span", { class: "it-n" }, String(i + 1)), h("span", { class: "it-m" }, h("strong", { class: "it-d" }, l.descripcion || "Sin descripción"), h("small", { class: "it-s" }, resumenLinea(l))),
-          h("span", { class: "it-neto num" }, calc.ok ? quetzales(calc.r.lineas[i]?.neto) : "—")];
+        const hijos = [h("span", { class: "it-m" }, h("strong", { class: "it-d" }, l.descripcion || "Sin descripción"), h("small", { class: "it-s" }, resumenLinea(l))),
+          h("strong", { class: "it-neto num" }, calc.ok ? qz(calc.r.lineas[i]?.neto) : "—"), ed ? h("span", { class: "it-ir", "aria-hidden": "true" }, icono("chevronRight")) : null];
         return ed ? h("button", { type: "button", class: "it", "data-linea": String(i + 1), "aria-label": `Editar el ítem ${i + 1}: ${l.descripcion}`, onclick: () => abrirEditor(i) }, ...hijos)
           : h("div", { class: "it it-fijo", "data-linea": String(i + 1) }, ...hijos);
       });
-      poner(cuerpoLineas, ...(filas.length ? filas : [h("p", { class: "mut it-vacio" }, ed ? "Aún no hay ítems." : "Sin ítems.")]),
-        ed ? boton("Agregar ítem", { tipo: "sec", icon: "plus", id: "agregar-item", onclick: () => abrirEditor(-1) }) : null);
+      poner(cuerpoLineas, ...(filas.length ? filas : [h("p", { class: "mut it-vacio" }, ed ? "Aún no hay ítems." : "Sin ítems.")]));
       pintarTotales();
     }
     // ---------------------------------------------------------------- lector de códigos de barras (teclado HID): agrega el concepto de ese código con cantidad 1; el mismo código otra vez suma 1
@@ -323,21 +314,46 @@ export function pantallaFactura(ctx, id) {
     const campoScan = h("input", { class: "inp-escaner", id: "escanear-codigo", type: "text", placeholder: "Escanear código", "aria-label": "Escanear código", autocomplete: "off", autocapitalize: "off", enterkeyhint: "go", maxlength: 60,
       onkeydown: (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); const v = e.target.value.trim(); e.target.value = ""; if (v) alCodigo(v); } } });
     instalarLector({ alCodigo, omitir: campoScan, activo: () => editable() && !document.querySelector(".modal-fondo"), vivo: () => raiz.isConnected });
-    function cuerpoCatalogo() {
-      if (!editable() || !est.conceptos?.length) return null;
-      return h("select", { "aria-label": "Agregar un concepto del catálogo", class: "sel-concepto", onchange: (e) => {
-        const c = est.conceptos.find((x) => x.id === e.target.value); e.target.value = ""; if (!c) return;
-        f.lineas.push({ ...lineaVacia(), descripcion: c.descripcion, precio_unitario: c.precio_unitario }); sucio = true; pintarLineas(); pintarBarra(); } },
-        h("option", { value: "" }, "Buscar concepto…"), ...est.conceptos.map((c) => h("option", { value: c.id }, `${c.tipo === "bien" ? "Bien" : "Servicio"} · ${c.descripcion}`)));
+    // Buscador de productos: filtra el conjunto de trabajo ya cargado (sin consultas) y, solo si el catálogo es mayor que ese conjunto y lo local no basta, hace UNA consulta ligera paginada tras 250 ms sin teclas.
+    function buscadorProducto() {
+      if (!editable()) return null;
+      const sug = h("div", { class: "bp-sug", id: "buscar-sug", role: "listbox", "aria-label": "Productos", hidden: true });
+      const cerrar = () => { sug.hidden = true; inp.setAttribute("aria-expanded", "false"); };
+      const agregar = (c) => { f.lineas.push({ ...lineaVacia(), descripcion: c.descripcion, precio_unitario: c.precio_unitario }); sucio = true; inp.value = ""; cerrar(); pintarLineas(); pintarBarra(); toast(`${c.descripcion} agregado`); };
+      const norm = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const filas = (lista) => lista.map((c) => h("button", { type: "button", role: "option", class: "bp-op", "data-i": c.id, onmousedown: (e) => e.preventDefault(), onclick: () => agregar(c) },
+        h("span", { class: "bp-t" }, h("strong", {}, c.descripcion), h("small", {}, `${c.tipo === "bien" ? "Bien" : "Servicio"}${c.codigo ? ` · ${c.codigo}` : ""}`)), h("span", { class: "bp-p num" }, qz(c.precio_unitario))));
+      let temporizador = 0, ultima = "";
+      function buscar(q) {
+        const t = norm(q.trim()); clearTimeout(temporizador);
+        if (!t) { const primeros = (est.conceptos ?? []).slice(0, 6); if (primeros.length) pintar(primeros, t); else cerrar(); return; }   // sin texto: se ofrecen los primeros del catálogo (sin consultas)
+        const locales = (est.conceptos ?? []).filter((c) => norm(c.descripcion).includes(t) || norm(c.codigo).includes(t)).slice(0, 6);
+        pintar(locales, t);
+        if (locales.length < 6 && (est.conceptos_total ?? 0) > (est.conceptos?.length ?? 0) && t.length >= 2 && q.trim() !== ultima) {
+          temporizador = setTimeout(async () => { ultima = q.trim();
+            try { const r = await api.conceptosPagina({ pagina: 1, tam: 6, q: q.trim().slice(0, 60), tipo: "todos", inactivos: 0 }); if (inp.value.trim() !== q.trim()) return;
+              const vistos = new Set(locales.map((c) => c.id)); pintar([...locales, ...r.items.filter((c) => !vistos.has(c.id))].slice(0, 6), t); } catch { /* sin conexión: se queda lo local */ } }, 250);
+        }
+      }
+      function pintar(lista, t) {
+        poner(sug, ...(lista.length ? filas(lista) : [h("p", { class: "bp-vacio" }, "Sin coincidencias.")])); sug.hidden = false; inp.setAttribute("aria-expanded", "true");
+      }
+      const inp = h("input", { id: "buscar-concepto", type: "text", class: "inp-buscar", placeholder: "Buscar producto…", "aria-label": "Buscar producto", autocomplete: "off", autocapitalize: "off", enterkeyhint: "search", role: "combobox", "aria-expanded": "false", "aria-controls": "buscar-sug", maxlength: 60,
+        oninput: (e) => buscar(e.target.value), onfocus: () => buscar(inp.value), onblur: () => setTimeout(cerrar, 150),
+        onkeydown: (e) => { if (e.key === "Escape") { cerrar(); return; } if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); sug.querySelector(".bp-op")?.click(); } } });
+      return h("div", { class: "campo-ico campo-buscar" }, icono("search"), inp, sug);
     }
 
     // ---------------------------------------------------------------- resumen compacto
     function pintarTotales() {
       const c = calcularSeguro(), ps = problemas();
       const fila = (et, v, extra) => h("div", { class: `tot${extra ? " " + extra : ""}` }, h("span", {}, et), h("strong", { class: "num" }, v));
-      poner(totales,
-        ...(c.ok ? [fila("Subtotal", quetzales(c.r.subtotal)), fila("Descuentos", quetzales(c.r.descuento_total)), fila("Total provisional", quetzales(c.r.base_imponible), "tot-base"), fila("IVA 12 % incluido (estimado)", quetzales(ivaIncluido(c.r.lineas.map((x) => x.neto)).iva), "tot-iva"), h("small", { class: "mut tot-nota" }, "El importe definitivo lo fija el certificador. SIMULADO · SIN VALOR FISCAL.")]
-          : [h("p", { class: "mut" }, c.vacio ? "Agrega ítems para ver los importes." : "Completa cantidad y precio de cada ítem para ver los importes."), h("small", { class: "mut tot-nota" }, "SIMULADO · SIN VALOR FISCAL.")]),
+      // Jerarquía: el TOTAL grande arriba; al tocarlo se despliega el desglose (subtotal, descuentos, IVA estimado); las advertencias, discretas y pegadas al total.
+      const total = (cls) => h(cls ? "summary" : "div", { class: `tot-principal${cls ? " tot-sum" : ""}` }, h("span", { class: "tot-et" }, "Total de la factura", cls ? h("span", { class: "tot-flecha", "aria-hidden": "true" }, icono("chevronRight")) : null), h("strong", { class: "tot-total num", id: "total-factura" }, c.ok ? qz(c.r.base_imponible) : "Q0.00"));
+      const resumen = c.ok ? h("details", { class: "tot-det" }, total(true), fila("Subtotal", quetzales(c.r.subtotal)), fila("Descuentos", quetzales(c.r.descuento_total)), fila("Total provisional", quetzales(c.r.base_imponible), "tot-base"), fila("IVA 12 % incluido (estimado)", quetzales(ivaIncluido(c.r.lineas.map((x) => x.neto)).iva), "tot-iva"), h("small", { class: "mut tot-nota" }, "El importe definitivo lo fija el certificador. SIMULADO · SIN VALOR FISCAL."))
+        : total(false);
+      poner(totales, resumen,
+        c.ok ? null : h("p", { class: "mut tot-vacio" }, c.vacio ? "Agrega ítems para ver el total." : "Completa cantidad y precio de cada ítem."),
         avisoPrecioCero(),
         ps.length && (intentoGuardar || !editable()) ? h("div", { class: "validacion", role: "status" }, h("strong", {}, "Antes de guardar:"), h("ul", {}, ...ps.map((x) => h("li", {}, x)))) : ps.length ? h("p", { class: "mut ayuda-val" }, `${ps.length} dato${ps.length > 1 ? "s" : ""} por completar.`) : h("p", { class: "ok-val" }, icono("circleCheck"), h("span", {}, "Datos completos.")));
     }
@@ -382,7 +398,7 @@ export function pantallaFactura(ctx, id) {
     const correoFacCampo = h("div", { class: "form", hidden: true }, campo("Correo del destinatario", correoFacEntrada), correoFacNotaEl);
     const correoFacChk = h("input", { type: "checkbox", id: "correo-fac-chk", onchange: (e) => { correoFac.activo = e.target.checked; correoFacCampo.hidden = !correoFac.activo; correoFacNota(); programarConsent(); } });
     const correoConsent = h("div", { id: "correo-fac-consentimiento" });   // confirmación del consentimiento (solo TEST), en el mismo lugar del correo, ANTES de certificar
-    const correoCaja = h("div", { class: "correo-fac", id: "correo-fac", hidden: true }, h("label", { class: "chk-correo" }, correoFacChk, h("span", {}, h("b", {}, "Enviar factura por correo"), h("small", {}, "Digifact envía el correo al certificar, con su plantilla (PDF y XML)."))), correoFacCampo, correoConsent);
+    const correoCaja = h("div", { class: "correo-fac", id: "correo-fac", hidden: true }, h("label", { class: "chk-correo" }, correoFacChk, h("span", {}, "Enviar factura por correo")), correoFacCampo, correoConsent);
     function correoFacNota() {
       const t = correoFac.texto.trim(); correoFacNotaEl.className = !correoFac.activo || correoFacOk() ? "campo-ayuda" : "err";
       const cd = dg.correoDigifact ?? {}, enTest = cd.ambiente !== "PRODUCCION";   // el ambiente lo informa el servidor (falla cerrado: sin dato = pruebas)
@@ -459,7 +475,7 @@ export function pantallaFactura(ctx, id) {
       let secundaria = null;
       if (ed && (sucio || !doc.id) && puedeCertificarAhora()) {   // dos acciones claras: guardar solo, o guardar y certificar en TEST
         principal = boton("Certificar en TEST", { icon: "shield", id: "guardar-certificar", disabled: consBloquea(), onclick: guardarYCertificar });
-        secundaria = boton(doc.id ? "Guardar cambios" : "Guardar borrador", { tipo: "sec", icon: "check", id: "guardar", onclick: () => guardar() });
+        secundaria = boton("Guardar", { tipo: "sec", id: "guardar", onclick: () => guardar() });
       } else if (ed && (sucio || !doc.id)) principal = boton(doc.id ? "Guardar cambios" : "Guardar borrador", { icon: "check", id: "guardar", onclick: () => guardar() });
       else if (doc.id && !sucio && puedeCertificarAhora() && ["borrador", "revisado"].includes(prep)) principal = boton("Certificar en TEST", { icon: "shield", id: "certificar-test", disabled: consBloquea(), onclick: certificarEnTest });
       else if (puedeRevisar) principal = boton("Marcar como revisado", { icon: "circleCheck", id: "revisar", onclick: () => cambiar("revisado") });
@@ -473,9 +489,9 @@ export function pantallaFactura(ctx, id) {
       if (puedeRevisar && principal.id !== "revisar") extra.push(enlace("Marcar como revisado", "mi-revisar", () => cambiar("revisado"), sucio, "Guarda los cambios antes de revisar"));
       if (doc.id && prep === "revisado" && doc.estado_fiscal === "ninguno" && ctx.tiene("borradores.editar")) extra.push(enlace("Volver a borrador", "mi-borrador", () => cambiar("borrador")));
       if (doc.id && prep !== "archivado" && doc.estado_fiscal === "ninguno" && ctx.tiene("borradores.archivar")) extra.push(enlace("Archivar", "mi-archivar", archivar, false, "", true));
-      extra.push(enlace("Volver a documentos", "mi-volver", () => ctx.ir("/")));
+      extra.unshift(enlace("Volver a documentos", "mi-volver", () => ctx.ir("/")));
       poner(barra, sucio && doc.id ? h("span", { class: "sucio" }, "Cambios sin guardar") : null, principal, h("div", { class: "acciones-sec" }, secundaria, previa));
-      poner(accionesDoc, ...extra);   // fuera de la barra fija: no le quita espacio a la pantalla
+      poner(accionesDoc, ...extra.map((x) => { x.setAttribute("role", "menuitem"); x.addEventListener("click", () => cerrarMenuDoc()); return x; }));   // menú «…» de la cabecera: no ocupa espacio en la pantalla
     }
     // Solo el texto del indicador «Datos completos…»: se llama en cada cambio (cada tecla), así que NO reconstruye el panel de proceso ni hace lecturas de red.
     function pintarIndicador() {
@@ -484,6 +500,7 @@ export function pantallaFactura(ctx, id) {
       if (el.textContent !== t) { el.textContent = t; el.className = `estado-cert-compacto ${n ? "mut" : "ok-val"}`; }
     }
     function pintarProceso() {
+      proceso.hidden = !doc.id;   // un borrador nuevo no tiene aún proceso fiscal que mostrar
       proceso.classList.toggle("proceso-emitido", !!doc.id && doc.estado_fiscal === "certificado");
       if (doc.id && doc.estado_fiscal === "certificado") {   // pantalla posterior a la certificación: resultado y entrega arriba; el detalle fiscal queda plegado
         const comun = { ctx, det: d, sucio: () => sucio, recargar, avisar: (t, tipo) => toast(t, tipo), mostrarError: (e) => { err.textContent = e ? mensajeError(e) : ""; } };
@@ -540,7 +557,9 @@ export function pantallaFactura(ctx, id) {
     function todo() {
       pintarAviso(); pintarCab(); pintarTipo(); pintarReceptor(); pintarLineas(); pintarBarra(); pintarProceso();
       poner(cardDatos, cuerpoReceptor); pintarCorreoFac();
-      poner(cardItems, h("div", { class: "card-fila" }, h("h2", { class: "card-t" }, "Ítems"), editable() ? campoScan : null, cuerpoCatalogo()), cuerpoLineas);
+      poner(cardItems,
+        h("div", { class: "items-cab" }, tituloItems, editable() ? h("button", { type: "button", class: "btn-agregar-item", id: "agregar-item", onclick: () => abrirEditor(-1) }, icono("plus"), h("span", {}, "Agregar")) : null),
+        editable() ? h("div", { class: "campo-ico campo-escaner" }, icono("scanBarcode"), campoScan) : null, buscadorProducto(), cuerpoLineas);
     }
     todo();
     // no perder lo escrito por un cierre o una recarga accidental de la página
@@ -555,8 +574,9 @@ export function pantallaFactura(ctx, id) {
       if (correoPendiente) { Object.assign(correoFac, correoPendiente, { cli: f.cliente_id ?? "nuevo" }); correoFacChk.checked = correoFac.activo; correoFacEntrada.value = correoFac.texto; correoFacCampo.hidden = !correoFac.activo; correoFacNota(); correoPendiente = null; }
       setTimeout(certificarEnTest, 0);
     }   // venía de «Guardar y certificar»
+    const resumen = h("aside", { class: "card totales resumen" }, totales, err, barra);   // total, avisos y acciones en UNA tarjeta, dentro del flujo (nada fijo que tape campos o la navegación)
     return h("div", { class: "pf" }, cab, barraTipo,
       avisoDoc,
-      h("div", { class: "doc-grid" }, cardTipo, cardDatos, cardItems, totales, err, proceso, accionesDoc), barra);
+      h("div", { class: "doc-grid" }, cardTipo, cardDatos, cardItems, resumen, proceso));
   }
 }

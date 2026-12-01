@@ -79,7 +79,7 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
       await p.goto(`${BASE}/#/nueva`); await esperarNueva(p); await elegirReceptor(p, /Comercial Los Pinos/);
       const est = await p.locator('select[aria-label="Establecimiento"] option', { hasText: "Casa matriz" }).getAttribute("value"); await p.selectOption('select[aria-label="Establecimiento"]', est);
       for (const [d, ca, pr] of [["Supervisión de obra", "2", "500"], ["Asesoría técnica", "3", "250.50"], ["Material de construcción", "1.5", "33.33"]]) { await p.click("#agregar-item"); await p.waitForSelector(".hoja-item"); await p.fill('.hoja-item [aria-label="Descripción"]', d); await p.fill('.hoja-item [aria-label="Cantidad"]', ca); await p.fill('.hoja-item [aria-label="Precio unitario (Q)"]', pr); await p.click("#ed-guardar"); await p.waitForSelector(".hoja-item", { state: "detached" }); }
-      await p.waitForSelector('.tot-base:has-text("1,801.495")'); await sinDesborde(p, `nueva factura ${donde}`); await foto(p, `nueva-${w}.png`);
+      await p.waitForSelector('.tot-base:has-text("1,801.495")', { state: "attached" }); await sinDesborde(p, `nueva factura ${donde}`); await foto(p, `nueva-${w}.png`);
       await p.click("#guardar"); await p.waitForURL(/#\/f\/[0-9a-f-]{36}$/); await p.waitForSelector(".doc-cab"); const idDoc = p.url().split("/").pop();
       const previa = (await p.locator("#ver-previa").count()) ? "#ver-previa" : "#mi-previa"; await p.click(previa); await p.waitForSelector('[data-vista="previa"]');
       const tv = await p.locator('[data-vista="previa"]').innerText(); assert.match(tv, /SIMULADO - SIN VALOR FISCAL/); assert.match(tv, /Supervisión de obra/); await foto(p, `previa-${w}.png`); await p.keyboard.press("Escape");

@@ -22,4 +22,16 @@ async function escribirNombre(p, texto) {
   const t = p.locator(NOMBRE); if (!(await t.isVisible())) await p.click("#receptor-nombre-ver");
   await t.fill(texto); await t.blur();
 }
-module.exports = { escribirNombre, ID, NOMBRE, SEG, esperarNueva, tipoActual, elegirTipo, elegirReceptor, receptorNuevo };
+/** Agrega el PRIMER concepto del catálogo con el buscador de productos (un toque en el campo muestra los primeros; un toque en el resultado lo agrega). */
+async function agregarConcepto(p, texto) {
+  const n0 = await p.locator(".it").count();
+  await p.click("#buscar-concepto"); if (texto) await p.fill("#buscar-concepto", texto);
+  await p.locator(".bp-op").first().click(); await p.waitForFunction((n) => document.querySelectorAll(".it").length > n, n0);
+}
+/** Cierra el editor de ítem con la X; si hay cambios sin guardar confirma el descarte («Descartar»). */
+async function cerrarEditorItem(p) {
+  await p.click(".hoja-item .modal-cab .icon-btn");
+  await p.waitForSelector("#ed-descartar", { timeout: 1200 }).then(() => p.click("#ed-descartar")).catch(() => {});
+  await p.waitForSelector(".hoja-item", { state: "detached" });
+}
+module.exports = { cerrarEditorItem, agregarConcepto, escribirNombre, ID, NOMBRE, SEG, esperarNueva, tipoActual, elegirTipo, elegirReceptor, receptorNuevo };

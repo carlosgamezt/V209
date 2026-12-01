@@ -3,6 +3,7 @@
 // que no se certifica sin confirmar, la vista previa con el documento guardado (BR-####, IVA incluido, PDF y Compartir habilitados) y que sin el ciclo autorizado no aparece la acción.
 // Uso: node e2e_digifact_ciclo.cjs   (FEL_E2E_NAVEGADOR=firefox|webkit para otro motor)
 const { spawn } = require("child_process"), path = require("path"), assert = require("assert/strict"), pw = require("playwright");
+const { agregarConcepto } = require("./ayudas_nueva.cjs");
 const { esperarNueva, elegirReceptor } = require("./ayudas_nueva.cjs");
 const { puertoLibre } = require("./puerto_libre.cjs");
 const NAV = process.env.FEL_E2E_NAVEGADOR ?? "chromium", motor = pw[NAV];
@@ -57,7 +58,7 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
       const toque = async (sel) => { await libre(sel); if (w < 900) await p.tap(sel); else await p.click(sel); };
       const nuevaConItem = async () => {
         await p.goto(srv.url + "/#/nueva"); await esperarNueva(p); await elegirReceptor(p);
-        const sel = p.locator(".sel-concepto"); await sel.selectOption(await sel.locator("option").nth(1).getAttribute("value")); await p.waitForSelector(".it");
+        await agregarConcepto(p);
       };
       const listaApi = () => p.evaluate(async () => (await (await fetch("/api/documentos", { headers: { "x-demo": "1" } })).json()).sort((a, b) => b.numero_borrador - a.numero_borrador));
       const hasta = async (cond, msg) => { for (let i = 0; i < 80; i++) { if (await cond()) return; await new Promise((r) => setTimeout(r, 100)); } assert.fail(`tiempo agotado: ${msg}`); };
@@ -67,7 +68,7 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
       assert.equal(await p.locator("#guardar-certificar").count(), 1, `${donde}: existe «Guardar y certificar en TEST»`); assert.equal(await p.locator("#guardar").count(), 1, `${donde}: sigue existiendo «Guardar borrador»`);
       assert.match(await p.locator("#guardar-certificar").innerText(), /certificar en TEST/i);
       // el resumen muestra el IVA incluido (estimado) en lugar de «pendientes»
-      assert.match(await p.locator(".totales").innerText(), /IVA 12 % incluido/, `${donde}: el resumen muestra el IVA incluido`); assert.ok(!/pendientes de régimen/.test(await p.locator(".totales").innerText()));
+      assert.match(await p.locator(".totales").textContent(), /IVA 12 % incluido/, `${donde}: el resumen muestra el IVA incluido`); assert.ok(!/pendientes de régimen/.test(await p.locator(".totales").innerText()));
 
       // ---- 2) Certificar en TEST (sin ventanas intermedias): se guarda, se revisa, se prepara y se certifica de corrido, en la misma pantalla; el documento queda guardado ANTES de enviar nada
       const vistas = []; p.on("request", (rq) => { if (/\/api\//.test(rq.url())) vistas.push(`${rq.method()} ${rq.url().replace(srv.url, "").replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ":id")}`); });
@@ -106,7 +107,7 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
       assert.equal(env.llamadas.filter((l) => l.accion === "certificar-todo").length, 1, `${donde}: el doble clic NO envía dos veces`); assert.equal(env.llamadas.length, 1);
 
       // ---- 6) vista previa desde un formulario SIN guardar: se guarda primero y la vista previa trae BR-####, el IVA incluido y PDF/Compartir habilitados
-      await nuevaConItem(); await p.click("#previa-titulo");
+      await nuevaConItem(); await p.click("#mi-previa");
       await p.waitForSelector(".previa-modal .papel");
       const papel = await p.locator(".previa-modal .papel").innerText();
       assert.match(papel, /BR-\d{4}/, `${donde}: la vista previa trae el número de borrador`); assert.ok(!papel.includes("BR-????"), `${donde}: ya no aparece BR-????`);
@@ -126,7 +127,7 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
       assert.equal(conCorreo.ok, true, `${donde}: se registró un correo en el cliente de prueba (${conCorreo.status})`);
       env.correo = true; env.llamadas.length = 0; env.ops = []; env.cert = "certificada"; await p.reload(); await p.goto(srv.url + "/#/nueva"); await esperarNueva(p);
       await p.fill(require("./ayudas_nueva.cjs").ID, conCorreo.nombre.slice(0, 8)); await p.locator(".rc-sug .sg-ex", { hasText: conCorreo.nombre }).first().click(); await p.waitForSelector('.rc-card[data-modo="existente"]');
-      { const sel = p.locator(".sel-concepto"); await sel.selectOption(await sel.locator("option").nth(1).getAttribute("value")); await p.waitForSelector(".it"); }
+      { await agregarConcepto(p); }
       assert.equal(await p.locator("#correo-fac").isVisible(), true, `${donde}: con correo habilitado se ofrece enviar por correo`); assert.equal(await p.locator("#correo-fac-chk").isChecked(), false, `${donde}: apagado por defecto`); assert.equal(await p.locator("#correo-fac-texto").isVisible(), false);
       await toque(".chk-correo"); assert.equal(await p.locator("#correo-fac-chk").isChecked(), true, `${donde}: el toque marca la casilla de correo`); await libre("#correo-fac-texto", "el campo de correo"); assert.equal(await p.inputValue("#correo-fac-texto"), "cliente.registrado@ejemplo.com", `${donde}: precarga el correo registrado del cliente`);
       // un correo inválido bloquea ANTES de preparar o enviar nada
@@ -138,7 +139,7 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
       
       const cert8 = env.llamadas.find((l) => l.accion === "certificar-todo").cuerpo; assert.equal(cert8.enviar_correo, true); assert.equal(cert8.correo, "otro.destino@ejemplo.com"); assert.ok(true, `${donde}: el correo queda atado a la preparación`);
       // sin marcar la casilla: ni preparar ni certificar piden correo
-      env.llamadas.length = 0; env.ops = []; await p.goto(srv.url + "/#/nueva"); await esperarNueva(p); await elegirReceptor(p); { const sel = p.locator(".sel-concepto"); await sel.selectOption(await sel.locator("option").nth(1).getAttribute("value")); await p.waitForSelector(".it"); }
+      env.llamadas.length = 0; env.ops = []; await p.goto(srv.url + "/#/nueva"); await esperarNueva(p); await elegirReceptor(p); { await agregarConcepto(p); }
       assert.equal(await p.locator("#correo-fac-chk").isChecked(), false, `${donde}: el documento nuevo vuelve a empezar sin correo`); await toque("#guardar-certificar"); await hasta(() => env.llamadas.some((l) => l.accion === "certificar-todo"), "certifica sin correo");
        assert.equal(env.llamadas.find((l) => l.accion === "certificar-todo").cuerpo.enviar_correo, undefined);
       const [a, v] = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); assert.ok(a <= v + 1, `desplazamiento horizontal en ${donde}: ${a} > ${v}`);

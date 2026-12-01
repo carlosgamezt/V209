@@ -3,6 +3,7 @@
 // «Nueva factura» según ambiente y permiso (con enlace a Configuración solo si puede administrar; sin advertencia en producción) y que no hay desborde horizontal.
 // Uso: node e2e_correo_destinatarios.cjs   (FEL_E2E_NAVEGADOR=firefox|webkit para otro motor)
 const { spawn } = require("child_process"), path = require("path"), assert = require("assert/strict"), pw = require("playwright");
+const { agregarConcepto } = require("./ayudas_nueva.cjs");
 const { esperarNueva, elegirReceptor } = require("./ayudas_nueva.cjs");
 const { puertoLibre } = require("./puerto_libre.cjs");
 const NAV = process.env.FEL_E2E_NAVEGADOR ?? "chromium", motor = pw[NAV];
@@ -71,7 +72,7 @@ const hasta = async (cond, msg) => { for (let i = 0; i < 60; i++) { if (await co
         const { p } = await ctx(w, h); await entrar(p, "ana");
         await p.route("**/api/digifact/estado", (r) => json(r, { habilitado: true, certificacion: true, consultaNit: false, consultaCui: false, correoDigifact: caso.cd, ambiente: "TEST", produccion: "bloqueada", anulacion: "cerrada", notaCredito: "cerrada", confirmacion: "CERTIFICAR-TEST", almacenamiento: "persistente", empresaConCanal: true, ciclo: true }));
         await p.reload(); await p.waitForSelector(".cab-demo"); await p.goto(srv.url + "/#/nueva"); await esperarNueva(p); await elegirReceptor(p);
-        { const sel = p.locator(".sel-concepto"); await sel.selectOption(await sel.locator("option").nth(1).getAttribute("value")); await p.waitForSelector(".it"); }
+        { await agregarConcepto(p); }
         await p.waitForSelector("#correo-fac", { state: "visible" }); await p.locator(".chk-correo").click(); await p.fill("#correo-fac-texto", "yulisa5053@gmail.com");
         const nota = p.locator("#correo-fac-nota"); await hasta(async () => caso.texto.test((await nota.innerText()).trim()), `${w}px ${caso.nombre}: texto de ayuda («${await nota.innerText()}»)`);
         assert.equal(await p.locator("#correo-fac-config").count(), 0, `${w}px ${caso.nombre}: ya no hay enlace a una lista de administración`);

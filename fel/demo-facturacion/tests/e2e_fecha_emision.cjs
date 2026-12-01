@@ -2,6 +2,7 @@
 // una fecha anterior muestra un aviso discreto, una fuera del plazo se señala y no se guarda, y lo guardado lo muestran el detalle y la vista previa. Servidor real con inicio de sesión (todo simulado; no se certifica ni se envía nada).
 // Uso: node e2e_fecha_emision.cjs   (FEL_E2E_NAVEGADOR=firefox|webkit para otro motor)
 const { spawn } = require("child_process"), path = require("path"), assert = require("assert/strict"), pw = require("playwright");
+const { agregarConcepto } = require("./ayudas_nueva.cjs");
 const { esperarNueva, elegirReceptor } = require("./ayudas_nueva.cjs");
 const { puertoLibre } = require("./puerto_libre.cjs");
 const NAV = process.env.FEL_E2E_NAVEGADOR ?? "chromium", motor = pw[NAV];
@@ -43,7 +44,7 @@ async function arrancar() {
       assert.equal(await entrada.inputValue(), sumar(hoy, -6), "la interfaz no corrige la fecha por su cuenta");
       await entrada.fill(sumar(hoy, 1)); assert.match(await aviso.innerText(), /no puede ser futura/);
       // ---- no se guarda con una fecha fuera del plazo; con una válida sí, y queda la fecha elegida
-      await elegirReceptor(p); const sel = p.locator(".sel-concepto"); await sel.selectOption(await sel.locator("option").nth(1).getAttribute("value")); await p.waitForSelector(".it");
+      await elegirReceptor(p); await agregarConcepto(p);
       await entrada.fill(sumar(hoy, -6)); await p.click("#guardar");
       await p.waitForFunction(() => /anterior al/.test(document.body.innerText)).catch(() => {}); assert.ok(!/#\/documento\//.test(p.url()), "no se guardó"); assert.match(await p.locator("body").innerText(), /no puede ser anterior al/);
       const fechaValida = sumar(hoy, -4); await entrada.fill(fechaValida); await p.click("#guardar"); await p.waitForSelector(".doc-tit h1.mono");

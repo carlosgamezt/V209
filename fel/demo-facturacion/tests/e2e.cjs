@@ -2,6 +2,7 @@
 // y el proveedor SIMULADO. Sin credenciales, sin red externa, sin SAT. Uso: node e2e.cjs [carpeta-de-capturas]   (FEL_DEMO_URL=http://127.0.0.1:8787 para usar un servidor ya iniciado)
 const { spawn } = require("child_process"), fs = require("fs"), path = require("path"), assert = require("assert/strict");
 const { chromium } = require("playwright");
+const { cerrarEditorItem } = require("./ayudas_nueva.cjs");
 const { esperarNueva, elegirReceptor, receptorNuevo, elegirTipo, tipoActual, ID: ID_RECEPTOR } = require("./ayudas_nueva.cjs");
 const capturas = process.argv[2] ? path.resolve(process.argv[2]) : null;
 if (capturas) fs.mkdirSync(capturas, { recursive: true });
@@ -39,7 +40,7 @@ async function arrancar() {
     if (dsc) { await p.selectOption('.hoja-item [aria-label="Tipo de descuento"]', dsc[0]); await p.fill('.hoja-item [aria-label="Valor del descuento"]', dsc[1]); }
     await p.click("#ed-guardar"); await p.waitForSelector(".hoja-item", { state: "detached" });
   };
-  const menu = async (id) => { await p.click(id); };   // acciones del documento: visibles, sin menú «Más»
+  const menu = async (id) => { await p.click("#menu-doc"); await p.click(id); };   // acciones del documento: en el menú «…» de la cabecera
   const abrirPrevia = async () => { if (await p.locator("#ver-previa").count()) await p.click("#ver-previa"); else await menu("#mi-previa"); await p.waitForSelector('[data-vista="previa"]'); };
   const crear = async (desc = "Servicio de consultoría", cant = "2", precio = "100") => {   // crea un borrador guardado y devuelve su id
     await p.goto(`${srv.url}/#/nueva`); await esperarNueva(p);
@@ -61,16 +62,16 @@ async function arrancar() {
   // ============ 2. crear con el emisor: validaciones, agregar y quitar líneas, guardar; el emisor no revisa ni certifica
   await como("marta");
   await p.goto(`${srv.url}/#/nueva`); await esperarNueva(p);
-  assert.match(await p.locator(".totales").innerText(), /SIMULADO · SIN VALOR FISCAL/); assert.match(await p.locator(".totales").innerText(), /dato.* por completar/);
+  assert.match(await p.locator(".banda-simulado").textContent(), /SIN VALOR FISCAL/); assert.match(await p.locator(".totales").innerText(), /dato.* por completar/);
   await p.click("#guardar"); await p.waitForSelector(".validacion"); assert.match(await p.locator(".validacion").innerText(), /Indica el receptor/); assert.match(await p.locator(".validacion").innerText(), /Agrega al menos un ítem/);
   assert.equal(await p.locator("li.paso").count(), 0, "una sola pantalla: sin pasos"); assert.equal(await p.locator("#fab-agregar").count(), 0, "sin botón flotante «+»"); assert.equal(await p.locator(".barra-acciones > .btn").count(), 1, "una acción principal"); assert.equal(await p.locator("#mas-acciones").count(), 0, "sin menú «Más» en las acciones de facturación"); assert.equal(await p.locator(".barra-acciones .acciones-sec").count(), 1, "y las secundarias debajo");
-  await p.click("#agregar-item"); await p.waitForSelector(".hoja-item"); await p.fill('.hoja-item [aria-label="Descripción"]', "Línea de prueba"); await p.fill('.hoja-item [aria-label="Cantidad"]', "abc"); await p.click("#ed-guardar"); assert.match(await p.locator(".hoja-item .err").innerText(), /cantidad/); await p.click("#ed-cancelar"); await p.waitForSelector(".hoja-item", { state: "detached" });
+  await p.click("#agregar-item"); await p.waitForSelector(".hoja-item"); await p.fill('.hoja-item [aria-label="Descripción"]', "Línea de prueba"); await p.fill('.hoja-item [aria-label="Cantidad"]', "abc"); await p.click("#ed-guardar"); assert.match(await p.locator(".hoja-item .err").innerText(), /cantidad/); await cerrarEditorItem(p); await p.waitForSelector(".hoja-item", { state: "detached" });
   assert.equal(await p.locator("button.it").count(), 0, "cancelar no agrega nada");
   await agregarItem("Servicio de consultoría", "2", "100");
   await p.click('button.it[data-linea="1"]'); await p.waitForSelector(".hoja-item"); await p.selectOption('.hoja-item [aria-label="Tipo de descuento"]', "porcentaje"); await p.fill('.hoja-item [aria-label="Valor del descuento"]', "150"); await p.click("#ed-guardar"); assert.match(await p.locator(".hoja-item .err").innerText(), /no puede superar 100/);
   await p.fill('.hoja-item [aria-label="Valor del descuento"]', "10"); await p.click("#ed-guardar"); await p.waitForSelector(".hoja-item", { state: "detached" });
   await agregarItem("Línea que se quita", "1", "5"); assert.equal(await p.locator("button.it").count(), 2); await p.click('button.it[data-linea="2"]'); await p.click("#ed-quitar"); await p.waitForSelector(".hoja-item", { state: "detached" }); assert.equal(await p.locator("button.it").count(), 1);
-  assert.match(await p.locator('button.it[data-linea="1"]').innerText(), /2 × Q 100\.00 · −10%/); assert.match(await p.locator(".totales").innerText(), /Q 180\.00/, "total provisional = 2 × 100 − 10 %");
+  assert.match(await p.locator('button.it[data-linea="1"]').innerText(), /2 × Q ?100\.00 · −10%/); assert.match(await p.locator(".totales").textContent(), /Q ?180\.00/, "total provisional = 2 × 100 − 10 %");
   await receptorNuevo(p, "NIT", "5550001-2", "Cliente nuevo de prueba (ficticio)");
   const est = await p.locator('select[aria-label="Establecimiento"] option', { hasText: "Sucursal" }).getAttribute("value"); await p.selectOption('select[aria-label="Establecimiento"]', est);
   await foto("02-editor-con-validaciones.png");
@@ -167,7 +168,7 @@ async function arrancar() {
   await p.goto(`${srv.url}/#/conceptos`); await p.waitForSelector("[data-concepto]"); assert.ok(await p.locator("[data-concepto]").count() >= 4);
   await p.click("#nuevo-concepto"); await p.fill('input[aria-label="Código del concepto"]', "SERV-900"); await p.fill('input[aria-label="Descripción del concepto"]', "Concepto de prueba"); await p.fill('input[aria-label="Precio sugerido"]', "77.5"); await p.click("#guardar-concepto"); await toast("Concepto creado");
   await p.goto(`${srv.url}/#/nueva`); await esperarNueva(p);
-  await p.selectOption('select[aria-label="Agregar un concepto del catálogo"]', await p.locator('select[aria-label="Agregar un concepto del catálogo"] option', { hasText: "Concepto de prueba" }).getAttribute("value")); assert.match(await p.locator('button.it[data-linea="1"]').innerText(), /Concepto de prueba/); assert.match(await p.locator('button.it[data-linea="1"]').innerText(), /1 × Q 77\.50/);
+  await p.selectOption('select[aria-label="Agregar un concepto del catálogo"]', await p.locator('select[aria-label="Agregar un concepto del catálogo"] option', { hasText: "Concepto de prueba" }).getAttribute("value")); assert.match(await p.locator('button.it[data-linea="1"]').innerText(), /Concepto de prueba/); assert.match(await p.locator('button.it[data-linea="1"]').innerText(), /1 × Q ?77\.50/);
   await p.goto(`${srv.url}/#/config`); await p.waitForSelector(".tabs"); await p.waitForSelector(".tab-cuerpo .datos"); assert.match(await p.locator(".tab-cuerpo").innerText(), /Empresa activa/);
   for (const t of ["establecimientos", "canal", "numeracion", "impuestos", "preferencias"]) { await p.click(`[data-tab="${t}"]`); await p.waitForTimeout(200); }
   await p.click('[data-tab="canal"]'); const canales = await p.locator(".tab-cuerpo").innerText(); assert.match(canales, /Habilitado · simulado/); assert.match(canales, /Bloqueado en esta fase/); assert.equal(await p.locator("input[type=password], input[aria-label*=Contraseña i], button:has-text('Probar conexión')").count(), 0, "sin campos de credenciales de SAT ni «Probar conexión»"); await foto("11-config-canal.png");

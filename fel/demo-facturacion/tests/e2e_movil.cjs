@@ -88,28 +88,28 @@ const caja = (pdf) => { const m = /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)
       const hoja = await p.locator(".hoja-item").boundingBox(); assert.ok(hoja.x >= 0 && hoja.x + hoja.width <= w + 1 && hoja.y >= 0 && hoja.y + hoja.height <= alto + 1, donde("la hoja cabe en la pantalla"));
       await p.fill('.hoja-item [aria-label="Descripción"]', "Servicio de consultoría"); await p.keyboard.press("Enter"); await p.keyboard.type("2"); await p.keyboard.press("Enter"); await p.keyboard.type("150.50");
       await p.selectOption('.hoja-item [aria-label="Tipo de descuento"]', "porcentaje"); await p.fill('.hoja-item [aria-label="Valor del descuento"]', "10"); await foto("03-editor-descuento");
-      assert.match(await p.locator("#ed-neto").innerText(), /Q 270\.90/, donde("neto del ítem con descuento")); await p.click("#ed-otro");
+      assert.match(await p.locator("#ed-neto").innerText(), /Q ?270\.90/, donde("neto del ítem con descuento")); await p.click("#ed-otro");
       await p.fill('.hoja-item [aria-label="Descripción"]', "Hosting anual"); await p.keyboard.press("Enter"); await p.keyboard.type("1"); await p.keyboard.press("Enter"); await p.keyboard.type("300"); await p.keyboard.press("Enter");
       assert.match(await p.locator(".ed-ok").innerText(), /Ítem 2 agregado/, donde("la hoja confirma el ítem y queda lista")); assert.equal(await p.locator('.hoja-item [aria-label="Descripción"]').inputValue(), "", donde("campos limpios para el siguiente"));
       await p.fill('.hoja-item [aria-label="Descripción"]', "Dominio .com"); await p.keyboard.press("Enter"); await p.keyboard.press("Enter"); await p.keyboard.type("85.5"); await p.click("#ed-guardar"); await p.waitForSelector(".hoja-item", { state: "detached" });
       assert.equal(await p.locator("button.it").count(), 3, donde("tres ítems como filas compactas")); await sinDesborde("lista de ítems"); await foto("04-lista");
-      assert.ok((await p.locator("#agregar-item").boundingBox()).y > (await p.locator("button.it").last().boundingBox()).y, donde("«Agregar ítem» al final de la lista"));
-      assert.match(await p.locator(".totales").innerText(), /Subtotal\s*Q 686\.50[\s\S]*Descuentos\s*Q 30\.10[\s\S]*Total provisional\s*Q 656\.40/, donde("resumen compacto: subtotal y total provisional"));
+      assert.ok((await p.locator("#agregar-item").boundingBox()).y < (await p.locator("button.it").first().boundingBox()).y, donde("«+ Agregar» en el encabezado de ÍTEMS, sobre la lista"));
+      assert.match(await p.locator(".totales").textContent(), /Subtotal\s*Q 686\.50[\s\S]*Descuentos\s*Q 30\.10[\s\S]*Total provisional\s*Q 656\.40/, donde("resumen compacto: subtotal y total provisional"));
       for (const s of ["#agregar-item", "#guardar", "#mi-previa", 'input[aria-label="Identificación del receptor"]']) await libre(s, `acción accesible ${s}`);
       await textoVisible("barra de acciones");
 
       // ---- «Más acciones»: el menú cabe en pantalla; la barra no pisa la navegación inferior ni a sí misma
       await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(120);
-      const c = await p.evaluate(() => { const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }; return { barra: r(".barra-acciones"), nav: r(".nav-movil"), prim: r(".barra-acciones > .btn"), mas: r(".acciones-sec") }; });
+      const c = await p.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }; return { barra: r(".barra-acciones"), nav: r(".nav-movil"), prim: r(".barra-acciones > .btn"), mas: r(".acciones-sec") }; });
       if (!(c.prim.r <= c.mas.l + 1 || c.prim.b <= c.mas.t + 1)) console.log(`DIAGNÓSTICO ${NAV} ${w}px: barra de acciones ${JSON.stringify({ barra: c.barra, prim: c.prim, mas: c.mas })}`);
       assert.ok(c.barra.b <= c.nav.t + 1, donde(`la barra queda sobre la navegación inferior (${c.barra.b} ≤ ${c.nav.t})`)); assert.ok(c.prim.r <= c.mas.l + 1 || c.prim.b <= c.mas.t + 1, donde("acción principal y «Más acciones» sin superponerse (en una fila o apiladas)"));
       await sinDesborde("acciones del documento"); await foto("05-acciones"); await textoVisible("acciones del documento");
 
       // ---- guardar (el borrador no pierde nada), recargar y recuperar
       await p.click("#guardar"); await p.waitForURL(/#\/f\/[0-9a-f-]{36}$/); await p.waitForSelector(".doc-cab"); const url = p.url();
-      await p.reload(); await p.waitForSelector(".doc-cab"); assert.equal(await p.locator("button.it").count(), 3, donde("el borrador conserva sus ítems")); assert.match(await p.locator('button.it[data-linea="1"]').innerText(), /Servicio de consultoría[\s\S]*2 × Q 150\.50 · −10%[\s\S]*Q 270\.90/, donde("descuento conservado"));
+      await p.reload(); await p.waitForSelector(".doc-cab"); assert.equal(await p.locator("button.it").count(), 3, donde("el borrador conserva sus ítems")); assert.match(await p.locator('button.it[data-linea="1"]').innerText(), /Servicio de consultoría[\s\S]*2 × Q ?150\.50 · −10%[\s\S]*Q 270\.90/, donde("descuento conservado"));
       await p.click('button.it[data-linea="3"]'); await p.waitForSelector(".hoja-item"); await p.fill('.hoja-item [aria-label="Cantidad"]', "2"); await p.click("#ed-guardar"); await p.waitForSelector(".sucio"); await p.click("#guardar"); await p.waitForSelector(".sucio", { state: "detached" });
-      assert.match(await p.locator(".totales").innerText(), /Total provisional\s*Q 741\.90/, donde("edición guardada y recalculada")); await sinDesborde("factura guardada"); await foto("06-guardada");
+      assert.match(await p.locator(".totales").textContent(), /Total provisional\s*Q 741\.90/, donde("edición guardada y recalculada")); await sinDesborde("factura guardada"); await foto("06-guardada");
 
       // ---- vista previa limpia con impresión: HOJA CARTA y TICKET 80 MM, PDF de cada una
       await p.click("#mi-previa"); await p.waitForSelector(".previa-modal"); await sinDesborde("vista previa carta"); await foto("07-previa-carta");
