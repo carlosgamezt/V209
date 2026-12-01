@@ -62,6 +62,11 @@ politica() {
     psql_admin --single-transaction -f "$PROP/M-Z10_api_guardar_solicitud.sql" >/dev/null || fallo "no se pudo aplicar M-Z10"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z10') on conflict do nothing" >/dev/null; fi
   psql_admin -f "$PROP/prueba-api-guardar-solicitud.sql" 2>&1 | grep -q "PRUEBAS DE M-Z10 OK" || fallo "M-Z10: la prueba de la función de api no pasó (ver prueba-api-guardar-solicitud.sql)"
   ok "M-Z10: api.documento_guardar_solicitud publicada (solo authenticated; sin actor ni empresa por parámetro; identidad del JWT)"
+  # M-Z11: api.estado_basico (lo indispensable para abrir: establecimientos y parámetros, SIN leer los catálogos completos de clientes y productos). Aditiva; SECURITY INVOKER; la verificación REAL por la Data API y por la página es la fase «arranque».
+  if [ "$(psql_admin -At -c "select count(*) from public.zz_cadena_registro where id = 'M-Z11'" | tail -1)" = 0 ]; then
+    psql_admin --single-transaction -f "$PROP/M-Z11_estado_basico.sql" >/dev/null || fallo "no se pudo aplicar M-Z11"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z11') on conflict do nothing" >/dev/null; fi
+  psql_admin -f "$PROP/prueba-api-estado-basico.sql" 2>&1 | grep -q "PRUEBAS DE M-Z11 OK" || fallo "M-Z11: la prueba de api.estado_basico no pasó (ver prueba-api-estado-basico.sql)"
+  ok "M-Z11: api.estado_basico publicada (solo authenticated; SECURITY INVOKER; sin catálogos de clientes ni productos)"
   limites_consumo
 }
 
@@ -355,6 +360,18 @@ SQL
   [ "$f" = "1|1|0|2" ] && ok "base: UN documento por solicitud (la repetida y las simultáneas no crearon otro), el del lector NO existe y los documentos nuevos tienen solicitud_id y solicitud_huella (SHA-256)" || fallo "conteos en la base inesperados (solicitud 1 | solicitud 2 | lector | con huella): $f"
 }
 
+# ---- arranque (M-Z11 + ruta /api/arranque) por la DATA API REAL y por la PÁGINA publicada: sesión autenticada real (emisor de prueba, sin certificar ni llamar a Digifact)
+arranque() {
+  guardas_destino; simulado || requerir FEL_TEST_ACCESS_TOKEN
+  psql_admin -At -c "select to_regprocedure('api.estado_basico()') is not null" | tail -1 | grep -q '^t$' || fallo "falta api.estado_basico: ejecuta antes la fase politica (M-Z11)"
+  simulado && { ok "(simulado) sin recorrido HTTP contra la página"; return 0; }
+  command -v deno >/dev/null || fallo "falta Deno"
+  llave_servicio; ANON=$(anon_key) || fallo "no se pudo leer la llave pública"
+  asegurar_persona prueba-emisor-a "$EMPRESA_FIXTURE_A" emisor >/dev/null || return 1
+  local te; te=$(token_de "$(correo_de prueba-emisor-a)" "$(clave_de prueba-emisor-a)") || true; [ -n "$te" ] || fallo "el emisor de prueba no pudo iniciar sesión"; echo "::add-mask::$te"
+  ( cd demo-facturacion && FEL_PRUEBA_URL="$PAGINA" FEL_PRUEBA_PUB="$PUB" FEL_PRUEBA_ANON="$ANON" FEL_PRUEBA_TOKEN="$te" FEL_PRUEBA_EMISOR="$(correo_de prueba-emisor-a)|$(clave_de prueba-emisor-a)" deno run -A nube/prueba_arranque.ts ) || return 1
+}
+
 # ---- tiempos-reales (SOLO LECTURA): qué tardó de verdad cada certificación de los últimos 7 días, separando propietario/personas de prueba y con/sin correo; sin direcciones ni datos personales (solo milisegundos, fechas y conteos)
 tiempos_reales() {
   guardas_destino; local c=${FEL_TEST_CUENTA_CORREO:-}; [[ "$c" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || fallo "indica cuenta_correo (el propietario cuyas certificaciones se miden)"
@@ -419,6 +436,6 @@ SQL
 }
 
 case "${1:-}" in
-  politica) politica;; medir) medir;; receptor-comparar) receptor_comparar;; tiempos-reales) tiempos_reales;; idempotencia) idempotencia;; catalogo-verificar) catalogo_verificar;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
+  politica) politica;; medir) medir;; receptor-comparar) receptor_comparar;; tiempos-reales) tiempos_reales;; idempotencia) idempotencia;; arranque) arranque;; catalogo-verificar) catalogo_verificar;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
   *) echo "uso: hospedado-autenticacion.sh politica|emisor-aal1|medir|amr|smtp|limites|tiempos-reales|catalogo-verificar"; exit 2;;
 esac

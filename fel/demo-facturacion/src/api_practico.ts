@@ -272,7 +272,7 @@ export function crearPractico(bd: BdDemo, d: Deps) {
     // ---------------------------------------------------------------- administrador de la plataforma
     async rutasMaestro(req: Request, url: URL, a: { clave: string; id: string }): Promise<Response> {
       const ruta = url.pathname, m = req.method; let r: RegExpExecArray | null; const M = a.id;
-      if (m === "GET" && ruta === "/api/estado") return json({ usuario: { clave: a.clave, ...(await (d.persona ? d.persona() : d.sesiones?.persona(a.clave))) }, esMaestro: true, login: true, practico: true, permisos: [], aviso: "SIMULADO - SIN VALOR FISCAL" });
+      if (m === "GET" && (ruta === "/api/estado" || ruta === "/api/arranque")) return json({ usuario: { clave: a.clave, ...(await (d.persona ? d.persona() : d.sesiones?.persona(a.clave))) }, esMaestro: true, login: true, practico: true, permisos: [], aviso: "SIMULADO - SIN VALOR FISCAL" });
       if (m === "GET" && ruta === "/api/plataforma/resumen") {
         const empresas = bd.lecturaApi ? ((await bd.lecturaApi("pla_lectura_resumen")) as { empresas: Obj[] }).empresas : await bd.filas<Obj>(`select e.id, e.nombre_comercial, e.razon_social, e.nit, e.estado,
             (select pl.nombre from public.contratos_plan ct join public.plan_versiones pv on pv.id = ct.plan_version_id join public.planes pl on pl.codigo = pv.plan_codigo where ct.empresa_id = e.id and ct.hasta is null limit 1) as plan,

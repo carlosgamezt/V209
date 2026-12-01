@@ -7,7 +7,9 @@ try { const g = localStorage.getItem("fel_demo_usuario"); if (g && ["ana", "luis
 export const usuarioActual = () => usuario;
 // Con Supabase Auth (W6) la persona la decide el servidor por la sesión: no hay selector de personas y no se envía `x-demo-usuario` (el servidor lo rechazaría). Los tokens viven solo en cookies HttpOnly: este código nunca los ve.
 let modoAuth = false;
-export const fijarModoAuth = (v) => { modoAuth = !!v; };
+export const fijarModoAuth = (v) => { modoAuth = !!v; try { globalThis.localStorage?.setItem("nexa_fel_modo", v ? "supabase" : "demo"); } catch { /* sin almacenamiento */ } };   // el modo confirmado por el servidor se recuerda: la próxima apertura sabe si debe (o no) enviar la cabecera de personas de la demostración
+export const modoConocido = () => { try { const m = globalThis.localStorage?.getItem("nexa_fel_modo"); return m === "supabase" || m === "demo" ? m : null; } catch { return null; } };
+export const suponerModoAuth = (v) => { modoAuth = !!v; };   // solo en memoria: antes de la primera respuesta se actúa según el modo recordado; el servidor lo confirma o se vuelve al camino de siempre
 export function cambiarUsuario(u) { usuario = u; generacion++; CACHE.clear(); ENVUELO.clear(); try { localStorage.setItem("fel_demo_usuario", u); } catch { /* ignorado */ } }
 
 // ---------------------------------------------------------------- caché segura en MEMORIA (nunca en disco, localStorage ni cachés compartidas)
@@ -78,13 +80,13 @@ export const api = {
   conceptos: () => llamar("GET", "/api/conceptos"),
   guardarConcepto: (c) => llamar("POST", "/api/conceptos", c),
   configuracion: () => llamar("GET", "/api/configuracion"),
-  tiposDocumento: () => llamar("GET", "/api/tipos-documento"),
+  tiposDocumento: (o) => llamar("GET", "/api/tipos-documento", undefined, o),
   ventanaFecha: () => llamar("GET", "/api/fecha-emision"),   // hoy en Guatemala (reloj del servidor) y la fecha de emisión más antigua permitida
   guardarTipoEmpresa: (c) => llamar("POST", "/api/tipos-documento", c),
   origenes: (tipo, cliente, q) => llamar("GET", `/api/documentos/origenes?tipo=${encodeURIComponent(tipo)}${cliente ? `&cliente=${encodeURIComponent(cliente)}` : ""}${q ? `&q=${encodeURIComponent(q)}` : ""}`),
   guardarEstablecimiento: (e) => llamar("POST", "/api/establecimientos", e),
   documentos: () => llamar("GET", "/api/documentos"),
-  documentosPagina: (qs) => llamar("GET", "/api/documentos?" + qs),
+  documentosPagina: (qs, o) => llamar("GET", "/api/documentos?" + qs, undefined, o),
   documento: (id) => llamar("GET", `/api/documentos/${id}`),
   guardar: (d) => llamar("POST", "/api/documentos", d),
   estadoPreparacion: (id, estado, version, motivo) => llamar("POST", `/api/documentos/${id}/estado`, { estado, version, motivo }),

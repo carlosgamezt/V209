@@ -200,3 +200,14 @@ Deno.test("guardar-certificar: sin identificador de solicitud se rechaza (400) y
   assert.deepEqual(con.json.idempotencia, { persistente: true, repetida: false }, "uso efectivo de la idempotencia persistente");
   const docs = await e.bd.filas<{ n: number }>("select count(*)::int as n from public.documentos where solicitud_id is not null and solicitud_huella ~ '^[0-9a-f]{64}$'"); assert.ok(docs[0].n >= 1, "los documentos nuevos contienen solicitud_id y solicitud_huella");
 });
+
+Deno.test("arranque: /api/arranque entrega lo indispensable SIN catálogos y con el contador de pendientes; /api/estado completo no cambia; sin sesión 401", async () => {
+  const e = await entorno(), a = await e.ana.llamar("GET", "/api/arranque"), f = await e.ana.llamar("GET", "/api/estado");
+  assert.equal(a.status, 200, JSON.stringify(a.json).slice(0, 160)); assert.ok(a.json.permisos?.length > 0 && a.json.usuario && a.json.empresa && a.json.establecimientos?.length >= 1, "persona, empresa, permisos y establecimientos");
+  assert.ok(!("clientes" in a.json) && !("conceptos" in a.json) && a.json.catalogos === false, "sin catálogos completos");
+  assert.equal(typeof a.json.pendientes_total, "number", "contador de pendientes");
+  const p = await e.ana.llamar("GET", "/api/documentos?pagina=1&tam=25&categoria=pendientes"); assert.equal(a.json.pendientes_total, p.json.total, "coincide con el total del listado de pendientes");
+  assert.equal(f.status, 200); assert.ok(Array.isArray(f.json.clientes) && Array.isArray(f.json.conceptos) && "clientes_total" in f.json, "el estado completo conserva los catálogos");
+  assert.deepEqual(a.json.establecimientos, f.json.establecimientos, "mismos establecimientos");
+  const sin = new (Object.getPrototypeOf(e.ana).constructor)("ana", undefined); assert.equal((await sin.llamar("GET", "/api/arranque")).status, 401, "sin sesión: 401");
+});
