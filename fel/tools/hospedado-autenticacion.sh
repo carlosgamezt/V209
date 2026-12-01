@@ -361,12 +361,15 @@ select left(m.empresa_id::text, 8) || '…' as empresa_del_propietario, m.rol, m
   from public.miembros m join auth.users u on u.id = m.user_id where lower(u.email) = lower(:'c') order by 1;
 select count(*) as conceptos_totales_empresa_de_pruebas, count(*) filter (where activo) activos from public.conceptos where empresa_id = :'e'::uuid;
 SQL
-  local n; n=$(psql_admin -At -v c="$c" -v e="$EMPRESA_FIXTURE_A" -c "select count(*) from public.conceptos k join public.miembros m on m.empresa_id = k.empresa_id join auth.users u on u.id = m.user_id where lower(u.email) = lower(:'c') and m.activo and k.descripcion like '[PRUEBA]%' and k.activo" | tail -1)
+  local n; n=$(psql_admin -At -v c="$c" <<'SQL' | tail -1
+select count(*) from public.conceptos k join public.miembros m on m.empresa_id = k.empresa_id join auth.users u on u.id = m.user_id where lower(u.email) = lower(:'c') and m.activo and k.descripcion like '[PRUEBA]%' and k.activo
+SQL
+)
   if [ "${n:-0}" = 20 ]; then ok "los 20 productos de PRUEBA están en la empresa del propietario, activos"; else echo "FALLO el propietario ve ${n:-0} de 20 productos de PRUEBA en su empresa (carga incompleta, empresa distinta o miembro inactivo)"; MAL=1; fi
   simulado && { ok "(simulado) sin llamadas HTTP"; return 0; }
   llave_servicio; local ue; ue=$(asegurar_persona prueba-emisor-a "$EMPRESA_FIXTURE_A" emisor) || return 1; asignar_establecimiento "$ue" "$EMPRESA_FIXTURE_A" e10
   command -v deno >/dev/null || fallo "falta Deno"
-  ( cd demo-facturacion && FEL_PRUEBA_URL="$PAGINA" FEL_PRUEBA_EMISOR="$(correo_de prueba-emisor-a)|$(clave_de prueba-emisor-a)" deno run -A --allow-net --allow-env nube/prueba_catalogo.ts ) || fallo "el catálogo no se ve como se espera por la API real"
+  ( cd demo-facturacion && FEL_PRUEBA_URL="$PAGINA" FEL_PRUEBA_EMISOR="$(correo_de prueba-emisor-a)|$(clave_de prueba-emisor-a)" deno run -A nube/prueba_catalogo.ts ) || fallo "el catálogo no se ve como se espera por la API real"
   [ "${MAL:-0}" = 0 ] || return 1
 }
 
