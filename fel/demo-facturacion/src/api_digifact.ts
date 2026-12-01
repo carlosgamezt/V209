@@ -80,7 +80,7 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
     for (const k of CAMPOS_TELEMETRIA_BOOL) if (typeof (b as Record<string, unknown>)[k] === "boolean") datos[k] = (b as Record<string, unknown>)[k] as boolean;
     const o = String(b.origen ?? ""); if (["entrada", "pantalla", "periodico", "antes"].includes(o)) datos.origen = o;
     const rs = String(b.resultado ?? ""); if (["ok", "error", "tiempo", "omitido", "caliente", "terminado", "esperando"].includes(rs)) datos.resultado = rs;
-    try { await bd.rpc("fel_auditar", { p_empresa: c.empresa, p_actor: c.a.id, p_accion: evento, p_entidad: "digifact_test", p_entidad_id: "", p_origen: "fel-cliente", p_datos: datos }); } catch { /* la medición nunca bloquea */ }
+    try { await bd.rpc("fel_auditar", { p_empresa: c.empresa, p_actor: c.a.id, p_accion: evento, p_entidad: "digifact", p_entidad_id: "", p_origen: "fel-correo", p_datos: datos }); } catch { /* la medición nunca bloquea */ }
     return c.json({ ok: true });
   }
   if (!esNit && !esEstado && !esReceptor && !esReceptorCui && !rd) return null;
