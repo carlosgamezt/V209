@@ -307,6 +307,16 @@ medir() {
   ( cd demo-facturacion && FEL_PRUEBA_URL="$PAGINA" FEL_PRUEBA_EMISOR="$(correo_de prueba-emisor-a)|$(clave_de prueba-emisor-a)" FEL_PRUEBA_DIRECTO="https://$FEL_TEST_REF.supabase.co/functions/v1/nexa-api" FEL_PRUEBA_PROXY="${FEL_TEST_PROXY_SECRETO:-$(derivar proxy)}" FEL_PRUEBA_ETIQUETA="${FEL_MEDIR_ETIQUETA:-medicion}" FEL_PRUEBA_FRIO_S="${FEL_MEDIR_FRIO_S:-150}" FEL_PRUEBA_EAN="${FEL_MEDIR_EAN:-2000007770010}" deno run -A nube/medir_hospedado.ts )
 }
 
+receptor_comparar() {   # DOS certificaciones de PRUEBA (CF y NIT del propio emisor TEST), sin correo, para medir si el tipo de receptor explica los picos de Digifact
+  guardas_destino; esperar_base
+  [ "$(param auth_emisor_certifica_aal1)" = 1 ] || fallo "la excepción del emisor no está activa (fase politica)"
+  llave_servicio; local ue; ue=$(asegurar_persona prueba-emisor-a "$EMPRESA_FIXTURE_A" emisor) || return 1; asignar_establecimiento "$ue" "$EMPRESA_FIXTURE_A" e10
+  simulado && { ok "(simulado) sin certificaciones"; return 0; }
+  [[ "${FEL_TEST_DIGIFACT_NIT:-}" =~ ^[0-9]{1,12}$ ]] || fallo "falta FEL_TEST_DIGIFACT_NIT (solo dígitos) para usar el NIT de la cuenta TEST como receptor"
+  command -v deno >/dev/null || fallo "falta Deno"
+  ( cd demo-facturacion && FEL_PRUEBA_URL="$PAGINA" FEL_PRUEBA_EMISOR="$(correo_de prueba-emisor-a)|$(clave_de prueba-emisor-a)" FEL_PRUEBA_NIT_RECEPTOR="$FEL_TEST_DIGIFACT_NIT" deno run -A nube/comparar_receptor.ts ) || return 1
+}
+
 esperar_base() {   # igual que en «medir»: espera hasta 6 min a que la base acepte conexiones y, si no responde, la reinicia UNA vez (solo este proyecto)
   simulado || requerir FEL_TEST_ACCESS_TOKEN
   if ! simulado; then   # la base de nexa-fel-test a veces deja de aceptar conexiones tras una racha de pruebas (observado dos veces): se espera hasta 6 min y, si sigue sin responder, se reinicia UNA vez el proyecto (solo este; Free, sin costo)
@@ -374,6 +384,6 @@ SQL
 }
 
 case "${1:-}" in
-  politica) politica;; medir) medir;; tiempos-reales) tiempos_reales;; catalogo-verificar) catalogo_verificar;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
+  politica) politica;; medir) medir;; receptor-comparar) receptor_comparar;; tiempos-reales) tiempos_reales;; catalogo-verificar) catalogo_verificar;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
   *) echo "uso: hospedado-autenticacion.sh politica|emisor-aal1|medir|amr|smtp|limites|tiempos-reales|catalogo-verificar"; exit 2;;
 esac
