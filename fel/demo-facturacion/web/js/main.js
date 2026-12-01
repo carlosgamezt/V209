@@ -214,5 +214,17 @@ arrancar().catch(mostrar); }); }
   await iniciar();
 }
 const mostrar = (e) => { console.error(e); poner(raiz, h("p", { class: "err", role: "alert", style: "padding:24px" }, mensajeError(e))); };
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => { /* sin service worker la aplicación funciona igual */ });
+// Service worker: archivos estáticos de UNA construcción desde la caché (apertura instantánea). Una versión nueva se descarga en segundo plano y se activa AL ABRIR si no hay una factura ni una ventana abiertas
+// (se recarga una sola vez); si la persona está trabajando, se aplica en el siguiente arranque. Nunca se mezclan construcciones.
+if ("serviceWorker" in navigator) {
+  const habiaControlador = !!navigator.serviceWorker.controller; let recargado = false;
+  const seguro = () => !document.querySelector(".pf, .modal, [role=dialog]");
+  const aplicar = (w) => { if (habiaControlador && seguro()) w.postMessage({ tipo: "activar" }); };
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (habiaControlador && !recargado) { recargado = true; location.reload(); } });
+  navigator.serviceWorker.register("/sw.js").then((reg) => {
+    const seguir = (w) => { if (!w) return; if (w.state === "installed") aplicar(w); else w.addEventListener("statechange", () => { if (w.state === "installed") aplicar(w); }); };
+    seguir(reg.waiting); seguir(reg.installing);   // la versión nueva puede estar ya descargándose o esperando cuando la página termina de arrancar
+    reg.addEventListener("updatefound", () => seguir(reg.installing));
+  }).catch(() => { /* sin service worker la aplicación funciona igual */ });
+}
 arrancar().catch(mostrar);

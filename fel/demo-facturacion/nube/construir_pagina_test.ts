@@ -13,6 +13,16 @@ await copiarDir(join(AQUI, "web"), join(P, "web"));
 for (const f of ["index.html", "manifest.webmanifest", "sw.js"]) await copiar(join(AQUI, "web", f), join(P, f));
 for (const f of ["index.html", "manifest.webmanifest", "sw.js"]) await Deno.remove(join(P, "web", f)).catch(() => {});   // viven en la raíz (rutas del manifiesto y del service worker)
 await copiarDir(join(FEL, "app", "css"), join(P, "app", "css")); await copiarDir(join(FEL, "app", "js"), join(P, "app", "js"), (n) => /^[A-Za-z0-9._-]+\.js$/.test(n) || !n.includes("."));
+// Service worker coherente: huella de TODOS los archivos estáticos y su lista exacta (la caché del navegador guarda una construcción completa, nunca archivos de dos despliegues)
+{
+  const estaticos: string[] = [];
+  async function listar(d: string) { for await (const e of Deno.readDir(d)) { const r = join(d, e.name); if (e.isDirectory) await listar(r); else { const rel = "/" + relative(P, r).split("\\").join("/"); if (/^\/(web\/(css|js|icons)\/[A-Za-z0-9._-]+|app\/(css|js)\/[A-Za-z0-9._-]+|manifest\.webmanifest|index\.html)$/.test(rel)) estaticos.push(rel); } } }
+  await listar(P); estaticos.sort();
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", await (async () => { const partes: Uint8Array[] = []; for (const a of estaticos) { partes.push(new TextEncoder().encode(a + "\n")); partes.push(await Deno.readFile(join(P, a))); } const n = partes.reduce((s, p) => s + p.length, 0), t = new Uint8Array(n); let o = 0; for (const p of partes) { t.set(p, o); o += p.length; } return t; })()));
+  const build = [...h].slice(0, 8).map((x) => x.toString(16).padStart(2, "0")).join("");
+  const sw = await Deno.readTextFile(join(P, "sw.js")); if (!sw.includes('"__BUILD__"') || !sw.includes('["__ARCHIVOS__"]')) { console.error("sw.js sin marcadores de construcción"); Deno.exit(1); }
+  await Deno.writeTextFile(join(P, "sw.js"), sw.replace('"__BUILD__"', JSON.stringify(build)).replace('["__ARCHIVOS__"]', JSON.stringify(estaticos)));
+}
 await copiar(join(AQUI, "nube", "pages", "_headers"), join(P, "_headers")); await copiar(join(AQUI, "nube", "pages", "robots.txt"), join(P, "robots.txt"));
 const emp = await new Deno.Command(Deno.execPath(), { args: ["bundle", "--platform=browser", join(AQUI, "nube", "pages", "worker.ts"), "-o", join(P, "_worker.js")], stdout: "null", stderr: "piped" }).output();
 if (!emp.success) { console.error(new TextDecoder().decode(emp.stderr)); Deno.exit(1); }
