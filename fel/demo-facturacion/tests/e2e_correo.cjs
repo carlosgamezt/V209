@@ -40,9 +40,9 @@ async function arrancar(env = {}) {
           assert.equal(await p.locator("#correo-posterior-enviar, #correo-posterior-reenviar, #correo-posterior-corregir").count(), 0, `${nombre} · ${w}px: sin acciones de envío posterior mientras Digifact no las declare`); await sinDesborde(p, `${nombre} ${usuario} ${w}px`); }
         await p.goto(`${s.url}/#/`); await p.waitForSelector(".fila-fac", { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(800);
         { // «Enviar por correo» existe en Facturas emitidas para quien puede enviar (ventana compacta); sin la capacidad del proveedor la ventana dice qué falta y no ofrece enviar; el lector no ve la acción
-          const n = await p.locator('.fila-fac [data-accion="correo"]').count(); const puede = usuario === "ana";
+          const n = await p.locator('.fila-fac [data-accion="correo"]').count(); const puede = usuario === "ana" && /encendido/.test(nombre);   // con el módulo apagado la base no crea los permisos correos.*: nadie ve la acción
           if (puede && id) { assert.ok(n >= 1, `${nombre} · ${usuario} ${w}px: atajo «Correo» presente en Facturas emitidas`); await p.locator('.fila-fac [data-accion="correo"]').first().click(); await p.waitForSelector("#correo-reenvio"); await p.waitForSelector("#reenvio-limite", { timeout: 8000 }); assert.match(await p.locator("#reenvio-limite").innerText(), /pendiente de habilitar con Digifact|no está habilitado en este servidor/); assert.equal(await p.locator("#correo-posterior-enviar").count(), 0, "sin capacidad no se ofrece enviar"); await p.click("#reenvio-cerrar"); }
-          if (!puede) assert.equal(n, 0, `${nombre} · ${usuario} ${w}px: el lector no tiene el atajo «Correo»`); }
+          if (!puede) assert.equal(n, 0, `${nombre} · ${usuario} ${w}px: sin permiso de envío no hay atajo «Correo»`); }
         await sinDesborde(p, `facturas emitidas ${usuario} ${w}px`);
         await c.close();
       }
