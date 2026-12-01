@@ -193,13 +193,13 @@ Deno.test({ name: "W6 aislamiento entre empresas: la persona de A no ve ni toca 
   const e = await entornoAuth(), a = new Cliente(e), b = new Cliente(e); await a.entrar("luis"); await b.entrar("sofia");
   const ca = await a.pedir("POST", "/api/clientes", { tipo_identificacion: "NIT", numero_identificacion: "9200001-1", nombre: "Cliente SOLO de A", empresa: EMPRESA2, p_empresa: EMPRESA2 }); assert.equal(ca.status, 200, ca.texto);
   const cb = await b.pedir("POST", "/api/clientes", { tipo_identificacion: "NIT", numero_identificacion: "9200002-2", nombre: "Cliente SOLO de B", empresa: EMPRESA, p_empresa: EMPRESA }); assert.equal(cb.status, 200, cb.texto);
-  assert.equal((await e.bd.filas("select 1 from public.clientes where nombre = 'Cliente SOLO de A' and empresa_id = $1", [EMPRESA])).length, 1, "aunque el cuerpo diga otra empresa, queda en la de la persona");
-  assert.equal((await e.bd.filas("select 1 from public.clientes where nombre = 'Cliente SOLO de B' and empresa_id = $1", [EMPRESA2])).length, 1);
+  assert.equal((await e.bd.filas("select 1 from public.clientes where nombre = 'CLIENTE SOLO DE A' and empresa_id = $1", [EMPRESA])).length, 1, "aunque el cuerpo diga otra empresa, queda en la de la persona");
+  assert.equal((await e.bd.filas("select 1 from public.clientes where nombre = 'CLIENTE SOLO DE B' and empresa_id = $1", [EMPRESA2])).length, 1);
   const la = (await a.get("/api/clientes")).cuerpo as unknown as { nombre: string }[], lb = (await b.get("/api/clientes")).cuerpo as unknown as { nombre: string }[];
-  assert.ok(la.some((x) => x.nombre === "Cliente SOLO de A") && !la.some((x) => x.nombre === "Cliente SOLO de B"), "A ve lo suyo y nada de B");
-  assert.ok(lb.some((x) => x.nombre === "Cliente SOLO de B") && !lb.some((x) => x.nombre === "Cliente SOLO de A"), "B ve lo suyo y nada de A");
+  assert.ok(la.some((x) => x.nombre === "CLIENTE SOLO DE A") && !la.some((x) => x.nombre === "CLIENTE SOLO DE B"), "A ve lo suyo y nada de B");
+  assert.ok(lb.some((x) => x.nombre === "CLIENTE SOLO DE B") && !lb.some((x) => x.nombre === "CLIENTE SOLO DE A"), "B ve lo suyo y nada de A");
   const ea = await a.get("/api/estado"), eb = await b.get("/api/estado"); assert.equal((ea.cuerpo.empresa as { id: string }).id, EMPRESA); assert.equal((eb.cuerpo.empresa as { id: string }).id, EMPRESA2);
-  assert.ok(!JSON.stringify(eb.cuerpo).includes("Cliente SOLO de A"));
+  assert.ok(!JSON.stringify(eb.cuerpo).includes("CLIENTE SOLO DE A"));
   // un documento de A es inexistente para B
   const [doc] = await e.bd.filas<{ id: string }>("select id from public.documentos where empresa_id = $1 limit 1", [EMPRESA]);
   if (doc) { assert.equal((await b.get(`/api/documentos/${doc.id}`)).status, 404, "documento de otra empresa: no existe para B"); assert.equal((await b.get(`/api/documentos/${doc.id}/pdf`)).status === 200, false); }

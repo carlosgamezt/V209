@@ -95,7 +95,7 @@ Deno.test({ name: "CON la propuesta de la migración 31 (solo en la base de prue
 Deno.test({ name: "receptor CF con nombre escrito («Juan Pérez»): la identificación sigue siendo CF y el DTE enviado a Digifact lleva ese nombre (y «CONSUMIDOR FINAL» por omisión)", sanitizeOps: false, sanitizeResources: false, fn: async () => {
   const e = await entorno(false);
   const est = (await e.ana.llamar("GET", "/api/estado")).json, es = est.establecimientos[0], hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guatemala" }).format(new Date());
-  for (const [nombre, esperado] of [["Juan Pérez", "Juan Pérez"], ["", "CONSUMIDOR FINAL"]] as const) {
+  for (const [nombre, esperado] of [["Juan Pérez", "JUAN PÉREZ"], ["", "CONSUMIDOR FINAL"]] as const) {
     const r = await e.ana.llamar("POST", "/api/documentos", { establecimiento_id: es.id, fecha: hoy, lineas: [{ descripcion: "Servicio", cantidad: "1", precio_unitario: "50" }], cliente_nuevo: { tipo_identificacion: "CF", numero_identificacion: "CF", nombre } });
     assert.equal(r.status, 200, JSON.stringify(r.json)); const d = r.json.documento;
     assert.equal((await e.ana.llamar("POST", `/api/documentos/${d.id}/estado`, { estado: "revisado", version: d.version })).status, 200);

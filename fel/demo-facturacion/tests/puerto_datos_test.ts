@@ -169,14 +169,14 @@ Deno.test({ name: "W4 rutas: /api/estado, /api/clientes, /api/conceptos y /api/c
   assert.equal(llamadas.filter((f) => f === "estado_catalogos").length, 1, "UNA RPC por pantalla (conserva #55)");
   // escritura + lectura por la Data API: el cliente nuevo aparece en la lista
   const nuevo = await ad.ll("POST", "/api/clientes", { tipo_identificacion: "NIT", numero_identificacion: NIT(88), nombre: "Cliente W4" }); assert.equal(nuevo.status, 200, nuevo.texto);
-  assert.ok((await ad.ll("GET", "/api/clientes")).json.some((c: { nombre: string }) => c.nombre === "Cliente W4"));
+  assert.ok((await ad.ll("GET", "/api/clientes")).json.some((c: { nombre: string }) => c.nombre === "CLIENTE W4"));
   // sin JWT con la Data API activa: la lectura NO baja al pooler, se rechaza 403 (y no entra ninguna llamada nueva)
   const n0 = D.emu.llamadas.length; const sin = await ad.ll("GET", "/api/clientes", undefined, { "x-jwt-prueba": "" }); assert.equal(sin.status, 403, sin.texto); assert.equal(D.emu.llamadas.length, n0);
   const sin2 = await ad.ll("GET", "/api/estado", undefined, { "x-jwt-prueba": "" }); assert.equal(sin2.status, 403, sin2.texto);
   // sesión cerrada en Supabase Auth: efecto inmediato aunque la cookie propia siga viva
   await D.bd.ejecutar("delete from auth.sessions where id = $1", [ad.sid]); const cerrada = await ad.ll("GET", "/api/clientes"); assert.equal(cerrada.status, 403, cerrada.texto); assert.match(cerrada.texto, /sesión no válida/i);
   // aislamiento: la persona de OTRA empresa, por la Data API, no ve los clientes de ana
-  const sd = await D.entrar("sofia"); const lista = (await sd.ll("GET", "/api/clientes")).json as { nombre: string }[]; assert.ok(!lista.some((c) => c.nombre === "Cliente W4"), "sofia no ve lo de ana");
+  const sd = await D.entrar("sofia"); const lista = (await sd.ll("GET", "/api/clientes")).json as { nombre: string }[]; assert.ok(!lista.some((c) => c.nombre === "CLIENTE W4"), "sofia no ve lo de ana");
 }});
 
 // ---- Parámetros de plataforma por clase (M-R): el servidor solo entrega la clase «usuario», por el pooler y por la Data API ----

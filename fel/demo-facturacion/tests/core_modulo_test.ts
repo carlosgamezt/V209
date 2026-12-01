@@ -407,7 +407,7 @@ Deno.test({ name: "aislamiento: la persona de la empresa A no ve ni toca datos d
     assert.notDeepEqual(ea.empresa, eb.empresa, "cada una ve SU empresa"); assert.ok(JSON.stringify(ea).includes("Empresa CORE 1") && !JSON.stringify(ea).includes("Empresa CORE 2"));
     const nuevoCli = await m.http("POST", "/api/clientes", { tipo_identificacion: "NIT", numero_identificacion: "9876543-2", nombre: "Cliente exclusivo de B" }, cb);
     assert.equal(nuevoCli.status, 200, "el administrador de B puede crear un cliente: " + JSON.stringify(nuevoCli.json));
-    assert.ok(!JSON.stringify((await estado(m, ca)).json).includes("Cliente exclusivo de B"), "A no ve el cliente de B"); assert.ok(JSON.stringify((await estado(m, cb)).json).includes("Cliente exclusivo de B"));
+    assert.ok(!JSON.stringify((await estado(m, ca)).json).includes("CLIENTE EXCLUSIVO DE B"), "A no ve el cliente de B"); assert.ok(JSON.stringify((await estado(m, cb)).json).includes("CLIENTE EXCLUSIVO DE B"));
     // documentos de la empresa de la demostración: inaccesibles para la persona de CORE
     const demo = await m.bd.filas<{ id: string }>("select id from public.documentos where empresa_id = '10000000-0000-0000-0000-00000000000a' limit 1").catch(() => []);
     if (demo[0]) { assert.notEqual((await m.http("GET", `/api/documentos/${demo[0].id}`, undefined, ca)).status, 200, "A no puede abrir un documento de otra empresa"); assert.ok(!JSON.stringify((await m.http("GET", "/api/documentos", undefined, ca)).json).includes(demo[0].id)); }
