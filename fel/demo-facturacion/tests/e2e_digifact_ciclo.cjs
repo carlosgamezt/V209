@@ -28,6 +28,7 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
 
       // ---- Digifact TEST sustituido: estado del servidor (con ciclo autorizado) y respuestas de preparar/certificar; se guardan las peticiones
       const env = { ciclo: true, cert: "certificada", llamadas: [], docId: null };
+      await p.route("**/api/correo/destinatarios-prueba/estado", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ambiente: "TEST", estado: "permitido" }) }));   // este e2e no trata del consentimiento (lo cubre e2e_correo_consentimiento)
       await p.route("**/api/digifact/estado", (r) => json(r, { habilitado: true, certificacion: true, consultaNit: false, consultaCui: false, correoDigifact: { habilitado: !!env.correo }, ambiente: "TEST", produccion: "bloqueada", anulacion: "cerrada", notaCredito: "cerrada", confirmacion: "CERTIFICAR-TEST", almacenamiento: "persistente", empresaConCanal: true, ciclo: env.ciclo }));
       await p.route(/\/api\/documentos\/[0-9a-f-]{36}\/digifact(\/[a-z-]+)?$/, async (r) => {
         const rq = r.request(), accion = (/digifact\/([a-z-]+)$/.exec(rq.url()) ?? [])[1], id = /documentos\/([0-9a-f-]{36})/.exec(rq.url())[1];

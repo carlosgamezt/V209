@@ -7,7 +7,7 @@ import { PREPARACION, FISCAL, codigoBorrador } from "/app/js/formato.js";
 import { api } from "./api.js";
 import { vistaPrevia } from "./vista_previa.js";
 import { tarjetaEmitido } from "./emitido.js";
-import { cajaConsentimiento } from "./consentimiento.js";
+import { cajaConsentimiento, controlConsentimiento } from "./consentimiento.js";
 import { ivaIncluido } from "./iva.js";
 import { panelProceso } from "./proceso.js";
 import { instalarLector, buscarPorCodigo } from "./lector_barras.js";
@@ -357,17 +357,40 @@ export function pantallaFactura(ctx, id) {
     const correoFac = { activo: false, texto: "", cli: "?" };
     const correoFacOk = () => correoFac.texto.trim().length <= 50 && RE_CORREO_FAC.test(correoFac.texto.trim());
     const aplicaCorreoFac = () => certificaEnTest() && !!dg.correoDigifact?.habilitado && doc.estado_fiscal === "ninguno" && ["borrador", "revisado"].includes(doc.estado_preparacion);
+    // CONSENTIMIENTO (solo TEST): se consulta al escribir el correo y la confirmación aparece AQUÍ, antes de certificar (nada se guarda ni se envía hasta confirmar). El servidor sigue siendo la autoridad (409).
+    const enTestCorreo = () => (dg.correoDigifact ?? {}).ambiente !== "PRODUCCION";   // falla cerrado: sin dato = pruebas
+    const cons = controlConsentimiento({ alCambiar: () => { pintarConsentimiento(); pintarBarra(); correoFacNota(); } });
+    const consAplica = () => correoFac.activo && aplicaCorreoFac() && correoFacOk() && enTestCorreo();
+    const consBloquea = () => consAplica() && cons.estadoDe(correoFac.texto) === "requerido";
+    const programarConsent = () => cons.programar(correoFac.texto, consAplica());
+    function pintarConsentimiento() {
+      if (!consAplica()) { correoConsent.replaceChildren(); return; }
+      const e = cons.estadoDe(correoFac.texto), caja = e === "requerido" ? cons.cajaPara(correoFac.texto) : null;
+      if (caja) { if (correoConsent.firstChild !== caja) correoConsent.replaceChildren(caja); return; }
+      if (e === "consultando") { if (!correoConsent.querySelector("#consentimiento-consultando")) correoConsent.replaceChildren(h("small", { class: "campo-ayuda", id: "consentimiento-consultando", role: "status" }, "Comprobando el destinatario…")); return; }
+      correoConsent.replaceChildren();
+    }
+    /** Antes de guardar o certificar: si el destinatario necesita confirmación, se muestra en el formulario y NO se hace nada más (ni guardar ni llamar a Digifact). */
+    async function consentimientoListo() {
+      if (!consAplica()) return true;
+      const listo = await cons.asegurar(correoFac.texto); if (listo) { pintarConsentimiento(); return true; }
+      pintarConsentimiento(); pintarBarra(); correoConsent.scrollIntoView?.({ block: "center" }); return false;
+    }
     const correoFacEntrada = h("input", { type: "email", inputmode: "email", autocomplete: "off", autocapitalize: "none", spellcheck: "false", maxlength: 50, id: "correo-fac-texto", "aria-label": "Correo del destinatario de la factura", placeholder: "correo@ejemplo.com",
-      oninput: (e) => { correoFac.texto = e.target.value; correoFacNota(); } });
+      oninput: (e) => { correoFac.texto = e.target.value; correoFacNota(); programarConsent(); } });
     const correoFacNotaEl = h("small", { class: "campo-ayuda", id: "correo-fac-nota", role: "status" });
     const correoFacCampo = h("div", { class: "form", hidden: true }, campo("Correo del destinatario", correoFacEntrada), correoFacNotaEl);
-    const correoFacChk = h("input", { type: "checkbox", id: "correo-fac-chk", onchange: (e) => { correoFac.activo = e.target.checked; correoFacCampo.hidden = !correoFac.activo; correoFacNota(); } });
-    const correoConsent = h("div", { id: "correo-fac-consentimiento" });   // confirmación del consentimiento (solo TEST), en el mismo lugar del correo
+    const correoFacChk = h("input", { type: "checkbox", id: "correo-fac-chk", onchange: (e) => { correoFac.activo = e.target.checked; correoFacCampo.hidden = !correoFac.activo; correoFacNota(); programarConsent(); } });
+    const correoConsent = h("div", { id: "correo-fac-consentimiento" });   // confirmación del consentimiento (solo TEST), en el mismo lugar del correo, ANTES de certificar
     const correoCaja = h("div", { class: "correo-fac", id: "correo-fac", hidden: true }, h("label", { class: "chk-correo" }, correoFacChk, h("span", {}, h("b", {}, "Enviar factura por correo"), h("small", {}, "Digifact envía el correo al certificar, con su plantilla (PDF y XML)."))), correoFacCampo, correoConsent);
     function correoFacNota() {
       const t = correoFac.texto.trim(); correoFacNotaEl.className = !correoFac.activo || correoFacOk() ? "campo-ayuda" : "err";
       const cd = dg.correoDigifact ?? {}, enTest = cd.ambiente !== "PRODUCCION";   // el ambiente lo informa el servidor (falla cerrado: sin dato = pruebas)
-      if (correoFac.activo && t && correoFacOk() && enTest) { correoFacNotaEl.textContent = "Ambiente de pruebas: se te pedirá confirmar que el titular aceptó recibir un documento de PRUEBA."; return; }   // el servidor pide la confirmación si hace falta (consentimiento declarado); no hay lista que administrar
+      if (correoFac.activo && t && correoFacOk() && enTest) {
+        const e = cons.estadoDe(t);
+        correoFacNotaEl.textContent = e === "requerido" ? "Confirma abajo al destinatario para poder certificar (vale 30 días)." : e === "ok" ? "Destinatario de pruebas confirmado." : e === "consultando" ? "Comprobando el destinatario…" : "Ambiente de pruebas: el destinatario de PRUEBA debe estar confirmado.";
+        return;
+      }   // el servidor pide la confirmación si hace falta (consentimiento declarado); no hay lista que administrar
       correoFacNotaEl.textContent = !correoFac.activo ? "" : !t ? "Escribe el correo del destinatario (el cliente no tiene uno registrado)." : correoFacOk() ? "" : "Escribe un correo válido (hasta 50 caracteres).";   // en producción no hay advertencia de lista
     }
     function pintarCorreoFac() {
@@ -375,7 +398,7 @@ export function pantallaFactura(ctx, id) {
       if (!aplica) { correoFac.activo = false; correoFacChk.checked = false; correoFacCampo.hidden = true; correoCaja.remove(); return; }   // fuera de la página cuando no aplica
       if (!correoCaja.isConnected) cardDatos.append(correoCaja);
       const cli = f.cliente_id ?? "nuevo";
-      if (correoFac.cli !== cli) { correoFac.cli = cli; correoFac.texto = est.clientes.find((x) => x.id === f.cliente_id)?.email ?? ""; correoFacEntrada.value = correoFac.texto; correoFacNota(); }   // jamás se conserva el correo de OTRO cliente
+      if (correoFac.cli !== cli) { correoFac.cli = cli; correoFac.texto = est.clientes.find((x) => x.id === f.cliente_id)?.email ?? ""; correoFacEntrada.value = correoFac.texto; correoFacNota(); programarConsent(); }   // jamás se conserva el correo de OTRO cliente
     }
     const extraCorreoFac = () => (correoFac.activo && aplicaCorreoFac() ? { enviar_correo: true, correo: correoFac.texto.trim() } : {});
     let certificando = false, guardandoParaCertificar = false;
@@ -383,7 +406,9 @@ export function pantallaFactura(ctx, id) {
     // El botón informa el avance (Revisando… · Preparando… · Certificando…) y se miden por separado los tiempos de NEXA y de Digifact.
     const progreso = (t) => { const b = document.getElementById("guardar-certificar") ?? document.getElementById("certificar-test"); if (b) { b.disabled = true; b.replaceChildren(icono("shield"), h("span", {}, t)); } };
     async function certificarEnTest() {
-      if (certificando) return; certificando = true; err.textContent = "";
+      if (certificando) return;
+      if (!(await consentimientoListo())) return;   // el destinatario necesita confirmación: se pide en el formulario, sin llamar al servidor
+      certificando = true; err.textContent = "";
       const t0 = performance.now();
       try {
         progreso("Certificando…");
@@ -406,21 +431,22 @@ export function pantallaFactura(ctx, id) {
       } catch (e) {
         try { await recargar(undefined, { sinEstado: true }); } catch { /* se queda la pantalla */ }   // primero se recarga (limpia los mensajes)
         if (e?.codigo === "consentimiento_requerido") {   // TEST: confirmación compacta en el mismo lugar del correo; al confirmar, la certificación continúa sola
-          err.textContent = ""; correoConsent.replaceChildren(cajaConsentimiento({ datos: e.detalle?.consentimiento, destinatario: correoFac.texto.trim(), alConfirmar: async () => { correoConsent.replaceChildren(); await certificarEnTest(); } }));
+          err.textContent = ""; correoConsent.replaceChildren(cajaConsentimiento({ datos: e.detalle?.consentimiento, destinatario: correoFac.texto.trim(), alConfirmar: async (r) => { correoConsent.replaceChildren(); cons.marcarConfirmado(correoFac.texto, r); await certificarEnTest(); } }));
           correoConsent.scrollIntoView?.({ block: "center" }); return;
         }
         err.textContent = `${mensajeError(e)} El documento quedó guardado.`; err.scrollIntoView?.({ block: "center" });   // el aviso (p. ej. tope por día) queda a la vista, no escondido bajo el botón fijo
       }
-      finally { certificando = false; const b2 = document.getElementById("guardar-certificar") ?? document.getElementById("certificar-test"); if (b2) b2.disabled = false; }
+      finally { certificando = false; const b2 = document.getElementById("guardar-certificar") ?? document.getElementById("certificar-test"); if (b2) b2.disabled = consBloquea(); }
     }
     async function guardarYCertificar() {
       if (guardandoParaCertificar || certificando) return;
       guardandoParaCertificar = true;
       const b = document.getElementById("guardar-certificar"); if (b) b.disabled = true;
       try {
+        if (!(await consentimientoListo())) return;   // antes de guardar: si falta confirmar al destinatario, no se guarda ni se certifica todavía
         const r = await guardar({ certificar: true }); if (!r || certificarPendiente) return;
         await certificarEnTest();
-      } finally { guardandoParaCertificar = false; if (b?.isConnected) b.disabled = false; }
+      } finally { guardandoParaCertificar = false; if (b?.isConnected) b.disabled = consBloquea(); }
     }
 
     // ---------------------------------------------------------------- barra: una acción principal + «Más acciones»
@@ -432,10 +458,10 @@ export function pantallaFactura(ctx, id) {
       let principal;
       let secundaria = null;
       if (ed && (sucio || !doc.id) && puedeCertificarAhora()) {   // dos acciones claras: guardar solo, o guardar y certificar en TEST
-        principal = boton("Certificar en TEST", { icon: "shield", id: "guardar-certificar", onclick: guardarYCertificar });
+        principal = boton("Certificar en TEST", { icon: "shield", id: "guardar-certificar", disabled: consBloquea(), onclick: guardarYCertificar });
         secundaria = boton(doc.id ? "Guardar cambios" : "Guardar borrador", { tipo: "sec", icon: "check", id: "guardar", onclick: () => guardar() });
       } else if (ed && (sucio || !doc.id)) principal = boton(doc.id ? "Guardar cambios" : "Guardar borrador", { icon: "check", id: "guardar", onclick: () => guardar() });
-      else if (doc.id && !sucio && puedeCertificarAhora() && ["borrador", "revisado"].includes(prep)) principal = boton("Certificar en TEST", { icon: "shield", id: "certificar-test", onclick: certificarEnTest });
+      else if (doc.id && !sucio && puedeCertificarAhora() && ["borrador", "revisado"].includes(prep)) principal = boton("Certificar en TEST", { icon: "shield", id: "certificar-test", disabled: consBloquea(), onclick: certificarEnTest });
       else if (puedeRevisar) principal = boton("Marcar como revisado", { icon: "circleCheck", id: "revisar", onclick: () => cambiar("revisado") });
       else principal = boton("Vista previa e impresión", { icon: "eye", id: "ver-previa", onclick: abrirPrevia });
       // Sin menú «Más»: acción principal a todo el ancho, debajo las secundarias (Guardar borrador · Vista previa) y, en texto discreto, las acciones propias del documento.

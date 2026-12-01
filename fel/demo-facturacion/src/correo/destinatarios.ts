@@ -95,6 +95,8 @@ export interface CtxDestinatario { empresaId: string; permisos: readonly string[
 export interface DatosConsentimiento { destinatario: string; motivo: "nuevo" | "vencido" | "baja"; texto: string; textoVersion: string; vigenciaDias: number }
 export type Veredicto = { ok: true; ambiente: Ambiente } | { ok: false; ambiente: Ambiente; codigo: "CORREO_INVALIDO" | "DESTINATARIO_NO_AUTORIZADO"; mensaje: string; status: 400 | 403 }
   | { ok: false; ambiente: Ambiente; codigo: "CONSENTIMIENTO_REQUERIDO"; mensaje: string; status: 409; consentimiento: DatosConsentimiento };
+/** Resultado de `estado`: permitido / no aplica (producción) o el mismo rechazo que `evaluar`. */
+export type EstadoDestinatario = { ok: true; ambiente: Ambiente; estado: "permitido" | "no_aplica"; vence_en?: string } | Exclude<Veredicto, { ok: true }>;
 export const MSG_CONSENTIMIENTO = { nuevo: "Ambiente de pruebas: confirma que el titular de este correo aceptó recibir un documento de PRUEBA.", vencido: "Ambiente de pruebas: el consentimiento de este correo venció. Confirma de nuevo que su titular acepta recibir un documento de PRUEBA.",
   baja: "Este correo fue dado de baja y no recibe documentos de prueba. Solo se reactiva si confirmas de nuevo, de forma explícita, que su titular aceptó recibirlos." };
 export const enmascararCorreo = (c: string) => { const [u, d] = c.split("@"); return `${(u ?? "").slice(0, 1)}***@${(d ?? "").toLowerCase()}`; };
@@ -106,13 +108,14 @@ export const MSG_TEST_SIN_ADMIN = "Ambiente de pruebas: este correo no está en 
 export class ReglaDestinatarios {
   readonly #fuente: FuenteCorreo | null; readonly #entorno: Partial<Record<CaminoCorreo, ((c: string) => boolean) | null>>; readonly #ahora: () => Date; readonly config: ConfigTest;
   /** @param listaEntorno listas base del entorno, UNA POR CAMINO (semilla/compatibilidad; cada camino conserva la suya, no se mezclan). @param ahora reloj (inyectable en pruebas). @param config vigencia y topes de TEST. */
-  constructor(o: { fuente?: FuenteCorreo; listaEntorno?: Partial<Record<CaminoCorreo, ((c: string) => boolean) | null>>; ahora?: () => Date; config?: Partial<ConfigTest> } = {}) {
+  constructor(o: { fuente?: FuenteCorreo; listaEntorno?: Partial<Record<CaminoCorreo, ((c: string) => boolean) | null>>; ahora?: () => Date; config?: Partial<ConfigTest>; /** caché del contexto de la empresa en ms (0 = apagada, por omisión) */ cacheContextoMs?: number } = {}) {
+    this.#ttlMs = Math.max(0, Math.min(60_000, Number(o.cacheContextoMs ?? 0) || 0));
     this.#fuente = o.fuente ?? null; this.#entorno = o.listaEntorno ?? {}; this.#ahora = o.ahora ?? (() => new Date()); this.config = { ...CONFIG_TEST_POR_OMISION, ...(o.config ?? {}) };
   }
   ahora(): Date { return this.#ahora(); }
   /** Topes de TEST por día (3 por destinatario, 20 por empresa; día de Guatemala): reserva ATÓMICA en la base. En PRODUCCION no se consulta nada (ni contadores ni consentimientos). */
   async reservar(ctx: CtxDestinatario, correo: string): Promise<ResultadoReserva> {
-    if ((await this.ambiente(ctx.empresaId)) === "PRODUCCION" || !this.#fuente?.reservarTest) return { ok: true, id: null };
+    if ((await this.ambiente(ctx.empresaId, ctx)) === "PRODUCCION" || !this.#fuente?.reservarTest) return { ok: true, id: null };
     const ahora = this.#ahora(), r = await this.#fuente.reservarTest(ctx.empresaId, correo.trim().toLowerCase(), ahora, inicioDiaGuatemala(ahora), this.config.topeDestinatarioDia, this.config.topeEmpresaDia).catch(() => null);
     if (!r) return { ok: true, id: null };   // sin M-X2 no hay contadores
     if (r.ok) return { ok: true, id: r.id };
@@ -122,23 +125,40 @@ export class ReglaDestinatarios {
   /** Cierra una reserva: aceptada (la solicitud a Digifact salió) o liberada (no salió: no cuenta). */
   async cerrar(ctx: CtxDestinatario, id: string | null, aceptado: boolean): Promise<void> { if (id && this.#fuente?.cerrarTest) await this.#fuente.cerrarTest(ctx.empresaId, id, aceptado, this.#ahora()); }
   get fuente() { return this.#fuente; }
-  async contexto(empresa: string): Promise<ContextoCorreoEmpresa | null> { try { return this.#fuente ? await this.#fuente.contexto(empresa) : null; } catch { return null; } }   // falla cerrado
-  async ambiente(empresa: string): Promise<Ambiente> { return (await this.contexto(empresa))?.ambiente ?? "TEST"; }
-  /** Decide si `correo` puede recibir la factura de la empresa. La empresa y los permisos vienen SIEMPRE de la sesión. */
-  async evaluar(ctx: CtxDestinatario, correo: string, camino: CaminoCorreo): Promise<Veredicto> {
-    const ambiente = await this.ambiente(ctx.empresaId), c = String(correo ?? "").trim();
+  /** Una petición lleva UN solo objeto `ctx`: el contexto de la empresa (ambiente y proveedor) se lee UNA vez por petición aunque la habilitación, la validación y la reserva lo pidan (antes eran 3 lecturas seguidas a la base). Sin `memo` se lee siempre (comportamiento anterior). */
+  readonly #memo = new WeakMap<object, Promise<ContextoCorreoEmpresa | null>>();
+  readonly #cacheCtx = new Map<string, { t: number; v: ContextoCorreoEmpresa }>(); readonly #ttlMs: number;
+  /** Olvida el contexto guardado (tras cambiar el proveedor o el ambiente de la empresa). */
+  invalidarContexto(empresa?: string): void { if (empresa) this.#cacheCtx.delete(empresa); else this.#cacheCtx.clear(); }
+  async contexto(empresa: string, memo?: object): Promise<ContextoCorreoEmpresa | null> {
+    const leerBase = async () => { try { return this.#fuente ? await this.#fuente.contexto(empresa) : null; } catch { return null; } };   // falla cerrado
+    // Caché CORTA por empresa (solo lecturas que SÍ devolvieron el contexto; los fallos nunca se guardan): ahorra un viaje a la base en cada acción de correo. El ambiente y el proveedor cambian rara vez; en el modo hospedado se aplica por omisión (10 s).
+    const leer = async () => { if (this.#ttlMs <= 0) return await leerBase(); const ahora = performance.now(), c = this.#cacheCtx.get(empresa); if (c && ahora - c.t < this.#ttlMs) return c.v; const v = await leerBase(); if (v) this.#cacheCtx.set(empresa, { t: ahora, v }); return v; };
+    if (!memo) return await leer();
+    const k = memo as { empresaId?: string }; if (k.empresaId !== undefined && k.empresaId !== empresa) return await leer();   // el memo solo vale para la empresa de ESE ctx
+    let p = this.#memo.get(memo); if (!p) { p = leer(); this.#memo.set(memo, p); } return await p;
+  }
+  async ambiente(empresa: string, memo?: object): Promise<Ambiente> { return (await this.contexto(empresa, memo))?.ambiente ?? "TEST"; }
+  /** Estado del destinatario para la PANTALLA (solo lectura, sin efectos): permite que el formulario sepa ANTES de certificar si hace falta confirmar. Es la misma lógica de `evaluar` (una sola fuente de verdad). */
+  async estado(ctx: CtxDestinatario, correo: string, camino: CaminoCorreo = "digifact"): Promise<EstadoDestinatario> {
+    const ambiente = await this.ambiente(ctx.empresaId, ctx), c = String(correo ?? "").trim();
     if (!formatoValido(c, camino)) return { ok: false, ambiente, codigo: "CORREO_INVALIDO", mensaje: MSG_INVALIDO(camino), status: 400 };
-    if (ambiente === "PRODUCCION") return { ok: true, ambiente };
+    if (ambiente === "PRODUCCION") return { ok: true, ambiente, estado: "no_aplica" };   // producción: sin prerregistro ni consentimiento; no se consulta ninguna tabla de TEST
     const k = c.toLowerCase();
-    if (this.#entorno[camino]?.(k)) return { ok: true, ambiente };
+    if (this.#entorno[camino]?.(k)) return { ok: true, ambiente, estado: "permitido" };
     const est = this.#fuente?.estadoTest ? await this.#fuente.estadoTest(ctx.empresaId, k, this.#ahora()).catch(() => null) : null;   // TEST con M-X2: consentimiento declarado
     if (est) {
-      if (est.estado === "permitido") return { ok: true, ambiente };
+      if (est.estado === "permitido") return { ok: true, ambiente, estado: "permitido", ...(est.vence_en ? { vence_en: est.vence_en } : {}) };
       const motivo = est.estado === "vencido" ? "vencido" : est.estado === "baja" ? "baja" : "nuevo";
       return { ok: false, ambiente, codigo: "CONSENTIMIENTO_REQUERIDO", status: 409, mensaje: MSG_CONSENTIMIENTO[motivo], consentimiento: { destinatario: enmascararCorreo(c), motivo, texto: TEXTO_CONSENTIMIENTO, textoVersion: VERSION_TEXTO_CONSENTIMIENTO, vigenciaDias: this.config.vigenciaDias } };
     }
-    if (this.#fuente && await this.#fuente.permite(ctx.empresaId, k).catch(() => false)) return { ok: true, ambiente };   // sin M-X2: la lista antigua
+    if (this.#fuente && await this.#fuente.permite(ctx.empresaId, k).catch(() => false)) return { ok: true, ambiente, estado: "permitido" };   // sin M-X2: la lista antigua
     return { ok: false, ambiente, codigo: "DESTINATARIO_NO_AUTORIZADO", mensaje: ctx.permisos.includes(PERMISO_DESTINATARIOS) ? MSG_TEST_PUEDE_ADMIN : MSG_TEST_SIN_ADMIN, status: 403 };
+  }
+  /** Decide si `correo` puede recibir la factura de la empresa. La empresa y los permisos vienen SIEMPRE de la sesión. */
+  async evaluar(ctx: CtxDestinatario, correo: string, camino: CaminoCorreo): Promise<Veredicto> {
+    const e = await this.estado(ctx, correo, camino);
+    return e.ok ? { ok: true, ambiente: e.ambiente } : e;
   }
 }
 
@@ -150,7 +170,8 @@ export function listaDeTexto(texto: string | undefined): ((correo: string) => bo
 }
 /** La regla ÚNICA del servidor: lista de la base (administrable) + listas base del entorno (compatibilidad, una por camino). */
 export function crearReglaDesdeEntorno(env: (k: string) => string | undefined, bd?: BdDemo, o: { ahora?: () => Date } = {}): ReglaDestinatarios {
-  return new ReglaDestinatarios({ ...(bd ? { fuente: fuenteDesdeBd(bd) } : {}), config: configTestDeEntorno(env), ...(o.ahora ? { ahora: o.ahora } : {}), listaEntorno: { digifact: listaDeTexto(env("FEL_DIGIFACT_CORREO_DESTINATARIOS")), propio: listaDeTexto(env("FEL_CORREO_DESTINATARIOS")) } });
+  const ttl = env("FEL_CORREO_CACHE_CONTEXTO_MS"), cacheContextoMs = ttl !== undefined && ttl !== "" ? Number(ttl) : env("FEL_AUTH") === "supabase" ? 10_000 : 0;   // hospedado (Supabase Auth): 10 s por omisión; en local y pruebas, apagada
+  return new ReglaDestinatarios({ ...(bd ? { fuente: fuenteDesdeBd(bd) } : {}), cacheContextoMs, config: configTestDeEntorno(env), ...(o.ahora ? { ahora: o.ahora } : {}), listaEntorno: { digifact: listaDeTexto(env("FEL_DIGIFACT_CORREO_DESTINATARIOS")), propio: listaDeTexto(env("FEL_CORREO_DESTINATARIOS")) } });
 }
 /** ¿Tiene el formato que acepta el NUC (una sola dirección, hasta 50 caracteres)? Lo usa también la API para no ofrecer como destinatario un correo registrado que Digifact no aceptaría. */
 export const correoConFormatoNuc = (c: string): boolean => formatoValido(c, "digifact");

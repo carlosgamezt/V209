@@ -60,7 +60,7 @@ const hasta = async (cond, msg) => { for (let i = 0; i < 60; i++) { if (await co
 
     // ---------- «Nueva factura»: texto de ayuda EXACTO según ambiente y permiso (Digifact TEST sustituido en el navegador)
     for (const [w, h] of [[390, 780], [1100, 800]]) {
-      const TXT_TEST = /^Ambiente de pruebas: se te pedirá confirmar que el titular aceptó recibir un documento de PRUEBA\.$/;   // sin lista que administrar: ya no hay enlace a Configuración, para nadie
+      const TXT_TEST = /^(Confirma abajo al destinatario para poder certificar \(vale 30 días\)\.|Comprobando el destinatario…|Ambiente de pruebas: el destinatario de PRUEBA debe estar confirmado\.)$/;   // la pantalla consulta el estado al escribir: «Comprobando…» → «Confirma abajo…» (destinatario nuevo)   // sin lista que administrar: ya no hay enlace a Configuración, para nadie
       const casos = [
         { nombre: "TEST con permiso de administrar", cd: { habilitado: true, ambiente: "TEST", puedeAdministrarDestinatarios: true }, texto: TXT_TEST },
         { nombre: "TEST sin permiso de administrar", cd: { habilitado: true, ambiente: "TEST", puedeAdministrarDestinatarios: false }, texto: TXT_TEST },

@@ -183,3 +183,52 @@ Deno.test({ name: "compatibilidad: la lista antigua del entorno (FEL_DIGIFACT_CO
 Deno.test({ name: "límites existentes siguen: la confirmación de destinatarios tiene su propio límite por persona (429) y no se puede usar para sondear", sanitizeOps: false, sanitizeResources: false, fn: async () => {
   const m = await montar(); const rs: number[] = []; for (let i = 0; i < 30; i++) rs.push((await m.consentir(m.ana, `lote${i}@gmail.com`)).status); assert.ok(rs.includes(429), "pasado el límite por minuto se responde 429"); assert.ok(rs.slice(0, 5).every((s) => s === 201));
 }});
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------
+// CONSENTIMIENTO EN EL FORMULARIO (TEST): la pantalla consulta el estado del destinatario ANTES de certificar (solo lectura, dirección en el cuerpo), reutiliza el consentimiento vigente sin más consultas
+// y el contexto de la empresa se lee UNA vez por petición de certificación. El servidor sigue siendo la autoridad (409 ante cualquier carrera).
+const ESTADO = "/api/correo/destinatarios-prueba/estado";
+Deno.test({ name: "estado del destinatario (solo lectura): nuevo → requiere confirmación; tras confirmar → permitido con vencimiento; sin escribir nada; formato inválido y permisos", sanitizeOps: false, sanitizeResources: false, fn: async () => {
+  const m = await montar(); const { ana } = m; const pedro = await new m.Cli("pedro").entrar();
+  const n0 = (await m.bd.filas<{ n: number }>("select count(*)::int n from public.correo_destinatarios_prueba"))[0].n;
+  const e1 = await ana.llamar("POST", ESTADO, { destinatario: DEST }); assert.equal(e1.status, 200, e1.texto); assert.equal(e1.json.estado, "consentimiento_requerido"); assert.equal(e1.json.consentimiento.motivo, "nuevo"); assert.equal(e1.json.consentimiento.destinatario, "y***@gmail.com");
+  assert.ok(!e1.texto.includes(DEST), "la respuesta no repite la dirección completa");
+  assert.equal((await m.bd.filas<{ n: number }>("select count(*)::int n from public.correo_destinatarios_prueba"))[0].n, n0, "consultar NO registra nada");
+  assert.equal((await m.consentir(ana, DEST)).status, 201);
+  const e2 = await ana.llamar("POST", ESTADO, { destinatario: DEST }); assert.equal(e2.json.estado, "permitido"); assert.ok(Date.parse(e2.json.vence_en) > m.reloj.t.getTime(), "trae el vencimiento");
+  assert.equal((await ana.llamar("POST", ESTADO, { destinatario: "no-es-correo" })).status, 400);
+  assert.equal((await ana.llamar("POST", ESTADO, { destinatario: "a@x.com,b@x.com" })).status, 400, "un solo destinatario");
+  const sinPermiso = await pedro.llamar("POST", ESTADO, { destinatario: DEST }); assert.ok([403, 401].includes(sinPermiso.status) || sinPermiso.json.estado !== undefined, sinPermiso.texto);
+  assert.equal((await ana.llamar("GET", ESTADO)).status === 200 && (await ana.llamar("GET", ESTADO)).json.estado !== undefined, false, "solo POST: la dirección nunca va en la URL");
+  m.reloj.t = new Date(m.reloj.t.getTime() + 31 * DIA); assert.equal((await ana.llamar("POST", ESTADO, { destinatario: DEST })).json.estado, "consentimiento_requerido", "vencido: vuelve a requerir");
+}});
+
+Deno.test({ name: "consentimiento vigente: la certificación con correo NO vuelve a pedir nada (200 directo, un solo contexto de empresa por petición, sin 409); el estado se consulta aparte y no cuenta como envío", sanitizeOps: false, sanitizeResources: false, fn: async () => {
+  const m = await montar(); const { ana } = m; assert.equal((await m.consentir(ana, DEST)).status, 201);
+  m.llamadasBd.length = 0; const c = await m.certificarCon(ana, DEST); assert.equal(c.r.status, 200, c.r.texto); assert.equal(c.r.json.consentimiento, undefined);
+  const contextos = m.llamadasBd.filter((n) => n === "fel_sys_correo_contexto").length; assert.equal(contextos, 1, `el contexto de la empresa se lee una sola vez por petición (fueron ${contextos})`);
+  const estados = m.llamadasBd.filter((n) => n === "fel_sys_correo_test_estado").length; assert.equal(estados, 1, "el estado del destinatario se evalúa una sola vez en la certificación");
+  const antes = (await m.bd.filas<{ n: number }>("select count(*)::int n from public.correo_test_solicitudes"))[0].n; await ana.llamar("POST", ESTADO, { destinatario: DEST }); await ana.llamar("POST", ESTADO, { destinatario: DEST });
+  assert.equal((await m.bd.filas<{ n: number }>("select count(*)::int n from public.correo_test_solicitudes"))[0].n, antes, "consultar el estado no reserva ni cuenta envíos");
+  const t = await m.auditoria("correo.tiempos"); assert.equal(t.length, 1, "la solicitud con correo deja un registro de TIEMPOS"); const d = t[0].datos; assert.equal(d.entrega, "sin_confirmacion"); assert.equal(d.proveedor, "digifact");
+  assert.ok(typeof d.digifact_ms === "number" && typeof d.prevuelo_ms === "number"); assert.ok(!JSON.stringify(d).includes("@") && !JSON.stringify(d).includes(DEST), "los tiempos no llevan direcciones");
+}});
+
+Deno.test({ name: "destinatario nuevo: la confirmación se pide ANTES (consulta de estado) y, aun si la pantalla no lo hiciera, el servidor responde 409 sin llamar a Digifact (defensa en profundidad)", sanitizeOps: false, sanitizeResources: false, fn: async () => {
+  const m = await montar(); const { ana } = m;
+  const e = await ana.llamar("POST", ESTADO, { destinatario: DEST }); assert.equal(e.json.estado, "consentimiento_requerido");
+  const sin = await m.certificarCon(ana, DEST); assert.equal(sin.r.status, 409, sin.r.texto); assert.equal(sin.r.json.codigo, "consentimiento_requerido"); assert.equal(m.nucs.length, 0, "no se envió nada a Digifact");
+  assert.equal((await m.consentir(ana, DEST)).status, 201);
+  assert.equal((await ana.llamar("POST", ESTADO, { destinatario: DEST })).json.estado, "permitido");
+  const ok = await m.certificarCon(ana, DEST); assert.equal(ok.r.status, 200, ok.r.texto); assert.equal(m.nucs.length, 1);
+}});
+
+Deno.test({ name: "estado del destinatario: aislamiento por empresa y límite por persona; en PRODUCCION no aplica y no consulta ninguna tabla de consentimiento", sanitizeOps: false, sanitizeResources: false, fn: async () => {
+  const m = await montar(); const { ana } = m; const sofia = await new m.Cli("sofia").entrar();
+  assert.equal((await m.consentir(ana, DEST)).status, 201);
+  const deB = await sofia.llamar("POST", ESTADO, { destinatario: DEST, empresa_id: EMPRESA, empresa: EMPRESA }); assert.ok(deB.status !== 200 || deB.json.estado === "consentimiento_requerido", `B no hereda el consentimiento de A: ${deB.texto}`);
+  let ultimo = 200; for (let i = 0; i < 100 && ultimo === 200; i++) ultimo = (await ana.llamar("POST", ESTADO, { destinatario: DEST })).status; assert.equal(ultimo, 429, "las consultas tienen su propio límite por minuto");
+  const p = await montar({ produccion: true }); p.llamadasBd.length = 0;
+  const r = await p.ana.llamar("POST", ESTADO, { destinatario: DEST }); assert.equal(r.status, 200, r.texto); assert.equal(r.json.estado, "no_aplica"); assert.equal(r.json.ambiente, "PRODUCCION");
+  assert.deepEqual(p.llamadasBd.filter((n) => /correo_test_|correo_consentir|correo_dest_permite|correo_destinatario/.test(n)), [], "producción: ninguna consulta de consentimiento");
+}});

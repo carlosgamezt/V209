@@ -148,6 +148,7 @@ regresion_rol_app() { local c=$1
   prueba "lecturas por la Data API" "PRUEBAS DE LECTURAS POR LA DATA API OK" PSQL $c -f $D/prueba-api-lecturas.sql || return 1
   prueba "parámetros por clase" "PRUEBAS DE PARÁMETROS POR CLASE OK" PSQL $c -f $D/prueba-parametros.sql || return 1
   prueba "lecturas de documentos" "PRUEBAS DE LECTURAS DE DOCUMENTOS OK" PSQL $c -f $D/prueba-api-documentos.sql || return 1
+  prueba "catálogo de prueba (20 conceptos, buscador, lector, RLS, idempotencia y retiro)" "PRUEBAS DEL CATÁLOGO DE PRUEBA OK" PSQL $c -f $D/prueba-catalogo-prueba.sql || return 1
   prueba "cierre local de R3" "PRUEBAS DE CIERRE LOCAL DE R3 OK" PSQL $c -f $D/prueba-cierre-r3.sql || return 1
   prueba "M-X: destinatarios de prueba, proveedor por empresa, estado de entrega" "PRUEBAS DE CORREO DESTINATARIOS OK" PSQL $c -f $D/prueba-correo-destinatarios.sql || return 1
   prueba "M-X2: consentimiento declarado en TEST (vigencia, baja, topes por día, aislamiento, auditoría)" "PRUEBAS DE CORREO CONSENTIMIENTO OK" PSQL $c -f $D/prueba-correo-consentimiento.sql || return 1

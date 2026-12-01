@@ -8,7 +8,8 @@ import { entradaListaValida, formatoValido, PERMISO_CONFIGURAR, PERMISO_DESTINAT
 
 /** Lo que la administración de destinatarios de prueba necesita del servidor: la base (solo por funciones `fel_op_correo_*`, sin SQL directo) y la regla única. */
 export interface ExtrasCorreo { bd?: BdDemo; regla?: ReglaDestinatarios }
-const limAdmin = new WeakMap<object, (k: string) => boolean>();   // tope de cambios por minuto y por persona (por base)
+const limAdmin = new WeakMap<object, (k: string) => boolean>();
+const limConsulta = new WeakMap<object, (k: string) => boolean>();   // consultas del estado del destinatario (90 por minuto y por persona: una por correo escrito, con espera)   // tope de cambios por minuto y por persona (por base)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const MAX_IMPORTAR = 100;
@@ -25,10 +26,22 @@ export async function rutasCorreo(c: CtxDigifact, svc: ServicioCorreo | undefine
   const esHistorial = m === "GET" && (r = /^\/api\/documentos\/([^/]+)\/correos$/.exec(ruta));
   const esEnvio = m === "POST" && (r = /^\/api\/documentos\/([^/]+)\/correo$/.exec(ruta));
   const esDest = /^\/api\/correo\/destinatarios-prueba(?:\/([^/]+?)(\/baja)?)?$/.exec(ruta), esConfig = ruta === "/api/correo/configuracion";
-  const esConsentir = m === "POST" && ruta === "/api/correo/destinatarios-prueba/consentir";   // CONSENTIMIENTO declarado en TEST (permiso de facturación, sin administrador)
+  const esConsentir = m === "POST" && ruta === "/api/correo/destinatarios-prueba/consentir";
+  const esEstadoDest = m === "POST" && ruta === "/api/correo/destinatarios-prueba/estado";   // ¿hace falta confirmar a este destinatario? SOLO lectura; la dirección va en el CUERPO (nunca en la URL ni en los registros)   // CONSENTIMIENTO declarado en TEST (permiso de facturación, sin administrador)
   if (!esEstado && !esHistorial && !esEnvio && !esDest && !esConfig) return null;
   try {
     const permisos = await c.permisos();
+    if (esEstadoDest) {   // lo consulta el FORMULARIO al escribir el destinatario (con espera): así la confirmación se pide ANTES de certificar y nunca como sorpresa durante la certificación. Solo quien certifica; límites por persona; sin datos de otras empresas
+      if (!permisos.includes("fiscal.certificar")) return c.json({ codigo: "no_autorizado", mensaje: "No tienes permiso para certificar facturas." }, 403);
+      if (!x.bd || !x.regla) return c.json({ codigo: "correo_no_habilitado", mensaje: "La confirmación de destinatarios no está disponible en este servidor." }, 503);
+      if (!limAdmin.has(x.bd)) limAdmin.set(x.bd, crearLimitador(20)); if (!limConsulta.has(x.bd)) limConsulta.set(x.bd, crearLimitador(90));
+      if (!limConsulta.get(x.bd)!(`e:${c.a.id}`)) return c.json({ codigo: "demasiadas_solicitudes", mensaje: "Demasiadas consultas seguidas. Intenta de nuevo en un minuto." }, 429);
+      const b = await c.cuerpo(), dest = typeof b.destinatario === "string" ? b.destinatario.trim() : "";
+      const e = await x.regla.estado({ empresaId: c.empresa, permisos }, dest, "digifact");
+      if (e.ok) return c.json({ ambiente: e.ambiente, estado: e.estado, ...(e.estado === "permitido" && "vence_en" in e && e.vence_en ? { vence_en: e.vence_en } : {}) });
+      if (e.codigo === "CONSENTIMIENTO_REQUERIDO") return c.json({ ambiente: e.ambiente, estado: "consentimiento_requerido", consentimiento: e.consentimiento });
+      return c.json({ codigo: e.codigo.toLowerCase(), mensaje: e.mensaje }, e.status);
+    }
     if (esConsentir) {   // quien certifica (fiscal.certificar) confirma que el titular del correo aceptó recibir un documento de PRUEBA; empresa y persona SIEMPRE de la sesión; en PRODUCCION no existe tal confirmación
       if (!permisos.includes("fiscal.certificar")) return c.json({ codigo: "no_autorizado", mensaje: "No tienes permiso para confirmar destinatarios de prueba." }, 403);
       if (!x.bd || !x.regla) return c.json({ codigo: "correo_no_habilitado", mensaje: "La confirmación de destinatarios no está disponible en este servidor." }, 503);
@@ -54,7 +67,9 @@ export async function rutasCorreo(c: CtxDigifact, svc: ServicioCorreo | undefine
         const b = await c.cuerpo(), prov = String(b.proveedor ?? ""), rt = typeof b.reply_to === "string" ? b.reply_to.trim() : "";
         if (!["ninguno", "digifact", "resend", "ambos"].includes(prov)) return c.json({ codigo: "entrada_invalida", mensaje: "Proveedor de correo no válido." }, 400);
         if (rt && !formatoValido(rt, "propio")) return c.json({ codigo: "entrada_invalida", mensaje: "La dirección de respuesta no es válida." }, 400);
-        return c.json(await x.bd.rpc("fel_op_correo_config_guardar", { ...p, p_proveedor: prov, p_reply_to: rt || null, p_automatico: b.automatico === true, p_confirma_ambos: b.confirma_ambos === true }));
+        const guardado = await x.bd.rpc("fel_op_correo_config_guardar", { ...p, p_proveedor: prov, p_reply_to: rt || null, p_automatico: b.automatico === true, p_confirma_ambos: b.confirma_ambos === true });
+        x.regla?.invalidarContexto(c.empresa);   // el proveedor o el ambiente cambió: la caché corta del contexto se olvida
+        return c.json(guardado);
       }
       const id = esDest![1];
       if (id === "historial" && m === "GET" && !esDest![2]) return c.json(await x.bd.rpc("fel_op_correo_destinatarios_historial", p));   // auditoría visible: quién agregó o quitó qué y cuándo (incluye lo quitado)

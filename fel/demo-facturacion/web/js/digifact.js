@@ -4,7 +4,7 @@ import { h, boton, insignia, campo, mensajeError, poner, modal, toast } from "/a
 import { icono } from "/app/js/icons.js";
 import { api } from "./api.js";
 import { descargarArchivo } from "./descarga.js";
-import { cajaConsentimiento } from "./consentimiento.js";
+import { cajaConsentimiento, controlConsentimiento } from "./consentimiento.js";
 import { bloquePlazo, confirmarAnulacion, plazoBloquea } from "./anular.js";
 
 const MOTIVO_POST = { http_503: "Digifact no respondió a tiempo.", tiempo_agotado: "Digifact no respondió a tiempo.", red: "No hubo conexión con Digifact.", direccion_invalida: "Digifact no aceptó la dirección." };
@@ -23,7 +23,21 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
   const RE_CORREO = /^[^\s@<>,;'"()\[\]\\]{1,40}@[A-Za-z0-9.-]{1,40}\.[A-Za-z]{2,10}$/;
   const correoOk = () => correo.texto.trim().length <= 50 && RE_CORREO.test(correo.texto.trim());
   const extraCorreo = () => (correo.activo ? { enviar_correo: true, correo: correo.texto.trim() } : {});
-  const sinCorreoValido = () => correo.activo && !correoOk();
+  // CONSENTIMIENTO (solo TEST) en el formulario: se consulta al escribir el correo (con espera); si falta confirmar, la caja aparece aquí y las acciones quedan bloqueadas con una explicación corta. El servidor sigue decidiendo (409).
+  let enTestPanel = true;   // lo informa el servidor en cada repintado (falla cerrado: sin dato = pruebas)
+  const cons = controlConsentimiento({ alCambiar: () => { pintarCons(); refrescarReglas(); } });
+  const consAplica = () => correo.activo && correoOk() && enTestPanel;
+  const consBloquea = () => consAplica() && cons.estadoDe(correo.texto) === "requerido";
+  const programarCons = () => cons.programar(correo.texto, consAplica());
+  const consEl = h("div", { id: "digifact-consentimiento" });
+  function pintarCons() {
+    if (!consAplica()) { consEl.replaceChildren(); return; }
+    const e = cons.estadoDe(correo.texto), caja = e === "requerido" ? cons.cajaPara(correo.texto) : null;
+    if (caja) { if (consEl.firstChild !== caja) consEl.replaceChildren(caja); return; }
+    if (e === "consultando") { if (!consEl.querySelector("#digifact-consultando")) consEl.replaceChildren(h("small", { class: "campo-ayuda", id: "digifact-consultando", role: "status" }, "Comprobando el destinatario…")); return; }
+    consEl.replaceChildren();
+  }
+  const sinCorreoValido = () => correo.activo && (!correoOk() || consBloquea());
   const mascara = (c) => { const [u, dm] = c.split("@"); return `${(u ?? "").slice(0, 1)}***@${dm ?? ""}`; };
   const cuandoGt = (iso) => { const f = new Date(iso); return Number.isNaN(f.getTime()) ? "—" : `${f.toLocaleString("es-GT", { timeZone: "America/Guatemala", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })} (hora de Guatemala)`; };
   const conVigencia = (p) => ({ ...p, vigenteHasta: Date.now() + (p.caducaEnMs ?? 0) });
@@ -39,11 +53,12 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
     const nota = h("small", { class: "campo-ayuda", id: "digifact-correo-nota", role: "status" });
     const bloque = h("div", { class: "form", id: "digifact-correo-campo", hidden: !correo.activo }, campo("Correo del destinatario", entrada), nota);
     const pintarNota = () => { const t = correo.texto.trim(); nota.className = correoOk() ? "campo-ayuda" : "err"; nota.textContent = !t ? (origen?.consumidorFinal ? "Consumidor Final: el correo es opcional. Escríbelo si quieres enviar la factura." : origen?.registradoNoValido ? "El correo registrado del cliente no es válido: escribe otro." : "El cliente no tiene correo registrado: escríbelo.") : !correoOk() ? "Escribe un correo válido (hasta 50 caracteres)." : !correo.editado && origen?.correo && t === origen.correo ? "Tomado del cliente: puedes editarlo." : "Correo escrito por ti."; };
-    entrada.addEventListener("input", () => { correo.texto = entrada.value; correo.editado = correo.texto.trim() !== (origen?.correo ?? ""); pintarNota(); refrescarReglas(); });
-    const chk = h("input", { type: "checkbox", id: "digifact-correo-chk", checked: correo.activo, onchange: (e) => { correo.activo = e.target.checked; bloque.hidden = !correo.activo; chkCaja.classList.toggle("on", correo.activo); pintarNota(); refrescarReglas(); } });
+    entrada.addEventListener("input", () => { correo.texto = entrada.value; correo.editado = correo.texto.trim() !== (origen?.correo ?? ""); pintarNota(); refrescarReglas(); programarCons(); });
+    const chk = h("input", { type: "checkbox", id: "digifact-correo-chk", checked: correo.activo, onchange: (e) => { correo.activo = e.target.checked; bloque.hidden = !correo.activo; chkCaja.classList.toggle("on", correo.activo); pintarNota(); refrescarReglas(); programarCons(); } });
     const chkCaja = h("label", { class: `chk-correo${correo.activo ? " on" : ""}` }, chk, h("span", {}, h("b", {}, "Enviar factura por correo"), h("small", {}, "Digifact envía el correo al certificar, con su plantilla (PDF y XML). En pruebas solo a correos autorizados.")));
     pintarNota();
-    return h("div", { class: "correo-dg" }, chkCaja, bloque, pendConsent ? cajaConsentimiento({ datos: pendConsent.datos, destinatario: pendConsent.destinatario, alConfirmar: pendConsent.seguir }) : null);
+    programarCons(); pintarCons();   // al repintar el panel se conserva lo ya consultado (caché de la sesión)
+    return h("div", { class: "correo-dg" }, chkCaja, bloque, consEl, pendConsent ? cajaConsentimiento({ datos: pendConsent.datos, destinatario: pendConsent.destinatario, alConfirmar: pendConsent.seguir }) : null);
   };
 
   let pendConsent = null;   // confirmación de consentimiento (TEST) a mostrar dentro del bloque de correo: { datos, destinatario, seguir }
@@ -78,7 +93,12 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
       const valido = () => entrada.value.trim().length <= 50 && RE_CORREO.test(entrada.value.trim());
       const pedir = (extra = {}) => {
         if (ocupado) return; if (!valido()) { nota.className = "err"; nota.textContent = "Escribe un correo válido (hasta 50 caracteres)."; entrada.focus(); return; }
-        nota.className = "campo-ayuda"; nota.textContent = "Solicitando el envío a Digifact…"; return enviarPosterior(entrada.value.trim(), extra);
+        nota.className = "campo-ayuda"; nota.textContent = "Solicitando el envío a Digifact…";
+        return (async () => {   // TEST: si el destinatario necesita confirmación, se muestra ya (consulta rápida), sin pedir nada a Digifact
+          const v = entrada.value.trim();
+          if (enTestPanel && !(await cons.asegurar(v))) { pendPost = { datos: cons.datosDe(v), destinatario: v, extra }; await pintar(); return; }
+          return enviarPosterior(v, extra);
+        })();
       };
       const reenviar = () => {
         if (!valido()) { nota.className = "err"; nota.textContent = "Escribe el correo al que se reenviará."; entrada.focus(); return; }
@@ -94,7 +114,7 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
           yaPedido && puedeEnviar ? boton("Corregir destinatario", { tipo: "sec", id: "correo-posterior-corregir", disabled: ocupado, onclick: () => pedir() }) : null,
           yaPedido && puedeReenviar ? boton("Reenviar", { tipo: "sec", id: "correo-posterior-reenviar", disabled: ocupado, onclick: reenviar }) : null)));
     }
-    if (pendPost) hijos.push(cajaConsentimiento({ datos: pendPost.datos, destinatario: pendPost.destinatario, alConfirmar: () => { const x = pendPost; pendPost = null; return enviarPosterior(x.destinatario, x.extra); } }));
+    if (pendPost) hijos.push(cajaConsentimiento({ datos: pendPost.datos, destinatario: pendPost.destinatario, alConfirmar: (r) => { const x = pendPost; pendPost = null; cons.marcarConfirmado(x.destinatario, r); return enviarPosterior(x.destinatario, x.extra); } }));
     return h("div", { class: "bloqueo bloqueo-azul", id: "digifact-correo-posterior", "data-posterior": p?.estado ?? "ninguno", "data-disponible": String(disp) }, h("strong", {}, "Correo de la factura"), ...hijos);
   }
 
@@ -104,6 +124,7 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
     catch (e) { poner(cuerpo, h("p", { class: "err", role: "alert" }, mensajeError(e))); return; }
     if (!est.habilitado) { poner(cuerpo, h("p", { class: "mut", id: "digifact-no-habilitado" }, "Digifact TEST no está habilitado en este servidor. Las llamadas a Digifact solo ocurren en el servidor y requieren habilitarlo y autorizar cada prueba.")); return; }
     const activa = ops.find((o) => ["enviando", "certificada", "desconocida"].includes(o.estado));
+    enTestPanel = (est.correoDigifact ?? {}).ambiente !== "PRODUCCION";
     const puedeElegirCorreo = !!est.correoDigifact?.habilitado && puedeCert && !activa;
     if (puedeElegirCorreo) {   // el correo registrado del cliente de ESTE documento, desde el servidor (no se confía en lo que el navegador tenía de antes)
       try { origen = await api.destinatarioDigifact(doc.id); } catch { origen = null; }
