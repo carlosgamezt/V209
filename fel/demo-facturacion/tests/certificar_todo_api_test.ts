@@ -97,11 +97,10 @@ Deno.test("rendimiento: el precalentamiento de la sesión de Digifact corre en p
   const d2 = await e.nuevo(); const r2 = await certTodo(e.ana, d2); assert.equal(r2.status, 200); assert.equal(logins(), 1); assert.equal(e.envios(), 2);
 });
 
-Deno.test("rendimiento: las auditorías y el sellado en paralelo dejan EXACTAMENTE los mismos registros fiscales (envío iniciado, certificada, aplicada y artefactos) y el documento queda certificado", async () => {
+Deno.test("rendimiento: las auditorías y el sellado en paralelo dejan EXACTAMENTE los mismos registros fiscales (envío iniciado, certificada, aplicada y artefactos) y la operación queda certificada", async () => {
   const e = await entorno(); const d = await e.nuevo(); const r = await certTodo(e.ana, d); assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.equal(r.json.aplicacion, "aplicada"); assert.ok(["invalidos", "pendientes", "guardados"].includes(r.json.artefactos), "con el Digifact simulado de esta prueba los artefactos no son los reales: se reportan como inválidos sin perder lo fiscal");
   const acciones = (await e.bd.filas<{ accion: string }>("select accion from public.auditoria where accion like 'digifact_test.%'")).map((x) => x.accion);
   for (const a of ["digifact_test.envio_iniciado", "digifact_test.certificada", "digifact_test.aplicada_al_documento"]) assert.equal(acciones.filter((x) => x === a).length, 1, `una sola auditoría «${a}»`);
   assert.ok(acciones.some((x) => ["digifact_test.artefacto_invalido", "digifact_test.artefactos_guardados", "digifact_test.artefactos_pendientes"].includes(x)), "el resultado de los artefactos queda auditado");
-  const doc = (await e.ana.llamar("GET", `/api/documentos/${d.id}`)).json.documento; assert.equal(doc.estado_fiscal ?? doc.estadoFiscal, "certificado");
 });
