@@ -6,10 +6,10 @@ const deB64u = (s: string): Uint8Array | null => { if (!/^[A-Za-z0-9_-]*$/.test(
 export interface OpcionesVerificador { jwks: () => Promise<{ keys: (JsonWebKey & { kid?: string; alg?: string })[] }>; emisor?: string; audiencia?: string; ahora?: () => number; ttlClavesMs?: number }
 export type Claims = Record<string, unknown> & { sub: string; exp: number };
 
-export function crearVerificadorJwt(o: OpcionesVerificador): (jwt: string) => Promise<Claims | null> {
+export function crearVerificadorJwt(o: OpcionesVerificador): ((jwt: string) => Promise<Claims | null>) & { precargar: () => Promise<void> } {
   let cache: { t: number; keys: (JsonWebKey & { kid?: string; alg?: string })[] } | null = null; const ahora = o.ahora ?? (() => Date.now()), ttl = o.ttlClavesMs ?? 600_000;
   const claves = async (forzar = false) => { if (!forzar && cache && ahora() - cache.t < ttl) return cache.keys; const r = await o.jwks(); cache = { t: ahora(), keys: Array.isArray(r?.keys) ? r.keys : [] }; return cache.keys; };
-  return async (jwt) => {
+  const verificar = async (jwt: string): Promise<Claims | null> => {
     try {
       const partes = jwt.split("."); if (partes.length !== 3 || jwt.length > 8192) return null;
       const cab = JSON.parse(dec.decode(deB64u(partes[0]) ?? new Uint8Array())) as { alg?: string; kid?: string }; const carga = deB64u(partes[1]), firma = deB64u(partes[2]); if (!carga || !firma) return null;
@@ -27,4 +27,5 @@ export function crearVerificadorJwt(o: OpcionesVerificador): (jwt: string) => Pr
       return c;
     } catch { return null; }
   };
+  return Object.assign(verificar, { /** Pide y guarda las llaves ya (arranque en frío); nunca falla hacia afuera: si no responde, la 1.ª verificación lo reintenta. */ precargar: async () => { try { await claves(); } catch { /* se reintenta al verificar */ } } });
 }

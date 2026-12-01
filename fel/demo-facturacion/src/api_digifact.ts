@@ -220,7 +220,8 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
         await c.revisar(docId, v); d0 = await doc();
       }
       // La reserva de los topes (TEST) y la preparación son INDEPENDIENTES: van a la vez (la preparación no envía nada a Digifact; si la reserva se rechaza, la operación queda solo «preparada», como tras cualquier reintento). Digifact se llama únicamente con la reserva ya concedida.
-      const [rvR, prepR] = await Promise.allSettled([reservarCorreo(pc.correo), med("preparar", () => svc.preparar(ctx, d0, { correo: pc.correo }))]);
+      // Además, la sesión de Digifact se precalienta EN PARALELO (login ≈ 0,6 s solo en frío; sin enviar nada, sin permisos nuevos: exige el mismo de certificar y nunca falla hacia afuera): al llegar a certificar, el token ya está.
+      const [rvR, prepR] = await Promise.allSettled([reservarCorreo(pc.correo), med("preparar", () => svc.preparar(ctx, d0, { correo: pc.correo })), svc.precalentarSesion ? svc.precalentarSesion(ctx, d0) : Promise.resolve()]);
       if (rvR.status === "rejected") { if (prepR.status === "fulfilled") { /* nada que cerrar: no se reservó */ } throw rvR.reason; }
       const rv = rvR.value; if (rv.rechazo) return rv.rechazo;   // topes de TEST (por día)
       if (prepR.status === "rejected") { await cerrarReserva(rv.reserva, false); throw prepR.reason; }

@@ -304,7 +304,7 @@ medir() {
   llave_servicio; local ue; ue=$(asegurar_persona prueba-emisor-a "$EMPRESA_FIXTURE_A" emisor) || return 1; asignar_establecimiento "$ue" "$EMPRESA_FIXTURE_A" e10
   simulado && { ok "(simulado) sin mediciones HTTP contra la página ni Digifact"; return 0; }
   command -v deno >/dev/null || fallo "falta Deno"
-  ( cd demo-facturacion && FEL_PRUEBA_URL="$PAGINA" FEL_PRUEBA_EMISOR="$(correo_de prueba-emisor-a)|$(clave_de prueba-emisor-a)" FEL_PRUEBA_DIRECTO="https://$FEL_TEST_REF.supabase.co/functions/v1/nexa-api" FEL_PRUEBA_PROXY="${FEL_TEST_PROXY_SECRETO:-$(derivar proxy)}" FEL_PRUEBA_ETIQUETA="${FEL_MEDIR_ETIQUETA:-medicion}" deno run -A nube/medir_hospedado.ts )
+  ( cd demo-facturacion && FEL_PRUEBA_URL="$PAGINA" FEL_PRUEBA_EMISOR="$(correo_de prueba-emisor-a)|$(clave_de prueba-emisor-a)" FEL_PRUEBA_DIRECTO="https://$FEL_TEST_REF.supabase.co/functions/v1/nexa-api" FEL_PRUEBA_PROXY="${FEL_TEST_PROXY_SECRETO:-$(derivar proxy)}" FEL_PRUEBA_ETIQUETA="${FEL_MEDIR_ETIQUETA:-medicion}" FEL_PRUEBA_FRIO_S="${FEL_MEDIR_FRIO_S:-150}" FEL_PRUEBA_EAN="${FEL_MEDIR_EAN:-2000007770010}" deno run -A nube/medir_hospedado.ts )
 }
 
 case "${1:-}" in

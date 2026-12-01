@@ -48,7 +48,7 @@ async function entorno(opc: { certificar?: () => RespuestaHttp; reporte?: () => 
   const est = (await ana.llamar("GET", "/api/estado")).json, cf = est.clientes.find((c: J) => c.tipo_identificacion === "CF") ?? est.clientes[0], es = est.establecimientos[0];
   const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guatemala" }).format(new Date());
   const nuevo = async () => { const r = await ana.llamar("POST", "/api/documentos", { cliente_id: cf.id, establecimiento_id: es.id, lineas: [{ descripcion: "Servicio de prueba", cantidad: "1", precio_unitario: "100" }], fecha: hoy }); assert.equal(r.status, 200, JSON.stringify(r.json)); return r.json.documento as J; };
-  return { ana, pedro, bd, llamadas, envios: () => envios, nuevo };
+  return { ana, pedro, bd, llamadas, envios: () => envios, nuevo, svc };
 }
 const CONF = { confirmacion: "CERTIFICAR-TEST" };
 const certTodo = (c: { llamar: (m: string, r: string, b?: unknown) => Promise<{ status: number; json: J }> }, d: J, extra: J = {}) => c.llamar("POST", `/api/documentos/${d.id}/digifact/certificar-todo`, { version: d.version, ...CONF, ...extra });
@@ -79,4 +79,29 @@ Deno.test("certificar-todo: pide a Digifact solo el XML cuando se indica (el PDF
   await certTodo(e.ana, d1, { formatos: ["XML"] }); await certTodo(e.ana, d2);
   const envio = e.llamadas.filter((l) => l.ruta.startsWith("/v2/transform/nuc_json")).map((l) => decodeURIComponent(l.ruta));
   assert.equal(envio.length, 2); assert.match(envio[0], /FORMAT=XML(&|$)/); assert.match(envio[1], /FORMAT=XML\|PDF/);
+});
+
+Deno.test("rendimiento: el precalentamiento de la sesión de Digifact corre en paralelo pero NO duplica el inicio de sesión, no envía nada por sí solo y exige el permiso de certificar", async () => {
+  const e = await entorno(); const logins = () => e.llamadas.filter((p) => p.ruta === "/login/get_token").length;
+  // sin permiso de certificar: no toca Digifact y no falla hacia afuera
+  await e.svc.precalentarSesion({ empresaId: EMPRESA, actorId: "00000000-0000-0000-0000-0000000000aa", permisos: ["fiscal.ver"] } as never);
+  assert.equal(logins(), 0, "sin el permiso de certificar no se inicia sesión en Digifact"); assert.equal(e.envios(), 0);
+  // con permiso: un solo login aunque se llame varias veces a la vez (la autenticación pendiente se comparte) y nada se envía
+  const ctx = { empresaId: EMPRESA, actorId: "00000000-0000-0000-0000-0000000000aa", permisos: ["fiscal.certificar", "fiscal.ver"] } as never;
+  await Promise.all([e.svc.precalentarSesion(ctx), e.svc.precalentarSesion(ctx), e.svc.precalentarSesion(ctx)]);
+  assert.equal(logins(), 1, "un solo inicio de sesión aunque el precalentamiento se pida varias veces a la vez"); assert.equal(e.envios(), 0, "precalentar nunca envía");
+  // la certificación posterior reutiliza ese token (sin otro login) y certifica UNA vez
+  const d = await e.nuevo(); const r = await certTodo(e.ana, d); assert.equal(r.status, 200, JSON.stringify(r.json)); assert.equal(r.json.operacion.estado, "certificada");
+  assert.equal(logins(), 1, "la certificación reutilizó el token precalentado"); assert.equal(e.envios(), 1);
+  // la siguiente certificación tampoco inicia sesión de nuevo (token vigente en memoria)
+  const d2 = await e.nuevo(); const r2 = await certTodo(e.ana, d2); assert.equal(r2.status, 200); assert.equal(logins(), 1); assert.equal(e.envios(), 2);
+});
+
+Deno.test("rendimiento: las auditorías y el sellado en paralelo dejan EXACTAMENTE los mismos registros fiscales (envío iniciado, certificada, aplicada y artefactos) y el documento queda certificado", async () => {
+  const e = await entorno(); const d = await e.nuevo(); const r = await certTodo(e.ana, d); assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.aplicacion, "aplicada"); assert.ok(["invalidos", "pendientes", "guardados"].includes(r.json.artefactos), "con el Digifact simulado de esta prueba los artefactos no son los reales: se reportan como inválidos sin perder lo fiscal");
+  const acciones = (await e.bd.filas<{ accion: string }>("select accion from public.auditoria where accion like 'digifact_test.%'")).map((x) => x.accion);
+  for (const a of ["digifact_test.envio_iniciado", "digifact_test.certificada", "digifact_test.aplicada_al_documento"]) assert.equal(acciones.filter((x) => x === a).length, 1, `una sola auditoría «${a}»`);
+  assert.ok(acciones.some((x) => ["digifact_test.artefacto_invalido", "digifact_test.artefactos_guardados", "digifact_test.artefactos_pendientes"].includes(x)), "el resultado de los artefactos queda auditado");
+  const doc = (await e.ana.llamar("GET", `/api/documentos/${d.id}`)).json.documento; assert.equal(doc.estado_fiscal ?? doc.estadoFiscal, "certificado");
 });

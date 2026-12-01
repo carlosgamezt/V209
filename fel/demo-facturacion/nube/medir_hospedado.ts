@@ -55,6 +55,11 @@ fila("inicio de sesión (BFF /api/auth/login)", logins); if (logins[0].status !=
 const lecturas: [string, string][] = [["GET /api/sesion", "/api/sesion"], ["panel: GET /api/estado", "/api/estado"], ["clientes (página 1)", "/api/clientes?pagina=1&tam=25"], ["productos/conceptos (página 1)", "/api/conceptos?pagina=1&tam=50"], ["documentos (lista)", "/api/documentos?pagina=1&tam=25&categoria=emitidos"], ["tipos de documento", "/api/tipos-documento"], ["estado Digifact", "/api/digifact/estado"], ["estado del correo", "/api/correo/estado"], ["fecha de emisión", "/api/fecha-emision"]];
 for (const [nombre, ruta] of lecturas) fila(nombre, await rep(N, () => c.ll("GET", ruta)));
 const est = (await c.ll("GET", "/api/estado")).json; const estab = (est.establecimientos ?? []) as J[];
+// ---- búsquedas como las hace la pantalla (mismas rutas y parámetros que web/js/factura.js y lector_barras.js): clientes por nombre y por NIT, productos por nombre y ESCANEO de un código de barras del catálogo de prueba
+{ const nitC = String(((est.clientes ?? []) as J[]).find((x) => x.tipo_identificacion === "NIT")?.numero_identificacion ?? "5000000-1"), ean = Deno.env.get("FEL_PRUEBA_EAN") ?? "2000007770010";
+  const busq: [string, string][] = [["búsqueda de clientes (por nombre)", "/api/clientes?pagina=1&tam=6&q=Consumidor&tipo=todos"], ["búsqueda de clientes (por NIT)", `/api/clientes?pagina=1&tam=6&q=${encodeURIComponent(nitC)}&tipo=todos`],
+    ["búsqueda de productos (por nombre)", "/api/conceptos?pagina=1&tam=6&q=%5BPRUEBA%5D&tipo=todos&inactivos=0"], ["escaneo de código de barras (lector HID)", `/api/conceptos?pagina=1&tam=50&q=${ean}&tipo=todos&inactivos=0`]];
+  for (const [nombre, ruta] of busq) { const v = await rep(N, () => c.ll("GET", ruta)); fila(nombre, v); if (nombre.startsWith("escaneo")) console.log(`      ↳ el escaneo devolvió ${(v[0].json.items ?? []).length} concepto(s) para el EAN de prueba (debe ser 1 con el catálogo cargado)`); } }
 // ---- Cloudflare vs Supabase vs región: la MISMA lectura por la página, directa a la función y directa con región fijada
 if (directo && proxy) {
   const dbRegion = String(resumen.diag?.regionBd ?? "").replace(/^aws-\d+-/, "");
@@ -84,5 +89,15 @@ for (let i = 0; i < CICLOS; i++) {
 }
 for (const [k, v] of Object.entries(ciclo)) if (v.length) fila(`ciclo: ${k}`, v);
 // ---- comunicación nexa-api ↔ nexa-sys: tiempo de las llamadas delegadas dentro de las etapas que las usan (columna sys); y el tick de nexa-sys por separado queda fuera (lo ejecuta la plataforma)
+// ---- FRÍO: tras ≥ N s sin tráfico (instancia de la función posiblemente apagada), primera petición de cada tipo; «arr» muestra el arranque en frío que midió la función
+const esperaFrio = Number(Deno.env.get("FEL_PRUEBA_FRIO_S") ?? "0");
+if (esperaFrio > 0) {
+  console.log(`\n(esperando ${esperaFrio} s sin tráfico para medir la PRIMERA petición tras inactividad…)`); await new Promise((r) => setTimeout(r, esperaFrio * 1000));
+  const cf = new Cli(); fila("FRÍO · inicio de sesión (1.ª tras inactividad)", [await cf.ll("POST", "/api/auth/login", { correo, clave })]);
+  for (const [nombre, ruta] of [["FRÍO · panel: GET /api/estado (1.ª)", "/api/estado"], ["FRÍO · búsqueda de clientes (1.ª)", "/api/clientes?pagina=1&tam=6&q=Consumidor&tipo=todos"], ["FRÍO · escaneo de código de barras (1.ª)", `/api/conceptos?pagina=1&tam=50&q=${Deno.env.get("FEL_PRUEBA_EAN") ?? "2000007770010"}&tipo=todos&inactivos=0`]] as [string, string][]) fila(nombre, [await cf.ll("GET", ruta)]);
+}
+// ---- ATRIBUCIÓN por etapa (p50): NEXA = código de la aplicación; Supabase = Data API + pooler + Auth + nexa-sys; Digifact = llamadas a Digifact; Red/borde/Cloudflare = lo que el cliente ve y la función no (total − fn)
+console.log("\n== ATRIBUCIÓN (p50, ms) ==\n| etapa | total | NEXA | Supabase (db+datapi+auth+sys) | Digifact | red/borde/Cloudflare | egress (bytes) |\n|---|---|---|---|---|---|---|");
+for (const [k, v] of Object.entries(resumen)) { if (v.fn === null || v.fn === undefined || Number.isNaN(v.fn)) continue; const sb = (v.db ?? 0) + (v.datapi ?? 0) + (v.auth ?? 0) + (v.sys ?? 0); console.log(`| ${k} | ${v.p50} | ${Math.max(0, v.nexa ?? 0)} | ${sb} | ${v.dfx ?? 0} | ${Math.max(0, v.p50 - v.fn)} | ${v.bytes ?? 0} |`); }
 await c.ll("POST", "/api/auth/logout", {});
 console.log("\nMEDICION_JSON " + JSON.stringify({ etiqueta, resumen }));
