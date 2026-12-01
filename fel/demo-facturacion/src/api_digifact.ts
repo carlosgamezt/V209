@@ -25,7 +25,7 @@ export interface CtxDigifact {
 const limitadores = new WeakMap<BdDemo, (empresa: string) => boolean>();   // un tope de consultas de NIT por minuto y por empresa (simulador), por base de datos
 const limitadoresTelem = new WeakMap<BdDemo, (empresa: string) => boolean>();   // mediciones del cliente: tope por minuto y por empresa
 const CAMPOS_TELEMETRIA_MS = ["calDurMs", "calEdadMs", "esperaMs", "totalMs", "redMs", "preparacionMs", "certificacionMs", "digifactMs", "descargaMs", "presentacionMs", "tiempoDesdeOkMs", "totalPulsarMs", "validacionMs", "consentimientoMs", "consentimiento2Ms", "guardarPetMs", "guardarFnMs", "guardarAuthMs", "guardarDbMs", "guardarDatapiMs", "pantallaMs", "estadoMs", "nPeticiones", "nGuardar", "nEstado", "nDoc", "nOtras", "certFnMs", "certAuthMs", "certDbMs", "certDatapiMs", "certSysMs"];
-const CAMPOS_TELEMETRIA_BOOL = ["terminoAntes", "topeAlcanzado", "calOk"];
+const CAMPOS_TELEMETRIA_BOOL = ["terminoAntes", "topeAlcanzado", "calOk", "estadoDiferido"];
 const limitadoresCui = new WeakMap<BdDemo, { sim: (e: string) => boolean; empresa: (e: string) => boolean; global: () => boolean }>();   // consulta de CUI (dato personal): simulador 20/min por empresa; REAL 5/min por empresa + tope global
 const limitesCorreo = new WeakMap<BdDemo, { empresa: (k: string) => boolean; persona: (k: string) => boolean }>();   // solicitudes de envío del correo a Digifact: 120/min por empresa y 30/min por persona (cada certificación con correo cuenta 1–3: validar, preparar, certificar; freno de abusos; un solo NUC por referencia lo garantiza aparte)
 const enCursoPosterior = new Set<string>();   // solicitudes de envío posterior en vuelo (empresa|documento|destinatario): dos pestañas o un doble clic no envían dos veces

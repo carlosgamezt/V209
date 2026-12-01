@@ -73,11 +73,16 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
       // ---- 2) Certificar en TEST (sin ventanas intermedias): se guarda, se revisa, se prepara y se certifica de corrido, en la misma pantalla; el documento queda guardado ANTES de enviar nada
       const vistas = []; p.on("request", (rq) => { if (/\/api\//.test(rq.url())) vistas.push(`${rq.method()} ${rq.url().replace(srv.url, "").replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ":id")}`); });
       const antes = (await listaApi()).length;
-      await toque("#guardar-certificar");
+      await p.evaluate(() => { document.querySelector(".pf").__marca = 1; }); await toque("#guardar-certificar");
       await hasta(() => env.llamadas.some((l) => l.accion === "certificar-todo"), "se certifica tras pulsar el botón");
       assert.equal(await p.locator(".modal").count(), 0, `${donde}: no se abre ninguna ventana adicional`);
       { const ic = vistas.findIndex((x) => /certificar-todo/.test(x)), previas = vistas.slice(0, ic); assert.ok(ic > 0, `${donde}: se pidió certificar-todo`); assert.equal(previas.filter((x) => x === "GET /api/documentos/:id").length, 0, `${donde}: antes de certificar NO se vuelve a pedir el documento (ya vino al guardarlo): ${previas.join(" | ")}`); assert.equal(previas.filter((x) => x === "GET /api/estado").length <= 1, true, `${donde}: la recarga del estado general no es un paso previo en serie`); }
       assert.deepEqual(env.llamadas.map((l) => l.accion), ["certificar-todo"], `${donde}: UNA sola petición (revisar, preparar y certificar en el servidor), sin viajes intermedios`);
+      { await p.waitForTimeout(700); const ic = vistas.findIndex((x) => /certificar-todo/.test(x)), ig = vistas.indexOf("POST /api/documentos"), previas = vistas.slice(ig + 1, ic), tras = vistas.slice(ic + 1);   // entre la respuesta del guardado y la certificación
+        assert.equal(await p.evaluate(() => document.querySelector(".pf")?.__marca === 1), true, `${donde}: el formulario NO se reconstruyó entre «Guardar y certificar» y el resultado (misma pantalla, sin parpadeo)`);
+        assert.equal(previas.filter((x) => /^GET /.test(x)).length, 0, `${donde}: ninguna lectura entre pulsar y certificar (ni documento, ni tipos, ni fecha, ni estado de Digifact): ${previas.join(" | ")}`);
+        assert.equal(tras.filter((x) => x === "GET /api/estado").length <= 1, true, `${donde}: el estado general se recarga como máximo UNA vez y DESPUÉS del resultado`);
+        assert.equal(tras.filter((x) => /^GET \/api\/(tipos-documento|fecha-emision|digifact\/estado)/.test(x)).length, 0, `${donde}: las lecturas eliminadas (tipos, fecha, estado de Digifact) tampoco se trasladan a después (la relectura del documento aquí es del sustituto, que no devuelve el documento actualizado): ${tras.join(" | ")}`); }
       assert.equal((await listaApi()).length, antes + 1, `${donde}: el documento quedó GUARDADO`);
       const cert = env.llamadas.find((l) => l.accion === "certificar-todo").cuerpo;
       assert.equal(cert.confirmacion, "CERTIFICAR-TEST"); assert.ok(cert.version >= 1, `${donde}: manda la versión del documento`);   // la referencia y la huella las toma el SERVIDOR de la preparación que acaba de hacer

@@ -23,7 +23,7 @@ import { crearAutollenado, textoEstado, ETIQUETAS, RE_CUI, RE_NIT, normalizarCui
 // Resumen NUMÉRICO del flujo «Guardar y certificar» (sin rutas con identificadores, cuerpos ni datos personales): se envía junto a la medición existente.
 function resumenMedida(M) {
   const n = (c) => M.reg.filter((e) => e.c === c), suma = (c) => n(c).reduce((a, e) => a + e.ms, 0), g = n("guardar")[0]?.st ?? {}, k = n("cert")[0]?.st ?? {};
-  return { validacionMs: M.validMs, consentimientoMs: M.consentMs, consentimiento2Ms: M.consent2Ms, guardarPetMs: M.guardarPetMs, guardarFnMs: g.fn, guardarAuthMs: g.auth, guardarDbMs: g.db, guardarDatapiMs: g.datapi, pantallaMs: M.pantallaMs, estadoMs: suma("estado"), nPeticiones: M.reg.length, nGuardar: n("guardar").length, nEstado: n("estado").length, nDoc: n("doc").length, nOtras: n("otra").length, certFnMs: k.fn, certAuthMs: k.auth, certDbMs: k.db, certDatapiMs: k.datapi, certSysMs: k.sys };
+  return { validacionMs: M.validMs, consentimientoMs: M.consentMs, consentimiento2Ms: M.consent2Ms, guardarPetMs: M.guardarPetMs, estadoDiferido: !!M.estadoPendiente, guardarFnMs: g.fn, guardarAuthMs: g.auth, guardarDbMs: g.db, guardarDatapiMs: g.datapi, pantallaMs: M.pantallaMs, estadoMs: suma("estado"), nPeticiones: M.reg.length, nGuardar: n("guardar").length, nEstado: n("estado").length, nDoc: n("doc").length, nOtras: n("otra").length, certFnMs: k.fn, certAuthMs: k.auth, certDbMs: k.db, certDatapiMs: k.datapi, certSysMs: k.sys };
 }
 /** Etiqueta del origen del nombre (Digifact TEST / simulado / manual / consumidor final). */
 const pintarEtiqueta = (el, t) => { if (!el) return; el.hidden = !t || t === "cf";   // en CF la nota fiscal basta: no se repite «Consumidor final» bajo el campo
@@ -505,19 +505,24 @@ export function pantallaFactura(ctx, id) {
         }
         err.textContent = `${mensajeError(e)} El documento quedó guardado.`; err.scrollIntoView?.({ block: "center" });   // el aviso (p. ej. tope por día) queda a la vista, no escondido bajo el botón fijo
       }
-      finally { certificando = false; globalThis.__felMedida = null; const b2 = document.getElementById("guardar-certificar") ?? document.getElementById("certificar-test"); if (b2) b2.disabled = consBloquea(); }
+      finally { certificando = false; globalThis.__felMedida = null; if (M.estadoPendiente) { M.estadoPendiente = false; setTimeout(() => ctx.recargarEstado().catch(() => {}), 0); }   // la recarga del estado general, diferida a DESPUÉS del resultado
+        const b2 = document.getElementById("guardar-certificar") ?? document.getElementById("certificar-test"); if (b2) b2.disabled = consBloquea(); }
     }
     async function guardarYCertificar() {
       if (guardandoParaCertificar || certificando) return;
       guardandoParaCertificar = true;
       const M = globalThis.__felMedida = { t0: performance.now(), reg: [] };   // instante exacto de «Guardar y certificar»
       const b = document.getElementById("guardar-certificar"); if (b) b.disabled = true;
+      const etiqueta = b ? [...b.childNodes] : [];   // para restaurar el botón si al final no se certifica
+      let certificado = false;
       try {
-        if (!(await consentimientoListo())) { globalThis.__felMedida = null; return; }   // antes de guardar: si falta confirmar al destinatario, no se guarda ni se certifica todavía
+        if (!(await consentimientoListo())) { globalThis.__felMedida = null; return; }
+        progreso("Certificando…");   // el indicador queda fijo desde que se pulsa hasta el resultado
+        certificado = true;   // antes de guardar: si falta confirmar al destinatario, no se guarda ni se certifica todavía
         M.consentMs = performance.now() - M.t0;
-        const r = await guardar({ certificar: true }); if (!r) { globalThis.__felMedida = null; return; } if (certificarPendiente) return;   // documento nuevo: la pantalla se vuelve a abrir y certifica desde ahí (el reloj de la medición sigue)
+        const r = await guardar({ certificar: true }); if (!r) { globalThis.__felMedida = null; certificado = false; return; } if (certificarPendiente) return;   // documento nuevo: la pantalla se vuelve a abrir y certifica desde ahí (el reloj de la medición sigue)
         await certificarEnTest();
-      } finally { guardandoParaCertificar = false; if (b?.isConnected) b.disabled = consBloquea(); }
+      } finally { guardandoParaCertificar = false; if (b?.isConnected) { if (!certificado && etiqueta.length) b.replaceChildren(...etiqueta); b.disabled = consBloquea(); } }
     }
 
     // ---------------------------------------------------------------- barra: una acción principal + «Más acciones»
@@ -583,6 +588,10 @@ export function pantallaFactura(ctx, id) {
           ...(f.nuevo ? { cliente_nuevo: { tipo_identificacion: f.tipo, numero_identificacion: f.numero, nombre: (nit.editado || !ctrl?.interno?.auto) ? mayus(f.nombre) : f.nombre } } : { cliente_id: f.cliente_id }) };
         const MG = globalThis.__felMedida; if (MG) MG.validMs = performance.now() - tG0;
         const tPet = performance.now(), r = await api.guardar(cuerpo); if (MG) { MG.tFinPet = performance.now(); MG.guardarPetMs = MG.tFinPet - tPet; }
+        if (opc.certificar) {   // «Guardar y certificar»: se certifica en ESTA MISMA pantalla con el documento que devuelve el guardado (sin navegar, sin reconstruir el formulario, sin volver a leer el documento ni las lecturas de la pantalla); el estado general se recarga DESPUÉS del resultado
+          if (nuevo) { const cid = r.documento.cliente_id; if (f.nuevo && cid && !ctx.estado.clientes.some((c) => c.id === cid)) ctx.estado.clientes.push({ id: cid, tipo_identificacion: f.tipo, numero_identificacion: f.numero, nombre: f.nombre, direccion: null, email: null, telefono: null, frecuente: false }); history.replaceState(null, "", `#/f/${r.documento.id}`); }
+          d = r; doc = r.documento; sucio = false; if (MG) MG.estadoPendiente = true; return r;
+        }
         if (nuevo && opc.certificar) {   // camino rápido de «Guardar y certificar»: no se espera la recarga del estado general ni se vuelve a pedir el documento (ya viene en la respuesta); la certificación sale de inmediato
           const cid = r.documento.cliente_id; if (f.nuevo && cid && !ctx.estado.clientes.some((c) => c.id === cid)) ctx.estado.clientes.push({ id: cid, tipo_identificacion: f.tipo, numero_identificacion: f.numero, nombre: f.nombre, direccion: null, email: null, telefono: null, frecuente: false });
           detallePrecargado = r; ctx.recargarEstado().catch(() => {});   // el estado se refresca en segundo plano
