@@ -65,8 +65,9 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
       // ---- A) sin la capacidad: el bloque dice la línea exacta; la ventana explica qué falta y NO envía nada ni simula éxito
       let env = await simular(p, { capacidad: false }); await p.goto(`${srv.url}/#/f/${id}`); await p.waitForSelector(BLOQUE, { timeout: 20000 });
       assert.equal(await p.locator(BLOQUE).getAttribute("data-disponible"), "false"); assert.match(await p.locator("#digifact-correo-limite").innerText(), /^Envío posterior pendiente de habilitar con Digifact$/); assert.equal(await p.locator('[data-panel="correo"]').count(), 0, `${donde}: un solo bloque de correo`);
-      await abrir(p); assert.match(await p.locator("#reenvio-limite").innerText(), /pendiente de habilitar con Digifact/); assert.equal(await p.locator("#correo-posterior-enviar, #correo-posterior-destinatario").count(), 0, `${donde}: sin capacidad la ventana no ofrece enviar`); assert.equal(env.cuerpos.length, 0, "no se pidió nada al servidor");
-      assert.match(await p.locator(MODAL).innerText(), /No se envió nada ni se vuelve a certificar/); await sinDesborde(p, `${donde} pendiente`); await foto(p, `posterior-${etq}-1-pendiente.png`); await cerrar(p);
+      assert.equal(await p.locator("#correo-abrir").count(), 0, `${donde}: sin capacidad confirmada NO hay botón «Enviar por correo» en el detalle`); assert.equal(env.cuerpos.length, 0, "no se pidió nada al servidor");
+      await sinDesborde(p, `${donde} pendiente`); await foto(p, `posterior-${etq}-1-pendiente.png`);
+      await p.goto(`${srv.url}/#/documentos`); await p.waitForSelector(".fila-fac", { timeout: 20000 }); await p.waitForTimeout(600); assert.equal(await p.locator('[data-accion="correo"]').count(), 0, `${donde}: sin capacidad confirmada NO hay atajo «Correo» en Facturas emitidas`);
       // ---- B) con la capacidad y nada pedido: la dirección inválida no se envía; luego solicitado (enmascarado, nunca «entregado»)
       env = await simular(p, { capacidad: true }); await p.goto(`${srv.url}/#/f/${id}`); await p.waitForSelector("#correo-abrir"); assert.equal((await p.locator("#correo-abrir").innerText()).trim(), "Enviar por correo");
       await abrir(p); assert.equal(await p.locator("#reenvio-anterior").count(), 0, "sin destinatario anterior"); await foto(p, `posterior-${etq}-2-enviar.png`);

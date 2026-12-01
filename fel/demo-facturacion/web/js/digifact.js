@@ -86,10 +86,10 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
     if (p) hijos.push(h("div", { class: "celda-tags" }, insignia(ESTADO_POST[p.estado]?.[0] ?? p.estado, ESTADO_POST[p.estado]?.[1] ?? "gris")),
       h("dl", { class: "datos-sim" }, h("dt", {}, "Para"), h("dd", {}, p.destinatario || "—"), h("dt", {}, "Cuándo"), h("dd", {}, cuandoGt(p.cuando)), p.codigo ? h("dt", {}, "Motivo") : null, p.codigo ? h("dd", {}, MOTIVO_POST[p.codigo] ?? "El proveedor no pudo completar la solicitud.") : null),
       h("small", { class: "mut" }, "Digifact no confirma la entrega: revisa el buzón."));
-    // La acción vive en una ventana compacta (correo_reenvio.js): destinatario anterior, mantener o cambiar, enviar y resultado. Aquí solo el estado y el botón.
+    // La acción vive en una ventana compacta (correo_reenvio.js) y SOLO se ofrece si el proveedor declara la capacidad de envío posterior; sin ella no hay botón (queda la línea informativa): destinatario anterior, mantener o cambiar, enviar y resultado. Aquí solo el estado y el botón.
     if (!disp) hijos.push(h("p", { class: "mut", id: "digifact-correo-limite" }, est?.correoPosterior?.mensaje ?? "Envío posterior pendiente de habilitar con Digifact"));
     else if (!puedeEnviarPorCorreo(ctx)) hijos.push(h("p", { class: "mut", id: "digifact-correo-limite" }, "Tu rol no puede enviar ni reenviar facturas por correo."));
-    if (puedeEnviarPorCorreo(ctx)) hijos.push(h("div", { class: "acciones-fila" }, boton(yaPedido ? "Reenviar por correo" : "Enviar por correo", { tipo: disp ? "pri" : "sec", icon: "mail", id: "correo-abrir", onclick: () => abrirReenvioCorreo({ ctx, docId: doc.id, etiqueta: [doc.serie ? `Serie ${doc.serie}` : "", doc.numero_fiscal ? `No. ${doc.numero_fiscal}` : ""].filter(Boolean).join(" · "), alCambiar: () => { pintar(); } }) })));
+    if (disp && puedeEnviarPorCorreo(ctx)) hijos.push(h("div", { class: "acciones-fila" }, boton(yaPedido ? "Reenviar por correo" : "Enviar por correo", { tipo: "pri", icon: "mail", id: "correo-abrir", onclick: () => abrirReenvioCorreo({ ctx, docId: doc.id, etiqueta: [doc.serie ? `Serie ${doc.serie}` : "", doc.numero_fiscal ? `No. ${doc.numero_fiscal}` : ""].filter(Boolean).join(" · "), alCambiar: () => { pintar(); } }) })));
     return h("div", { class: "bloqueo bloqueo-azul", id: "digifact-correo-posterior", "data-posterior": p?.estado ?? "ninguno", "data-disponible": String(disp) }, h("strong", {}, "Correo de la factura"), ...hijos);
   }
 
