@@ -3,6 +3,8 @@
 // lector de codigos de barras (rafaga de teclas), logotipo (PNG), destinatarios de prueba y correo simulado a Gmail/Outlook/Yahoo/dominio empresarial en TEST (sin lista = rechazo; con lista = ok) y en
 // «produccion simulada» (sin lista), recarga (memoria: se pierde todo; ?persistir=1: se conserva), aislamiento del contexto de peticion bajo concurrencia, y que NINGUNA peticion salga a otro origen
 // ni llegue a /api/ del servidor estatico.   Uso: node e2e_navegador.cjs [carpeta-de-capturas]   (FEL_DIST=ruta · FEL_DEMO_URL=http://... para usar un servidor ya levantado)
+// las acciones del documento viven en el menú «…» de la cabecera: se abre solo si la acción no está a la vista
+const clicMenu = async (p, sel) => { if (!(await p.locator(sel).first().isVisible().catch(() => false))) await p.click("#menu-doc"); await p.click(sel); };
 const { spawn } = require("child_process"), fs = require("fs"), os = require("os"), path = require("path"), assert = require("assert/strict");
 const { chromium } = require("playwright");
 const { esperarNueva, elegirReceptor, receptorNuevo } = require("../../tests/ayudas_nueva.cjs");
@@ -86,18 +88,18 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
       ok(`${donde}: factura con 3 ítems, total correcto, vista previa y guardado`);
 
       // ===== 4. revisar y certificar en TEST con Digifact SIMULADO (con Digifact TEST habilitado la demo ofrece «Certificar en TEST»); PDF y XML; anular
-      await p.click("text=Marcar como revisado"); await toast(p, "Marcado como revisado");
+      await clicMenu(p, "#mi-revisar"); await toast(p, "Marcado como revisado");
       await p.waitForSelector("#certificar-test"); await p.click("#certificar-test"); await p.waitForSelector('[data-estado="certificado"]', { timeout: 60000 });
       assert.match(await p.locator("body").innerText(), /Certificado en PRUEBAS \(Digifact TEST\)/); ok(`${donde}: certificado con Digifact TEST simulado («Certificar en TEST»)`);
       for (const [sel, tipo] of [["#digifact-xml", "xml"], ["#digifact-pdf", "pdf"]]) {
-        const [d] = await Promise.all([p.waitForEvent("download", { timeout: 20000 }), p.click(sel)]); const buf = fs.readFileSync(await d.path()); const txt = buf.toString("latin1");
+        const [d] = await Promise.all([p.waitForEvent("download", { timeout: 20000 }), clicMenu(p, sel)]); const buf = fs.readFileSync(await d.path()); const txt = buf.toString("latin1");
         assert.match(txt, /SIMULADO - SIN VALOR FISCAL/, `${tipo} marcado SIMULADO`); if (tipo === "pdf") assert.equal(buf.slice(0, 5).toString(), "%PDF-"); else assert.match(txt, /<\?xml/i);
       }
       ok(`${donde}: descarga de PDF (%PDF-) y XML, ambos marcados SIMULADO`);
-      await p.click("#digifact-anular"); await p.fill('textarea[aria-label="Motivo de la anulación"]', "Error en los datos del receptor"); await p.fill('input[aria-label="Escribe ANULAR para confirmar"]', "ANULAR"); await p.click("#anular-confirmar");
+      await clicMenu(p, "#digifact-anular"); await p.fill('textarea[aria-label="Motivo de la anulación"]', "Error en los datos del receptor"); await p.fill('input[aria-label="Escribe ANULAR para confirmar"]', "ANULAR"); await p.click("#anular-confirmar");
       await hasta(async () => /anulad/i.test((await api(p, "GET", `/api/documentos/${idDoc}`)).j.documento.estado_fiscal ?? ""), "el documento queda anulado", 30000); ok(`${donde}: anulación simulada en TEST → anulado`);
       // un documento certificado por el canal «Digifact (simulado)» de la API (sin pasar por TEST) también se anula desde su pantalla
-      const idB = await certificadoApi(p, `anula-${w}`); await p.goto(`${BASE}/#/f/${idB}`); await p.waitForSelector("#anular"); await p.click("#anular"); await p.waitForSelector(".anu-dialogo");
+      const idB = await certificadoApi(p, `anula-${w}`); await p.goto(`${BASE}/#/f/${idB}`); await p.waitForSelector("#anular", { state: "attached" }); await clicMenu(p, "#anular"); await p.waitForSelector(".anu-dialogo");
       await p.fill('textarea[aria-label="Motivo de la anulación"]', "Error en los datos del receptor"); await p.fill('input[aria-label="Escribe ANULAR para confirmar"]', "ANULAR"); await p.click("#anular-confirmar"); await toast(p, "anulado"); await p.waitForSelector(".doc-cab .tag >> text=Anulado");
       ok(`${donde}: anulación simulada (canal Digifact simulado de la API) → Anulado`);
 
@@ -230,7 +232,7 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
       await p.click("#correo-reenviar-ok"); await toast(p, "Reenvío solicitado a Digifact"); assert.equal(await p.locator("#correo-posterior-nota.err").count(), 0, "sin mensajes de error espurios"); await captura(p, `${w}-8-reenvio-solicitado.png`); await p.click("#reenvio-cerrar");
       ok(`${donde}: «Facturas emitidas» → bloque único de correo: se corrige el destinatario, el reenvío pide REENVIAR (exacto) y queda «Envío posterior solicitado a Digifact», sin «entregado» ni segundo panel`);
       // --- anular el documento certificado en TEST (simulado) sigue funcionando
-      await p.goto(`${BASE}/#/f/${idCert}`); await p.waitForSelector("#digifact-anular"); await p.click("#digifact-anular");
+      await p.goto(`${BASE}/#/f/${idCert}`); await p.waitForSelector("#digifact-anular", { state: "attached" }); await clicMenu(p, "#digifact-anular");
       await p.fill('textarea[aria-label="Motivo de la anulación"]', "Error en los datos del receptor (prueba)"); await p.fill('input[aria-label="Escribe ANULAR para confirmar"]', "ANULAR"); await p.click("#anular-confirmar");
       await hasta(async () => /anulad/i.test((await api(p, "GET", `/api/documentos/${idCert}`)).j.documento.estado_fiscal ?? ""), "el documento queda anulado", 30000);
       ok(`${donde}: anulación en TEST (simulada) del documento certificado → anulado`);
