@@ -36,7 +36,7 @@ async function abrir(browser, port, sesion, { movil = false } = {}) {
   const txt = async () => (await p.innerText('#vista')), esperar = async (t, ms = 15000) => p.waitForFunction(x => document.querySelector('#vista') && document.querySelector('#vista').innerText.includes(x), t, { timeout: ms });
   const ir = async k => { await p.click(`nav [data-k=${k}]`); await p.waitForTimeout(150) };
   await esperar('Empresas'); ok((await txt()).includes('Personas') && (await txt()).includes('Seguridad') && !(await p.locator('.msg.mal').count()), 'Resumen: tarjetas de empresas, personas, suscripciones, módulos, seguridad y auditoría, sin errores');
-  ok(await p.locator('nav button').count() === 11 && (await p.evaluate(() => getComputedStyle(document.querySelector('.top img')).width)) !== '0px', 'navegación con las 11 secciones y logotipo de NEXA');
+  ok(await p.locator('nav button').count() === 12 && (await p.evaluate(() => getComputedStyle(document.querySelector('.top img')).width)) !== '0px', 'navegación con las 12 secciones y logotipo de NEXA');
   await ir('empresas'); await esperar('VALIDACION-A'); ok((await txt()).includes('VALIDACION-B'), 'Empresas: lista las dos empresas de prueba');
   await p.fill('#q', 'VALIDACION-A'); await esperar('VALIDACION-A'); await p.waitForTimeout(700); ok(!(await txt()).includes('VALIDACION-B'), 'Empresas: la búsqueda filtra en el servidor');
   await p.click('[data-act=nueva]'); await p.fill('#nn', 'UI Prueba SA'); await p.fill('#ne', 'core.prueba.c@example.com'); await p.click('[data-act=crearemp]'); await p.waitForFunction(() => document.querySelector('#msg').innerText.includes('Empresa creada')); ok(true, 'Empresas: crear empresa desde el panel (invitación al propietario)');
@@ -48,6 +48,21 @@ async function abrir(browser, port, sesion, { movil = false } = {}) {
   await p.click('[data-act=renov]'); await p.waitForFunction(() => document.querySelector('#msg').innerText.includes('renovada')); await p.waitForFunction(() => /\((38|39|40|41) días\)/.test(document.querySelector('#vista').innerText)); ok(true, 'ficha: renovar +30 días (ahora vence en ~40 días)');
   // personas de la empresa: invitar, roles, suspender
   await p.fill('#iem', 'core.prueba.c@example.com'); await p.selectOption('#irol', 'core|lector'); await p.click('[data-act=invitar]'); await p.waitForSelector('#invurl'); ok(/\?invitacion=[0-9a-f]{64}$/.test(await p.inputValue('#invurl')) && await p.locator('a[href^="https://wa.me/"]').count() === 1 && await p.locator('a[href^="mailto:core.prueba.c"]').count() === 1, 'ficha: invitar genera el enlace único con Copiar, Correo y WhatsApp'); await p.click('#modal [data-act=cerrar]'); await esperar('2 invitación'); ok(true, 'ficha: invitar a una persona con un rol');
+  // Dar acceso (pensado para el teléfono): empresa, persona, rol y enlace; en celular y en PC
+  for (const movil of [true, false]) {
+    const q = movil ? await abrir(browser, port, sesion, { movil: true }) : p, D = movil ? 'celular' : 'PC';
+    await q.goto(`http://127.0.0.1:${port}/core.html#/acceso`); await q.waitForSelector('[data-act=daemp]', { timeout: 15000 });
+    ok(await q.locator('[data-act=dacrear]').count() === 0, `Dar acceso (${D}): primero pide la empresa`);
+    await q.locator('[data-act=daemp]', { hasText: 'UI Prueba SA' }).click(); await q.waitForSelector('[data-act=darol]');
+    ok(await q.locator('[data-act=dacrear]').isDisabled(), `Dar acceso (${D}): el botón Crear espera a que elijas un rol`);
+    await q.fill('#iem', movil ? 'persona.movil@ejemplo.com' : 'persona.pc@ejemplo.com'); await q.locator('[data-act=darol]').first().click(); if (movil && process.env.CAPTURAS) await q.screenshot({ path: process.env.CAPTURAS + '/dar_acceso_1.png', fullPage: true });
+    ok(await q.locator('[data-act=darol].on').count() === 1 && !(await q.locator('[data-act=dacrear]').isDisabled()), `Dar acceso (${D}): tocar un rol lo marca y habilita Crear`);
+    await q.click('[data-act=dacrear]'); await q.waitForSelector('#invurl'); if (movil && process.env.CAPTURAS) await q.screenshot({ path: process.env.CAPTURAS + '/dar_acceso_2.png', fullPage: true });
+    ok(/\?invitacion=[0-9a-f]{64}$/.test(await q.inputValue('#invurl')) && (await q.innerText('#vista')).includes('UI Prueba SA') && await q.locator('a[href^="https://wa.me/"]').count() === 1, `Dar acceso (${D}): crea el enlace único y ofrece WhatsApp, correo y copiar`);
+    if (movil) ok(await q.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Dar acceso (celular): nada se sale del ancho');
+    await q.click('[data-act=daotro]'); await q.waitForSelector('[data-act=darol]'); ok(await q.locator('[data-act=darol].on').count() === 0, `Dar acceso (${D}): «Dar otro acceso» vuelve con la misma empresa`);
+    ok(q.__errs.length === 0, `Dar acceso (${D}): sin errores de JavaScript` + (q.__errs[0] ? ' ' + q.__errs[0] : '')); if (movil) await q.context().close();
+  }
   // empresa VALIDACION-A: roles y suspensión de A
   await p.goto(`http://127.0.0.1:${port}/core.html#/empresas`); await p.waitForSelector('.top'); await p.fill('#q', 'VALIDACION-A'); await p.waitForTimeout(800); await p.click('#lista a button'); await esperar('core.prueba.a@example.com');
   await p.click('[data-act=roles]'); await p.waitForSelector('.rl'); ok(await p.locator('.rl').count() >= 3 && await p.locator('.rl:checked').count() === 1, 'Roles…: ofrece los roles de CORE y marca el actual (propietario)');
