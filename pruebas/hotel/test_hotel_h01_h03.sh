@@ -12,8 +12,8 @@ ok() { echo "OK    $1"; }; fallo() { echo "FALLO $1"; exit 1; }
 Q -f pruebas/core/shim_supabase.sql >/dev/null 2>&1; Q -c "create table public.pa_profiles (auth_id uuid primary key, user_id text unique not null, role text, region text, branch text, assigned jsonb)" >/dev/null
 for f in C00_roles C01_base_empresas_identidad C02_catalogos_roles_permisos C03_planes_suscripciones_modulos C04_eventos_aprovisionamiento_auditoria C05_funciones_internas C06_api C07_semillas C08_acceso_local_rls C09_pase_de_modulo C10_integracion_operaciones C11_privilegios C12_integracion_exclusiones C13_panel_maestro C14_privilegios_minimos C15_panel_acciones; do Q -f $M/$f.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "no carga $f"; }; done
 Q -f hotel/migraciones/H00_esquema_base.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no carga H00"; }; Q -f hotel/migraciones/H00_esquema_base.sql >/dev/null 2>$D/err.txt || fallo "H00 no es idempotente"; ok "H00 (esquema hot) carga y es idempotente sobre CORE"
-for h in H00_esquema_base H01_estructura_fisica H02_reservas; do Q -f hotel/migraciones/$h.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no carga $h"; }; done
-for h in H00_esquema_base H01_estructura_fisica H02_reservas; do Q -f hotel/migraciones/$h.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "$h no es idempotente"; }; done; ok "H00, H01 y H02 cargan sobre CORE y son idempotentes"
+for h in H00_esquema_base H01_estructura_fisica H02_reservas H03_estadias; do Q -f hotel/migraciones/$h.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no carga $h"; }; done
+for h in H00_esquema_base H01_estructura_fisica H02_reservas H03_estadias; do Q -f hotel/migraciones/$h.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "$h no es idempotente"; }; done; ok "H00, H01, H02 y H03 cargan sobre CORE y son idempotentes"
 Q -f pruebas/core/ayudantes.sql >/dev/null
 Q -c "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1','plat@t.co'),('00000000-0000-0000-0000-0000000000b1','dueno@t.co'),('00000000-0000-0000-0000-0000000000b2','recep@t.co'),('00000000-0000-0000-0000-0000000000b3','limp@t.co'),('00000000-0000-0000-0000-0000000000b4','otro@t.co'),('00000000-0000-0000-0000-0000000000b5','lector@t.co'),('00000000-0000-0000-0000-0000000000b6','caja@t.co'),('00000000-0000-0000-0000-0000000000b7','audit@t.co'),('00000000-0000-0000-0000-0000000000b8','gerente@t.co'); insert into core.plataforma_admins (user_id, nivel) values ('00000000-0000-0000-0000-0000000000a1','maestro')" >/dev/null
 MP=$(tr -d '\n' < hotel/manifiesto.json)
@@ -84,16 +84,50 @@ do $$ declare e1 uuid; e2 uuid; inv uuid; h1 bigint; h2 bigint; hx bigint; m1 bi
   perform t.ok(t.falla(format('insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche) values (%L,%s,%s,%s,%L,%L)', e1, h1, hu, r102, d+30, d+30), 'row-level security'), 'auditor no crea reservas');
   perform t.como('otro@t.co'); perform t.ok((select count(*) from hot.reservas) = 0 and (select count(*) from hot.huespedes) = 0, 'otra empresa no ve reservas ni huéspedes');
   perform t.ok(t.falla(format('insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche) values (%L,%s,%s,%s,%L,%L)', e2, hx, hu, r102, d, d), 'HOTEL_JERARQUIA') and t.falla(format('insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche) values (%L,%s,%s,(select id from hot.habitaciones limit 1),%L,%L)', e2, hx, hu, d, d), 'HOTEL_JERARQUIA'), 'no se reserva con el huésped o la habitación de otra empresa');
+  -- H03: estadías
+  perform t.como('recep@t.co');
+  declare rh bigint; rf bigint; hu2 bigint; c1 bigint; begin
+    insert into hot.huespedes (empresa_id, nombre) values (e1,'Bruno Hoy') returning id into hu2;
+    insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche, adultos) values (e1,h1,hu2,r102,current_date,current_date+1,1) returning id into rh;
+    insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche, adultos) values (e1,h1,hu2,r102,current_date+5,current_date+6,1) returning id into rf;
+    perform t.ok(t.falla(format('select hot.hacer_checkin(%s)', rf), 'HOTEL_FECHA'), 'no se hace el check-in antes de la fecha de llegada');
+    perform t.ok(t.falla(format('insert into hot.consumos (empresa_id, reserva_id, concepto, monto) values (%L,%s,''Minibar'',50)', e1, rh), 'HOTEL_ESTADIA'), 'no se cargan consumos a una reserva que no ha llegado');
+    reset role; update hot.habitaciones set estado='limpieza' where id=r102; perform t.como('recep@t.co');
+    perform t.ok(t.falla(format('select hot.hacer_checkin(%s)', rh), 'HOTEL_HABITACION_NO_LISTA'), 'no se entrega una habitación que no está limpia');
+    perform t.como('limp@t.co'); update hot.habitaciones set estado='disponible' where id=r102;
+    perform t.ok(t.falla(format('select hot.hacer_checkin(%s)', rh), 'HOTEL_NO_EXISTE'), 'limpieza no hace check-in (ni siquiera ve la reserva)');
+    perform t.como('recep@t.co'); perform hot.hacer_checkin(rh);
+    perform t.ok((select estado from hot.reservas where id=rh)='en_casa' and (select checkin_en from hot.reservas where id=rh) is not null and (select estado from hot.habitaciones where id=r102)='ocupada', 'check-in: reserva en casa con hora y habitación ocupada');
+    insert into hot.consumos (empresa_id, reserva_id, concepto, monto) values (e1,rh,'Restaurante',145) returning id into c1;
+    perform t.ok(t.falla(format('update hot.consumos set monto=1 where id=%s', c1), 'permission denied'), 'un consumo no se edita (ni el monto ni el concepto)');
+    perform t.ok(t.falla(format('update hot.consumos set anulado=true where id=%s', c1), 'HOTEL_MOTIVO'), 'anular un consumo exige motivo');
+    update hot.consumos set anulado=true, motivo_anulacion='Cargo duplicado' where id=c1;
+    perform t.ok(t.falla(format('delete from hot.consumos where id=%s', c1), 'permission denied'), 'los consumos no se borran');
+    perform t.ok(t.falla(format('select hot.trasladar(%s,%s,'''')', rh, r101), 'HOTEL_MOTIVO'), 'el traslado exige motivo');
+    perform hot.trasladar(rh, r101, 'Ruido en el pasillo');
+    perform t.ok((select habitacion_id from hot.reservas where id=rh)=r101 and (select estado from hot.habitaciones where id=r102)='limpieza' and (select estado from hot.habitaciones where id=r101)='ocupada', 'traslado: la estadía pasa a la 101, la 102 queda en limpieza');
+    perform t.ok(t.falla(format('select hot.trasladar(%s,%s,''Volver'')', rh, r102), 'HOTEL_HABITACION_NO_LISTA'), 'no se traslada a una habitación sin limpiar');
+    perform hot.hacer_checkout(rh);
+    perform t.ok((select estado from hot.reservas where id=rh)='salida' and (select estado from hot.habitaciones where id=r101)='limpieza', 'check-out: reserva cerrada y habitación a limpieza');
+    perform t.ok(t.falla(format('select hot.hacer_checkout(%s)', rh), 'HOTEL_ESTADO'), 'no se hace check-out dos veces');
+    perform t.ok((select string_agg(tipo, ',' order by id) from hot.eventos where reserva_id=rh) = 'checkin,consumo,consumo_anulado,traslado,checkout', 'la bitácora registra check-in, consumo, anulación, traslado y check-out');
+    perform t.ok(t.falla(format('insert into hot.eventos (empresa_id, reserva_id, tipo, por) values (%L,%s,''checkout'',''00000000-0000-0000-0000-0000000000b1'')', e1, rh), 'row-level security'), 'nadie escribe en la bitácora a nombre de otra persona');
+    perform t.ok(t.falla('delete from hot.eventos', 'permission denied'), 'la bitácora no se borra');
+    perform t.como('audit@t.co'); perform t.ok((select count(*) from hot.eventos where reserva_id=rh) = 5, 'el auditor ve la bitácora');
+    perform t.como('caja@t.co'); perform t.ok((select count(*) from hot.consumos) = 1, 'el cajero ve los consumos (para cobrar)');
+    perform t.como('limp@t.co'); perform t.ok((select count(*) from hot.eventos) = 0 and (select count(*) from hot.consumos) = 0, 'limpieza no ve consumos ni bitácora');
+  end;
   perform t.como(null,'aal1',null,'anon'); perform t.ok(t.falla('select * from hot.reservas', 'permission denied'), 'anon no accede a reservas');
 end $$;
 SQL
 Q -At -f $D/t.sql 2>$D/e.txt >/dev/null || { grep -E -A3 "ERROR" $D/e.txt | head -6; fallo "pruebas H01/H02"; }
 { grep -E "NOTICE:  (OK|FALLO)" $D/e.txt || true; } | sed "s/^.*NOTICE:  //"
 N=$(Q -At -c "select count(*) from hot.habitaciones"); R=$(Q -At -c "select count(*) from hot.reservas")
+Q -f hotel/migraciones/H03_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión H03"; }
 Q -f hotel/migraciones/H02_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión H02"; }
 Q -f hotel/migraciones/H01_reversion.sql >/dev/null 2>$D/err.txt && fallo "H01 debía negarse a revertir con códigos repetidos entre hoteles" ; ok "la reversión de H01 se detiene si hay códigos repetidos entre hoteles (no rompe datos)"
 Q -c "begin; select t.como('dueno@t.co'); update hot.habitaciones set codigo='C101' where codigo='101' and modulo_id=(select id from hot.modulos where nombre='Cabañas'); commit;" >/dev/null
 Q -f hotel/migraciones/H01_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión H01"; }
 [ "$(Q -At -c "select count(*) from hot.habitaciones")" = "$N" ] && [ "$(Q -At -c "select count(*) from hot.respaldo_h02 where tabla='reservas'")" = "$R" ] || fallo "la reversión perdió datos"; ok "reversión H02 y H01: habitaciones intactas ($N) y reservas respaldadas ($R)"
-for h in H01_estructura_fisica H02_reservas; do Q -f hotel/migraciones/$h.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "no se reaplica $h"; }; done; ok "H01 y H02 se vuelven a aplicar después de revertir"
-echo "HOTEL H01+H02 OK ($(grep -c "NOTICE:  OK" $D/e.txt) comprobaciones de RLS y negocio)"
+for h in H01_estructura_fisica H02_reservas H03_estadias; do Q -f hotel/migraciones/$h.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "no se reaplica $h"; }; done; ok "H01, H02 y H03 se vuelven a aplicar después de revertir"
+echo "HOTEL H01+H02+H03 OK ($(grep -c "NOTICE:  OK" $D/e.txt) comprobaciones de RLS y negocio)"
