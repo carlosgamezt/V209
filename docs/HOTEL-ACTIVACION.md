@@ -3,7 +3,7 @@ Preparado el 2-dic-2026 en la rama `claude/project-thread-9hcps0`. **Nada de est
 
 ## Qué se publica
 - **Base de datos:** `supabase/auto/hotel_h00_h05.sql`, generado con `python3 hotel/herramientas/generar_auto.py` a partir de `hotel/migraciones/H00…H05`. Va en una sola transacción y se deshace solo si algo falla: si CORE no está instalado, si la verificación de seguridad de CORE no da ok, si cambia el esquema `public` (Planes de Acción), si alguna tabla de `hot` queda sin RLS o si `anon` tiene algún permiso. Solo crea el esquema `hot` y no toca `public` ni FEL.
-- **Pantalla:** `nexa/hotel.html` con `nexa/apple/*`, y NEXA **v520**: botón «🏨 Hotel» en la cabecera, visible solo si `api.mi_contexto` indica que alguna empresa de la persona tiene el módulo `hotel`. Una consulta por carga; si CORE falla, NEXA sigue igual.
+- **Pantalla:** `nexa/hotel.html` con `nexa/apple/*`, y NEXA **v520**: botón «🏨 Hotel» en la cabecera, visible solo si `api.mi_contexto` indica que la persona tiene un rol `hotel.*` en una empresa con el módulo `hotel` activo. Una consulta por carga; si CORE falla, NEXA sigue igual.
 
 ## Pasos
 1. **Base de datos (autorización; unos 10 min).** Llevar a `main` solo `supabase/auto/hotel_h00_h05.sql` y `hotel/`; el flujo «Publicar Supabase» lo aplica.
