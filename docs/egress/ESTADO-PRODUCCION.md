@@ -126,3 +126,10 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - `nexa/core.html`: sección «Dar acceso» (`#/acceso`, primera pestaña): 1 empresa, 2 persona (correo o nombre con sugerencias), 3 rol con botones grandes, «Crear enlace de acceso» → Compartir (menú nativo del teléfono), WhatsApp, Correo, Copiar, «Dar otro acceso». Usa `pla_invitar_enlace`; el servidor exige plataforma + aal2.
 - `nexa/index.html`: botón «＋ Acceso» en la cabecera solo si `mi_contexto.plataforma` (se lee en la misma consulta de Hotel). Sigue v522 (v523 en la rama).
 - Pruebas (SIMULADO): test_panel_ui (Dar acceso en celular y PC), nexa_boton_hotel (60 comprobaciones).
+
+## Roles y permisos editables por hotel (rama, SIN publicar, 2026-12-02)
+- Decisión de Carlos: 5 roles principales para hoteles (Propietario = core.propietario + hotel.administrador; Administrador del hotel = core.administrador + hotel.administrador; Recepcionista = hotel.recepcion_caja; Cajero; Limpieza) + «Más roles». SOLO el creador edita permisos (el propietario le pide el cambio). Análisis: https://claude.ai/artifact/GoKrLZZEMocE21Y8VPnxdf
+- `core/supabase/migraciones/C18_roles_por_empresa.sql` → `supabase/auto/core_roles_por_empresa.sql`: `api.pla_roles_empresa`, `api.pla_rol_personalizar`, `api.pla_rol_restaurar` (plataforma maestro + aal2; copia del rol por empresa en core.roles, mueve a sus miembros, audita, corta concesiones; roles de CORE no editables). Sin tablas nuevas.
+- `nexa/core.html`: vista `#/permisos/<empresa>/<módulo>` con interruptores (desde la ficha de empresa y desde Dar acceso); Dar acceso muestra los 5 roles del hotel.
+- Pruebas (SIMULADO): test_core (15 comprobaciones roles:), test_auto_incremental, roles_permisos.cjs (celular y PC), test_panel_ui (falla previa de la línea de módulos, ya existía), suite_integral OK.
+- **Siguiente paso exacto:** autorización → publicar 1) `supabase/auto/core_roles_por_empresa.sql` y verificar; 2) `nexa/core.html`.
