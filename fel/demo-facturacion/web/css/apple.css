@@ -222,3 +222,47 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--pri);box-sh
   .pantalla-fac .barra-buscar .buscador{flex:1 1 140px}
 }
 @media(max-width:360px){.pantalla-fac .ph h1{font-size:20px;white-space:nowrap}}
+/* ---- Nueva factura en teléfono: una pantalla, compacta; totales y acción principal siempre a mano ---- */
+@media(max-width:900px){
+  .pf .doc-cab{margin:0 0 6px;min-height:32px}.pf .doc-cab h1{font-size:22px}
+  .pf .doc-grid{gap:8px}
+  .pf .card{padding:10px 12px;border-radius:14px}
+  .pf .rc-et{margin:0 0 4px;font-size:15px}.pf .seg-tipo{margin:0 0 6px}.pf .st-op{padding:4px 12px}
+  .pf .rc-sec{padding:0 0 4px}.pf .rc-ayuda{margin-top:2px;font-size:11.5px}
+  .pf .rc-card{margin-top:6px}
+  .pf .rc-emision{gap:8px}
+  .pf .rc-obs-btn{min-height:40px;padding:0}
+  /* ítems: descripción hasta 2 líneas, cantidad × precio / descuento debajo, importe a la derecha */
+  .pf .it{padding:6px 0;min-height:0;gap:8px}
+  .pf .it-d{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.25}
+  .pf .it-s{font-size:12.5px}
+  .pf .it-neto{font-size:14px}
+  .pf .items-cab{margin-bottom:2px}
+  .pf .campo-ico input{min-height:42px;font-size:15px}
+  .pf .campo-ico.campo-escaner input,.pf .campo-ico.campo-buscar input{padding-right:8px}
+  /* totales y acciones: barra pegada sobre la navegación inferior; compacta */
+  .pf .doc-grid>.totales{padding:8px 12px;gap:4px;border-radius:16px}
+  .pf .totales .tot-total{font-size:20px;overflow-wrap:anywhere}
+  .pf .totales .tot-vacio,.pf .totales .ayuda-val{font-size:12px;line-height:1.3;margin:0}
+  .pf .totales .barra-acciones{gap:6px}
+  .pf .totales .btn{min-height:44px}
+  .pf .totales .acciones-sec .btn{min-height:40px;font-size:13.5px}
+  /* con el teclado abierto no se muestran la navegación ni la barra fijas (evita que se monten sobre el teclado) */
+  body:has(.pf input:focus,.pf textarea:focus,.pf select:focus) .nav-movil{display:none}
+  body:has(.pf input:focus,.pf textarea:focus,.pf select:focus) .pf .doc-grid>.totales{position:static;box-shadow:var(--sombra)}
+}
+/* barra de totales fija solo si la pantalla es lo bastante alta (en pantallas bajas taparía el contenido y queda en el flujo) */
+@media(max-width:900px) and (min-height:720px){
+  .pf .doc-grid>.totales{position:sticky;bottom:calc(var(--nav-movil-h,56px) + 6px);z-index:15;box-shadow:0 -2px 14px rgba(29,29,31,.14)}
+}
+@media(min-width:375px) and (max-width:900px){
+  .pf .card-items{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 8px}.pf .card-items .campo-ico input{font-size:14px}
+  .pf .card-items>.items-cab,.pf .card-items>.lineas-d,.pf .card-items>.bp-sug{grid-column:1/-1}
+  .pf .card-items>.campo-buscar{grid-column:1;grid-row:2}.pf .card-items>.campo-escaner{grid-column:2;grid-row:2}
+}
+@media(max-width:360px){.pf .totales .tot-total{font-size:18px}}
+@media(max-width:900px){
+  html:has(.pf){scroll-padding-bottom:calc(var(--nav-movil-h,56px) + 96px + env(safe-area-inset-bottom))}   /* lo que se enfoca o se desplaza a la vista no queda bajo la barra de totales */
+  .pf .totales .tot-total{font-size:21px;line-height:1.2}
+}
+@media(max-width:360px){.pf .totales .tot-total{font-size:21px}}
