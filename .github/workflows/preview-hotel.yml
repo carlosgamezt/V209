@@ -14,6 +14,11 @@ on:
         description: "Escribe VISTA PREVIA para publicar (vacío = solo construir y comprobar)"
         type: string
         default: ""
+      crear_proyecto:
+        description: "si = crear el proyecto gratuito nexa-hotel en Pages (rama de producción main) solo si aún no existe"
+        type: choice
+        options: ["no", "si"]
+        default: "no"
 permissions:
   contents: read
 concurrency:
@@ -47,6 +52,19 @@ jobs:
         with:
           name: dist-hotel
           path: dist-hotel
+      - name: Crear el proyecto nexa-hotel si no existe (gratuito; nombre fijo; nunca nexacorp)
+        if: inputs.crear_proyecto == 'si'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          C="$(printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN" | curl -sS -K - -m 30 -o /dev/null -w '%{http_code}' "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/nexa-hotel" || true)"
+          if [ "$C" = "200" ]; then echo "El proyecto nexa-hotel ya existe; no se crea."; exit 0; fi
+          [ "$C" = "404" ] || { echo "No se pudo consultar Cloudflare (código $C). No se crea nada."; exit 3; }
+          C="$(printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN" | curl -sS -K - -m 30 -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data '{"name":"nexa-hotel","production_branch":"main"}' "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects" || true)"
+          [ "$C" = "200" ] || { echo "Cloudflare no creó el proyecto (código $C)."; exit 3; }
+          echo "Proyecto nexa-hotel creado (gratuito, rama de producción main)."
       - name: Verificar el destino (solo lectura)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
