@@ -114,8 +114,14 @@ const caja = (pdf) => { const m = /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)
       // ---- vista previa limpia con impresión: HOJA CARTA y TICKET 80 MM, PDF de cada una
       await p.click("#mi-previa"); await p.waitForSelector(".previa-modal"); await sinDesborde("vista previa carta"); await foto("07-previa-carta");
       const pm = await p.locator(".previa-modal").boundingBox(); assert.ok(pm.x >= 0 && pm.x + pm.width <= w + 1, donde("la vista previa cabe en la pantalla"));
-      for (const [fmt, cajaEsperada] of [["carta", { w: 612, h: 792 }], ["ticket", { w: 226 }]]) {
+      for (const [fmt, cajaEsperada] of [["carta", { w: 612, h: 792 }], ["a4", { w: 595, h: 842 }], ["ticket", { w: 226 }], ["ticket58", { w: 164.4 }]]) {
         await p.check(`input[name="formato-impresion"][value="${fmt}"]`); await p.waitForSelector(`.papel[data-formato="${fmt}"]`); await sinDesborde(`vista previa ${fmt}`); if (fmt === "ticket") await foto("08-previa-ticket");
+        {   // IMPRESIÓN REAL del navegador (medio «print» con la regla @page del formato): el tamaño de hoja que Chromium imprimiría se mide con pdfinfo, no se supone
+          await p.evaluate(() => window.dispatchEvent(new Event("beforeprint"))); const buf = await p.pdf({ preferCSSPageSize: true }), tmp = require("path").join(require("os").tmpdir(), `fel-impr-${fmt}-${process.pid}.pdf`); fs.writeFileSync(tmp, buf);
+          const o = require("child_process").spawnSync("pdfinfo", [tmp], { encoding: "utf8" }); fs.unlinkSync(tmp);
+          if (!o.error) { const m = /Page size:\s+([\d.]+) x ([\d.]+) pts/.exec(o.stdout), pw = Number(m?.[1]), ph = Number(m?.[2]), esp = { carta: [612, 792], a4: [595.3, 841.9], ticket: [226.8, null], ticket58: [164.4, null] }[fmt];
+            if (process.env.FEL_IMPR_LOG) console.log(`impresión ${fmt}: ${pw} x ${ph} pt`); assert.ok(Math.abs(pw - esp[0]) <= 2, donde(`${fmt}: la hoja impresa por el navegador mide ${pw} pt de ancho (esperado ${esp[0]})`)); if (esp[1]) assert.ok(Math.abs(ph - esp[1]) <= 2, donde(`${fmt}: alto de hoja impresa ${ph}`)); else assert.ok(ph > 150 && ph < 3000, donde(`${fmt}: ticket de alto variable (${ph} pt)`)); }
+        }
         const txt = await p.locator(`.papel[data-formato="${fmt}"]`).innerText(); assert.match(txt, /SIMULADO - SIN VALOR FISCAL/, donde(`${fmt}: rotulado SIN VALOR FISCAL`)); assert.doesNotMatch(txt, /Serie \S+ · Número/, donde(`${fmt}: no muestra serie ni número fiscales inventados`));
         const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#previa-pdf")]); const pdf = fs.readFileSync(await dl.path()).toString("latin1");
         assert.ok(pdf.startsWith("%PDF-1.4"), donde(`${fmt}: PDF válido`)); const b = caja(pdf); assert.equal(b.w, cajaEsperada.w, donde(`${fmt}: ancho del PDF`)); if (cajaEsperada.h) assert.equal(b.h, cajaEsperada.h); else assert.ok(b.h > 250, donde("ticket: alto variable según el contenido"));

@@ -72,6 +72,10 @@ politica() {
     psql_admin --single-transaction -f "$PROP/M-Z12_canal_certificacion.sql" >/dev/null || fallo "no se pudo aplicar M-Z12"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z12') on conflict do nothing" >/dev/null; fi
   psql_admin -f "$PROP/prueba-canal-certificacion.sql" 2>&1 | grep -q "PRUEBAS DE M-Z12 OK" || fallo "M-Z12: la prueba del canal de certificación no pasó (ver prueba-canal-certificacion.sql)"
   ok "M-Z12: canal real de la certificación en el listado (DEFINER acotado a la empresa; listado sigue INVOKER)"
+  if [ "$(psql_admin -At -c "select count(*) from public.zz_cadena_registro where id = 'M-Z13'" | tail -1)" = 0 ]; then
+    psql_admin --single-transaction -f "$PROP/M-Z13_canal_alcance.sql" >/dev/null || fallo "no se pudo aplicar M-Z13"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z13') on conflict do nothing" >/dev/null; fi
+  psql_admin -f "$PROP/prueba-canal-alcance.sql" 2>&1 | grep -q "PRUEBAS DE M-Z13 OK" || fallo "M-Z13: la prueba del ayudante acotado no pasó"
+  ok "M-Z13: el ayudante del canal exige permiso y alcance de documentos (como la RLS)"
   limites_consumo
 }
 
@@ -480,6 +484,41 @@ SQL
   ok "CONCILIACIÓN EXTERNA terminada (solo lectura; sin cambios)"
 }
 
+# ---- seguridad-canal (SOLO LECTURA): privilegios efectivos del ayudante de M-Z12/M-Z13, esquemas expuestos por la Data API y prueba funcional con las personas reales de la base (el ayudante NUNCA devuelve algo que la RLS de documentos no deje ver)
+seguridad_canal() {
+  guardas_destino; esperar_base
+  echo "== Esquemas que expone la Data API (PostgREST) del proyecto (solo nombres):"; api GET "/v1/projects/$FEL_TEST_REF/postgrest" 2>/dev/null | python3 -c 'import sys,json; j=json.load(sys.stdin); print("  db_schema =", j.get("db_schema")); print("  db_extra_search_path =", j.get("db_extra_search_path"))' || echo "  (no se pudo leer la configuración de la Data API)"
+  psql_admin <<'SQL' || fallo "no se pudo verificar el ayudante"
+begin read only;
+\echo '-- 1) definición y privilegios efectivos de public.fel__canal_digifact(uuid[]):'
+select p.prosecdef as definer, p.proconfig as config, p.proacl::text as acl, n.nspname as esquema from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.oid = to_regprocedure('public.fel__canal_digifact(uuid[])');
+select r.rolname, has_function_privilege(r.rolname, to_regprocedure('public.fel__canal_digifact(uuid[])'), 'execute') as ejecuta from pg_roles r where r.rolname in ('anon', 'authenticated', 'service_role', 'authenticator') order by 1;
+select has_function_privilege('public', to_regprocedure('public.fel__canal_digifact(uuid[])'), 'execute') as public_ejecuta, has_table_privilege('authenticated', 'public.digifact_operaciones', 'select') as authenticated_lee_tabla, has_table_privilege('anon', 'public.digifact_operaciones', 'select') as anon_lee_tabla;
+\echo '-- 2) definición (cuerpo):'
+select pg_get_functiondef(to_regprocedure('public.fel__canal_digifact(uuid[])'));
+\echo '-- 3) prueba funcional con personas REALES (sesiones existentes): fugas = el ayudante devuelve un documento que la persona NO ve en `documentos` (RLS); debe ser 0:'
+do $$ declare s record; d record; v int; h int; n int := 0; pos int := 0; mas int := 0; fugas int := 0; usuarios int := 0; vistos uuid[] := '{}';
+begin
+  for d in select distinct on (g.empresa_id, doc.establecimiento_id) g.documento_id as id, g.empresa_id from public.digifact_operaciones g join public.documentos doc on doc.id = g.documento_id and doc.empresa_id = g.empresa_id where g.estado = 'certificada' order by g.empresa_id, doc.establecimiento_id, g.creada_ms desc limit 8 loop
+    for s in select distinct on (se.user_id) se.user_id, se.id as sid, se.aal::text as aal from auth.sessions se where se.user_id in (select m.user_id from public.miembros m where m.activo) order by se.user_id, se.created_at desc limit 60 loop
+      perform set_config('role', 'postgres', true);
+      perform set_config('request.jwt.claims', json_build_object('sub', s.user_id, 'role', 'authenticated', 'session_id', s.sid, 'aal', coalesce(s.aal, 'aal1'))::text, true);
+      perform set_config('role', 'authenticated', true);
+      select count(*) into v from public.documentos where id = d.id;
+      select count(*) into h from public.fel__canal_digifact(array[d.id]);
+      n := n + 1; if h > 0 then pos := pos + 1; end if; if h > v then fugas := fugas + 1; end if; if h < v then mas := mas + 1; end if;
+      if not (s.user_id = any (vistos)) then vistos := vistos || s.user_id; end if;
+    end loop;
+  end loop;
+  perform set_config('role', 'postgres', true); perform set_config('request.jwt.claims', '', true);
+  raise notice 'combinaciones persona×documento probadas: %, personas distintas: %, con acceso (ayudante devuelve fila): %, fugas (ayudante devuelve y la RLS no deja ver): %, casos donde el ayudante es más estricto que la RLS (empresa distinta de la activa): %', n, cardinality(vistos), pos, fugas, mas;
+  assert n > 0, 'no hubo combinaciones que probar'; assert fugas = 0, 'el ayudante devolvió un documento que la persona no puede ver';
+end $$;
+rollback;
+SQL
+  ok "SEGURIDAD DEL CANAL verificada (solo lectura)"
+}
+
 # ---- catalogo-verificar (SOLO LECTURA): los 20 productos de prueba, ¿están en la base real? ¿en la empresa del propietario? ¿los ve la API real como los pide la pantalla?
 catalogo_verificar() {
   MAL=0; guardas_destino; local c=${FEL_TEST_CUENTA_CORREO:-}; [[ "$c" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || fallo "indica cuenta_correo (el propietario)"
@@ -506,6 +545,6 @@ SQL
 }
 
 case "${1:-}" in
-  politica) politica;; medir) medir;; receptor-comparar) receptor_comparar;; tiempos-reales) tiempos_reales;; conciliacion) conciliacion;; conciliar-dte) conciliar_dte;; idempotencia) idempotencia;; arranque) arranque;; catalogo-verificar) catalogo_verificar;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
+  politica) politica;; medir) medir;; receptor-comparar) receptor_comparar;; tiempos-reales) tiempos_reales;; conciliacion) conciliacion;; conciliar-dte) conciliar_dte;; seguridad-canal) seguridad_canal;; idempotencia) idempotencia;; arranque) arranque;; catalogo-verificar) catalogo_verificar;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
   *) echo "uso: hospedado-autenticacion.sh politica|emisor-aal1|medir|amr|smtp|limites|tiempos-reales|catalogo-verificar"; exit 2;;
 esac

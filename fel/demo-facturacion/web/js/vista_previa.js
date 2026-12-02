@@ -53,9 +53,9 @@ export function papel({ ctx, doc, f, calc, det, formato = "carta" }) {
   const esTest = certificado && !sim;   // certificado en el ambiente de PRUEBAS de Digifact: sigue sin valor fiscal
   const rotulo = esTest ? "PRUEBA (TEST) · SIN VALOR FISCAL" : "SIMULADO - SIN VALOR FISCAL";
   const iva = c ? ivaIncluido(c.lineas.map((x) => x.neto)) : null;   // IVA 12 % incluido en el precio (misma política que el documento enviado a Digifact)
-  if (formato === "ticket") {   // ticket térmico de 80 mm: una sola columna, cada ítem en dos líneas (descripción / cantidad × precio y neto)
+  if (formato === "ticket" || formato === "ticket58") {   // ticket térmico de 80 o 58 mm: una sola columna, cada ítem en dos líneas (descripción / cantidad × precio y neto)
     const fila = (et, v, cls) => h("div", { class: `tk-fila${cls ? " " + cls : ""}` }, h("span", {}, et), h("strong", { class: "num" }, v));
-    return h("div", { class: `papel papel-ticket${anu ? " papel-" + anu : ""}`, "data-vista": "previa", "data-formato": "ticket" }, bandaAnu, selloAnu,
+    return h("div", { class: `papel papel-ticket${formato === "ticket58" ? " papel-ticket58" : ""}${anu ? " papel-" + anu : ""}`, "data-vista": "previa", "data-formato": formato }, bandaAnu, selloAnu,
       h("div", { class: "tk-banda" }, h("strong", {}, rotulo), h("small", {}, certificado ? (sim ? "Certificado en SIMULACIÓN" : "Certificado en PRUEBAS (TEST)") + (anu === "anulado" ? " · ANULADO" : anu ? " · anulación pendiente" : "") : "Vista previa NO certificada")),
       h("strong", { class: "tk-razon" }, emp.nombre), h("small", {}, `NIT ${emp.nit} (ficticio)`), h("small", {}, establecimiento?.direccion ?? emp.direccion ?? ""),
       h("div", { class: "tk-meta" }, h("strong", { class: "pp-ref" }, referencia), h("small", {}, fecha ? fechaLarga(fecha) : "—")), distinto ? h("strong", { class: "tk-tipo" }, tit.toUpperCase()) : null, bloqueTipo,
@@ -65,7 +65,7 @@ export function papel({ ctx, doc, f, calc, det, formato = "carta" }) {
       h("hr", {}), c ? [fila("Subtotal", quetzales(c.subtotal)), fila("Descuentos", quetzales(c.descuento_total)), fila("Base gravable", quetzales(iva.gravable)), fila("IVA 12 % (incluido)", quetzales(iva.iva)), fila("TOTAL", quetzales(iva.total), "tk-base")] : h("p", { class: "mut" }, "Completa los importes."),
       h("small", { class: "mut" }, esTest ? "Importes de la factura certificada en TEST. NO tiene valor fiscal." : "IVA 12 % incluido en el precio (estimado). El importe definitivo lo fija el certificador. NO es una factura ni un DTE."), h("div", { class: "tk-banda tk-pie" }, h("strong", {}, "SIN VALOR FISCAL")));
   }
-  return h("div", { class: `papel papel-carta${anu ? " papel-" + anu : ""}`, "data-vista": "previa", "data-formato": "carta" },
+  return h("div", { class: `papel papel-carta${formato === "a4" ? " papel-a4" : ""}${anu ? " papel-" + anu : ""}`, "data-vista": "previa", "data-formato": formato },
     h("div", { class: "marca-agua", "aria-hidden": "true" }, rotulo), selloAnu, bandaAnu,
     h("div", { class: "papel-cab" },
       h("div", { class: "pp-emisor" }, logoMarca(),
@@ -89,17 +89,17 @@ export function papel({ ctx, doc, f, calc, det, formato = "carta" }) {
     h("p", { class: "papel-pie" }, esTest ? "Documento de PRUEBA certificado en el ambiente TEST de Digifact. No es una factura real, no fue enviado a SAT y no tiene validez fiscal." : "Documento de demostración. No es una factura, no fue enviado a SAT ni a ningún certificador y no tiene validez fiscal."));
 }
 
-// El ticket es de ancho fijo (80 mm) y ALTO VARIABLE: los navegadores no admiten «size: 80mm auto», así que justo antes de imprimir se inserta (por CSSOM) una regla @page con el alto real del contenido.
+// El ticket es de ancho fijo (80 o 58 mm) y ALTO VARIABLE: los navegadores no admiten «size: 80mm auto», así que justo antes de imprimir se inserta (por CSSOM) una regla @page con el alto real del contenido.
 let reglaPagina = null;
 export function ajustarPagina() {
   const papel = document.querySelector(".previa-modal .papel"), css = [...document.styleSheets].find((s) => (s.href ?? "").endsWith("/web/css/demo.css")); if (!papel || !css) return;
   if (reglaPagina !== null) { try { css.deleteRule(reglaPagina); } catch { /* ya no existe */ } reglaPagina = null; }
-  if (papel.dataset.formato === "ticket") { const mm = Math.ceil((papel.offsetHeight * 1.05 * 25.4) / 96) + 10; try { reglaPagina = css.insertRule(`@page ticket{size:80mm ${mm}mm;margin:3mm}`, css.cssRules.length); } catch { /* queda el respaldo del CSS */ } }
+  const fm = papel.dataset.formato; if (fm === "ticket" || fm === "ticket58") { const mm = Math.ceil((papel.offsetHeight * 1.05 * 25.4) / 96) + 10; try { reglaPagina = css.insertRule(`@page ${fm}{size:${fm === "ticket58" ? 58 : 80}mm ${mm}mm;margin:3mm}`, css.cssRules.length); } catch { /* queda el respaldo del CSS */ } }
 }
 window.addEventListener("beforeprint", ajustarPagina);   // también cuando se imprime con Ctrl+P / el menú del navegador
 
 /**
- * Vista previa limpia con impresión: elige HOJA CARTA o TICKET 80 mm; «Imprimir» usa el navegador (PC y móvil) con el tamaño de página del formato elegido;
+ * Vista previa limpia con impresión: elige HOJA CARTA, A4, TICKET 80 mm o TICKET 58 mm; «Imprimir» usa el navegador (PC y móvil) con el tamaño de página del formato elegido;
  * «PDF» y «Compartir» usan el PDF del servidor (solo con el documento guardado y sin cambios pendientes, para que el PDF coincida con lo que se ve).
  */
 export function vistaPrevia(args) {
@@ -108,7 +108,7 @@ export function vistaPrevia(args) {
   const cont = h("div", { class: "previa-cont" }), aviso = h("p", { class: "mut previa-nota", role: "status" });
   const pintar = () => { cont.replaceChildren(papel({ ...args, formato })); aviso.textContent = guardado ? "" : "Guarda el borrador para generar el PDF; mientras tanto puedes imprimir esta vista."; };
   const opcion = (v, et) => h("label", { class: "seg-op" }, h("input", { type: "radio", name: "formato-impresion", value: v, checked: v === formato, onchange: () => { formato = v; pintar(); } }), h("span", {}, et));
-  const selector = h("div", { class: "seg", role: "radiogroup", "aria-label": "Formato de impresión" }, opcion("carta", "Hoja carta"), opcion("ticket", "Ticket 80 mm"));
+  const selector = h("div", { class: "seg", role: "radiogroup", "aria-label": "Formato de impresión" }, opcion("carta", "Carta"), opcion("a4", "A4"), opcion("ticket", "Ticket 80 mm"), opcion("ticket58", "Ticket 58 mm"));
   const nombre = () => `NO-FISCAL-DEMO-${formato.toUpperCase()}-${args.doc.numero_borrador ? codigoBorrador(args.doc.numero_borrador) : "BR"}.pdf`;
   const ruta = () => `/api/documentos/${args.doc.id}/pdf-demo?formato=${formato}`;
   const imprimir = () => {

@@ -18,7 +18,7 @@ import { EXTRA, esMaestro } from "./mundo_practico.ts";
 import { Sesiones } from "./sesiones.ts";
 import type { Persona } from "./almacen.ts";
 import { contextoActual } from "./identidad_sesion.ts";
-import { ivaIncluidoPdf, pdfDemo } from "./pdf_demo.ts";
+import { FORMATOS_PDF, type FormatoPdf, ivaIncluidoPdf, pdfDemo } from "./pdf_demo.ts";
 import { verificar as verificarTotp } from "./totp.ts";
 import { rutasCorreo } from "./api_correo.ts";
 import { rutasLogotipo } from "./api_logotipo.ts";
@@ -221,11 +221,11 @@ export function crearPractico(bd: BdDemo, d: Deps) {
         const det = await c.detalle(c.id(r[1])) as { documento: Obj; lineas: Obj[] }; const emp = bd.lecturaApi ? (({ razon_social, nit }) => ({ razon_social, nit }))(((await bd.lecturaApi("empresa_contexto")) as { empresa: { razon_social: string; nit: string } }).empresa) : (await bd.filas<Obj>("select razon_social, nit from public.empresas where id = $1", [E]))[0]; const dc = det.documento;
         const ESTADO: Record<string, string> = { ninguno: "Sin estado fiscal", pendiente_certificacion: "Pendiente de certificación (simulación)", por_verificar: "Por verificar (simulación)", certificado: "Certificado en SIMULACIÓN", rechazado: "Rechazado (simulación)", anulado: "Anulado (simulación)", anulacion_solicitada: "Anulación solicitada (simulación)" };
         const f = String(dc.fecha_emision_prevista ?? "").slice(0, 10).split("-").reverse().join("/");
-        const fmt = c.url.searchParams.get("formato") ?? "carta"; if (fmt !== "carta" && fmt !== "ticket") throw new ErrorPr(400, "Formato no válido: usa «carta» o «ticket»", "entrada_invalida");
+        const fmt = c.url.searchParams.get("formato") ?? "carta"; if (!FORMATOS_PDF.includes(fmt as FormatoPdf)) throw new ErrorPr(400, "Formato no válido: usa «carta», «a4», «ticket» o «ticket58»", "entrada_invalida");
         // rotulado fiscal: una autorización simulada (SIM-) o sin autorización es SIEMPRE «simulado»; una de otro origen es de PRUEBAS (Digifact TEST). El modo «oficial» no se usa mientras la emisión real esté deshabilitada.
         const aut = String(dc.autorizacion_sat ?? ""), modoPdf = aut && !aut.toUpperCase().startsWith("SIM-") ? "prueba" : "simulado";
         const bytes = pdfDemo({ empresa: String(emp.razon_social), nit: String(emp.nit), receptor: String(dc.cliente_nombre ?? "Sin receptor"), receptorId: `${dc.cliente_tipo ?? ""} ${dc.cliente_numero ?? ""}`.trim(), fecha: f || "—", numeroBorrador: `BR-${String(dc.numero_borrador).padStart(4, "0")}`,
-          estado: dc.estado_fiscal === "ninguno" ? (dc.estado_preparacion === "revisado" ? "Revisado" : "Borrador") : (ESTADO[String(dc.estado_fiscal)] ?? String(dc.estado_fiscal)).replace(/\(simulación\)$/, modoPdf === "prueba" ? "(prueba TEST)" : "(simulación)"), serie: dc.serie as string | null, numero: dc.numero_fiscal as string | null, autorizacion: dc.autorizacion_sat as string | null, formato: fmt, modo: modoPdf,
+          estado: dc.estado_fiscal === "ninguno" ? (dc.estado_preparacion === "revisado" ? "Revisado" : "Borrador") : (ESTADO[String(dc.estado_fiscal)] ?? String(dc.estado_fiscal)).replace(/\(simulación\)$/, modoPdf === "prueba" ? "(prueba TEST)" : "(simulación)"), serie: dc.serie as string | null, numero: dc.numero_fiscal as string | null, autorizacion: dc.autorizacion_sat as string | null, formato: fmt as FormatoPdf, modo: modoPdf,
           tipo: (() => { const t = tipoDte(String(dc.tipo_dte ?? "FACT")); const ro = dc.referencia_origen as Obj | null;
             return t ? { codigo: t.codigo, titulo: t.tituloDocumento, enPruebas: t.disponibilidad === "en_pruebas",
               ...(ro ? { origen: { serie: String(ro.serie), numero: String(ro.numero), fecha: String(ro.fecha_emision).split("-").reverse().join("/"), tipo: String(ro.tipo), ...(dc.motivo_ajuste ? { motivo: String(dc.motivo_ajuste) } : {}) } } : {}), ...(dc.tipo_recibo ? { tipoRecibo: String(dc.tipo_recibo) } : {}) } : undefined; })(),

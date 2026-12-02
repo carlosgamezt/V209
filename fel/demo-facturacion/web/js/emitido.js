@@ -11,7 +11,7 @@ export const ambienteDe = (doc) => (String(doc.autorizacion_sat ?? "").toUpperCa
 export function tarjetaEmitido({ ctx, doc, abrirPrevia, nueva, volver }) {
   if (doc.estado_fiscal !== "certificado") return null;
   const amb = ambienteDe(doc), esTest = amb === "TEST";
-  const nombre = (f) => `${esTest ? "PRUEBA-TEST" : "NO-FISCAL-DEMO"}-${f.toUpperCase()}-${doc.serie ?? ""}-${doc.numero_fiscal ?? codigoBorrador(doc.numero_borrador)}.pdf`.replace(/[^A-Za-z0-9._-]/g, "_");
+  const nombre = (f) => `${esTest ? "PRUEBA-TEST-NEXA" : "NO-FISCAL-DEMO"}-${f.toUpperCase()}-${doc.serie ?? ""}-${doc.numero_fiscal ?? codigoBorrador(doc.numero_borrador)}.pdf`.replace(/[^A-Za-z0-9._-]/g, "_");
   const ruta = (f) => `/api/documentos/${doc.id}/pdf-demo?formato=${f}`;
   const aviso = h("p", { class: "mut emitido-aviso", role: "status", "aria-live": "polite" });
   const descargar = (f) => async () => { try { aviso.textContent = ""; await descargarArchivo(ruta(f), nombre(f)); } catch (e) { aviso.textContent = e.message; } };
@@ -35,7 +35,7 @@ export function tarjetaEmitido({ ctx, doc, abrirPrevia, nueva, volver }) {
     h("div", { class: "em-datos" }, dato("Serie", doc.serie), dato("Número fiscal", doc.numero_fiscal)),
     h("div", { class: "em-uuid" }, h("span", { class: "mut" }, "UUID (autorización)"), h("div", { class: "em-uuid-fila" }, h("strong", { class: "mono", id: "emitido-uuid" }, doc.autorizacion_sat ?? "—"), h("button", { type: "button", class: "icon-btn", "aria-label": "Copiar UUID", title: "Copiar UUID", id: "emitido-copiar", onclick: copiar }, icono("copy")))),
     h("div", { class: "em-acciones" },
-      boton("Descargar PDF", { tipo: "sec", icon: "download", id: "emitido-pdf", onclick: descargar("carta") }),
+      boton("PDF de NEXA", { tipo: "sec", icon: "download", id: "emitido-pdf", title: "Representación generada por NEXA (carta). El PDF original está en el panel de Digifact.", onclick: descargar("carta") }),
       boton("Imprimir", { tipo: "sec", icon: "printer", id: "emitido-imprimir", onclick: abrirPrevia }),
       boton("Ticket 80 mm", { tipo: "sec", icon: "receipt", id: "emitido-ticket", onclick: descargar("ticket") }),
       boton("Compartir", { tipo: "sec", icon: "share", id: "emitido-compartir", disabled: !puedeCompartir, title: puedeCompartir ? "" : "Este navegador no permite compartir", onclick: compartir }),

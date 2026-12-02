@@ -263,6 +263,7 @@ button.it:hover{border-color:var(--pri)}.it-fijo{cursor:default}
 .seg-op input:checked+span{background:var(--pri);color:#fff}.seg-op input:focus-visible+span{outline:3px solid color-mix(in srgb,var(--pri) 55%,transparent);outline-offset:-3px}
 .previa-cont{display:flex;justify-content:center;overflow:auto;padding:4px 0}.previa-cont>.papel{flex:0 1 auto}
 .papel-ticket{width:302px;max-width:100%;padding:14px 12px;font-size:12px;display:flex;flex-direction:column;gap:3px}
+.papel-ticket58{width:219px;font-size:11px;padding:12px 8px}.papel-a4{max-width:min(100%,794px)}
 .papel-ticket hr{border:0;border-top:1px dashed #999;margin:6px 0;width:100%}
 .tk-banda{background:#FFEDBF;color:#7a5200;text-align:center;padding:6px;border-radius:6px;display:flex;flex-direction:column;gap:1px;font-size:11px}.tk-banda small{font-size:9.5px;font-weight:700}
 .tk-razon{font-size:14px;margin-top:6px}.tk-meta{display:flex;justify-content:space-between;align-items:baseline}
@@ -270,6 +271,8 @@ button.it:hover{border-color:var(--pri)}.it-fijo{cursor:default}
 .tk-fila{display:flex;justify-content:space-between}.tk-base{font-size:13.5px;border-top:1px solid #999;padding-top:4px;margin-top:2px}.tk-pie{margin-top:8px}
 @page ticket{size:80mm 297mm;margin:3mm}   /* respaldo: el alto exacto del ticket lo fija vista_previa.js al imprimir (los navegadores no admiten «80mm auto») */
 @page carta{size:letter;margin:12mm}
+@page a4{size:A4;margin:12mm}
+@page ticket58{size:58mm 297mm;margin:3mm}   /* respaldo: el alto exacto lo fija vista_previa.js al imprimir */
 @media print{
   #app,#toasts,.cab-demo,.nav-movil,.pie-demo{display:none!important}
   .modal-fondo{position:static!important;background:none!important;display:block!important;padding:0!important;overflow:visible!important}
@@ -278,6 +281,7 @@ button.it:hover{border-color:var(--pri)}.it-fijo{cursor:default}
   .modal-cuerpo{overflow:visible!important;padding:0!important;display:block!important}.previa-cont{display:block!important;overflow:visible!important;padding:0!important}
   .papel{border:0!important;box-shadow:none!important;margin:0 auto!important;border-radius:0!important}
   .papel-carta{page:carta}.papel-ticket{page:ticket;width:74mm!important;max-width:none!important;padding:0!important}
+  .papel-a4{page:a4}.papel-ticket58{page:ticket58;width:52mm!important}
 }
 /* móvil: encabezado y formulario compactos (menos altura, sin tarjetas enormes) */
 @media(max-width:900px){

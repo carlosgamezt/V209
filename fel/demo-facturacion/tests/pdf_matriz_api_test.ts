@@ -44,10 +44,10 @@ Deno.test({ name: "matriz de PDF y tickets: tipos × estados × formatos, rótul
 
   const pdf = async (u: Cli, id: string, fmt: string) => { const r = await u.crudo("GET", `/api/documentos/${id}/pdf-demo?formato=${fmt}`); return { r, bytes: new Uint8Array(await r.arrayBuffer()) }; };
   const verificar = async (nombre: string, id: string, esperado: { simulado?: boolean; prueba?: boolean; serie?: string; numero?: string; uuid?: string; anulado?: boolean; titulo?: RegExp; extra?: RegExp[] }) => {
-    for (const fmt of ["carta", "ticket"]) {
+    for (const fmt of ["carta", "a4", "ticket", "ticket58"]) {
       const { r, bytes } = await pdf(ana, id, fmt); assert.equal(r.status, 200, `${nombre} ${fmt}`); assert.equal(r.headers.get("content-type"), "application/pdf"); assert.equal(r.headers.get("cache-control"), "no-store"); assert.equal(r.headers.get("x-content-type-options"), "nosniff");
       assert.equal(new TextDecoder().decode(bytes.slice(0, 5)), "%PDF-", `${nombre} ${fmt}: cabecera PDF`); assert.ok(new TextDecoder("latin1").decode(bytes.slice(-8)).includes("%%EOF"), `${nombre} ${fmt}: PDF completo`); assert.ok(bytes.length > 1000);
-      const [w, h] = mediaBox(bytes); if (fmt === "carta") { assert.equal(w, 612, `${nombre}: carta 612 pt de ancho`); assert.equal(h, 792); } else { assert.ok(Math.abs(w - 226) <= 1, `${nombre}: ticket de 80 mm (≈226 pt), medido ${w}`); assert.ok(h > 200); }
+      const [w, h] = mediaBox(bytes); if (fmt === "carta") { assert.equal(w, 612, `${nombre}: carta 612 pt de ancho`); assert.equal(h, 792); } else if (fmt === "a4") { assert.equal(w, 595, `${nombre}: A4 595 pt de ancho`); assert.equal(h, 842); } else if (fmt === "ticket58") { assert.ok(Math.abs(w - 164.4) <= 0.5, `${nombre}: ticket de 58 mm (≈164,4 pt), medido ${w}`); assert.ok(h > 200); } else { assert.ok(Math.abs(w - 226) <= 1, `${nombre}: ticket de 80 mm (≈226 pt), medido ${w}`); assert.ok(h > 200); }
       const t = textoPdf(bytes), todo = t.toUpperCase();
       assert.match(todo, /SIN VALOR FISCAL|NO FISCAL|NO ES UNA FACTURA|NO ES UN DTE/, `${nombre} ${fmt}: rótulo de que no tiene valor fiscal`);
       if (esperado.prueba) { assert.match(todo, /PRUEBA/, `${nombre} ${fmt}: rotulado PRUEBA (Digifact TEST)`); assert.ok(!/DOCUMENTO NO FISCAL/.test(todo) || /PRUEBA/.test(todo)); }
@@ -56,7 +56,7 @@ Deno.test({ name: "matriz de PDF y tickets: tipos × estados × formatos, rótul
       if (esperado.uuid) assert.ok(t.replace(/\s+/g, "").includes(esperado.uuid), `${nombre} ${fmt}: UUID completo (aunque se parta en líneas)`);
       if (esperado.anulado) assert.match(todo, /ANULADO/, `${nombre} ${fmt}: marca ANULADO`); else assert.ok(!/ANULADO/.test(todo), `${nombre} ${fmt}: sin marca ANULADO`);
       if (esperado.titulo) assert.match(t, esperado.titulo, `${nombre} ${fmt}: título del documento\n${t.slice(0, 900)}`);
-      for (const x of esperado.extra ?? []) assert.match(t, x, `${nombre} ${fmt}: ${x}`);
+      for (const x of esperado.extra ?? []) assert.match(t.replace(/\s+/g, " "), x, `${nombre} ${fmt}: ${x}`);
       assert.match(t, /Q\s?400\.00|400\.00/, `${nombre} ${fmt}: total 2 × 200`);
     }
   };
@@ -82,7 +82,7 @@ Deno.test({ name: "matriz de PDF y tickets: tipos × estados × formatos, rótul
   for (const [id, n] of [[nc, "NCRE"], [nd, "NDEB"], [rc, "RECI"]] as const) { const t = textoPdf((await pdf(ana, id, "carta")).bytes).toUpperCase(); assert.match(t, /PRUEBAS|EN PRUEBAS|NO ES UNA FACTURA|NO ES UN DTE/, `${n}: se anuncia como tipo en pruebas`); }
 
   // ---- formato, permisos y aislamiento
-  assert.equal((await ana.crudo("GET", `/api/documentos/${ft}/pdf-demo?formato=a4`)).status, 400, "formato no válido");
+  assert.equal((await ana.crudo("GET", `/api/documentos/${ft}/pdf-demo?formato=a3`)).status, 400, "formato no válido");
   assert.equal((await ana.crudo("GET", `/api/documentos/${ft}/pdf-demo`)).status, 200, "sin formato = carta");
   assert.equal((await pedro.crudo("GET", `/api/documentos/${ft}/pdf-demo?formato=carta`)).status, 200, "el lector puede ver el PDF (solo lectura)");
   assert.equal((await ana.crudo("GET", `/api/documentos/${crypto.randomUUID()}/pdf-demo`)).status, 404, "documento inexistente");
@@ -96,4 +96,18 @@ Deno.test({ name: "matriz de PDF y tickets: tipos × estados × formatos, rótul
   assert.equal(peligro.status, 200, JSON.stringify(peligro.json)); const pp = await pdf(ana, peligro.json.documento.id, "carta"); assert.equal(pp.r.status, 200); assert.equal(new TextDecoder().decode(pp.bytes.slice(0, 5)), "%PDF-");
   const crudoPdf = new TextDecoder("latin1").decode(pp.bytes); assert.ok(!/\)\s*Tj\s*ET\s*BT\s*\(inyectado/.test(crudoPdf), "los paréntesis y las barras del usuario quedan escapados");
   const pt = await pdf(ana, peligro.json.documento.id, "ticket"); assert.equal(pt.r.status, 200);
+
+  // ---- documento LARGO (50 líneas, el máximo con descripciones largas e importes grandes): nada se corta ni se resume; carta y A4 pasan a varias hojas; los tickets crecen de alto y no se encima el neto
+  const nL = 50, largo = await ana.llamar("POST", "/api/documentos", { cliente_id: cli.id, establecimiento_id: es.id, fecha: hoy, lineas: Array.from({ length: nL }, (_, i) => ({ descripcion: `Artículo ${String(i + 1).padStart(2, "0")} con una descripción larga que debe partirse en varias líneas sin perder ninguna palabra final-${i + 1}`, cantidad: "1234.5", precio_unitario: "98765.43" })) });
+  assert.equal(largo.status, 200, JSON.stringify(largo.json).slice(0, 200)); const idL = largo.json.documento.id; const medidas: Record<string, [number, number, number]> = {};
+  for (const fmt of ["carta", "a4", "ticket", "ticket58"]) {
+    const { r, bytes } = await pdf(ana, idL, fmt); assert.equal(r.status, 200, `largo ${fmt}`); const crudo = new TextDecoder("latin1").decode(bytes), t = textoPdf(bytes);
+    const paginas = Number(/\/Count (\d+)/.exec(crudo)?.[1]); const [w, h] = mediaBox(bytes); medidas[fmt] = [w, h, paginas];
+    for (let i = 1; i <= nL; i++) assert.ok(t.includes(`final-${i}`), `largo ${fmt}: la línea ${i} completa aparece (no se corta ni se resume)`);
+    assert.ok(!/línea\(s\) más/.test(t), `largo ${fmt}: no se resume nada`); assert.ok(t.includes("98,765.43"), `largo ${fmt}: precio completo`);
+    if (fmt === "carta" || fmt === "a4") { assert.ok(paginas >= 2, `largo ${fmt}: varias hojas (${paginas})`); assert.equal((crudo.match(/\/Type \/Page /g) ?? []).length, paginas, "hojas declaradas = hojas reales"); assert.ok(t.includes(`Hoja ${paginas} de ${paginas}`), `largo ${fmt}: numeración de hojas`); }
+    else { assert.equal(paginas, 1, `largo ${fmt}: un solo rollo continuo`); assert.ok(h > 1500, `largo ${fmt}: el ticket crece de alto (${h})`); }
+    assert.match(t.toUpperCase(), /SIN VALOR FISCAL|NO FISCAL/, `largo ${fmt}: conserva el rótulo`);
+  }
+  if (Deno.env.get("FEL_PDF_SALIDA")) for (const fmt of ["carta", "a4", "ticket", "ticket58"]) await Deno.writeFile(`${Deno.env.get("FEL_PDF_SALIDA")}/largo-${fmt}.pdf`, (await pdf(ana, idL, fmt)).bytes);   // para medirlos con pdfinfo/pdftoppm fuera de la prueba
 } });
