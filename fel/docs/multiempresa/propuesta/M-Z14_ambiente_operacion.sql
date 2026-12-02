@@ -23,8 +23,11 @@ end $$;
 drop trigger if exists digifact_op_registro_inmutable_t on public.digifact_operaciones;
 create trigger digifact_op_registro_inmutable_t before update of proveedor, ambiente on public.digifact_operaciones for each row execute function public.fel__digifact_op_registro_inmutable();
 -- relleno con EVIDENCIA: solo operaciones que tienen su evento de auditoría de la integración TEST (el ambiente lo dice la acción registrada al momento de certificar, no la autorización ni la configuración de hoy)
+-- (la guarda de integridad de las operaciones certificadas, `digifact_op_guarda`, prohíbe cualquier UPDATE sobre ellas: se suspende SOLO para esta sentencia, dentro de la misma transacción, y se reactiva de inmediato; el motor escribirá estos valores al INSERTAR la operación, que la guarda permite)
+alter table public.digifact_operaciones disable trigger digifact_op_guarda;
 update public.digifact_operaciones o set proveedor = 'digifact', ambiente = 'test'
  where o.ambiente is null and exists (select 1 from public.auditoria a where a.empresa_id = o.empresa_id and a.accion in ('digifact_test.envio_iniciado', 'digifact_test.certificada') and a.datos ->> 'operacion' = o.id::text);
+alter table public.digifact_operaciones enable trigger digifact_op_guarda;
 create or replace function public.fel__canal_digifact(p_ids uuid[]) returns table (documento_id uuid, ambiente text) language sql stable security definer set search_path = '' as $$
   select distinct g.documento_id, coalesce(g.ambiente, 'sin registrar')
     from public.digifact_operaciones g join public.documentos d on d.id = g.documento_id and d.empresa_id = g.empresa_id

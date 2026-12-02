@@ -27,6 +27,7 @@ do $$ declare a uuid := '10000000-0000-0000-0000-00000000000a'; e2 uuid; cli uui
 end $$;
 set local session_replication_role = origin;
 -- relleno con evidencia (el mismo UPDATE de la migración, repetido sobre estos datos): solo o1 queda registrada; o2 y o3 siguen «sin registrar»
+alter table public.digifact_operaciones disable trigger digifact_op_guarda;   -- como en la migración (y para ejercer las restricciones y el disparador de M-Z14 sin que la guarda de operaciones certificadas se anticipe); se deshace con la transacción
 update public.digifact_operaciones o set proveedor = 'digifact', ambiente = 'test' where o.ambiente is null and exists (select 1 from public.auditoria a where a.empresa_id = o.empresa_id and a.accion in ('digifact_test.envio_iniciado', 'digifact_test.certificada') and a.datos ->> 'operacion' = o.id::text);
 do $$ declare t record; begin select * into t from t_o;
   assert (select ambiente from public.digifact_operaciones where id = t.o1) = 'test' and (select proveedor from public.digifact_operaciones where id = t.o1) = 'digifact', 'con evidencia: registrada';
@@ -38,7 +39,8 @@ select pg_temp.espera('update public.digifact_operaciones set ambiente = ''test'
 select pg_temp.espera('update public.digifact_operaciones set ambiente = ''test'', proveedor = ''otro'' where id = (select o2 from t_o)', 'digifact_op_proveedor_valido');
 update public.digifact_operaciones set ambiente = 'produccion', proveedor = 'digifact' where id = (select o3 from t_o);   -- una operación sin registrar SÍ puede registrarse (una vez)
 select pg_temp.espera('update public.digifact_operaciones set ambiente = ''test'' where id = (select o3 from t_o)', 'no se modifican|digifact_op_registro_par');
-update public.digifact_operaciones set estado = 'certificada', actualizada_ms = 99 where id = (select o1 from t_o);   -- el motor sigue pudiendo actualizar el resto de la fila
+alter table public.digifact_operaciones enable trigger digifact_op_guarda;
+select pg_temp.espera('update public.digifact_operaciones set actualizada_ms = 99 where id = (select o1 from t_o)', 'ya no cambia');   -- la guarda de operaciones certificadas sigue activa e intacta
 -- el ayudante muestra el ambiente REGISTRADO y «sin registrar» donde no hay registro (persona c1 de la empresa A, con permiso y sin alcance)
 insert into auth.sessions (id, user_id, aal) values ('98100000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000c1', 'aal1');
 update public.plataforma_parametros set valor = 0 where clave = 'establecimiento_por_usuario';
