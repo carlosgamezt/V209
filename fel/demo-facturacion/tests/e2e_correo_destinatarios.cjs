@@ -42,7 +42,7 @@ const hasta = async (cond, msg) => { for (let i = 0; i < 60; i++) { if (await co
       await sinDesborde(p, `Configuración → Correo ${donde}`);
       await p.selectOption("#correo-proveedor", "resend"); await p.fill("#correo-reply", "facturas@mi-empresa.com"); await p.click("#guardar-correo-config"); await p.waitForSelector("#toasts >> text=Configuración del correo guardada");
       assert.equal(await p.inputValue("#correo-proveedor"), "resend"); assert.equal(await p.inputValue("#correo-reply"), "facturas@mi-empresa.com");
-      await p.fill("#correo-reply", "a@x.com, b@x.com"); await p.click("#guardar-correo-config"); assert.match(await p.locator(".err").first().innerText(), /respuesta no es válida/);
+      await p.fill("#correo-reply", "a@x.com, b@x.com"); await p.click("#guardar-correo-config"); await p.locator(".err", { hasText: "respuesta no es válida" }).first().waitFor({ timeout: 8000 });   // el mensaje debe APARECER (espera con reintentos: el panel puede volver a pintarse justo tras el clic)
       await p.selectOption("#correo-proveedor", "ninguno"); await p.fill("#correo-reply", ""); await p.click("#guardar-correo-config"); await p.waitForSelector("#toasts >> text=Configuración del correo guardada");
       const estado = await p.evaluate(async () => (await fetch("/api/correo/estado", { headers: { "x-demo": "1" } })).json()); assert.equal(estado.puedeAdministrarDestinatarios, true); assert.equal(estado.ambiente, "TEST");
       await p.locator('[aria-label="Quitar yulisa5053@gmail.com"]').click(); await p.waitForSelector('[data-destinatario="yulisa5053@gmail.com"]', { state: "detached" }); assert.equal(await p.locator(".cdp-fila").count(), 1, `${donde}: la baja se refleja sin recargar`);
