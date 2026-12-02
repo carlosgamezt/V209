@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# NEXA Hotel: supabase/auto/hotel_h00_h05.sql EXACTAMENTE como se publicará, ejecutado como el rol «postgres» de Supabase (sin superusuario) sobre la réplica de NEXA
+# (políticas RLS reales de Planes de Acción) con CORE tal como está en producción (fase 0, admin maestro, panel maestro, privilegios mínimos, sin exposición automática).
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+PGBIN=${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)}; D=/tmp/hot-auto-$$; PORT=$((59700 + RANDOM % 250)); R=pruebas/egress/rls_real; A=supabase/auto
+id pgtest >/dev/null 2>&1 || useradd -m pgtest
+su pgtest -s /bin/bash -c "mkdir -p '$D' && '$PGBIN/initdb' -D '$D' -A trust -U pgboot >/dev/null && '$PGBIN/pg_ctl' -D '$D' -o '-p $PORT -k /tmp -c listen_addresses=' -w -l '$D/log' start >/dev/null"
+trap 'su pgtest -s /bin/bash -c "'"$PGBIN"'/pg_ctl -D '"$D"' -m immediate stop >/dev/null" || true; rm -rf "$D"' EXIT
+P() { "$PGBIN/psql" -h /tmp -p $PORT -U pgboot -v ON_ERROR_STOP=1 -q -X "$@"; }            # superusuario de arranque (solo prepara la réplica)
+S() { "$PGBIN/psql" -h /tmp -p $PORT -U postgres -v ON_ERROR_STOP=1 -q -X "$@"; }          # «postgres» de Supabase: sin superusuario
+ok() { echo "OK    $1"; }; fallo() { echo "FALLO $1"; exit 1; }
+P -d postgres -c "create role postgres login createrole; create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role authenticator nologin noinherit; create role supabase_auth_admin nologin; grant anon, authenticated, service_role to postgres with set true, inherit true"
+P -d postgres -c "create database nexa owner postgres"
+Q() { P -d nexa "$@"; }
+sed 's/^create role anon nologin; create role authenticated nologin;$//' $R/01_esquema_y_ayudantes.sql | Q >/dev/null; Q -f $R/02_politicas_reales_pa_docs.sql >/dev/null; Q -f $R/03_datos.sql >/dev/null 2>&1; Q -f pruebas/core/shim_supabase.sql >/dev/null 2>&1
+Q >/dev/null <<'SQL'
+create or replace function auth.uid() returns uuid language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''), (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'))::uuid $$;
+insert into auth.users (id, email) select auth_id, user_id || '@planes.sistegua.test' from public.pa_profiles on conflict do nothing;
+do $$ declare r record; begin
+  for r in select c.oid::regclass as t from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'S') loop execute format('alter table %s owner to postgres', r.t); end loop;
+  for r in select p.oid::regprocedure as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prokind = 'f' loop execute format('alter function %s owner to postgres', r.f); end loop;
+end $$;
+alter schema public owner to postgres; alter table auth.users owner to supabase_auth_admin; alter table auth.sessions owner to supabase_auth_admin; alter table auth.mfa_factors owner to supabase_auth_admin; alter schema auth owner to supabase_auth_admin;
+grant all on auth.users, auth.sessions, auth.mfa_factors to postgres; grant usage on schema auth to postgres, anon, authenticated; grant usage on type auth.aal_level to postgres;
+grant all on all tables in schema public to anon, authenticated, service_role; grant all on all sequences in schema public to anon, authenticated, service_role; grant execute on all functions in schema public to anon, authenticated, service_role;
+alter default privileges for role postgres in schema public grant all on tables to anon, authenticated, service_role; alter default privileges for role postgres in schema public grant all on functions to anon, authenticated, service_role; alter default privileges for role postgres in schema public grant all on sequences to anon, authenticated, service_role;
+SQL
+# funciones de NEXA con permisos restringidos a propósito (como nexa_push_pendientes: solo service_role; nexa_foto_acceso: solo authenticated) y una ejecutable por todos
+Q -c "create function public.zz_solo_servicio() returns int language sql as 'select 1'; revoke all on function public.zz_solo_servicio() from public, anon, authenticated; grant execute on function public.zz_solo_servicio() to service_role; create function public.zz_solo_auth() returns int language sql as 'select 2'; revoke all on function public.zz_solo_auth() from public, anon, service_role; grant execute on function public.zz_solo_auth() to authenticated; alter function public.zz_solo_servicio() owner to postgres; alter function public.zz_solo_auth() owner to postgres" >/dev/null
+P -d postgres -c "grant create on database nexa to postgres" >/dev/null
+ok "réplica de NEXA (políticas reales, 11 perfiles) con el rol «postgres» sin superusuario y los permisos por defecto de Supabase"
+for f in core_fase0; do S -d nexa -f $A/$f.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no se instala $f"; }; done
+AID=$(Q -At -c "select auth_id from public.pa_profiles where user_id = 'admin'")
+Q -c "alter table public.pa_profiles add column login text; update public.pa_profiles set login = 'carlosgamez' where user_id = 'admin'" >/dev/null
+sed "s/4049acab-9e63-4b37-8fa7-ae40d26fbdc3/$AID/g" $A/core_admin_maestro.sql | S -d nexa -At >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "admin maestro"; }
+for f in core_panel_maestro core_privilegios_minimos core_sin_exposicion_automatica; do S -d nexa -At -f $A/$f.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no se instala $f"; }; done
+ok "CORE como en producción: fase 0, administrador maestro, panel maestro, privilegios mínimos y sin exposición automática"
+Q -c "begin; select public.zz_matriz('pre'); commit;" >/dev/null
+# --- mutación: una migración que deje una tabla sin RLS se deshace entera ---
+python3 - $A/hotel_h00_h05.sql $D/mut.sql <<'PY'
+import sys; s = open(sys.argv[1]).read(); k = "-- ====== H05_tarifas_reportes ======"
+assert k in s; open(sys.argv[2], 'w').write(s.replace(k, "alter table hot.habitaciones disable row level security;\n" + k, 1))
+PY
+if S -d nexa -At -f $D/mut.sql >/dev/null 2>$D/err.txt; then fallo "debía deshacerse una tabla de hot sin RLS"; fi
+grep -q "DESHECHO" $D/err.txt && [ -z "$(Q -At -c "select 1 from pg_namespace where nspname='hot'")" ] && ok "mutación: una tabla de hot sin RLS deshace TODO (no queda ni el esquema hot)" || { head -3 $D/err.txt; fallo "la mutación no se deshizo"; }
+# --- archivo real ---
+S -d nexa -At -f $A/hotel_h00_h05.sql >$D/hot.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h00_h05"; }
+grep -q '"verificacion_ok": "true"' $D/hot.txt && ok "hotel_h00_h05 instalado: $(grep -o '"tablas_hot": [0-9]*' $D/hot.txt), $(grep -o '"funciones_hot": [0-9]*' $D/hot.txt); verificación de CORE en ok y public sin cambios" || { cat $D/hot.txt; fallo "resultado de hotel_h00_h05"; }
+S -d nexa -At -f $A/hotel_h00_h05.sql >/dev/null 2>$D/err.txt && ok "hotel_h00_h05: repetirlo es seguro (idempotente)" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h00_h05"; }
+Q -c "begin; select public.zz_matriz('post'); commit;" >/dev/null
+[ "$(Q -At -c "select count(*) filter (where a.filas is distinct from b.filas) || '/' || count(*) from public.zz_res a join public.zz_res b on a.u=b.u and a.plan=b.plan where a.fase='pre' and b.fase='post'")" = "0/144" ] && ok "Planes de Acción intacto: la matriz RLS de NEXA (144 casos) no cambia" || fallo "cambió lo que ve NEXA"
+# --- activación como en producción: el maestro registra el manifiesto y activa Hotel para una empresa ---
+Q -f pruebas/core/ayudantes.sql >/dev/null
+MP=$(tr -d '\n' < hotel/manifiesto.json)
+OUT=$(Q -At 2>&1 <<SQL
+\set ON_ERROR_STOP 1
+do \$t\$ declare e uuid; u uuid; begin
+  perform t.como('admin@planes.sistegua.test','aal2'); perform api.pla_modulo_registrar(\$j\$$MP\$j\$::jsonb);
+  e := api.pla_empresa_crear('Hotel Prueba','Hotel Prueba SA','9999999-9','admin@planes.sistegua.test');
+  perform api.pla_modulo_activar_manual(e,'hotel');
+  reset role; perform t.ok((select count(*) from hot.config where empresa_id = e) = 1, 'al activar Hotel, CORE aprovisiona la empresa (hot.config)');
+  select auth_id into u from public.pa_profiles where user_id <> 'admin' order by auth_id limit 1;
+  perform t.como((select email from auth.users where id = u)); perform t.ok((select count(*) from hot.config) = 0 and (select count(*) from hot.reservas) = 0, 'una persona de NEXA sin Hotel no ve nada de hot');
+  perform t.como(null,'aal1',null,'anon'); perform t.ok(t.falla('select 1 from hot.reservas', 'permission denied'), 'anon no accede a hot');
+end \$t\$;
+SQL
+) || { echo "$OUT" | grep -E "ERROR|FALLO" | head -4; fallo "activación"; }
+echo "$OUT" | grep -o "NOTICE:  OK.*" | sed 's/NOTICE:  //'
+V=$(S -d nexa -At -f supabase/consultas/hotel_verificar.sql); echo "$V" | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['esquema_hot'] and d['tablas_sin_rls']==[] and d['anon_en_tablas']==0 and d['anon_ejecuta_funciones']==0 and d['anon_usa_esquema'] is False and d['funciones_definer']==['huespedes_nombres'] and d['modulo_registrado'] and d['empresas_con_hotel_activo']==1, d" && ok "consulta de solo lectura supabase/consultas/hotel_verificar.sql: todo en orden" || fallo "consulta de verificación"
+# --- reversión ---
+for r in H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
+ok "reversión H05→H02 sobre la réplica de producción (con respaldo)"
+S -d nexa -At -f $A/hotel_h00_h05.sql >/dev/null 2>$D/err.txt && ok "se vuelve a publicar después de revertir" || { head -4 $D/err.txt; fallo "reaplicar tras revertir"; }
+echo "HOTEL AUTO OK"
