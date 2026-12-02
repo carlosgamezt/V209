@@ -66,7 +66,7 @@ do $$ begin assert pg_temp.canal() = '', 'sin borradores.ver el ayudante devuelv
 select pg_temp.root(); update public.miembros set permisos_revocados = '{}' where user_id = '00000000-0000-0000-0000-0000000000c3';
 -- ===== 4) sesión inválida, otro rol, tabla directa, entradas anómalas =====
 select pg_temp.como('00000000-0000-0000-0000-0000000000c3', '99999999-9999-9999-9999-999999999999');
-do $$ begin assert pg_temp.canal() = '', 'con una sesión que no existe: vacío'; end $$;
+select pg_temp.espera('select * from public.fel__canal_digifact(array[gen_random_uuid()])', 'sesión no válida');   -- con una sesión que no existe el ayudante NO responde: error de autorización, jamás datos
 select pg_temp.sesion('00000000-0000-0000-0000-0000000000c3');
 select pg_temp.espera('select count(*) from public.digifact_operaciones', 'permission denied');   -- la tabla sigue sin acceso directo para authenticated
 do $$ begin assert (select count(*) from public.fel__canal_digifact(null)) = 0 and (select count(*) from public.fel__canal_digifact('{}'::uuid[])) = 0, 'lista nula o vacía: sin filas';
