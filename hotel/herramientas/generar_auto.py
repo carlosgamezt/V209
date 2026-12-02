@@ -8,6 +8,7 @@ Uso: python3 hotel/herramientas/generar_auto.py            (escribe el archivo)
 import pathlib, sys
 R = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(R / "core/herramientas"))
+sys.dont_write_bytecode = True
 import generar_auto as core  # reutiliza la huella de public y la verificación de CORE (misma consulta que «Consultar Supabase»)
 MIG = ["H00_esquema_base", "H01_estructura_fisica", "H02_reservas", "H03_estadias", "H04_caja", "H05_tarifas_reportes"]
 SALIDA = R / "supabase/auto/hotel_h00_h05.sql"
