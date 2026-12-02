@@ -12,7 +12,7 @@ assert s.count(a) == 1, 'no se encontró la carga de config.js/supabase.js'
 s = s.replace(a, '<script>window.HOT_DEMO=1</script>').replace('<head>', '<head><meta name="robots" content="noindex,nofollow">', 1)
 open(sys.argv[1], 'w', encoding='utf-8').write(s)
 PY
-cp nexa/apple/hotel.css nexa/apple/nexa-apple-v48.css nexa/apple/InterVariable.woff2 "$OUT/apple/"
+cp nexa/apple/hotel.css nexa/apple/nexa-apple-v48.css nexa/apple/nexa-apple-fijo.css nexa/apple/InterVariable.woff2 "$OUT/apple/"
 cp nexa/apple-touch-icon.png nexa/icon-192.png "$OUT/"
 printf '/*\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n' > "$OUT/_headers"
 # guardas: nada de Supabase ni claves en lo publicado

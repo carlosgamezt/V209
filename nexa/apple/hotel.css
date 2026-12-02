@@ -1,6 +1,7 @@
 /* NEXA Hotel · ajustes propios sobre la hoja aprobada nexa-apple-v48.css (no la reemplaza).
    Solo lo que Hotel necesita y la hoja no trae: fuente propia, colores de estado, cuadrícula de habitaciones, calendario, tareas y recibo. */
 @font-face{font-family:"InterVariable";src:url("InterVariable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+:root{--font:"InterVariable",Inter,sans-serif} /* Apple fijo: Inter en todos los equipos (V48 define --font con la letra del sistema) */
 :root{--est-disponible:#34c759;--est-reservada:#af52de;--est-ocupada:#0071e3;--est-limpieza:#ff9f0a;--est-mantenimiento:#8e8e93;--est-fuera_de_servicio:#ff3b30}
 [hidden]{display:none!important}
 .notice:empty{display:none}
