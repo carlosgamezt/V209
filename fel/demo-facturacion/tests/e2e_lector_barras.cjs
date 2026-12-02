@@ -29,18 +29,20 @@ async function arrancar() {
       const lineas = () => p.locator(".it[data-linea]");
       const escanear = async (codigo, { enter = true } = {}) => { await p.keyboard.type(codigo, { delay: 5 }); if (enter) await p.keyboard.press("Enter"); };
       const toast = (t) => p.waitForSelector(`#toasts >> text=${t}`, { timeout: 8000 });
+      const cantidad = (i, n) => p.waitForFunction(([i2, n2]) => new RegExp(`^${n2} × `).test(document.querySelectorAll(".it[data-linea] .it-s")[i2]?.innerText ?? ""), [i, n], { timeout: 8000 });   // el producto aparece al instante en el listado: se espera la línea, NO un aviso de confirmación
+      const sinAvisosOk = async () => assert.equal(await p.locator("#toasts .toast-ok").count(), 0, "agregar un producto NO muestra aviso de confirmación");
 
       // 1) escaneo simple con el foco fuera de cualquier campo: agrega UNA línea con cantidad 1 y UNA sola petición ligera
       await p.evaluate(() => document.activeElement?.blur()); pedidos.length = 0;
-      await escanear(`LB${sufijo}1`); await toast("cantidad 1");
+      await escanear(`LB${sufijo}1`); await cantidad(0, 1); await sinAvisosOk();
       assert.equal(await lineas().count(), 1, `${ancho}: una línea`); assert.match(await lineas().first().innerText(), new RegExp(`Lápiz escaneable ${sufijo}`)); assert.match(await lineas().first().locator(".it-s").innerText(), /^1 × Q\s?5\.00/);
       assert.equal(pedidos.length, 1, `${ancho}: una petición por escaneo (${pedidos.join(" ")})`); assert.match(pedidos[0], /pagina=1/); assert.match(pedidos[0], /tam=50/); assert.match(pedidos[0], new RegExp(`q=LB${sufijo}1(&|$)`), "consulta por código, no el catálogo");
       assert.ok(!pedidos.some((u) => /\/api\/conceptos$/.test(u)), "nunca la lista completa");
       // 2) el mismo código otra vez suma 1 (y no confunde con el código parecido «…10»)
-      await escanear(`LB${sufijo}1`); await toast("cantidad 2");
+      await escanear(`LB${sufijo}1`); await cantidad(0, 2); await sinAvisosOk();
       assert.equal(await lineas().count(), 1, "sigue una sola línea"); assert.match(await lineas().first().locator(".it-s").innerText(), /^2 × /); assert.equal(pedidos.length, 2, "una petición por escaneo");
       // otro código: segunda línea
-      await escanear(`LB${sufijo}2`); await toast("Borrador escaneable"); assert.equal(await lineas().count(), 2); assert.equal(pedidos.length, 3);
+      await escanear(`LB${sufijo}2`); await cantidad(1, 1); assert.equal(await lineas().count(), 2); assert.equal(pedidos.length, 3);
       // 3) código inexistente: mensaje claro y no agrega nada
       await escanear("NOEXISTE999"); await toast("no encontrado"); assert.equal(await lineas().count(), 2, "no se agregó nada"); assert.equal(pedidos.length, 4);
       // 4) tecleo humano lento (120 ms entre teclas, con Intro): no activa el modo; el texto queda en el campo y no se consulta nada
@@ -49,14 +51,14 @@ async function arrancar() {
       assert.equal(await lineas().count(), 2, "tecleo humano: no agrega ítems"); assert.equal(pedidos.length, 0, "tecleo humano: ninguna consulta de conceptos");
       // 5) ráfaga de lector con el foco en un campo de texto con contenido: el campo no se corrompe y el ítem se agrega
       await p.fill(ID, "Texto previo"); await p.focus(ID); await p.keyboard.press("End"); pedidos.length = 0;
-      await escanear(`LB${sufijo}1`); await toast("cantidad 3");
+      await escanear(`LB${sufijo}1`); await cantidad(0, 3);
       assert.equal(await p.inputValue(ID), "Texto previo", `${ancho}: el campo conserva su texto y no recibe el código`); assert.equal(await lineas().count(), 2); assert.match(await lineas().first().locator(".it-s").innerText(), /^3 × /); assert.equal(pedidos.length, 1);
       // ráfaga rápida SIN Intro (persona muy veloz): el texto vuelve al campo, nada se consulta
       await p.fill(ID, ""); await p.focus(ID); pedidos.length = 0; await p.keyboard.type("abcdef", { delay: 5 }); await pausa(500);
       assert.equal(await p.inputValue(ID), "abcdef", "sin Intro, el texto retenido se devuelve al campo"); assert.equal(pedidos.length, 0);
       // 6) campo dedicado «Escanear código»: acepta el código (escaneado o tecleado) con Intro y se vacía
       await p.fill(ID, ""); await p.locator("#escanear-codigo").focus(); pedidos.length = 0;
-      await p.keyboard.type(`LB${sufijo}2`, { delay: 5 }); await p.keyboard.press("Enter"); await toast("cantidad 2");
+      await p.keyboard.type(`LB${sufijo}2`, { delay: 5 }); await p.keyboard.press("Enter"); await cantidad(1, 2); await sinAvisosOk();
       assert.equal(await p.inputValue("#escanear-codigo"), "", "el campo dedicado se vacía"); assert.equal(await lineas().count(), 2); assert.equal(pedidos.length, 1);
       // 7) ningún escaneo trajo la lista completa
       assert.ok(!pedidos.some((u) => /\/api\/conceptos$/.test(u)));

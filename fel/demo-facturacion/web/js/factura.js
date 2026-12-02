@@ -355,7 +355,7 @@ export function pantallaFactura(ctx, id) {
         let l = porCodigo.get(c.codigo);
         if (l && f.lineas.includes(l) && RE_MONTO.test(l.cantidad)) l.cantidad = nCant(l.cantidad);
         else { l = { ...lineaVacia(), descripcion: c.descripcion, precio_unitario: c.precio_unitario }; f.lineas.push(l); porCodigo.set(c.codigo, l); }
-        sucio = true; pintarLineas(); pintarBarra(); toast(`${c.descripcion} · cantidad ${l.cantidad}`);
+        sucio = true; pintarLineas(); pintarBarra();   // el producto aparece al instante en el listado: sin aviso de confirmación (los errores y «no encontrado» se siguen avisando)
       } catch (e) { toast(mensajeError(e), "error"); }
     }
     const alCodigo = (codigo) => { colaScan = colaScan.then(() => procesarCodigo(codigo)); };   // en orden, una consulta por lectura
@@ -367,7 +367,7 @@ export function pantallaFactura(ctx, id) {
       if (!editable()) return null;
       const sug = h("div", { class: "bp-sug", id: "buscar-sug", role: "listbox", "aria-label": "Productos", hidden: true });
       const cerrar = () => { sug.hidden = true; inp.setAttribute("aria-expanded", "false"); };
-      const agregar = (c) => { f.lineas.push({ ...lineaVacia(), descripcion: c.descripcion, precio_unitario: c.precio_unitario }); sucio = true; inp.value = ""; cerrar(); pintarLineas(); pintarBarra(); toast(`${c.descripcion} agregado`); };
+      const agregar = (c) => { f.lineas.push({ ...lineaVacia(), descripcion: c.descripcion, precio_unitario: c.precio_unitario }); sucio = true; inp.value = ""; cerrar(); pintarLineas(); pintarBarra(); };   // sin aviso de confirmación: la línea nueva ya se ve en el listado
       const norm = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
       const filas = (lista) => lista.map((c) => h("button", { type: "button", role: "option", class: "bp-op", "data-i": c.id, onmousedown: (e) => e.preventDefault(), onclick: () => agregar(c) },
         h("span", { class: "bp-t" }, h("strong", {}, c.descripcion), h("small", {}, `${c.tipo === "bien" ? "Bien" : "Servicio"}${c.codigo ? ` · ${c.codigo}` : ""}`)), h("span", { class: "bp-p num" }, qz(c.precio_unitario))));
