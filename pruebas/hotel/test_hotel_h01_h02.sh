@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# NEXA Hotel H01 (estructura física) y H02 (huéspedes y reservas) sobre H00 y CORE: jerarquía, RLS por permiso y empresa, sin dobles reservas, historial inmutable, disponibilidad y reversión.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+PGBIN=${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)}; D=/tmp/hotel12-$$; PORT=$((59750 + RANDOM % 90)); M=core/supabase/migraciones
+id pgtest >/dev/null 2>&1 || useradd -m pgtest
+su pgtest -s /bin/bash -c "mkdir -p '$D' && '$PGBIN/initdb' -D '$D' -A trust -U postgres >/dev/null && '$PGBIN/pg_ctl' -D '$D' -o '-p $PORT -k /tmp -c listen_addresses=' -w -l '$D/log' start >/dev/null"
+trap 'su pgtest -s /bin/bash -c "'"$PGBIN"'/pg_ctl -D '"$D"' -m immediate stop >/dev/null" || true; rm -rf "$D"' EXIT
+"$PGBIN/psql" -h /tmp -p $PORT -U postgres -d postgres -q -X -c "create database h"
+Q() { "$PGBIN/psql" -h /tmp -p $PORT -U postgres -d h -v ON_ERROR_STOP=1 -q -X "$@"; }
+ok() { echo "OK    $1"; }; fallo() { echo "FALLO $1"; exit 1; }
+Q -f pruebas/core/shim_supabase.sql >/dev/null 2>&1; Q -c "create table public.pa_profiles (auth_id uuid primary key, user_id text unique not null, role text, region text, branch text, assigned jsonb)" >/dev/null
+for f in C00_roles C01_base_empresas_identidad C02_catalogos_roles_permisos C03_planes_suscripciones_modulos C04_eventos_aprovisionamiento_auditoria C05_funciones_internas C06_api C07_semillas C08_acceso_local_rls C09_pase_de_modulo C10_integracion_operaciones C11_privilegios C12_integracion_exclusiones C13_panel_maestro C14_privilegios_minimos C15_panel_acciones; do Q -f $M/$f.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "no carga $f"; }; done
+Q -f hotel/migraciones/H00_esquema_base.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no carga H00"; }; Q -f hotel/migraciones/H00_esquema_base.sql >/dev/null 2>$D/err.txt || fallo "H00 no es idempotente"; ok "H00 (esquema hot) carga y es idempotente sobre CORE"
+for h in H00_esquema_base H01_estructura_fisica H02_reservas; do Q -f hotel/migraciones/$h.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no carga $h"; }; done
+for h in H00_esquema_base H01_estructura_fisica H02_reservas; do Q -f hotel/migraciones/$h.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "$h no es idempotente"; }; done; ok "H00, H01 y H02 cargan sobre CORE y son idempotentes"
+Q -f pruebas/core/ayudantes.sql >/dev/null
+Q -c "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1','plat@t.co'),('00000000-0000-0000-0000-0000000000b1','dueno@t.co'),('00000000-0000-0000-0000-0000000000b2','recep@t.co'),('00000000-0000-0000-0000-0000000000b3','limp@t.co'),('00000000-0000-0000-0000-0000000000b4','otro@t.co'),('00000000-0000-0000-0000-0000000000b5','lector@t.co'); insert into core.plataforma_admins (user_id, nivel) values ('00000000-0000-0000-0000-0000000000a1','maestro')" >/dev/null
+MP=$(tr -d '\n' < hotel/manifiesto.json)
+Q -c "begin; select t.como('plat@t.co','aal2'); select api.pla_modulo_registrar(\$j\$$MP\$j\$::jsonb); commit;" >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "no registra el manifiesto"; }
+cat > $D/t.sql <<'SQL'
+\set ON_ERROR_STOP 1
+do $$ declare e1 uuid; e2 uuid; inv uuid; h1 bigint; h2 bigint; hx bigint; m1 bigint; m2 bigint; td bigint; ti bigint; tx bigint; r101 bigint; r102 bigint; r201 bigint; hu bigint; rv bigint; rv2 bigint; d date := current_date + 10; c text; begin
+  perform t.como('plat@t.co','aal2'); e1 := api.pla_empresa_crear('Hotel Uno','Uno SA','1000001-1','dueno@t.co'); e2 := api.pla_empresa_crear('Hotel Dos','Dos SA','2000002-2','otro@t.co');
+  reset role; select id into inv from core.invitaciones where email='dueno@t.co'; perform t.como('dueno@t.co'); perform api.invitacion_aceptar(inv);
+  reset role; select id into inv from core.invitaciones where email='otro@t.co'; perform t.como('otro@t.co'); perform api.invitacion_aceptar(inv);
+  perform t.como('plat@t.co','aal2'); perform api.pla_modulo_activar_manual(e1,'hotel'); perform api.pla_modulo_activar_manual(e2,'hotel');
+  perform t.como('dueno@t.co'); perform api.invitacion_crear(e1,'recep@t.co','[{"modulo":"hotel","codigo":"recepcion"}]'::jsonb); perform api.invitacion_crear(e1,'limp@t.co','[{"modulo":"hotel","codigo":"limpieza"}]'::jsonb); perform api.invitacion_crear(e1,'lector@t.co','[{"modulo":"hotel","codigo":"lector"}]'::jsonb);
+  perform api.miembro_roles_asignar(e1,'00000000-0000-0000-0000-0000000000b1','[{"modulo":"core","codigo":"propietario"},{"modulo":"hotel","codigo":"administrador"}]'::jsonb);
+  perform t.como('otro@t.co'); perform api.miembro_roles_asignar(e2,'00000000-0000-0000-0000-0000000000b4','[{"modulo":"core","codigo":"propietario"},{"modulo":"hotel","codigo":"administrador"}]'::jsonb);
+  foreach c in array array['recep@t.co','limp@t.co','lector@t.co'] loop reset role; select id into inv from core.invitaciones where email=c; perform t.como(c); perform api.invitacion_aceptar(inv); end loop;
+  -- H01: estructura física
+  perform t.como('dueno@t.co');
+  insert into hot.hoteles (empresa_id, nombre) values (e1,'Las Palmas') returning id into h1; insert into hot.hoteles (empresa_id, nombre) values (e1,'Montaña') returning id into h2;
+  insert into hot.modulos (empresa_id, hotel_id, nombre, niveles) values (e1,h1,'Torre A',2) returning id into m1; insert into hot.modulos (empresa_id, hotel_id, nombre) values (e1,h2,'Cabañas') returning id into m2;
+  insert into hot.tipos_habitacion (empresa_id, hotel_id, codigo, nombre, capacidad, precio_base) values (e1,h1,'doble','Doble',2,480) returning id into td;
+  insert into hot.tipos_habitacion (empresa_id, hotel_id, codigo, nombre, capacidad, precio_base) values (e1,h1,'individual','Individual',1,350) returning id into ti;
+  insert into hot.tipos_habitacion (empresa_id, hotel_id, codigo, nombre, capacidad, precio_base) values (e1,h2,'familiar','Familiar',5,780) returning id into tx;
+  insert into hot.habitaciones (empresa_id, codigo, hotel_id, modulo_id, nivel, tipo_id) values (e1,'101',h1,m1,1,td) returning id into r101;
+  insert into hot.habitaciones (empresa_id, codigo, hotel_id, modulo_id, nivel, tipo_id) values (e1,'102',h1,m1,1,ti) returning id into r102;
+  insert into hot.habitaciones (empresa_id, codigo, hotel_id, modulo_id, nivel, tipo_id) values (e1,'101',h2,m2,1,tx) returning id into r201;
+  perform t.ok((select count(*) from hot.habitaciones where codigo='101') = 2, 'dos hoteles de la misma empresa pueden tener su propia habitación 101');
+  perform t.ok(t.falla(format('insert into hot.habitaciones (empresa_id, codigo, hotel_id) values (%L,''101'',%s)', e1, h1), 'duplicate key'), 'dentro del mismo hotel el código no se repite');
+  perform t.ok(t.falla(format('insert into hot.habitaciones (empresa_id, codigo, hotel_id, modulo_id, nivel) values (%L,''301'',%s,%s,3)', e1, h1, m1), 'HOTEL_JERARQUIA'), 'el nivel no puede superar los niveles del módulo');
+  perform t.ok(t.falla(format('insert into hot.habitaciones (empresa_id, codigo, hotel_id, modulo_id) values (%L,''X1'',%s,%s)', e1, h1, m2), 'HOTEL_JERARQUIA'), 'el módulo debe ser del mismo hotel');
+  perform t.ok(t.falla(format('insert into hot.habitaciones (empresa_id, codigo, hotel_id, tipo_id) values (%L,''X2'',%s,%s)', e1, h1, tx), 'HOTEL_JERARQUIA'), 'el tipo de habitación debe ser del mismo hotel');
+  perform t.ok(t.falla(format('delete from hot.hoteles where id=%s', h2), 'permission denied'), 'nadie borra hoteles (se desactivan)');
+  perform t.como('recep@t.co'); perform t.ok((select count(*) from hot.hoteles) = 2 and (select count(*) from hot.tipos_habitacion) = 3, 'recepción ve hoteles y tipos');
+  perform t.ok(t.falla(format('update hot.habitaciones set nivel = 2 where id = %s', r101), 'HOTEL_SIN_PERMISO'), 'recepción no cambia la ubicación de una habitación');
+  perform t.ok(t.falla(format('insert into hot.tipos_habitacion (empresa_id, hotel_id, codigo, nombre) values (%L,%s,''suite'',''Suite'')', e1, h1), 'row-level security'), 'recepción no crea tipos de habitación');
+  perform t.como('limp@t.co'); perform t.ok((select count(*) from hot.modulos) = 2, 'limpieza ve los módulos (para ubicar habitaciones)');
+  update hot.habitaciones set estado = 'limpieza' where id = r102; update hot.habitaciones set estado = 'disponible' where id = r102; perform t.ok(true, 'limpieza sigue cambiando el estado con la validación de jerarquía activa');
+  perform t.como('otro@t.co'); perform t.ok((select count(*) from hot.hoteles) = 0, 'otra empresa no ve los hoteles');
+  insert into hot.hoteles (empresa_id, nombre) values (e2,'Ajeno') returning id into hx;
+  perform t.ok(t.falla(format('insert into hot.modulos (empresa_id, hotel_id, nombre) values (%L,%s,''Intruso'')', e2, h1), 'foreign key'), 'no se enlaza un módulo al hotel de otra empresa');
+  -- H02: huéspedes y reservas
+  perform t.como('recep@t.co');
+  insert into hot.huespedes (empresa_id, nombre, doc_tipo, doc_num) values (e1,'Ana Prueba','DPI','1234') returning id into hu;
+  insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche, adultos, total_hospedaje) values (e1,h1,hu,r101,d,d+2,2,1440) returning id into rv;
+  perform t.ok((select codigo from hot.reservas where id=rv) ~ '^R-\d{5}$' and (select creado_por from hot.reservas where id=rv) = '00000000-0000-0000-0000-0000000000b2', 'recepción crea la reserva: código automático y autor registrado');
+  perform t.ok(t.falla(format('insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche) values (%L,%s,%s,%s,%L,%L)', e1, h1, hu, r101, d+2, d+3), 'reservas_sin_traslape'), 'no se puede reservar una noche ya tomada (última noche de otra reserva)');
+  insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche) values (e1,h1,hu,r101,d+3,d+4) returning id into rv2;
+  perform t.ok(rv2 is not null, 'el día de salida (última noche + 1) ya se puede vender: noches inclusivas');
+  perform t.ok(t.falla(format('insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche, adultos) values (%L,%s,%s,%s,%L,%L,2)', e1, h1, hu, r102, d, d), 'HOTEL_CAPACIDAD'), 'no se reserva más personas que la capacidad del tipo');
+  perform t.ok(t.falla(format('insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche) values (%L,%s,%s,%s,%L,%L)', e1, h1, hu, r201, d, d), 'HOTEL_JERARQUIA'), 'la habitación debe ser del hotel de la reserva');
+  perform t.ok(t.falla(format('insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche) values (%L,%s,%s,%s,%L,%L)', e1, h1, hu, r102, d+1, d), 'check constraint'), 'la última noche no puede ser antes de la primera');
+  perform t.ok((select count(*) from hot.habitaciones_libres(h1, d, d+2, 1)) = 1 and (select codigo from hot.habitaciones_libres(h1, d, d+2, 1)) = '102', 'disponibilidad: del rango solo queda libre la 102');
+  perform t.ok((select count(*) from hot.habitaciones_libres(h1, d+5, d+6, 2)) = 1, 'disponibilidad: filtra por capacidad (2 personas → solo la doble)');
+  perform t.ok(t.falla(format('update hot.reservas set estado=''cancelada'' where id=%s', rv2), 'HOTEL_MOTIVO'), 'cancelar exige motivo');
+  update hot.reservas set estado='cancelada', motivo='Cambio de planes' where id=rv2;
+  perform t.ok((select count(*) from hot.habitaciones_libres(h1, d+3, d+4, 2)) = 1, 'al cancelar, las noches vuelven a estar libres');
+  perform t.ok(t.falla(format('update hot.reservas set estado=''confirmada'' where id=%s', rv2), 'HOTEL_HISTORIAL'), 'una reserva cancelada no se reactiva ni se modifica (historial)');
+  perform t.ok(t.falla(format('delete from hot.reservas where id=%s', rv), 'permission denied'), 'las reservas no se borran');
+  update hot.reservas set estado='en_casa' where id=rv; perform t.ok((select estado from hot.reservas where id=rv)='en_casa', 'recepción hace el check-in (checkin.operar)');
+  perform t.como('lector@t.co'); perform t.ok((select count(*) from hot.reservas) = 2, 'el lector ve las reservas');
+  perform t.ok(t.falla(format('insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche) values (%L,%s,%s,%s,%L,%L)', e1, h1, hu, r102, d+20, d+20), 'row-level security'), 'el lector no crea reservas');
+  perform t.ok(t.falla(format('update hot.reservas set notas=''x'' where id=%s', rv), 'HOTEL_SIN_PERMISO') or (select notas from hot.reservas where id=rv) is null, 'el lector no modifica reservas');
+  perform t.como('limp@t.co'); perform t.ok((select count(*) from hot.reservas) = 0 and (select count(*) from hot.huespedes) = 0, 'limpieza no ve reservas ni datos de huéspedes');
+  perform t.como('otro@t.co'); perform t.ok((select count(*) from hot.reservas) = 0 and (select count(*) from hot.huespedes) = 0, 'otra empresa no ve reservas ni huéspedes');
+  perform t.ok(t.falla(format('insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche) values (%L,%s,%s,%s,%L,%L)', e2, hx, hu, r102, d, d), 'HOTEL_JERARQUIA') and t.falla(format('insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche) values (%L,%s,%s,(select id from hot.habitaciones limit 1),%L,%L)', e2, hx, hu, d, d), 'HOTEL_JERARQUIA'), 'no se reserva con el huésped o la habitación de otra empresa');
+  perform t.como(null,'aal1',null,'anon'); perform t.ok(t.falla('select * from hot.reservas', 'permission denied'), 'anon no accede a reservas');
+end $$;
+SQL
+Q -At -f $D/t.sql 2>$D/e.txt >/dev/null || { grep -E -A3 "ERROR" $D/e.txt | head -6; fallo "pruebas H01/H02"; }
+{ grep -E "NOTICE:  (OK|FALLO)" $D/e.txt || true; } | sed "s/^.*NOTICE:  //"
+N=$(Q -At -c "select count(*) from hot.habitaciones"); R=$(Q -At -c "select count(*) from hot.reservas")
+Q -f hotel/migraciones/H02_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión H02"; }
+Q -f hotel/migraciones/H01_reversion.sql >/dev/null 2>$D/err.txt && fallo "H01 debía negarse a revertir con códigos repetidos entre hoteles" ; ok "la reversión de H01 se detiene si hay códigos repetidos entre hoteles (no rompe datos)"
+Q -c "begin; select t.como('dueno@t.co'); update hot.habitaciones set codigo='C101' where codigo='101' and modulo_id=(select id from hot.modulos where nombre='Cabañas'); commit;" >/dev/null
+Q -f hotel/migraciones/H01_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión H01"; }
+[ "$(Q -At -c "select count(*) from hot.habitaciones")" = "$N" ] && [ "$(Q -At -c "select count(*) from hot.respaldo_h02 where tabla='reservas'")" = "$R" ] || fallo "la reversión perdió datos"; ok "reversión H02 y H01: habitaciones intactas ($N) y reservas respaldadas ($R)"
+for h in H01_estructura_fisica H02_reservas; do Q -f hotel/migraciones/$h.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "no se reaplica $h"; }; done; ok "H01 y H02 se vuelven a aplicar después de revertir"
+echo "HOTEL H01+H02 OK ($(grep -c "NOTICE:  OK" $D/e.txt) comprobaciones de RLS y negocio)"
