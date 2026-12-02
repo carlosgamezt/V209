@@ -416,19 +416,20 @@ conciliacion() {
   echo "== CONCILIACIÓN (solo lectura): BR-0080 a BR-0090 y los documentos de los últimos 30 días"
   local CONC; CONC=$(cat <<'Q'
 with d as (select d.* from public.documentos d where d.empresa_id = :'e'::uuid and (d.numero_borrador between 80 and 90 or d.actualizado_en > now() - interval '30 days') and d.estado_fiscal <> 'ninguno'),
-dg as (select distinct on (o.documento_id) o.documento_id, o.id op, o.estado dg_estado, o.total dg_total, o.resultado ->> 'autorizacion' dg_aut, o.referencia, o.creada_ms from public.digifact_operaciones o where o.empresa_id = :'e'::uuid order by o.documento_id, (o.estado = 'certificada') desc, o.creada_ms desc),
+dg as (select distinct on (o.documento_id) o.documento_id, o.id op, o.estado dg_estado, o.total dg_total, o.resultado ->> 'autorizacion' dg_aut, o.resultado ->> 'serie' dg_serie, o.resultado ->> 'numero' dg_numero, o.referencia, o.creada_ms from public.digifact_operaciones o where o.empresa_id = :'e'::uuid order by o.documento_id, (o.estado = 'certificada') desc, o.creada_ms desc),
 sim as (select distinct on (o.documento_id) o.documento_id, o.proveedor sim_prov, o.ambiente sim_amb, o.estado sim_estado from public.operaciones_fiscales o where o.tipo = 'certificacion' order by o.documento_id, o.iniciada_en desc, o.id desc),
-au as (select datos ->> 'documento' doc, count(*) filter (where accion = 'digifact_test.envio_iniciado') n_env, count(*) filter (where accion = 'digifact_test.certificada') n_cert, count(*) filter (where accion = 'digifact_test.aplicada_al_documento') n_aplic, count(*) filter (where accion = 'digifact_test.artefactos_guardados') n_art from public.auditoria where empresa_id = :'e'::uuid and accion like 'digifact_test.%' group by 1),
+au as (select o.documento_id doc_id, count(*) filter (where a.accion = 'digifact_test.envio_iniciado') n_env, count(*) filter (where a.accion = 'digifact_test.certificada') n_cert, count(*) filter (where a.accion = 'digifact_test.aplicada_al_documento') n_aplic, count(*) filter (where a.accion = 'digifact_test.artefactos_guardados') n_art
+  from public.auditoria a join public.digifact_operaciones o on o.empresa_id = a.empresa_id and o.id::text = a.datos ->> 'operacion' where a.empresa_id = :'e'::uuid and a.accion like 'digifact_test.%' group by 1),
 ar as (select documento_id, count(*) filter (where tipo = 'xml') xml, count(*) filter (where tipo = 'pdf') pdf from public.digifact_artefactos where empresa_id = :'e'::uuid group by 1)
-select d.numero_borrador br, d.tipo_dte, d.estado_fiscal, d.serie, d.numero_fiscal, d.total::text total, case when d.numero_borrador between 80 and 90 then d.autorizacion_sat::text else left(d.autorizacion_sat::text, 8) end autorizacion,
-       dg.dg_estado, dg.dg_total, (dg.dg_aut is not null and dg.dg_aut = d.autorizacion_sat::text) aut_coincide, coalesce(au.n_env, 0) a_env, coalesce(au.n_cert, 0) a_cert, coalesce(au.n_aplic, 0) a_aplic, coalesce(ar.xml, 0) xml, coalesce(ar.pdf, 0) pdf,
+select d.numero_borrador br, d.tipo_dte, d.estado_fiscal, d.serie, d.numero_fiscal, d.base_imponible::text base, d.total::text total, case when d.numero_borrador between 80 and 90 then d.autorizacion_sat::text else left(d.autorizacion_sat::text, 8) end autorizacion,
+       dg.dg_estado, dg.dg_total, (dg.dg_aut is not null and dg.dg_aut = d.autorizacion_sat::text) aut_coincide, (dg.dg_serie = d.serie and dg.dg_numero = d.numero_fiscal) serie_num_coinciden, (dg.dg_total::numeric = d.base_imponible::numeric) importe_coincide, coalesce(au.n_env, 0) a_env, coalesce(au.n_cert, 0) a_cert, coalesce(au.n_aplic, 0) a_aplic, coalesce(ar.xml, 0) xml, coalesce(ar.pdf, 0) pdf,
        sim.sim_prov, sim.sim_amb, sim.sim_estado, d.actualizado_en at time zone 'America/Guatemala' as actualizado_gt,
-       case when d.estado_fiscal = 'certificado' and dg.dg_estado = 'certificada' and dg.dg_aut = d.autorizacion_sat::text and coalesce(au.n_cert, 0) >= 1 and dg.dg_total::numeric = d.total::numeric then '1_DIGIFACT_TEST'
+       case when d.estado_fiscal = 'certificado' and dg.dg_estado = 'certificada' and dg.dg_aut = d.autorizacion_sat::text and coalesce(au.n_cert, 0) >= 1 and dg.dg_total::numeric = d.base_imponible::numeric and dg.dg_serie = d.serie and dg.dg_numero = d.numero_fiscal then '1_DIGIFACT_TEST'
             when d.estado_fiscal = 'certificado' and dg.documento_id is null and sim.sim_amb = 'simulado' then '2_SIMULADO'
             when d.estado_fiscal in ('pendiente_certificacion', 'por_verificar') or dg.dg_estado in ('desconocida', 'enviando', 'preparada') then '3_PENDIENTE'
             when d.estado_fiscal in ('anulado', 'anulacion_solicitada', 'rechazado') then '5_OTRO_ESTADO_FISCAL'
             else '4_INCONSISTENTE' end as clase
-  from d left join dg on dg.documento_id = d.id left join sim on sim.documento_id = d.id left join au on au.doc = d.id::text left join ar on ar.documento_id = d.id
+  from d left join dg on dg.documento_id = d.id left join sim on sim.documento_id = d.id left join au on au.doc_id = d.id left join ar on ar.documento_id = d.id
 Q
 )
   psql_admin -v e="$EMPRESA_FIXTURE_A" <<SQL || fallo "no se pudo leer para conciliar"
@@ -437,14 +438,16 @@ begin read only;
 select k, count(*) n from public.digifact_operaciones o, jsonb_object_keys(coalesce(o.resultado, '{}'::jsonb)) k where o.empresa_id = :'e'::uuid group by 1 order by 2 desc limit 25;
 \echo '-- 1) un renglón por documento (autorización completa solo en BR-0080..0090; en el resto, 8 caracteres). dg_* = operación de Digifact; sim_* = operaciones_fiscales (ruta del simulador/anterior):'
 select clase, count(*) n, min(br) br_min, max(br) br_max from (${CONC}) v_conc group by 1 order by 1;
-select * from (${CONC}) v_conc where br between 80 and 90 order by br;
+select br, clase, estado_fiscal, serie, numero_fiscal, base, aut_coincide, serie_num_coinciden, importe_coincide, a_env, a_cert, a_aplic, xml, pdf, sim_prov, actualizado_gt from (${CONC}) v_conc where br between 80 and 90 order by br;
+\echo '-- claves (solo NOMBRES) de los datos de auditoría de envío y certificación:'
+select accion, k, count(*) n from public.auditoria a, jsonb_object_keys(a.datos) k where a.empresa_id = :'e'::uuid and a.accion in ('digifact_test.envio_iniciado', 'digifact_test.certificada') group by 1, 2 order by 1, 2;
 \echo '-- 2) todos los que NO son «1_DIGIFACT_TEST» (últimos 30 días):'
-select br, clase, estado_fiscal, serie, numero_fiscal, total, autorizacion, dg_estado, aut_coincide, a_env, a_cert, a_aplic, xml, pdf, sim_prov, sim_amb, actualizado_gt from (${CONC}) v_conc where clase <> '1_DIGIFACT_TEST' order by br desc limit 60;
+select br, clase, estado_fiscal, base, autorizacion, dg_estado, aut_coincide, serie_num_coinciden, importe_coincide, a_env, a_cert, a_aplic, xml, pdf, sim_prov, sim_amb, actualizado_gt from (${CONC}) v_conc where clase <> '1_DIGIFACT_TEST' order by br desc limit 12;
 \echo '-- 3) datos de canal: ¿hay fila en operaciones_fiscales (lo que muestra la columna «Canal»)? por clase:'
 select clase, count(*) n, count(*) filter (where sim_prov is not null) con_fila_canal from (${CONC}) v_conc group by 1 order by 1;
 \echo '-- 4) BR-0086: operaciones y eventos de auditoría (nombres, hora y origen; sin cuerpos):'
 select to_char(a.ocurrido_en at time zone 'America/Guatemala', 'MM-DD HH24:MI:SS') hora_gt, a.accion, a.origen, (select p.email from auth.users p where p.id = a.actor_user_id) is not null as actor_existe, left(coalesce(a.actor_user_id::text, ''), 8) actor, left(coalesce(a.datos ->> 'operacion', ''), 8) op
-  from public.auditoria a where a.empresa_id = :'e'::uuid and a.datos ->> 'documento' in (select id::text from public.documentos where empresa_id = :'e'::uuid and numero_borrador = 86) order by a.ocurrido_en;
+  from public.auditoria a where a.empresa_id = :'e'::uuid and (a.datos ->> 'documento' in (select id::text from public.documentos where empresa_id = :'e'::uuid and numero_borrador = 86) or a.datos ->> 'operacion' in (select o.id::text from public.digifact_operaciones o join public.documentos d on d.id = o.documento_id and d.empresa_id = o.empresa_id where o.empresa_id = :'e'::uuid and d.numero_borrador = 86)) order by a.ocurrido_en;
 select o.estado, o.total, o.intento_del_documento, o.intentos_conciliacion, to_timestamp(o.creada_ms / 1000.0) at time zone 'America/Guatemala' creada_gt, left(o.actor_id::text, 8) actor, (o.resultado ->> 'autorizacion') = d.autorizacion_sat::text aut_igual, (select string_agg(k, ',') from jsonb_object_keys(coalesce(o.resultado, '{}'::jsonb)) k) claves
   from public.digifact_operaciones o join public.documentos d on d.id = o.documento_id and d.empresa_id = o.empresa_id where o.empresa_id = :'e'::uuid and d.numero_borrador = 86 order by o.creada_ms;
 select es.nombre establecimiento, d.estado_fiscal, d.tipo_dte from public.documentos d left join public.establecimientos es on es.id = d.establecimiento_id and es.empresa_id = d.empresa_id where d.empresa_id = :'e'::uuid and d.numero_borrador = 86;
