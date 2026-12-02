@@ -1,0 +1,26 @@
+// Supabase simulado para el modo real de NEXA Hotel (solo pruebas locales; reglas mínimas del servidor H00–H02)
+window.PA_CONFIG={url:'https://simulado.invalid',key:'simulada'};
+(function(){const M=window.__MOCK||{};const db=window.__db={hoteles:[],modulos:[],tipos_habitacion:[],habitaciones:[],reservas:[],huespedes:[]};let seq=100;const hoy=new Date().toISOString().slice(0,10);
+  const add=(t,r)=>{r.id=++seq;db[t].push(r);return r};
+  if(!M.vacio){const h=add('hoteles',{empresa_id:'E1',nombre:'Hotel Real Uno',direccion:'Zona 1',activo:true});add('hoteles',{empresa_id:'E1',nombre:'Hotel Real Dos',direccion:null,activo:true});
+    const m=add('modulos',{empresa_id:'E1',hotel_id:h.id,nombre:'Torre Norte',niveles:2,orden:0,activo:true});
+    const td=add('tipos_habitacion',{empresa_id:'E1',hotel_id:h.id,codigo:'doble',nombre:'Doble',capacidad:2,precio_base:500,activo:true});
+    ['101','102','103','201'].forEach((c,i)=>add('habitaciones',{empresa_id:'E1',hotel_id:h.id,modulo_id:m.id,nivel:c[0]==='1'?1:2,tipo_id:td.id,tipo:'doble',capacidad:2,codigo:c,estado:i===2?'limpieza':'disponible',notas:null,activo:true}));
+    const hu=add('huespedes',{empresa_id:'E1',nombre:'Huésped Real'});
+    add('reservas',{empresa_id:'E1',hotel_id:h.id,codigo:'R-00001',huesped_id:hu.id,habitacion_id:db.habitaciones[0].id,primera_noche:hoy,ultima_noche:hoy,adultos:2,ninos:0,estado:'en_casa',total_hospedaje:500})}
+  window.__log=[];
+  function B(t){const q={t,f:[],op:'select'};const b={single(){q.single=true;return b},select(c){q.cols=c;return b},insert(r){q.op='insert';q.rows=[].concat(r);return b},update(o){q.op='update';q.set=o;return b},
+    eq(k,v){q.f.push(r=>r[k]===v);return b},is(k,v){q.f.push(r=>(r[k]??null)===v);return b},in(k,v){q.f.push(r=>v.includes(r[k]));return b},gte(k,v){q.f.push(r=>r[k]>=v);return b},order(){return b},limit(){return b},
+    then(res,rej){return Promise.resolve(run(q)).then(res,rej)}};return b}
+  function run(q){window.__log.push(q.op+' '+q.t);
+    if(M.sinH01&&q.t!=='habitaciones')return{data:null,error:{code:'42P01',message:'relation "hot.'+q.t+'" does not exist'}};
+    if(M.sinExponer)return{data:null,error:{code:'PGRST106',message:'The schema must be one of the following: public'}};
+    const T=db[q.t];if(q.op==='select')return{data:T.filter(r=>q.f.every(f=>f(r))).map(r=>({...r})),error:null};
+    if(q.op==='insert'){for(const r of q.rows){if(q.t==='habitaciones'){if(T.some(x=>x.empresa_id===r.empresa_id&&x.hotel_id===r.hotel_id&&x.codigo===r.codigo))return{data:null,error:{code:'23505',message:'duplicate key value'}};const m=db.modulos.find(x=>x.id===r.modulo_id);if(m&&r.nivel>m.niveles)return{data:null,error:{code:'23514',message:`HOTEL_JERARQUIA: el módulo solo tiene ${m.niveles} niveles`}}}
+        if(q.t==='hoteles'&&T.some(x=>x.empresa_id===r.empresa_id&&x.nombre===r.nombre))return{data:null,error:{code:'23505',message:'duplicate key value'}}
+        if(q.t==='reservas'){if(T.some(x=>x.habitacion_id===r.habitacion_id&&['tentativa','confirmada','en_casa'].includes(x.estado)&&x.primera_noche<=r.ultima_noche&&r.primera_noche<=x.ultima_noche))return{data:null,error:{code:'23P01',message:'conflicting key value violates exclusion constraint "reservas_sin_traslape"'}};const hb=db.habitaciones.find(x=>x.id===r.habitacion_id),tp=db.tipos_habitacion.find(x=>x.id===hb.tipo_id);if(r.adultos+r.ninos>(tp?tp.capacidad:hb.capacidad))return{data:null,error:{code:'23514',message:'HOTEL_CAPACIDAD: la habitación admite hasta '+(tp?tp.capacidad:hb.capacidad)+' personas'}}}}
+      const out=q.rows.map(r=>{const x=add(q.t,{activo:true,estado:'disponible',notas:null,...r});if(q.t==='reservas')x.codigo='R-'+String(x.id).padStart(5,'0');return{...x}});return{data:q.single?out[0]:out,error:null}}
+    if(q.op==='update'){if(M.rechazarUpdate)return{data:null,error:{code:'42501',message:'HOTEL_SIN_PERMISO: solo quien gestiona habitaciones cambia código'}};T.filter(r=>q.f.every(f=>f(r))).forEach(r=>Object.assign(r,q.set));return{data:null,error:null}}}
+  const ctx={nombre:'Usuaria real',empresa:'Empresa Real',empresas:[{id:'E1',nombre:'Empresa Real',roles:[M.rol||'hotel.administrador'],modulos:[{modulo:'hotel'}]}]};
+  window.supabase={createClient(){return{auth:{getSession:async()=>({data:{session:{user:{id:'u1'}}}})},schema(s){return s==='api'?{rpc:async()=>({data:ctx,error:null})}:{from:B}}}}};
+})();
