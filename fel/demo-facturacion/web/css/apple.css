@@ -139,3 +139,42 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--pri);box-sh
   .fila-fac .celda-ac{grid-column:1/-1;grid-row:4;margin-top:4px}
   .fila-fac .celda-main small{display:inline;margin-left:6px}
 }
+/* ---- Buscador: un solo borde (el del contenedor), anillo de foco en el contenedor ---- */
+.buscador input,.buscador input:focus{border:0;box-shadow:none;background:transparent;outline:0}
+.buscador:focus-within{border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 22%,transparent)}
+/* ---- Clientes: acciones, menú adicional (solo teléfono) ---- */
+.solo-movil{display:none}
+@media(min-width:901px){.t-corto{display:none}}
+@media(max-width:900px){
+  .solo-esc{display:none!important}.solo-movil{display:block}.t-largo{display:none}
+  .acc-cli{flex-wrap:nowrap;gap:8px;align-items:center}.acc-cli .btn{min-height:40px;padding:0 14px}
+  .menu-acc{position:relative}
+  .menu-acc summary{list-style:none;width:40px;height:40px;border-radius:999px;background:var(--ap-btn);color:var(--ap-link);display:grid;place-items:center;font-size:20px;font-weight:700;line-height:1;cursor:pointer}
+  .menu-acc summary::-webkit-details-marker{display:none}
+  .menu-acc-lista{position:absolute;right:0;top:46px;z-index:30;min-width:180px;background:var(--sup);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:6px}
+  .menu-acc-op{display:flex;gap:8px;align-items:center;min-height:44px;width:100%;border:0;background:none;padding:0 12px;font-weight:600;text-align:left;color:var(--txt)}.menu-acc-op:disabled{opacity:.5}
+  .menu-acc-op .i{width:18px;height:18px}
+  /* indicadores: tiras de una línea (etiqueta a la izquierda, cifra a la derecha) */
+  .pantalla:has(.acc-cli) .indicadores{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 8px}
+  .pantalla:has(.acc-cli) .indicador{grid-template-columns:minmax(0,1fr) auto;padding:6px 10px;border-radius:12px;min-height:0}
+  .pantalla:has(.acc-cli) .ind-ik{display:none}
+  .pantalla:has(.acc-cli) .indicador small{grid-column:1;grid-row:1;font-size:11.5px}
+  .pantalla:has(.acc-cli) .indicador strong{grid-column:2;grid-row:1;font-size:17px}
+  /* búsqueda y filtros */
+  .pantalla:has(.acc-cli) .barra{flex-wrap:wrap;gap:6px 8px;margin:0 0 8px;align-items:center}
+  .pantalla:has(.acc-cli) .buscador{flex:1 1 100%;min-width:0;height:42px}
+  .pantalla:has(.acc-cli) .sel-tipo{flex:1 1 110px;min-width:0;min-height:40px}
+  .pantalla:has(.acc-cli) .check{font-size:13px;gap:6px;min-height:40px;white-space:nowrap}
+  .pantalla:has(.acc-cli) .barra .icon-btn{width:40px;height:40px;margin-left:auto}
+  /* listado compacto: favorito · nombre / identificación · detalle */
+  .fila-cli.fila-cab{display:none}
+  .fila-cli:not(.fila-cab){display:grid;grid-template-columns:40px minmax(0,1fr) 44px;grid-template-areas:"e n a" "e i a";gap:0 6px;padding:7px 10px;align-items:center}
+  .fila-cli .celda:first-child{grid-area:e}
+  .fila-cli .celda-main{grid-area:n;min-width:0}.fila-cli .celda-main strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}.fila-cli .celda-main small{display:none}
+  .fila-cli .celda[data-et="Identificación"]{grid-area:i;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow-wrap:normal;word-break:keep-all}
+  .fila-cli .celda-ac{grid-area:a;justify-content:center}
+  .fila-cli .celda[data-et="Tipo"],.fila-cli .celda[data-et="Teléfono"],.fila-cli .celda[data-et="Correo"]{display:none}
+  .fila-cli .celda[data-et]::before{display:none}
+  .fila-cli .estrella{width:40px;height:40px}
+  .paginacion{flex-wrap:wrap;gap:8px;justify-content:center}.paginacion .pag{flex-wrap:wrap;justify-content:center}
+}

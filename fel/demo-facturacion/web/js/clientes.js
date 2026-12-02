@@ -10,6 +10,7 @@ const POR_PAGINA = 5;
 const TIPOS = [["todos", "Todos los tipos"], ["empresa", "Empresa (NIT)"], ["persona", "Persona (CUI / otro)"], ["cf", "Consumidor final"]];
 const categoria = (c) => (c.tipo_identificacion === "CF" ? "cf" : c.tipo_identificacion === "NIT" ? "empresa" : "persona");
 
+const AYUDA_IMPORTAR = "La importación masiva llega en una fase posterior (facturación individual primero)";
 export function pantallaClientes(ctx) {
   let datos = [], busqueda = "", tipo = "todos", soloFrecuentes = false, verInactivos = false, pagina = 1;
   // MODO SERVIDOR: solo si hay más clientes activos que el conjunto de trabajo que entrega /api/estado (500). Con menos, todo funciona exactamente como antes (lista completa y filtros en el navegador).
@@ -106,8 +107,10 @@ export function pantallaClientes(ctx) {
   cargar();
   return h("section", { class: "pantalla" },
     cabecera({ icon: "users", titulo: "Clientes", subtitulo: "Administra tus compradores (clientes) para agilizar la facturación.",
-      accion: h("div", { class: "acciones-fila" }, puedeEscribir ? boton("Nuevo cliente", { icon: "plus", id: "nuevo-cliente", onclick: () => formulario(null) }) : null,
-        boton("Importar", { tipo: "sec", icon: "archive", disabled: true, title: "La importación masiva llega en una fase posterior (facturación individual primero)" })) }),
+      accion: h("div", { class: "acciones-fila acc-cli" }, puedeEscribir ? h("button", { type: "button", class: "btn btn-pri", id: "nuevo-cliente", "aria-label": "Nuevo cliente", onclick: () => formulario(null) }, icono("plus"), h("span", { class: "t-largo" }, "Nuevo cliente"), h("span", { class: "t-corto" }, "Nuevo")) : null,
+        // escritorio: «Importar» a la vista; teléfono: dentro del menú de acciones adicionales (la importación masiva aún no existe: queda desactivada, igual que antes)
+        h("button", { type: "button", class: "btn btn-sec solo-esc", disabled: true, title: AYUDA_IMPORTAR }, icono("archive"), h("span", {}, "Importar")),
+        h("details", { class: "menu-acc solo-movil" }, h("summary", { "aria-label": "Más acciones", title: "Más acciones" }, "⋯"), h("div", { class: "menu-acc-lista" }, h("button", { type: "button", class: "menu-acc-op", disabled: true, title: AYUDA_IMPORTAR }, icono("archive"), h("span", {}, "Importar"))))) }),
     indicadores,
     h("div", { class: "barra" }, buscador,
       h("select", { "aria-label": "Tipo de cliente", class: "sel-tipo", onchange: (e) => { tipo = e.target.value; pagina = 1; refrescar(); } }, ...TIPOS.map(([v, t]) => h("option", { value: v }, t))),
