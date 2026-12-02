@@ -20,18 +20,30 @@ function precargarPantallas() {   // tras pintar la primera pantalla y con el na
   if ("requestIdleCallback" in globalThis) requestIdleCallback(poner, { timeout: 2500 }); else setTimeout(poner, 800);
 }
 const precarga = (p) => p.catch(() => null);   // una precarga fallida nunca rompe la apertura: la pantalla pide lo suyo
+// Fin de la entrada a «Nueva factura» (lo llama factura.js al terminar de pintar el formulario): separa catálogos, fecha, tipos, estado de Digifact y renderizado con las métricas de red del navegador (lo que ya estaba en caché no genera medida: 0)
+globalThis.__felNuevaListo = () => requestAnimationFrame(() => { const e = globalThis.__felNuevaActual, A = globalThis.__felArranque; if (!e || e.hecho) return; e.hecho = true; const fin = performance.now();
+  try { const rs = performance.getEntriesByType("resource").filter((x) => x.initiatorType === "fetch" && x.startTime >= e.t0 - 30), pick = (re) => rs.filter((x) => re.test(x.name)), dur = (re) => Math.round(pick(re).reduce((s, x) => Math.max(s, x.responseEnd - x.startTime), 0));
+    const ultima = Math.max(e.t0, ...rs.map((x) => x.responseEnd)); const r = { total: Math.round(fin - e.t0), mod: e.modMs ?? 0, cat: dur(/\/api\/estado/), fecha: dur(/\/api\/fecha-emision/), tipos: dur(/\/api\/tipos-documento/), dg: dur(/\/api\/digifact\/estado/), render: Math.max(0, Math.round(fin - ultima)), toque: e.toque };
+    if (A.nuevas.length < 6) A.nuevas.push(r); } catch { /* sin Resource Timing */ } });
 const marcarBytes = () => { try { const r = performance.getEntriesByType("resource").filter((x) => x.initiatorType === "fetch" && x.name.includes("/api/")); globalThis.__felArranque.solicitudes = r.length;
     const A = globalThis.__felArranque, dur = (f) => { const e = r.find(f); return e ? Math.round(e.duration) : undefined; };
     A.docsMs = dur((x) => x.name.includes("categoria=emitidos")); A.tiposMs = dur((x) => x.name.includes("/api/tipos-documento"));
     const ea = r.find((x) => x.name.includes("/api/arranque")); A.servidorMs = ea?.serverTiming?.find((s) => s.name === "fn") ? Math.round(ea.serverTiming.find((s) => s.name === "fn").duration) : undefined;   // tiempo interno de /api/arranque (Server-Timing de la propia respuesta)
+    try {   // apertura DESDE EL INICIO DE LA NAVEGACIÓN (métricas del navegador): service worker, HTML, descarga de scripts, DOM
+      const n = performance.getEntriesByType("navigation")[0];
+      if (n) { A.navTipo = n.type; A.navSwMs = n.workerStart > 0 ? Math.max(0, Math.round(n.fetchStart - n.workerStart)) : undefined; A.navHtmlMs = Math.round(n.responseEnd - n.fetchStart); A.navDomMs = n.domContentLoadedEventEnd > 0 ? Math.round(n.domContentLoadedEventEnd - n.responseEnd) : undefined; A.navInteractivoMs = Math.round(n.domInteractive); }
+      const sc = performance.getEntriesByType("resource").filter((x) => /\/(web|app)\/(js|css)\//.test(x.name)); if (sc.length) { A.recursosN = sc.length; A.recursosMs = Math.round(Math.max(...sc.map((x) => x.responseEnd)) - Math.min(...sc.map((x) => x.startTime))); }
+    } catch { /* sin Navigation Timing */ }
     if (!A.sw) { A.sw = ""; caches.keys().then((ks) => { A.sw = (ks.find((k) => /^fel-est2-/.test(k)) ?? "").slice(8, 16); }).catch(() => {}); } globalThis.__felArranque.bytes = r.reduce((s, x) => s + (x.transferSize || x.encodedBodySize || 0), 0); } catch { /* sin Resource Timing */ } };
 globalThis.__felMarcarBytes = marcarBytes;
 const NECESITA_CATALOGOS = new Set(["pantallaFactura", "pantallaClientes", "pantallaConceptos"]);
 const perezosa = (nombre, ...args) => {
   const marco = h("section", { class: "pantalla", "aria-busy": "true" }, h("p", { class: "mut" }, "Cargando…"));
   if (nombre === "pantallaFactura") args[0]?.anticiparFactura?.();
-  const t0 = performance.now();   // Nueva factura, Clientes y Productos: el módulo y los catálogos completos se piden EN PARALELO (los catálogos ya pueden venir de la intención: ver «pointerdown»)
-  Promise.all([import(MODULOS[nombre]), NECESITA_CATALOGOS.has(nombre) ? args[0]?.catalogos?.() : null]).then(([m]) => { if (marco.isConnected) { marco.replaceWith(m[nombre](...args)); if (nombre === "pantallaFactura") marcasArranque.nuevaMs = Math.round(performance.now() - t0); } }).catch(() => { marco.replaceChildren(h("p", { class: "err", role: "alert" }, "No se pudo cargar la pantalla. Revisa tu conexión e inténtalo de nuevo.")); });
+  const t0 = performance.now();
+  // primera entrada y siguientes a «Nueva factura» (sin sobrescribir): inicio = el toque del acceso (si fue hace menos de 4 s) o la apertura de la ruta; el fin lo marca la propia pantalla cuando el formulario está pintado y operativo
+  if (nombre === "pantallaFactura" && !args[1]) { const tq = globalThis.__felNuevaToque; globalThis.__felNuevaActual = { t0: tq && t0 - tq < 4000 ? tq : t0, ruta0: t0, toque: !!(tq && t0 - tq < 4000) }; globalThis.__felNuevaToque = 0; }   // Nueva factura, Clientes y Productos: el módulo y los catálogos completos se piden EN PARALELO (los catálogos ya pueden venir de la intención: ver «pointerdown»)
+  Promise.all([import(MODULOS[nombre]), NECESITA_CATALOGOS.has(nombre) ? args[0]?.catalogos?.() : null]).then(([m]) => { if (marco.isConnected) { marco.replaceWith(m[nombre](...args)); if (nombre === "pantallaFactura") { marcasArranque.nuevaMs = Math.round(performance.now() - t0); if (globalThis.__felNuevaActual) globalThis.__felNuevaActual.modMs = Math.round(performance.now() - globalThis.__felNuevaActual.t0); } } }).catch(() => { marco.replaceChildren(h("p", { class: "err", role: "alert" }, "No se pudo cargar la pantalla. Revisa tu conexión e inténtalo de nuevo.")); });
   return marco;
 };
 
@@ -101,7 +113,7 @@ async function iniciar(estadoInicial) {
     repintar: () => pintar(),
   };
   globalThis.__felCtx = ctx;
-  if (!globalThis.__felIntencion) { globalThis.__felIntencion = true; document.addEventListener("pointerdown", (e) => { const a = e.target?.closest?.("[href='#/nueva'],[href='#/clientes'],[href='#/conceptos']"); if (a) { if (a.getAttribute("href") === "#/nueva") globalThis.__felCtx?.anticiparFactura?.(); else globalThis.__felCtx?.catalogos?.().catch(() => {}); } }, { passive: true }); }   // la INTENCIÓN (tocar el acceso) adelanta los catálogos: al abrir la pantalla ya viajan
+  if (!globalThis.__felIntencion) { globalThis.__felIntencion = true; document.addEventListener("pointerdown", (e) => { if (e.target?.closest?.("#guardar-certificar, #certificar-test")) globalThis.__felToqueCert = performance.now(); const a = e.target?.closest?.("[href='#/nueva'],[href='#/clientes'],[href='#/conceptos']"); if (a) { if (a.getAttribute("href") === "#/nueva") globalThis.__felNuevaToque = performance.now(); if (a.getAttribute("href") === "#/nueva") globalThis.__felCtx?.anticiparFactura?.(); else globalThis.__felCtx?.catalogos?.().catch(() => {}); } }, { passive: true }); }   // la INTENCIÓN (tocar el acceso) adelanta los catálogos: al abrir la pantalla ya viajan
   const rutaActual = () => location.hash.slice(1) || "/";
   const activa = (n, r) => (n.exacta ? r === n.ruta || (n.tambien ?? []).some((t) => r.startsWith(t)) : r.startsWith(n.ruta));
 
@@ -206,7 +218,7 @@ async function iniciar(estadoInicial) {
   pintar();
 }
 // Marcas de arranque (solo números, en memoria): viajan con el SIGUIENTE evento de telemetría que ya existe (la certificación); no se envía nada solo para medir.
-const marcasArranque = globalThis.__felArranque = { version: "demo-ea1" };
+const marcasArranque = globalThis.__felArranque = { version: "demo-ea1", appInicioMs: Math.round(performance.now()), nuevas: [] };   // appInicioMs: desde el inicio de la navegación hasta que ESTE módulo empieza a ejecutarse (service worker + HTML + descarga de scripts)
 let escuchando = false;
 async function arrancar() {
   if (!escuchando) { escuchando = true; document.addEventListener("fel-refuerzo-requerido", () => { arrancar().catch(mostrar); });   // el ingreso necesita el código del correo: se vuelve a la pantalla de acceso, que lo pide

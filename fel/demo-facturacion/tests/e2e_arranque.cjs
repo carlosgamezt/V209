@@ -21,7 +21,16 @@ const { spawn } = require("child_process"), path = require("path"), assert = req
     assert.equal(await p.locator(".punto, .punto-av").count() >= 0, true);
     // 2) Nueva factura: los catálogos se piden al entrar (y la fecha y los tipos, en paralelo)
     llamadas.length = 0; await p.locator('a[href="#/nueva"] >> visible=true').first().click(); await p.waitForSelector("#guardar-certificar, #guardar"); await p.waitForLoadState("networkidle");
-    const r2 = llamadas.map((x) => x.ruta); assert.ok(r2.includes("/api/estado"), `Nueva factura pide los catálogos: ${r2}`); await p.close();
+    const r2 = llamadas.map((x) => x.ruta); assert.ok(r2.includes("/api/estado"), `Nueva factura pide los catálogos: ${r2}`);
+    // 2b) MEDICIÓN de la primera entrada y de las siguientes (sin sobrescribir), con etapas separadas; y la apertura desde el inicio de la navegación
+    await p.waitForFunction(() => globalThis.__felArranque.nuevas.length >= 1); const A1 = await p.evaluate(() => JSON.parse(JSON.stringify(globalThis.__felArranque.nuevas)));
+    assert.equal(A1.length, 1); assert.ok(A1[0].total > 0 && A1[0].cat > 0 && A1[0].render >= 0 && A1[0].toque === true, `primera entrada: ${JSON.stringify(A1[0])}`);
+    await p.evaluate(() => { location.hash = "#/"; }); await p.waitForSelector(".cab-demo"); await p.locator('a[href="#/nueva"] >> visible=true').first().click(); await p.waitForSelector("#guardar-certificar, #guardar");
+    await p.waitForFunction(() => globalThis.__felArranque.nuevas.length >= 2); const A2 = await p.evaluate(() => JSON.parse(JSON.stringify(globalThis.__felArranque.nuevas)));
+    assert.equal(A2.length, 2); assert.deepEqual(A2[0], A1[0], "la primera entrada se CONSERVA (no se sobrescribe)"); assert.equal(A2[1].cat, 0, "la segunda entrada ya tiene los catálogos (0 ms de red)");
+    const N = await p.evaluate(() => { const a = globalThis.__felArranque; return { tipo: a.navTipo, html: a.navHtmlMs, rec: a.recursosN, ini: a.appInicioMs, interactivo: a.navInteractivoMs }; });
+    assert.ok(N.tipo && N.html >= 0 && N.rec > 0 && N.ini > 0 && N.interactivo > 0, `apertura desde la navegación: ${JSON.stringify(N)}`);
+    await p.close();
     // 3) SIN sesión y con el modo recordado: respaldo al camino de siempre, con motivo, sin aviso de sesión terminada
     const c2 = await nav.newContext({ viewport: { width: 390, height: 780 }, serviceWorkers: "block" }); await c2.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
     const q = await c2.newPage(); await q.addInitScript(() => { try { localStorage.setItem("nexa_fel_modo", "supabase"); } catch { /* */ } });
