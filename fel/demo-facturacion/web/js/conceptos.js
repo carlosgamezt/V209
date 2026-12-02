@@ -48,8 +48,8 @@ export function pantallaConceptos(ctx) {
   const refrescar = () => { if (!srv) { pintar(); return; } clearTimeout(temporizador); temporizador = setTimeout(() => cargarSrv().catch((e) => toast(mensajeError(e), "error")), 200); };
   async function cargar() { try { srv = (ctx.estado?.conceptos_total ?? 0) > 200; if (srv) await cargarSrv(); else { datos = await api.conceptos(); pintar(); } } catch (e) { poner(lista, h("p", { class: "err", role: "alert" }, mensajeError(e))); } }
   cargar();
-  return h("section", { class: "pantalla" },
-    cabecera({ icon: "package", titulo: "Conceptos", subtitulo: "Productos y servicios que repites en tus facturas.", accion: puedeEscribir ? boton("Nuevo concepto", { icon: "plus", id: "nuevo-concepto", onclick: () => formulario(null) }) : null }),
+  return h("section", { class: "pantalla pantalla-con" },
+    cabecera({ icon: "package", titulo: "Conceptos", subtitulo: "Productos y servicios que repites en tus facturas.", accion: puedeEscribir ? h("button", { type: "button", class: "btn btn-pri", id: "nuevo-concepto", "aria-label": "Nuevo concepto", onclick: () => formulario(null) }, icono("plus"), h("span", { class: "t-largo" }, "Nuevo concepto"), h("span", { class: "t-corto" }, "Nuevo")) : null }),
     h("div", { class: "barra" }, h("label", { class: "buscador" }, icono("search"), h("input", { type: "search", placeholder: "Buscar por código o descripción…", "aria-label": "Buscar conceptos", oninput: (e) => { busqueda = e.target.value.trim(); pagina = 1; refrescar(); } })),
       h("select", { "aria-label": "Tipo de concepto (filtro)", class: "sel-tipo", onchange: (e) => { tipo = e.target.value; pagina = 1; refrescar(); } }, ...[["todos", "Todos los tipos"], ["servicio", "Servicios"], ["bien", "Bienes"]].map(([v, t]) => h("option", { value: v }, t))),
       h("label", { class: "check" }, h("input", { type: "checkbox", "aria-label": "Incluir inactivos", onchange: (e) => { verInactivos = e.target.checked; pagina = 1; refrescar(); } }), h("span", {}, "Inactivos"))),
