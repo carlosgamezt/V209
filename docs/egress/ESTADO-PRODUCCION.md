@@ -122,7 +122,7 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - **Siguiente paso exacto:** autorización de Carlos → publicar 1) `supabase/auto/core_invitacion_enlace.sql` y verificar; 2) `nexa/index.html`, `sw.js`, `manifest.webmanifest`, `core.html`.
 - **Publicado 2026-12-02 (autorizado por Carlos):** base C17 (run 46991680077, verificación OK, anon no ejecuta) y NEXA v522 + panel (run 46991790372).
 
-## Dar acceso desde el teléfono (rama, SIN publicar)
+## Dar acceso desde el teléfono (PUBLICADO 2026-12-02, v523, run 46992806516)
 - `nexa/core.html`: sección «Dar acceso» (`#/acceso`, primera pestaña): 1 empresa, 2 persona (correo o nombre con sugerencias), 3 rol con botones grandes, «Crear enlace de acceso» → Compartir (menú nativo del teléfono), WhatsApp, Correo, Copiar, «Dar otro acceso». Usa `pla_invitar_enlace`; el servidor exige plataforma + aal2.
 - `nexa/index.html`: botón «＋ Acceso» en la cabecera solo si `mi_contexto.plataforma` (se lee en la misma consulta de Hotel). Sigue v522 (v523 en la rama).
 - Pruebas (SIMULADO): test_panel_ui (Dar acceso en celular y PC), nexa_boton_hotel (60 comprobaciones).
