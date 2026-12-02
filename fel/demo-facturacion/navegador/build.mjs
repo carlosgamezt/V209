@@ -59,6 +59,7 @@ fs.writeFileSync(path.join(SALIDA, "assets", nWasm), wasm); fs.writeFileSync(pat
 
 // ---- 4. interfaz SIN CAMBIOS (mismo reparto de rutas que nube/construir.ts) + fuente autoalojada
 copiarDir(path.join(DEMO, "web", "css"), path.join(SALIDA, "web/css")); copiarDir(path.join(DEMO, "web", "js"), path.join(SALIDA, "web/js")); copiarDir(path.join(DEMO, "web", "icons"), path.join(SALIDA, "web/icons"));
+copiarDir(path.join(DEMO, "web", "fonts"), path.join(SALIDA, "web/fonts"));   // Inter Variable (archivo propio de la interfaz Apple Signature V3)
 copiarDir(path.join(FEL, "app/css"), path.join(SALIDA, "app/css")); copiarDir(path.join(FEL, "app/js"), path.join(SALIDA, "app/js"), (n) => /^[A-Za-z0-9._-]+\.js$/.test(n) || !n.includes("."));
 fs.copyFileSync(path.join(DEMO, "web/manifest.webmanifest"), path.join(SALIDA, "manifest.webmanifest"));
 copiarDir(path.join(AQUI, "fuentes"), path.join(SALIDA, "navegador/fuentes"));

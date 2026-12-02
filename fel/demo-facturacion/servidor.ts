@@ -35,8 +35,8 @@ if (PUBLICADO) { try { CONFIG_PUB = leerConfigPublicada((k) => Deno.env.get(k), 
 const HOSTS_EXTRA = CONFIG_PUB?.hosts ?? (Deno.env.get("FEL_DEMO_HOSTS") ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);   // nombres permitidos (p. ej. el de un túnel HTTPS)
 const PUERTO = Number(arg("puerto", Deno.env.get("PORT") ?? Deno.env.get("FEL_DEMO_PUERTO") ?? "8787"));
 const AQUI = fileURLToPath(new URL(".", import.meta.url));
-const TIPOS: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json; charset=utf-8", ".ico": "image/x-icon" };
-const CSP = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const TIPOS: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json; charset=utf-8", ".ico": "image/x-icon" };
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 // BASE DE DATOS: sin FEL_DEMO_BD_URL, PostgreSQL en memoria (PGlite; se pierde al cerrar). Con ella, la base REAL (Supabase/PostgreSQL) con las migraciones del proyecto aplicadas: todo persiste.
 const BD_URL = Deno.env.get("FEL_DEMO_BD_URL");

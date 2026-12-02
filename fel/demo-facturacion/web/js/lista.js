@@ -104,12 +104,18 @@ export function pantallaLista(ctx) {
     h("div", { class: "celda", "data-et": "Canal" }, (() => { const c = canalDe(d); return c ? [h("span", {}, c[0]), h("small", {}, c[1])] : h("small", {}, "Sin enviar"); })()),
     h("div", { class: "celda celda-ac acciones-fac" }, ...accionesDe(d)));
 
+  // «Filtros»: acceso compacto junto al buscador (que siempre se ve); el panel con los filtros secundarios se abre debajo y no quita ninguno. El conteo indica cuántos hay activos.
+  const insigniaFiltros = h("span", { class: "filtros-n", hidden: true }), contarFiltros = () => { const n = [filtroTipo, filtroEstado, desde, hasta, nit].filter(Boolean).length; insigniaFiltros.hidden = !n; insigniaFiltros.textContent = String(n); };
+  const filtrosMas = h("details", { class: "filtros-mas" }, h("summary", { "aria-controls": "panel-filtros" }, "Filtros", insigniaFiltros));
+  const panelFiltros = h("div", { class: "barra barra-compacta filtros-grid", id: "panel-filtros", hidden: true }, selEstado, selTipo, campoNit, campoFecha("Desde", (v) => { desde = v; contarFiltros(); }), campoFecha("Hasta", (v) => { hasta = v; contarFiltros(); }));
+  filtrosMas.addEventListener("toggle", () => { panelFiltros.hidden = !filtrosMas.open; });
+  for (const el of [selEstado, selTipo, campoNit]) el.addEventListener("change", contarFiltros), el.addEventListener("input", contarFiltros);
   cargar();
   return h("section", { class: "pantalla" },
     cabecera({ icon: "file", titulo: "Facturas emitidas", subtitulo: "Consulta tus facturas guardadas, emitidas en TEST y simuladas.",
       accion: puedeCrear ? boton("Nueva factura", { icon: "plus", onclick: () => ctx.ir("/nueva") }) : null }),
     pestanas,
-    h("div", { class: "barra barra-compacta" }, h("label", { class: "buscador" }, icono("search"), h("input", { type: "search", placeholder: "Buscar cliente, serie, número o UUID…", "aria-label": "Buscar documentos", oninput: (e) => { busqueda = e.target.value.trim(); pagina = 1; esperar(); } })), resumen),
-    h("details", { class: "filtros-mas" }, h("summary", {}, "Filtros"), h("div", { class: "barra barra-compacta filtros-grid" }, selEstado, selTipo, campoNit, campoFecha("Desde", (v) => { desde = v; }), campoFecha("Hasta", (v) => { hasta = v; }))),
+    h("div", { class: "barra barra-compacta barra-buscar" }, h("label", { class: "buscador" }, icono("search"), h("input", { type: "search", placeholder: "Buscar cliente, serie, número o UUID…", "aria-label": "Buscar documentos", oninput: (e) => { busqueda = e.target.value.trim(); pagina = 1; esperar(); } })), filtrosMas, resumen),
+    panelFiltros,
     lista, pager);
 }

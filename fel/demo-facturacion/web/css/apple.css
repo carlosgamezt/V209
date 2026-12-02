@@ -1,0 +1,141 @@
+/* NEXA FEL · identidad Apple Signature V3 (capa de presentación sobre fel.css y demo.css).
+   Solo estilos: no cambia datos, permisos ni lógica. Tipografía: fuente nativa de Apple primero e Inter Variable como archivo propio (swap, sin precarga).
+   Pantallas compactadas: Panel, Nueva factura y Facturas emitidas. Sin animaciones nuevas. */
+@font-face{font-family:"InterVariable";src:url("/web/fonts/InterVariable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+:root{
+  --pri:#0071e3;--sec:#2f8cf0;--fondo:#f5f5f7;--sup:#fff;--txt:#1d1d1f;--mut:#6e6e73;--line:#e9e9ed;--soft:#e8f1fc;--neutro:#d2d2d7;
+  --radio:16px;--sombra:0 1px 2px rgba(29,29,31,.035);--ok:#0b7d33;--warn:#a85a00;
+  --ap-lateral:#ededf0;--ap-cab:#fafafc;--ap-btn:#f2f2f5;--ap-borde:#d2d2d7;--ap-campo:#c7c7cc;--ap-link:#0066cc;
+  --ap-fuente:"InterVariable",Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+/* Fuente nativa de Apple primero donde existe (Safari en iOS y macOS); en el resto, Inter Variable (archivo propio, swap, sin precarga). Chromium trata «-apple-system» como la fuente del sistema en cualquier plataforma, por eso se condiciona. */
+@supports (font:-apple-system-body){:root{--ap-fuente:-apple-system,BlinkMacSystemFont,"InterVariable",Inter,sans-serif}}
+@media(prefers-color-scheme:dark){:root{--fondo:#000;--sup:#1c1c1e;--txt:#f5f5f7;--mut:#a1a1a6;--line:#2c2c2e;--soft:#0a2a4d;--neutro:#48484a;--ap-lateral:#161618;--ap-cab:#161618;--ap-btn:#2c2c2e;--ap-borde:#3a3a3c;--ap-campo:#48484a;--ap-link:#4da3ff;--sombra:none}}
+html,body,button,input,select,textarea{font-family:var(--ap-fuente)}
+html,body{font-size:15px;letter-spacing:-.011em;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font-family:inherit}
+body{background:var(--fondo)}
+/* ---- estructura ---- */
+.shell{grid-template-columns:216px minmax(0,1fr)}
+.lateral{background:var(--ap-lateral);border-right:0;padding:23px 15px;gap:16px}
+.marca-logo{width:34px;height:34px;border-radius:10px;font-size:18px;font-weight:700}
+.lateral .marca strong{font-size:20px;font-weight:700;letter-spacing:-.03em}
+.lat-seccion{margin:8px 6px -6px;font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--mut)}
+.nv{padding:9px 11px;border-radius:10px;font-size:14px;font-weight:500;color:var(--txt);gap:10px}
+.nv:hover{background:rgba(0,0,0,.05)}
+.nv.act{background:var(--sup);color:var(--ap-link);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.047)}
+.usuario{background:transparent}
+.avatar{background:var(--pri);font-weight:600}
+.cab-demo{background:var(--ap-cab);border-bottom:1px solid var(--line)}
+.cab-fila{padding:8px clamp(14px,3vw,34px)}
+.cab-tit strong{font-size:19px;font-weight:600;letter-spacing:-.03em}
+.emp-sel,.icon-circ{border-radius:12px;border-color:var(--line);background:var(--ap-btn)}
+.emp-sel{padding:7px 12px;font-weight:500}
+.icon-circ{width:38px;height:38px;border-radius:12px}
+.sel-usuario{border-radius:12px}
+.banda-simulado{padding:5px clamp(14px,3vw,34px);font-size:12px;background:var(--ap-btn);color:var(--mut);border-top:0;border-bottom:1px solid var(--line)}
+.banda-simulado strong{font-weight:600;letter-spacing:.02em;color:var(--txt)}
+.banda-simulado .tag-demo{border-color:var(--ap-borde);color:var(--mut)}
+.contenido{padding:16px clamp(14px,3vw,34px) 10px;max-width:1260px}
+.pie-demo{padding:14px clamp(14px,3vw,34px) 24px}
+/* ---- componentes ---- */
+.btn{border-radius:999px;font-weight:600;font-size:14px;letter-spacing:-.01em;box-shadow:none}
+.btn:not(.btn-sec):not(.btn-peligro){background:var(--pri);border-color:transparent;color:#fff}
+.btn:hover:not(:disabled):not(.btn-sec):not(.btn-peligro){background:#0a7ff0;box-shadow:none}
+.btn-sec{background:var(--ap-btn);border-color:transparent;color:var(--ap-link)}
+.btn-sec:hover:not(:disabled){background:#e6e6eb}
+.btn-peligro{background:#fbf2f3;border-color:#f0d8dc;color:#c43a43}
+input,select,textarea{border-radius:10px}
+input:not([type=checkbox]):not([type=radio]),select,textarea{border-color:var(--ap-campo)}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 22%,transparent)}
+.card{border:0;border-radius:16px;box-shadow:var(--sombra)}
+.tag,.insignia{font-weight:600}
+.tag-gris{background:var(--ap-btn)}
+.buscador{border-color:var(--ap-campo);border-radius:12px}
+.pestanas .pestana{font-weight:600}.pestanas .pestana.act{color:var(--ap-link);border-color:var(--pri)}
+.ph{margin:0 0 8px;gap:12px}
+.ph-ik{width:36px;height:36px;border-radius:11px;background:var(--soft);color:var(--ap-link)}.ph-ik .i{width:19px;height:19px}
+.ph h1,.pf .doc-cab h1{font-size:26px;font-weight:600;letter-spacing:-.045em;line-height:1.1}
+.ph p{font-size:13px;color:var(--mut)}
+.ph-ac .btn{min-height:36px;padding:7px 16px}
+.lista{border:0;border-radius:16px;box-shadow:var(--sombra)}
+.fila{border-bottom-color:var(--line)}
+.fila-cab,.fila-fac-cab{font-size:12px;font-weight:600;color:var(--mut);background:var(--fondo)}
+/* ---- Panel: 8 indicadores en una fila, tarjetas bajas, gráfico corto ---- */
+.plan-col:has(>.indicadores){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:start}
+.plan-col:has(>.indicadores)>.indicadores{display:contents}
+.plan-col:has(>.indicadores)>:not(.indicadores){grid-column:1/-1}
+@media(min-width:1280px){.plan-col:has(>.indicadores){grid-template-columns:repeat(8,minmax(0,1fr))}}
+.indicador{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:7px;row-gap:1px;align-items:center;padding:9px 11px;border:0;border-radius:14px;gap:1px 7px}
+.indicador>div{display:contents}
+.ind-ik{grid-column:1;grid-row:1;width:22px;height:22px;border-radius:7px;background:transparent;color:var(--mut)}.ind-ik .i{width:16px;height:16px}
+.indicador small{grid-column:2;grid-row:1;font-size:12px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mut)}
+.indicador strong{grid-column:1/-1;grid-row:2;font-size:20px;font-weight:600;letter-spacing:-.04em;line-height:1.2}
+.plan-col:has(>.indicadores)>.card,.plan-col:has(>.indicadores) .grid2>.card{padding:12px 14px;gap:6px;border-radius:16px}
+.plan-col:has(>.indicadores) .card-t{font-size:16px;font-weight:600;letter-spacing:-.02em;margin:0}
+.plan-col:has(>.indicadores) .barras{height:150px;padding-top:6px;gap:5px}
+.plan-col:has(>.indicadores) .barra-v{background:var(--pri);opacity:.18;border-radius:5px 5px 0 0}.plan-col:has(>.indicadores) .barra-col:last-child .barra-v{opacity:1}
+.plan-col:has(>.indicadores) .grid2{gap:10px}
+.plan-col:has(>.indicadores){gap:8px}
+.plan-col:has(>.indicadores)>[data-panel=reportes]{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px}.plan-col:has(>.indicadores)>[data-panel=reportes] .mut{display:none}
+/* ---- Nueva factura ---- */
+.pf .card{border:0;box-shadow:var(--sombra);border-radius:16px;padding:12px 14px}
+.pf .doc-grid{gap:10px 14px}
+.pf .rc-et{font-size:16px;font-weight:600;letter-spacing:-.02em;color:var(--txt);text-transform:none;margin:0 0 6px}
+.pf .seg-tipo{display:inline-grid;grid-template-columns:repeat(4,auto);gap:0;background:#e9e9ed;border-radius:12px;padding:3px;margin:0 0 8px}
+.pf .st-op{height:34px;min-height:34px;padding:4px 14px;border-radius:9px;background:transparent;color:var(--txt);font-size:14px;font-weight:500}
+.pf .st-op[aria-checked="true"]{background:#fff;color:var(--txt);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.pf .rc-campo input,.pf .rc-mini select,.pf .rc-mini input,.pf .rc-nombre{--mp-campo:40px;border-color:var(--ap-campo);border-radius:10px}
+.pf .rc-sec{padding:0 0 6px}
+.pf .rc-ayuda{margin-top:4px}
+.pf .rc-obs-btn{color:var(--ap-link);font-weight:500;min-height:40px}
+.pf .card-items .rc-et,.pf .card-items h2{font-size:16px;font-weight:600}
+.pf .totales{padding:12px 14px;gap:6px}
+.pf .totales .btn{min-height:42px}
+@media(min-width:1001px){.pf .card-datos .form{gap:6px}}
+@media(max-width:900px){
+  .shell{grid-template-columns:1fr}
+  .nav-movil{background:color-mix(in srgb,var(--sup) 94%,transparent);border-top:0;border-radius:20px 20px 0 0;box-shadow:0 -2px 14px rgba(29,29,31,.10)}
+  .nav-movil .nv{font-weight:500}.nav-movil .nv.act{background:var(--soft);box-shadow:none}
+  .ph h1,.pf .doc-cab h1{font-size:24px}.ph p{display:none}
+  .plan-col:has(>.indicadores){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .plan-col:has(>.indicadores) .barras{height:120px}
+}
+/* ---- títulos de tarjeta sin mayúsculas forzadas ---- */
+.card-t,.items-t,.pf .card-items .card-t{text-transform:none;color:var(--txt);font-size:16px;font-weight:600;letter-spacing:-.02em}
+/* ---- Facturas emitidas: buscador siempre visible + «Filtros» compacto ---- */
+.barra-buscar{flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
+.barra-buscar .buscador{flex:1 1 220px;height:42px;min-width:0}
+.filtros-mas{margin:0}
+.filtros-mas summary{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 16px;border-radius:999px;background:var(--ap-btn);color:var(--ap-link);font-weight:600;font-size:14px;list-style:none;cursor:pointer;white-space:nowrap}
+.filtros-mas summary::-webkit-details-marker{display:none}
+.filtros-mas[open] summary{background:var(--soft)}
+.filtros-n{background:var(--pri);color:#fff;border-radius:10px;font-size:11px;font-weight:600;padding:0 6px;min-width:18px;text-align:center}
+.barra-buscar .resumen-lista{flex:1 0 100%;margin:0;order:3;font-size:12.5px}
+.filtros-grid{margin:0 0 8px;padding:10px 12px;background:var(--sup);border-radius:14px;box-shadow:var(--sombra);gap:8px 10px}
+.filtros-grid input,.filtros-grid select{min-height:40px}
+.fila-fac{padding-top:9px;padding-bottom:9px}
+@media(max-width:900px){.filtros-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.filtros-grid>input[type=search]{grid-column:1/-1}}
+/* ---- Nueva factura: búsqueda y escáner en una fila, más sitio para la lista de productos ---- */
+@media(min-width:901px){.pf .card-items{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:8px}.pf .card-items>.items-cab,.pf .card-items>.lineas-d{grid-column:1/-1}.pf .card-items>.campo-buscar{grid-column:1;grid-row:2}.pf .card-items>.campo-escaner{grid-column:2;grid-row:2}}
+.pf .campo-ico input{min-height:42px}
+.pf .items-cab{margin-bottom:0}
+.pf .btn-agregar-item{color:var(--ap-link);font-weight:600}
+.pf .bp-sug{max-height:340px}
+.pf .tot-total{font-size:26px;font-weight:600;letter-spacing:-.04em}
+.pf .tot-principal{align-items:baseline}
+@media(max-width:900px){.ph{flex-wrap:nowrap;align-items:center}.ph-ik{display:none}.ph-ac{width:auto}.ph-ac .btn{width:auto;min-height:36px;padding:7px 14px;white-space:nowrap}.ph-tx{flex:1 1 auto}}
+/* objetivos táctiles de al menos 40 px en teléfono */
+@media(max-width:900px){.pf .st-op{height:40px;min-height:40px}.ph-ac .btn{min-height:40px}}
+@media(min-width:901px){.filtros-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;justify-content:stretch}.filtros-grid>*{width:100%;min-width:0}.filtros-grid input[type=date]{width:100%}}
+/* ---- Facturas emitidas en teléfono: tarjeta baja (documento + importe, fecha + estado, canal y acciones); mismos datos y acciones ---- */
+@media(max-width:900px){
+  .fila-fac:not(.fila-cab){grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;padding:9px 14px;align-items:center}
+  .fila-fac .celda-main{grid-column:1;grid-row:1}
+  .fila-fac .celda[data-et="Importe"]{grid-column:2;grid-row:1;text-align:right}.fila-fac .celda[data-et="Importe"] small{display:none}
+  .fila-fac .celda[data-et="Fecha"]{grid-column:1;grid-row:2;font-size:13px;color:var(--mut)}
+  .fila-fac .celda-tags{grid-column:2;grid-row:2;justify-content:flex-end}
+  .fila-fac .celda[data-et]::before{display:none}
+  .fila-fac .celda[data-et="Canal"]{grid-column:1/-1;grid-row:3;flex-direction:row;gap:6px;align-items:baseline;font-size:12.5px;color:var(--mut)}
+  .fila-fac .celda-ac{grid-column:1/-1;grid-row:4;margin-top:4px}
+  .fila-fac .celda-main small{display:inline;margin-left:6px}
+}
