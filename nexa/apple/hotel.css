@@ -1,7 +1,7 @@
 /* NEXA Hotel · ajustes propios sobre la hoja aprobada nexa-apple-v48.css (no la reemplaza).
    Solo lo que Hotel necesita y la hoja no trae: fuente propia, colores de estado, cuadrícula de habitaciones, calendario, tareas y recibo. */
 @font-face{font-family:"InterVariable";src:url("InterVariable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
-:root{--est-disponible:#2f9e57;--est-reservada:#7a5af8;--est-ocupada:#0071e3;--est-limpieza:#e3a008;--est-mantenimiento:#8e8e93;--est-fuera_de_servicio:#c43a43}
+:root{--est-disponible:#34c759;--est-reservada:#af52de;--est-ocupada:#0071e3;--est-limpieza:#ff9f0a;--est-mantenimiento:#8e8e93;--est-fuera_de_servicio:#ff3b30}
 [hidden]{display:none!important}
 .notice:empty{display:none}
 /* estados: color + texto (nunca solo color) */
@@ -53,26 +53,30 @@ dialog h3.sub{font-size:13px;color:var(--nexa-muted);font-weight:600;margin:16px
 /* cuadrícula de habitaciones (Recepción V1) */
 .hab-filtros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end;max-width:760px}
 .hab-filtros label{margin:0}.hab-filtros input,.hab-filtros select{width:100%}
-.hab-leyenda{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 6px}
-.hab-leyenda .ley{display:inline-flex;align-items:center;border:1px solid #e3e3e8;background:#fff;border-radius:999px;padding:5px 11px;font-size:12px;min-height:32px;color:var(--nexa-ink)}
-.hab-leyenda .ley b{margin-left:5px;font-variant-numeric:tabular-nums}
-.hab-leyenda .ley.on{border-color:#0071e3;background:#eef4fd}
-.hab-grupo{margin-top:18px}
-.hab-grupo h2{font-size:14px;margin:0 0 10px;display:flex;gap:8px;align-items:baseline}
+.hab-leyenda{display:flex;flex-wrap:wrap;gap:2px;margin:16px 0 4px}
+.hab-leyenda .ley{display:inline-flex;align-items:center;border:0;background:transparent;border-radius:999px;padding:6px 11px;font-size:13px;min-height:32px;color:var(--nexa-muted)}
+.hab-leyenda .ley b{margin-left:6px;font-weight:600;color:var(--nexa-ink);font-variant-numeric:tabular-nums}
+.hab-leyenda .ley:hover{background:#ececf0}
+.hab-leyenda .ley.on{background:#e8e8ed;color:var(--nexa-ink)}
+.hab-grupo{margin-top:16px;background:#fff;border:1px solid #e4e4e8;border-radius:16px;overflow:hidden}
+.hab-grupo h2{font-size:13px;font-weight:600;margin:0;padding:12px 16px;display:flex;justify-content:space-between;gap:8px;align-items:baseline;border-bottom:1px solid #ececf0;color:var(--nexa-ink)}
 .hab-grupo h2 small{color:var(--nexa-muted);font-weight:400;font-size:12px}
-.hab-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:10px}
-.hab{display:grid;gap:3px;text-align:left;background:#fff;border:1px solid #e5e5ea;border-left:4px solid var(--c,#d2d2d7);border-radius:14px;padding:11px 12px;min-height:104px;align-content:start;color:var(--nexa-ink)}
-.hab:hover{background:#fafafc;border-color:#d2d2d7;border-left-color:var(--c)}
-.hab:focus-visible{outline:2px solid #007aff;outline-offset:1px}
-.hab.est-disponible{--c:var(--est-disponible)}.hab.est-reservada{--c:var(--est-reservada)}.hab.est-ocupada{--c:var(--est-ocupada)}.hab.est-limpieza{--c:var(--est-limpieza)}.hab.est-mantenimiento{--c:var(--est-mantenimiento)}.hab.est-fuera_de_servicio{--c:var(--est-fuera_de_servicio);background:#fdf7f8}
-.hab-num{font-size:22px;font-weight:650;letter-spacing:-.5px;line-height:1.1}
+.hab-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0;margin:0 -1px -1px 0}
+.hab{display:grid;gap:2px;text-align:left;background:#fff;border:0;border-right:1px solid #ececf0;border-bottom:1px solid #ececf0;border-radius:0;box-shadow:none;padding:14px 16px;min-height:96px;align-content:start;color:var(--nexa-ink)}
+.hab:hover{background:#f5f5f7}
+.hab:active{background:#edf4fc}
+.hab:focus-visible{outline:2px solid #007aff;outline-offset:-2px}
+.hab-num{font-size:19px;font-weight:600;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}
 .hab-tipo{font-size:12px;color:var(--nexa-muted)}
-.hab-est{display:flex;align-items:center;font-size:12px;font-weight:600;margin-top:4px}
-.hab-info{font-size:11.5px;color:var(--nexa-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:15px}
+.hab-est{display:flex;align-items:center;font-size:12px;font-weight:500;color:var(--nexa-ink);margin-top:6px}
+.hab-est .dot{width:7px;height:7px;margin-right:6px}
+.hab-info{font-size:12px;color:var(--nexa-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:16px}
+.hab.est-fuera_de_servicio .hab-num,.hab.est-mantenimiento .hab-num{color:var(--nexa-muted)}
 .mini-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
-.mini{display:grid;place-items:center;height:34px;border-radius:9px;font-size:12px;font-variant-numeric:tabular-nums}
+.mini{display:grid;justify-items:center;align-content:center;gap:3px;height:40px;border-radius:10px;font-size:12px;background:#f5f5f7;color:var(--nexa-ink);font-variant-numeric:tabular-nums}
 .mini i{font-style:normal}
-.mini.est-disponible{background:#e7f5eb;color:#23623a}.mini.est-reservada{background:#efeafe;color:#5b3fd1}.mini.est-ocupada{background:#e6effc;color:#0058b9}.mini.est-limpieza{background:#fff4dc;color:#8a5a00}.mini.est-mantenimiento{background:#f0f0f4;color:#55555e}.mini.est-fuera_de_servicio{background:var(--nexa-exit-bg);color:var(--nexa-exit-text)}
+.mini::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--c,#d2d2d7)}
+.mini.est-disponible{--c:var(--est-disponible)}.mini.est-reservada{--c:var(--est-reservada)}.mini.est-ocupada{--c:var(--est-ocupada)}.mini.est-limpieza{--c:var(--est-limpieza)}.mini.est-mantenimiento{--c:var(--est-mantenimiento)}.mini.est-fuera_de_servicio{--c:var(--est-fuera_de_servicio)}
 /* calendario de reservaciones (Minimal Pro) */
 .cal-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
 .cal-rango{margin:0}
@@ -128,10 +132,10 @@ input.tarifa{width:110px;text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:650px){
   .hot-form .grid2{grid-template-columns:1fr 1fr}
   .dlg-pie{display:grid;grid-template-columns:1fr 1fr}.dlg-pie button{width:100%}.dlg-pie button:only-child{grid-column:1/-1}
-  .hab-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-  .hab{min-height:84px;padding:9px 9px 9px 10px;border-radius:12px}
-  .hab-num{font-size:19px}.hab-tipo{font-size:11px}.hab-est{font-size:11px}.hab-info{display:none}
-  .hab-est .dot{margin-right:5px;width:8px;height:8px}
+  .hab-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hab{min-height:82px;padding:11px 12px}
+  .hab-num{font-size:17px}.hab-tipo{font-size:11.5px}.hab-est{font-size:11.5px;margin-top:4px}.hab-info{display:none}
+  .hab-est .dot{margin-right:5px}
   .cal-wrap,.cal-nota,.cal-bar{display:none}
   .cal-movil{display:block}
   main>.tabs{width:100%;overflow-x:auto;flex-wrap:nowrap}

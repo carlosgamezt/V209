@@ -64,6 +64,7 @@ const habsH=()=>D().habs.filter(h=>h.hotel===S.hotel);
 const resH=()=>D().reservas.filter(r=>r.hotel===S.hotel);
 const activa=r=>['tentativa','confirmada','en_casa'].includes(r.estado);
 const resEn=(hab,d)=>D().reservas.find(r=>r.hab===hab&&activa(r)&&r.pn<=d&&d<=r.un);
+const resActual=(hab,d)=>resEn(hab,d)||(d===HOY?D().reservas.find(r=>r.hab===hab&&r.estado==='en_casa'):null);
 const tipoN=t=>(D().tipos.find(x=>x.id===t)||{nombre:t||'—'}).nombre;
 const hues=id=>D().huespedes.find(h=>h.id===id)||{nombre:'—'};
 const habDe=id=>D().habs.find(h=>h.id===id)||{codigo:'—'};
@@ -143,13 +144,13 @@ function habGrid(){const f=S.f,hs=habsH(),mods=[...new Set(hs.map(h=>h.modulo))]
   const grupos={};hs.filter(h=>(!f.e||estadoHab(h,S.fecha)===f.e)&&(!f.t||h.tipo===f.t)&&(!f.m||h.modulo===f.m)).forEach(h=>{const k=h.modulo+'|'+h.nivel;(grupos[k]=grupos[k]||[]).push(h)});
   const html=Object.entries(grupos).map(([k,l])=>{const[m,n]=k.split('|');return `<section class="hab-grupo"><h2>${esc(modN(m==='null'?null:m))} · Nivel ${esc(n)}<small>${l.length} habitaciones</small></h2><div class="hab-grid">${l.map(tarjeta).join('')}</div></section>`}).join('');
   return filtros+leyenda+(html||'<div class="card empty"><h2>Sin habitaciones con esos filtros</h2></div>')}
-function tarjeta(h){const e=estadoHab(h,S.fecha),r=resEn(h.id,S.fecha);
+function tarjeta(h){const e=estadoHab(h,S.fecha),r=resActual(h.id,S.fecha);
   return `<button type="button" class="hab est-${e}" data-hab="${h.id}" aria-label="Habitación ${esc(h.codigo)}, ${esc(tipoN(h.tipo))}, ${ESTN[e]}"><span class="hab-num">${esc(h.codigo)}</span><span class="hab-tipo">${esc(tipoN(h.tipo))}</span><span class="hab-est"><span class="dot est-${e}"></span>${ESTN[e]}</span><span class="hab-info">${r?esc(hues(r.huesped).nombre.split(' ')[0])+' · sale '+fC(salida(r)):esc(h.notas||'')}</span></button>`}
 function habLimpieza(){const l=habsH().filter(h=>h.estado==='limpieza');return `<div class="card tablewrap" style="padding:0"><table><thead><tr><th>Habitación</th><th>Tipo</th><th>Motivo</th><th>Acción</th></tr></thead><tbody>${l.map(h=>`<tr><td><b>${esc(h.codigo)}</b><span class="person-meta">${esc(modN(h.modulo))} · nivel ${h.nivel}</span></td><td>${esc(tipoN(h.tipo))}</td><td>${h.limpiezaTipo||'Salida'}</td><td>${puede('limpieza')?`<button type="button" data-lista="${h.id}">Marcar lista</button>`:pill('limpieza')}</td></tr>`).join('')}</tbody></table>${l.length?'':'<p style="padding:14px">No hay habitaciones por limpiar.</p>'}</div>`}
 function habMant(){const l=habsH().filter(h=>['mantenimiento','fuera_de_servicio'].includes(h.estado));return `<div class="card tablewrap" style="padding:0"><table><thead><tr><th>Habitación</th><th>Incidencia</th><th>Estado</th><th>Acción</th></tr></thead><tbody>${l.map(h=>`<tr><td><b>${esc(h.codigo)}</b><span class="person-meta">${esc(tipoN(h.tipo))}</span></td><td>${esc(h.notas||'—')}</td><td>${pill(h.estado)}</td><td>${puede('limpieza')||puede('gestion')?`<button type="button" data-liberar="${h.id}">Liberar</button>`:''}</td></tr>`).join('')}</tbody></table>${l.length?'':'<p style="padding:14px">Sin incidencias abiertas.</p>'}</div>`}
 const dlg=$('#dlg');const abrir=h=>{dlg.innerHTML=h;if(!dlg.open)dlg.showModal()};
 const pie=(btns,cerrar='Cerrar')=>`<div class="toolbar dlg-pie"><button class="action-danger" type="button" data-act="cerrar">${cerrar}</button>${btns||''}</div>`;
-function fichaHab(id){const h=habDe(id),e=estadoHab(h,S.fecha),r=resEn(h.id,S.fecha);
+function fichaHab(id){const h=habDe(id),e=estadoHab(h,S.fecha),r=resActual(h.id,S.fecha);
   const prox=[...Array(14)].map((_,i)=>{const d=sumar(S.fecha,i),x=estadoHab(h,d);return `<span class="mini est-${x}" title="${fL(d)}: ${ESTN[x]}"><i>${dt(d).getDate()}</i></span>`}).join('');
   let acc='';if(S.demo){if(r&&r.estado==='en_casa'&&puede('checkin'))acc+=`<button class="primary" type="button" data-res="${r.id}" data-paso="ver">Ver estadía</button>`;else if(r&&puede('checkin')&&r.pn===HOY)acc+=`<button class="primary" type="button" data-res="${r.id}" data-paso="in">Check-in</button>`;else if(r)acc+=`<button type="button" data-res="${r.id}" data-paso="res">Ver reservación</button>`;
     if(e==='disponible'&&puede('reservas'))acc+=`<button class="primary" type="button" data-act="nuevaRes" data-h="${h.id}">Reservar</button>`;
