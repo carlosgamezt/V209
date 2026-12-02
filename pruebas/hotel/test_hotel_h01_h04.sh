@@ -12,8 +12,8 @@ ok() { echo "OK    $1"; }; fallo() { echo "FALLO $1"; exit 1; }
 Q -f pruebas/core/shim_supabase.sql >/dev/null 2>&1; Q -c "create table public.pa_profiles (auth_id uuid primary key, user_id text unique not null, role text, region text, branch text, assigned jsonb)" >/dev/null
 for f in C00_roles C01_base_empresas_identidad C02_catalogos_roles_permisos C03_planes_suscripciones_modulos C04_eventos_aprovisionamiento_auditoria C05_funciones_internas C06_api C07_semillas C08_acceso_local_rls C09_pase_de_modulo C10_integracion_operaciones C11_privilegios C12_integracion_exclusiones C13_panel_maestro C14_privilegios_minimos C15_panel_acciones; do Q -f $M/$f.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "no carga $f"; }; done
 Q -f hotel/migraciones/H00_esquema_base.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no carga H00"; }; Q -f hotel/migraciones/H00_esquema_base.sql >/dev/null 2>$D/err.txt || fallo "H00 no es idempotente"; ok "H00 (esquema hot) carga y es idempotente sobre CORE"
-for h in H00_esquema_base H01_estructura_fisica H02_reservas H03_estadias; do Q -f hotel/migraciones/$h.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no carga $h"; }; done
-for h in H00_esquema_base H01_estructura_fisica H02_reservas H03_estadias; do Q -f hotel/migraciones/$h.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "$h no es idempotente"; }; done; ok "H00, H01, H02 y H03 cargan sobre CORE y son idempotentes"
+for h in H00_esquema_base H01_estructura_fisica H02_reservas H03_estadias H04_caja; do Q -f hotel/migraciones/$h.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no carga $h"; }; done
+for h in H00_esquema_base H01_estructura_fisica H02_reservas H03_estadias H04_caja; do Q -f hotel/migraciones/$h.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "$h no es idempotente"; }; done; ok "H00 a H04 cargan sobre CORE y son idempotentes"
 Q -f pruebas/core/ayudantes.sql >/dev/null
 Q -c "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1','plat@t.co'),('00000000-0000-0000-0000-0000000000b1','dueno@t.co'),('00000000-0000-0000-0000-0000000000b2','recep@t.co'),('00000000-0000-0000-0000-0000000000b3','limp@t.co'),('00000000-0000-0000-0000-0000000000b4','otro@t.co'),('00000000-0000-0000-0000-0000000000b5','lector@t.co'),('00000000-0000-0000-0000-0000000000b6','caja@t.co'),('00000000-0000-0000-0000-0000000000b7','audit@t.co'),('00000000-0000-0000-0000-0000000000b8','gerente@t.co'); insert into core.plataforma_admins (user_id, nivel) values ('00000000-0000-0000-0000-0000000000a1','maestro')" >/dev/null
 MP=$(tr -d '\n' < hotel/manifiesto.json)
@@ -117,17 +117,73 @@ do $$ declare e1 uuid; e2 uuid; inv uuid; h1 bigint; h2 bigint; hx bigint; m1 bi
     perform t.como('caja@t.co'); perform t.ok((select count(*) from hot.consumos) = 1, 'el cajero ve los consumos (para cobrar)');
     perform t.como('limp@t.co'); perform t.ok((select count(*) from hot.eventos) = 0 and (select count(*) from hot.consumos) = 0, 'limpieza no ve consumos ni bitácora');
   end;
+  -- H04: caja
+  declare rc bigint; ry bigint; re bigint; cj bigint; cj2 bigint; ma bigint; mp bigint; hu3 bigint; begin
+    perform t.como('recep@t.co'); insert into hot.huespedes (empresa_id, nombre, doc_num) values (e1,'Clara Caja','9999') returning id into hu3;
+    insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche, adultos, total_hospedaje) values (e1,h1,hu3,r102,d+40,d+41,1,960) returning id into rc;
+    perform t.ok(t.falla(format('insert into hot.movimientos (empresa_id, hotel_id, reserva_id, tipo, monto) values (%L,%s,%s,''anticipo'',100)', e1, h1, rc), 'HOTEL_SIN_PERMISO'), 'recepción sin caja asignada no cobra');
+    perform t.ok(t.falla(format('insert into hot.cajas (empresa_id, hotel_id, fondo) values (%L,%s,500)', e1, h1), 'HOTEL_SIN_PERMISO'), 'recepción no abre caja');
+    perform t.como('caja@t.co');
+    perform t.ok(t.falla(format('insert into hot.movimientos (empresa_id, hotel_id, reserva_id, tipo, monto) values (%L,%s,%s,''anticipo'',100)', e1, h1, rc), 'HOTEL_CAJA_CERRADA'), 'sin caja abierta no se registra ningún cobro');
+    insert into hot.cajas (empresa_id, hotel_id, fondo) values (e1,h1,500) returning id into cj;
+    perform t.ok(t.falla(format('insert into hot.cajas (empresa_id, hotel_id, fondo) values (%L,%s,0)', e1, h1), 'duplicate key'), 'solo una caja abierta por hotel');
+    insert into hot.movimientos (empresa_id, hotel_id, reserva_id, tipo, monto) values (e1,h1,rc,'anticipo',300) returning id into ma;
+    perform t.ok((select recibo from hot.movimientos where id=ma) ~ '^REC-\d{6}$' and (select caja_id from hot.movimientos where id=ma)=cj, 'el anticipo queda en la caja abierta con recibo automático');
+    perform t.ok(t.falla(format('insert into hot.movimientos (empresa_id, hotel_id, reserva_id, tipo, monto) values (%L,%s,%s,''anticipo'',800)', e1, h1, rc), 'HOTEL_MONTO'), 'no se cobra más que el saldo');
+    perform t.ok((select count(*) from hot.huespedes) = 0 and (select nombre from hot.huespedes_nombres(array[hu3])) = 'Clara Caja', 'el cajero ve solo el nombre del huésped, no sus datos');
+    perform t.ok((select saldo from hot.cuenta(rc)) = 660, 'estado de cuenta: 960 − 300 = 660');
+    perform t.como('limp@t.co'); update hot.habitaciones set estado='disponible' where id=r101;
+    perform t.como('recep@t.co'); insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche, adultos, total_hospedaje) values (e1,h1,hu3,r101,current_date,current_date+1,1,1000) returning id into ry; perform hot.hacer_checkin(ry);
+    perform t.como('caja@t.co');
+    insert into hot.movimientos (empresa_id, hotel_id, reserva_id, tipo, monto) values (e1,h1,ry,'deposito',500);
+    perform t.ok(t.falla(format('insert into hot.movimientos (empresa_id, hotel_id, reserva_id, tipo, monto) values (%L,%s,%s,''aplica_deposito'',600)', e1, h1, ry), 'HOTEL_MONTO'), 'no se aplica más depósito del que hay');
+    insert into hot.movimientos (empresa_id, hotel_id, reserva_id, tipo, monto) values (e1,h1,ry,'aplica_deposito',300);
+    insert into hot.movimientos (empresa_id, hotel_id, reserva_id, tipo, monto, metodo) values (e1,h1,ry,'pago',700,'Efectivo') returning id into mp;
+    perform t.ok((select saldo from hot.cuenta(ry)) = 0 and (select deposito_disponible from hot.cuenta(ry)) = 200, 'depósito aplicado al saldo: queda 200 de depósito y saldo cero');
+    perform t.como('recep@t.co'); perform t.ok(t.falla(format('select hot.hacer_checkout(%s)', ry), 'HOTEL_DEPOSITO'), 'no se cierra la estadía con depósito pendiente');
+    perform t.como('caja@t.co'); perform t.ok(t.falla(format('insert into hot.movimientos (empresa_id, hotel_id, reserva_id, tipo, monto) values (%L,%s,%s,''devolucion_deposito'',300)', e1, h1, ry), 'HOTEL_MONTO'), 'no se devuelve más depósito del disponible');
+    insert into hot.movimientos (empresa_id, hotel_id, reserva_id, tipo, monto) values (e1,h1,ry,'devolucion_deposito',200);
+    perform t.como('recep@t.co'); insert into hot.consumos (empresa_id, reserva_id, concepto, monto) values (e1,ry,'Minibar',40);
+    perform t.ok(t.falla(format('select hot.hacer_checkout(%s)', ry), 'HOTEL_SALDO'), 'no se cierra la estadía con saldo pendiente');
+    perform t.como('caja@t.co'); insert into hot.movimientos (empresa_id, hotel_id, reserva_id, tipo, monto, metodo) values (e1,h1,ry,'pago',40,'Tarjeta');
+    perform t.como('recep@t.co'); perform hot.hacer_checkout(ry); perform t.ok((select estado from hot.reservas where id=ry)='salida', 'con saldo cero y depósito devuelto, el check-out se cierra');
+    perform t.ok((select count(*) from hot.movimientos where id=ma and not anulado) = 1 and t.falla(format('update hot.movimientos set anulado=true, motivo_anulacion=''x'' where id=%s', ma), 'HOTEL_SIN_PERMISO') is not true, 'recepción no anula recibos');
+    perform t.ok((select anulado from hot.movimientos where id=ma) = false, 'y el recibo sigue vigente');
+    perform t.como('caja@t.co');
+    perform t.ok(t.falla(format('update hot.movimientos set anulado=true where id=%s', ma), 'HOTEL_MOTIVO'), 'anular un recibo exige motivo');
+    perform t.ok(t.falla(format('update hot.movimientos set monto=1 where id=%s', ma), 'permission denied'), 'un recibo no se edita');
+    update hot.movimientos set anulado=true, motivo_anulacion='Error de captura' where id=ma;
+    perform t.ok((select saldo from hot.cuenta(rc)) = 960, 'el recibo anulado deja de contar en el saldo');
+    perform t.ok(t.falla(format('delete from hot.movimientos where id=%s', ma), 'permission denied'), 'los recibos no se borran');
+    perform t.ok(t.falla(format('update hot.cajas set notas=''x'' where id=%s', cj), 'HOTEL_ARQUEO'), 'cerrar caja exige el efectivo contado');
+    update hot.cajas set contado=1490 where id=cj;
+    perform t.ok((select esperado from hot.cajas where id=cj)=1500 and (select diferencia from hot.cajas where id=cj)=-10, 'arqueo: fondo 500 + efectivo 1200 − devolución 200 = 1500 esperado; faltan 10 (la tarjeta y el depósito aplicado no cuentan como efectivo)');
+    perform t.ok(t.falla(format('update hot.movimientos set anulado=true, motivo_anulacion=''tarde'' where id=%s', mp), 'HOTEL_CAJA_CERRADA'), 'no se anulan recibos de un turno cerrado');
+    perform t.ok(t.falla(format('update hot.cajas set contado=1500 where id=%s', cj), 'HOTEL_HISTORIAL'), 'un turno cerrado no se modifica');
+    insert into hot.cajas (empresa_id, hotel_id, fondo) values (e1,h1,0) returning id into cj2;
+    perform t.como('recep@t.co'); insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche, adultos, total_hospedaje) values (e1,h1,hu3,r102,d+50,d+50,1,480) returning id into re;
+    perform t.como('caja@t.co'); insert into hot.movimientos (empresa_id, hotel_id, reserva_id, tipo, monto) values (e1,h1,re,'anticipo',200);
+    perform t.ok(t.falla(format('insert into hot.movimientos (empresa_id, hotel_id, reserva_id, tipo, monto) values (%L,%s,%s,''devolucion'',200)', e1, h1, re), 'HOTEL_MONTO'), 'no se devuelve el anticipo de una reserva vigente');
+    perform t.como('recep@t.co'); update hot.reservas set estado='cancelada', motivo='Cambio de planes' where id=re;
+    perform t.como('caja@t.co'); perform t.ok(t.falla(format('insert into hot.movimientos (empresa_id, hotel_id, reserva_id, tipo, monto) values (%L,%s,%s,''devolucion'',250)', e1, h1, re), 'HOTEL_MONTO'), 'no se devuelve más de lo pagado');
+    insert into hot.movimientos (empresa_id, hotel_id, reserva_id, tipo, monto) values (e1,h1,re,'devolucion',200); perform t.ok((select pagado from hot.cuenta(re)) = 0, 'devolución del anticipo de una reserva cancelada');
+    perform t.como('audit@t.co'); perform t.ok((select count(*) from hot.cajas) = 2 and (select count(*) from hot.movimientos) = 8 and (select count(*) from hot.eventos where tipo in ('caja_abierta','caja_cerrada','movimiento','movimiento_anulado')) = 12, 'el auditor ve cajas, recibos y su bitácora');
+    perform t.ok(t.falla(format('insert into hot.cajas (empresa_id, hotel_id) values (%L,%s)', e1, h2), 'HOTEL_SIN_PERMISO'), 'el auditor no opera la caja');
+    perform t.como('limp@t.co'); perform t.ok((select count(*) from hot.cajas) = 0 and (select count(*) from hot.movimientos) = 0, 'limpieza no ve la caja');
+    perform t.como('otro@t.co'); perform t.ok((select count(*) from hot.movimientos) = 0 and (select count(*) from hot.huespedes_nombres(array[hu3])) = 0, 'otra empresa no ve recibos ni nombres');
+  end;
   perform t.como(null,'aal1',null,'anon'); perform t.ok(t.falla('select * from hot.reservas', 'permission denied'), 'anon no accede a reservas');
 end $$;
 SQL
 Q -At -f $D/t.sql 2>$D/e.txt >/dev/null || { grep -E -A3 "ERROR" $D/e.txt | head -6; fallo "pruebas H01/H02"; }
 { grep -E "NOTICE:  (OK|FALLO)" $D/e.txt || true; } | sed "s/^.*NOTICE:  //"
 N=$(Q -At -c "select count(*) from hot.habitaciones"); R=$(Q -At -c "select count(*) from hot.reservas")
+Q -f hotel/migraciones/H04_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión H04"; }
 Q -f hotel/migraciones/H03_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión H03"; }
 Q -f hotel/migraciones/H02_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión H02"; }
 Q -f hotel/migraciones/H01_reversion.sql >/dev/null 2>$D/err.txt && fallo "H01 debía negarse a revertir con códigos repetidos entre hoteles" ; ok "la reversión de H01 se detiene si hay códigos repetidos entre hoteles (no rompe datos)"
 Q -c "begin; select t.como('dueno@t.co'); update hot.habitaciones set codigo='C101' where codigo='101' and modulo_id=(select id from hot.modulos where nombre='Cabañas'); commit;" >/dev/null
 Q -f hotel/migraciones/H01_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión H01"; }
 [ "$(Q -At -c "select count(*) from hot.habitaciones")" = "$N" ] && [ "$(Q -At -c "select count(*) from hot.respaldo_h02 where tabla='reservas'")" = "$R" ] || fallo "la reversión perdió datos"; ok "reversión H02 y H01: habitaciones intactas ($N) y reservas respaldadas ($R)"
-for h in H01_estructura_fisica H02_reservas H03_estadias; do Q -f hotel/migraciones/$h.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "no se reaplica $h"; }; done; ok "H01, H02 y H03 se vuelven a aplicar después de revertir"
-echo "HOTEL H01+H02+H03 OK ($(grep -c "NOTICE:  OK" $D/e.txt) comprobaciones de RLS y negocio)"
+for h in H01_estructura_fisica H02_reservas H03_estadias H04_caja; do Q -f hotel/migraciones/$h.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "no se reaplica $h"; }; done; ok "H01 a H04 se vuelven a aplicar después de revertir"
+echo "HOTEL H01–H04 OK ($(grep -c "NOTICE:  OK" $D/e.txt) comprobaciones de RLS y negocio)"
