@@ -58,7 +58,7 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
     const foto = async (p, n) => { if (!CAP) return; await p.locator("#toasts").evaluate((e) => e.replaceChildren()).catch(() => {}); await p.screenshot({ path: path.join(CAP, n) }); };
     const BLOQUE = "#digifact-correo-posterior", toast = (p, t) => p.waitForSelector(`#toasts >> text=${t}`, { timeout: 8000 });
 
-    const MODAL = "#correo-reenvio", abrir = async (p) => { await p.click("#correo-abrir"); await p.waitForSelector(`${MODAL}`); await p.waitForFunction(() => document.querySelector("#correo-reenvio #correo-posterior-destinatario, #correo-reenvio #reenvio-limite")); };
+    const MODAL = "#correo-reenvio", abrir = async (p) => { await p.click("#correo-abrir"); await p.waitForSelector(`${MODAL}`); await p.locator("#correo-reenvio #correo-posterior-destinatario, #correo-reenvio #reenvio-limite").first().waitFor(); };
     const cerrar = async (p) => { await p.click("#reenvio-cerrar"); await p.waitForSelector(MODAL, { state: "detached" }); };
     for (const [w, h, ua, etq] of [[1100, 800, null, "pc"], [360, 740, null, "360"], [390, 780, null, "390"], [412, 915, UA_ANDROID, "android-412"]]) {
       const donde = `${etq} ${w}px`, { p } = await ctx(w, h, ua); await entrar(p, "ana"); const id = await certificado(p, etq);
@@ -95,7 +95,7 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
       const L = await ctx(w, h, ua); await entrar(L.p, "pedro"); await simular(L.p, { capacidad: true, pedidoAlCertificar: true }); await L.p.goto(`${srv.url}/#/f/${id}`); await L.p.waitForSelector(BLOQUE, { timeout: 20000 });
       assert.equal(await L.p.locator("#correo-abrir").count(), 0, "el lector no tiene la acción"); assert.match(await L.p.locator("#digifact-correo-limite").innerText(), /Tu rol no puede/); await L.c.close();
       // ---- G) desde Facturas emitidas (lista): el atajo «Correo» abre la MISMA ventana
-      await p.goto(`${srv.url}/#/documentos`); await p.waitForSelector('[data-accion="correo"]', { timeout: 20000 }); await p.locator('[data-accion="correo"]').first().click(); await p.waitForSelector(`${MODAL}`); await p.waitForFunction(() => document.querySelector("#correo-reenvio #correo-posterior-destinatario, #correo-reenvio #reenvio-limite")); await cerrar(p);
+      await p.goto(`${srv.url}/#/documentos`); await p.waitForSelector('[data-accion="correo"]', { timeout: 20000 }); await p.locator('[data-accion="correo"]').first().click(); await p.waitForSelector(`${MODAL}`); await p.locator("#correo-reenvio #correo-posterior-destinatario, #correo-reenvio #reenvio-limite").first().waitFor(); await cerrar(p);
       console.log(`  ✓ ${donde}: pendiente · enviar · solicitado · otro destinatario · reenvío confirmado · fallido/rechazado · pedido al certificar · lector · desde la lista`);
     }
     assert.deepEqual(errores, [], "sin errores de página: " + errores.join("; "));

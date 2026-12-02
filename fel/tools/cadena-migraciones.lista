@@ -52,6 +52,7 @@ R|M-Z12|docs/multiempresa/propuesta/reversion-M-Z12.sql|M-Z12|laxa|Restaura api.
 R|M-Z11|docs/multiempresa/propuesta/reversion-M-Z11.sql|M-Z11|laxa|Retira solo la lectura básica (el servidor vuelve a estado_catalogos).
 R|M-Z10|docs/multiempresa/propuesta/reversion-M-Z10.sql|M-Z10|laxa|Retira solo la publicación en api (M-Z9 y las claves registradas se conservan).
 R|M-Z9|docs/multiempresa/propuesta/reversion-M-Z9.sql|M-Z9|laxa|Retira la función y su envoltorio; CONSERVA las columnas y los identificadores registrados (no se pierden claves de idempotencia).
+R|M-Z-conservados|docs/multiempresa/propuesta/reversion-SOLO-PRUEBAS-conservados.sql|M-Z9,M-Z14|laxa|SOLO PRUEBAS: retira las columnas e índice que las reversiones de M-Z9 y M-Z14 conservan a propósito, para comparar con huella estricta las reversiones anteriores.
 R|M-Z8|docs/multiempresa/propuesta/reversion-M-Z8.sql|M-Z8|estricta|Retira los dos índices (solo rendimiento).
 R|M-Z4|docs/multiempresa/propuesta/reversion-M-Z4.sql|M-Z4|estricta|Retira las funciones de límites del correo de autenticación, su tabla y sus parámetros.
 R|M-Z3|docs/multiempresa/propuesta/reversion-M-Z3.sql|M-Z3|estricta|Retira dispositivos y sus funciones api; se niega con dispositivos vigentes.
