@@ -17,6 +17,9 @@
 /core.html
   Cache-Control: no-cache
 
+/hotel.html
+  Cache-Control: no-cache
+
 /config.js
   Cache-Control: no-cache
 
