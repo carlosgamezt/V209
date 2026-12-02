@@ -38,7 +38,7 @@ async function montar(o: { produccion?: boolean; env?: Record<string, string>; i
     if (p.ruta.startsWith("/v2/transform/nuc_json")) { nucs.push(JSON.parse(p.cuerpo!)); const aut = crypto.randomUUID().toUpperCase(), num = String(198134837 + ++serie); return okR({ code: "1", message: "Procesado Correctamente", authNumber: aut, batch: "A7220268", serial: num, enrolledTimeStamp: "2026-11-16T10:00:05", responseData1: btoa(`<dte:GTDocumento><dte:NumeroAutorizacion Numero="${num}" Serie="A7220268">${aut}</dte:NumeroAutorizacion></dte:GTDocumento>`), responseData3: btoa("%PDF-1.4\n%%EOF\n") }); }
     if (p.ruta.startsWith("/Shared")) return okR({ REQUEST_DATA: [{ Respuesta: "0" }], RESPONSE: [] }); return okR({}, 404);
   };
-  const cliente = new DigifactGt({ nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte });
+  const cliente = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte });
   const reloj = { t: o.inicio ?? new Date("2026-11-20T15:00:00Z") }, ahora = () => reloj.t;
   const svc = new ServicioFelGt({ ahora, clienteDe: (e) => (e === EMPRESA ? cliente : null), emisorDe: (e) => (e === EMPRESA ? { emisor: facturaPrueba().emisor, huella: HUELLA } : null), almacen: new AlmacenGtPg(bd.filas, bd.rpc), autorizaPrueba: () => AUTORIZACION_CICLO,
     auditar: async (evento, ctx, d) => { await bd.filas("select public.fel_auditar($1, $2, $3, 'documento', $4, $5::jsonb)", [ctx.empresaId, ctx.actorId, evento, String(d.documento ?? d.operacion ?? ""), JSON.stringify(d)]); } });

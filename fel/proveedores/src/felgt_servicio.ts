@@ -45,6 +45,7 @@ export interface DocumentoFel {
 export type EstadoOpGt = "preparada" | "enviando" | "certificada" | "rechazada" | "desconocida" | "no_enviada";
 export interface OperacionGt {
   id: string; empresaId: string; documentoId: string; referencia: string; hash: string; huellaEmisor: string; fechaEmision: string; establecimiento: number; total: string;
+  /** Proveedor y ambiente REALES con que se preparó la operación (los fija el servidor desde el adaptador; inmutables). */ proveedor?: "digifact"; ambiente?: "test" | "produccion";
   estado: EstadoOpGt; creada: number; actualizada: number; actorId: string; intentoDelDocumento: number; intentosConciliacion: number; /** veces que se renovó la vigencia de la preparación (0 si nunca) */ renovaciones?: number;
   resultado?: { autorizacion?: string; serie?: string; numero?: string; fechaCertificacion?: string; codigo?: string; mensaje?: string; motivoDesconocido?: string; fechaReporte?: string; fechaReporteFin?: string };
 }
@@ -155,7 +156,7 @@ export class AlmacenGtMemoria implements AlmacenGt {
 }
 
 /** Lo único que el servicio necesita del cliente de Digifact (así las pruebas usan el cliente REAL con un transporte falso). */
-export type ClienteGt = Pick<DigifactGt, "consultarNit" | "certificar" | "conciliarPorReferencia" | "obtenerDocumento"> & Partial<Pick<DigifactGt, "token">>;   // «token» (opcional): precalentar la sesión de Digifact sin enviar nada
+export type ClienteGt = Pick<DigifactGt, "consultarNit" | "certificar" | "conciliarPorReferencia" | "obtenerDocumento" | "ambiente"> & Partial<Pick<DigifactGt, "token">>;   // «token» (opcional): precalentar la sesión de Digifact sin enviar nada
 /** Lo que además necesita la anulación (opcional: un cliente que no lo traiga simplemente no puede anular). */
 export type ClienteAnulacionGt = ClienteGt & Pick<DigifactGt, "anular" | "consultarDte">;
 
@@ -344,7 +345,8 @@ export class ServicioFelGt {
   async preparar(ctx: ContextoFel, doc: DocumentoFel, o: { correo?: unknown } = {}): Promise<ResumenPreparacion> {
     this.#exigir(ctx, "fiscal.certificar"); this.#mismaEmpresa(ctx, doc); this.#exigirTipoCertificable(doc);
     const correo = this.#correo(o.correo);   // solo se valida y se repite enmascarado: el correo NO entra en la huella, así que la referencia y la operación preparada no cambian
-    const { emisor } = this.#canal(ctx, doc);
+    const { cliente, emisor } = this.#canal(ctx, doc);
+    const ambiente = cliente.ambiente; if (ambiente !== "test" && ambiente !== "produccion") throw new ErrorFelGt("SIN_CANAL", "El certificador no declara su ambiente: no se prepara ninguna operación sin proveedor y ambiente registrados");   // falla cerrado: el valor viene del adaptador del servidor
     const hashP = this.#hashDoc(ctx, doc, emisor.huella); hashP.catch(() => {});   // el hash del documento y la lectura de sus operaciones previas son INDEPENDIENTES: salen a la vez (el control de bloqueo se aplica ANTES de usar el hash, igual que siempre)
     const previas = await this.d.almacen.deDocumento(ctx.empresaId, doc.id);
     const bloquea = previas.find((o) => BLOQUEAN.includes(o.estado));
@@ -357,7 +359,7 @@ export class ServicioFelGt {
     if (!v.ok) throw new ErrorFelGt("VALIDACION", "El documento no cumple los requisitos de Digifact", v.errores);
     const ahora = this.#ahora().getTime();
     const nueva: OperacionGt = { id: crypto.randomUUID(), empresaId: ctx.empresaId, documentoId: doc.id, referencia, hash, huellaEmisor: emisor.huella, fechaEmision: fecha, establecimiento: emisor.emisor.establecimiento.codigo,
-      total: v.total!, estado: "preparada", creada: ahora, actualizada: ahora, actorId: ctx.actorId, intentoDelDocumento: intento, intentosConciliacion: 0 };
+      proveedor: "digifact", ambiente, total: v.total!, estado: "preparada", creada: ahora, actualizada: ahora, actorId: ctx.actorId, intentoDelDocumento: intento, intentosConciliacion: 0 };
     let { op, creada } = await this.d.almacen.crear(nueva);
     if (op.estado !== "preparada") throw new ErrorFelGt("ESTADO", `Este documento tiene una operación «${op.estado}»`);
     // preparación VENCIDA que se vuelve a preparar: se RENUEVA la vigencia (misma operación, referencia, huella y contenido; NO autoriza nada: certificar sigue exigiendo la confirmación, la referencia, la huella y la autorización expresa)

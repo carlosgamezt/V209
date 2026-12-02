@@ -37,7 +37,7 @@ function mundo(opc: { certificar?: Manejador; reporte?: (ref: string | null, fec
     }
     return ok({}, 404);
   };
-  const cliente = new DigifactGt({ nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte });
+  const cliente = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte });
   const almacen = opc.almacen ?? (opc.persistente === false ? new AlmacenGtMemoria() : AlmacenGtMemoria.persistenteSimulado());
   let autorizada: string | null = null; const aud: { evento: string; detalle: Record<string, unknown> }[] = [];
   const emisor = { emisor: facturaPrueba().emisor, huella: HUELLA };
@@ -79,6 +79,14 @@ Deno.test("política de impuestos: IVA 12 % incluido (igual al documento de prue
   assert.deepEqual(ivaIncluidoGeneral(100_000_000n, e), [{ codigoUnidadGravable: 1, nombre: "IVA", gravable: "89.285714", monto: "10.714286" }]);
   assert.throws(() => ivaIncluidoGeneral(1n, { ...e, afiliacionIva: "PEQ" }), (x: unknown) => x instanceof ErrorFelGt && x.codigo === "VALIDACION");
   const m = mundo(); const v = await m.s.validar(ctx(), doc(EMPRESA_A, "x", { lineas: [{ tipo: "Servicio", descripcion: "Con descuento", cantidad: "3", precioUnitario: "33.33", descuento: "10" }] })); assert.equal(v.ok, true, JSON.stringify(v.errores)); assert.equal(v.total, "89.990000");
+});
+
+Deno.test("ambiente: cada operación nueva se registra con proveedor y ambiente tomados del adaptador del servidor; un cliente sin ambiente declarado no prepara nada", async () => {
+  const m = mundo(); const p = await m.s.preparar(ctx(), doc());
+  const op = await m.almacen.obtener(EMPRESA_A, p.operacionId); assert.equal(op?.proveedor, "digifact", "proveedor registrado"); assert.equal(op?.ambiente, "test", "ambiente registrado = el del adaptador");
+  assert.equal(m.llamadas.length, 0, "preparar sigue sin tocar la red");
+  const sinAmbiente = mundo(); const s2 = new ServicioFelGt({ ...(sinAmbiente.s as unknown as { d: ConstructorParameters<typeof ServicioFelGt>[0] }).d, clienteDe: () => ({ consultarNit: sinAmbiente.cliente.consultarNit.bind(sinAmbiente.cliente), certificar: sinAmbiente.cliente.certificar.bind(sinAmbiente.cliente), conciliarPorReferencia: sinAmbiente.cliente.conciliarPorReferencia.bind(sinAmbiente.cliente), obtenerDocumento: sinAmbiente.cliente.obtenerDocumento.bind(sinAmbiente.cliente), ambiente: undefined }) });
+  await rechaza(s2.preparar(ctx(), doc()), "SIN_CANAL"); assert.equal((await sinAmbiente.almacen.deDocumento(EMPRESA_A, "d1")).length, 0, "sin ambiente no se crea ninguna operación");
 });
 
 Deno.test("preparación: guarda la operación pero NO envía; es idempotente y la referencia es única y determinista", async () => {

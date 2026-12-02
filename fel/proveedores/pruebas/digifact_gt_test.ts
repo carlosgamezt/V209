@@ -14,7 +14,7 @@ type Manejador = (p: PeticionHttp, n: number) => RespuestaHttp | Promise<Respues
 function mundo(manejador: Manejador, opc: { ahora?: () => number; esquema?: "raw" | "bearer"; anular?: boolean; nc?: boolean } = {}) {
   const llamadas: PeticionHttp[] = []; let n = 0;
   const transporte: Transporte = async (p) => { llamadas.push(p); return await manejador(p, ++n); };
-  const c = new DigifactGt({ nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte, ahora: opc.ahora, esquemaAutorizacion: opc.esquema, permitirAnulacion: opc.anular, permitirNotaCredito: opc.nc });
+  const c = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte, ahora: opc.ahora, esquemaAutorizacion: opc.esquema, permitirAnulacion: opc.anular, permitirNotaCredito: opc.nc });
   return { c, llamadas, logins: () => llamadas.filter((l) => l.ruta === "/login/get_token").length };
 }
 const esLogin = (p: PeticionHttp) => p.ruta === "/login/get_token";
@@ -33,7 +33,7 @@ Deno.test("Digifact: si el secreto del usuario ya trae «GT.<NIT>.», no se repi
   assert.equal(soloUsuario("GT.000005888492.USUARIO_TEST"), "USUARIO_TEST"); assert.equal(soloUsuario("  USUARIO_TEST "), "USUARIO_TEST"); assert.equal(soloUsuario("USUARIO.CON.PUNTOS"), "USUARIO.CON.PUNTOS");
   assert.equal(usuarioLogin("5888492", "GT.000005888492.USUARIO_TEST"), "GT.000005888492.USUARIO_TEST");
   const llamadas: PeticionHttp[] = [];
-  const c = new DigifactGt({ nit: "5888492", usuario: "GT.000005888492.USUARIO_TEST", obtenerClave: () => CLAVE, transporte: (p) => { llamadas.push(p); return Promise.resolve(p.ruta === "/login/get_token" ? loginOk() : ok({ RESPONSE: [] })); } });
+  const c = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "GT.000005888492.USUARIO_TEST", obtenerClave: () => CLAVE, transporte: (p) => { llamadas.push(p); return Promise.resolve(p.ruta === "/login/get_token" ? loginOk() : ok({ RESPONSE: [] })); } });
   await c.consultarNit("44653948");
   assert.equal(JSON.parse(llamadas[0].cuerpo!).Username, "GT.000005888492.USUARIO_TEST");
   assert.equal(new URL("https://x" + llamadas[1].ruta).searchParams.get("USERNAME"), "USUARIO_TEST");

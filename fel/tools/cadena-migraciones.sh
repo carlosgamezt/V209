@@ -295,6 +295,7 @@ cp_M_Z11() { prueba "M-Z11: api.estado_basico (solo establecimientos y parámetr
 cp_M_Z12() { prueba "M-Z12: canal real de la certificación (ayudante DEFINER acotado a la empresa de la sesión; listado INVOKER)" "PRUEBAS DE M-Z12 OK" PSQL $DATOS -f $D/prueba-canal-certificacion.sql || return 1; }
 cp_M_Z13() { prueba "M-Z13: el ayudante del canal exige permiso y alcance de documentos (solo authenticated; DEFINER con search_path fijo)" "PRUEBAS DE M-Z13 OK" PSQL $DATOS -f $D/prueba-canal-alcance.sql || return 1; prueba "M-Z13 con datos aislados: personas, empresas, establecimientos y permisos distintos; acceso directo al ayudante" "PRUEBAS DE M-Z13 CON DATOS OK" PSQL $DATOS -f $D/prueba-canal-alcance-datos.sql || return 1; }
 cp_M_Z14() { prueba "M-Z14: registro de proveedor y ambiente por operación (restricciones, inmutabilidad, relleno solo con evidencia, ayudante)" "PRUEBAS DE M-Z14 OK" PSQL $DATOS -f $D/prueba-ambiente-operacion.sql || return 1; }
+cp_M_Z15() { prueba "M-Z15: proveedor y ambiente obligatorios (NOT NULL, valores válidos, nexa_app sin UPDATE de esas columnas)" "PRUEBAS DE M-Z15 OK" PSQL $DATOS -f $D/prueba-ambiente-obligatorio.sql || return 1; }
 cp_M_Z4() { regresion_limites $DATOS || return 1
   mutaciones_limites || return 1
   local previo=${APLICADOS[$((${#APLICADOS[@]} - 2))]}

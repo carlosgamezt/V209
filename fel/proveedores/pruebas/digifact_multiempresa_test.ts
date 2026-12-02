@@ -46,7 +46,7 @@ async function mundo() {
         if (p.ruta.startsWith("/v2/transform/nuc_json")) { envios[k]++; await new Promise((r) => setTimeout(r, 5)); const n = ++seq; return ok({ code: "1", message: "Procesado Correctamente", authNumber: `AAAAAAAA-0000-4000-8000-${String(n).padStart(12, "0")}`, batch: "A001", serial: String(n), enrolledTimeStamp: "2026-11-16T10:00:05", responseData1: "PD94bWw=", responseData3: "JVBERi0x" }); }
         if (p.ruta.startsWith("/Shared")) { const t = new URL("https://x" + p.ruta).searchParams.get("DATA1"); if (t === "SHARED_GETINFONITcom") return ok({ RESPONSE: [{ NIT: "44653948", NOMBRE: "EMPRESA DE PRUEBA, S.A." }] }); return ok({ REQUEST_DATA: [{ Respuesta: "0" }], RESPONSE: [] }); }
         return ok({}); };
-      return new DigifactGt({ nit, usuario, obtenerClave: () => clave, transporte });
+      return new DigifactGt({ ambiente: "test", nit, usuario, obtenerClave: () => clave, transporte });
     },
   });
   const multi = crearServicioMultiempresa(res, { almacen: AlmacenGtMemoria.persistenteSimulado(), ahora: () => new Date("2026-11-16T16:00:00Z") });

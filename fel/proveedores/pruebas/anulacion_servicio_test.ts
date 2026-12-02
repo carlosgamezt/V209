@@ -62,7 +62,7 @@ function mundo(opc: Opc = {}) {
     }
     return ok({}, 404);
   };
-  const cliente = new DigifactGt({ nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte, permitirAnulacion: opc.clientePermite ?? true });
+  const cliente = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte, permitirAnulacion: opc.clientePermite ?? true });
   const almacen = AlmacenGtMemoria.persistenteSimulado(), almacenAnul = opc.almacenAnul === null ? undefined : (opc.almacenAnul ?? AlmacenAnulacionMemoria.persistenteSimulado());
   let autorizada: string | null = opc.autorizada === false ? null : AUTORIZACION_CICLO; const aud: { evento: string; detalle: Record<string, unknown> }[] = [];
   let reloj = opc.ahora ?? (() => AHORA);
@@ -258,7 +258,7 @@ Deno.test("PROCESO CAÍDO a mitad de la anulación: «anulando» huérfana pasa 
 
 Deno.test("sin almacén PERSISTENTE de anulaciones no se envía nada; un cliente sin anulación no puede usarla; receptor y fecha vienen del servidor", async () => {
   const m = mundo({ almacenAnul: new AlmacenAnulacionMemoria() }); await m.certificarDoc(); await rechaza(m.s.anular(ctx(), certificado(), A), "ALMACEN_NO_PERSISTENTE"); assert.equal(m.cancelaciones(), 0);
-  const s = new ServicioFelGt({ clienteDe: () => ({ consultarNit: m.cliente.consultarNit.bind(m.cliente), certificar: m.cliente.certificar.bind(m.cliente), conciliarPorReferencia: m.cliente.conciliarPorReferencia.bind(m.cliente), obtenerDocumento: m.cliente.obtenerDocumento.bind(m.cliente) }), emisorDe: () => ({ emisor: facturaPrueba().emisor, huella: HUELLA }),
+  const s = new ServicioFelGt({ clienteDe: () => ({ ambiente: m.cliente.ambiente, consultarNit: m.cliente.consultarNit.bind(m.cliente), certificar: m.cliente.certificar.bind(m.cliente), conciliarPorReferencia: m.cliente.conciliarPorReferencia.bind(m.cliente), obtenerDocumento: m.cliente.obtenerDocumento.bind(m.cliente) }), emisorDe: () => ({ emisor: facturaPrueba().emisor, huella: HUELLA }),
     almacen: m.almacen, autorizaPrueba: () => AUTORIZACION_CICLO, ahora: () => AHORA, anulacionHabilitada: () => true, almacenAnulacion: AlmacenAnulacionMemoria.persistenteSimulado() });
   await rechaza(s.anular(ctx(), certificado(), A), "SIN_CANAL");
 });

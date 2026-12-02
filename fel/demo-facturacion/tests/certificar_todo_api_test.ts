@@ -35,7 +35,7 @@ async function entorno(opc: { certificar?: () => RespuestaHttp; reporte?: () => 
     if (p.ruta.startsWith("/Shared")) return opc.reporte ? opc.reporte() : ok({ REQUEST_DATA: [{ Respuesta: "0" }], RESPONSE: [] });
     return ok({}, 404);
   };
-  const cliente = new DigifactGt({ nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte });
+  const cliente = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte });
   const svc = new ServicioFelGt({ clienteDe: (e) => (e === EMPRESA ? cliente : null), emisorDe: (e) => (e === EMPRESA ? { emisor: facturaPrueba().emisor, huella: HUELLA } : null), almacen: AlmacenGtMemoria.persistenteSimulado(), autorizaPrueba: () => AUTORIZACION_CICLO,
     auditar: async (evento, ctx, d) => { await bd.filas("select public.fel_auditar($1, $2, $3, 'documento', $4, $5::jsonb)", [ctx.empresaId, ctx.actorId, evento, String(d.documento ?? d.operacion ?? ""), JSON.stringify(d)]); } });
   const api = crearApi(bd, mundo, { sesiones, practico: true, digifact: svc });

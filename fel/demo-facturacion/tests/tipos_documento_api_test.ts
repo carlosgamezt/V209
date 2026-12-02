@@ -24,7 +24,7 @@ Deno.test({ name: "tipos de documento por la API: catálogo, habilitación por e
   for (const k of Object.keys(PERSONAS)) await sesiones.registrar(k, CLAVE_DEMO, PERSONAS[k]);
   const llamadas: PeticionHttp[] = [];
   const transporte = async (p: PeticionHttp): Promise<RespuestaHttp> => { llamadas.push(p); return { estado: 404, cuerpo: "{}" }; };   // cualquier llamada a Digifact sería un fallo de la prueba
-  const cliente = new DigifactGt({ nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte });
+  const cliente = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte });
   const svc = new ServicioFelGt({ clienteDe: (e) => (e === EMPRESA ? cliente : null), emisorDe: (e) => (e === EMPRESA ? { emisor: facturaPrueba().emisor, huella: HUELLA } : null), almacen: AlmacenGtMemoria.persistenteSimulado(), autorizaPrueba: () => null,
     auditar: async (evento, ctx, d) => { await bd.filas("select public.fel_auditar($1, $2, $3, 'documento', $4, $5::jsonb)", [ctx.empresaId, ctx.actorId, evento, String(d.documento ?? d.operacion ?? ""), JSON.stringify(d)]); } });
   const api = crearApi(bd, mundo, { sesiones, practico: true, digifact: svc });
@@ -146,7 +146,7 @@ Deno.test({ name: "base SIN la propuesta de migración de tipos: la demostració
   const mundo = await prepararBase(bd, { sembrar: true });
   const sesiones = new Sesiones(undefined, new AlmacenMemoria(PERSONAS)); sesiones.claveDemoPublica = CLAVE_DEMO; for (const k of Object.keys(PERSONAS)) await sesiones.registrar(k, CLAVE_DEMO, PERSONAS[k]);
   const llamadas: PeticionHttp[] = [];
-  const cliente = new DigifactGt({ nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte: async (p) => { llamadas.push(p); return { estado: 404, cuerpo: "{}" }; } });
+  const cliente = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte: async (p) => { llamadas.push(p); return { estado: 404, cuerpo: "{}" }; } });
   const svc = new ServicioFelGt({ clienteDe: (e) => (e === EMPRESA ? cliente : null), emisorDe: (e) => (e === EMPRESA ? { emisor: facturaPrueba().emisor, huella: HUELLA } : null), almacen: AlmacenGtMemoria.persistenteSimulado(), autorizaPrueba: () => null, auditar: async () => {} });
   const api = crearApi(bd, mundo, { sesiones, practico: true, digifact: svc });
   const llamar = async (cookie: string, m: string, ruta: string, cuerpo?: unknown) => { const r = await api(new Request("http://127.0.0.1" + ruta, { method: m, headers: { "x-demo": "1", "content-type": "application/json", ...(cookie ? { cookie } : {}) }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) })); const t = await r.text(); let json: J = {}; try { json = JSON.parse(t); } catch { /* sin cuerpo */ } return { status: r.status, json, cookie: (r.headers.get("set-cookie") ?? "").split(";")[0] }; };

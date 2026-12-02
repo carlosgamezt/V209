@@ -117,7 +117,7 @@ Deno.test({ name: "servicio de Digifact sobre PostgreSQL real: certificación ap
       if (p.ruta.startsWith("/Shared")) return ok({ REQUEST_DATA: [{ Respuesta: "1" }], RESPONSE: [{ GUID: autorizacion, SERIE: "A001", NUMERO: "5", TIPO_DTE: "FACT", FECHA_DE_CERTIFICACION: "2026-11-16T10:00:05", REFERENCIA_INTERNA: ultimaRef, ESTADO_ACUSE: "ACEPTADO_SAT", ANULADO: "0", TOTAL: "100.00", NE: "2", NOMBRE: "X" }] });
       return ok({});
     };
-    const cliente = new DigifactGt({ nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => "CLAVE-INVENTADA-PARA-PRUEBAS-9", transporte });
+    const cliente = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => "CLAVE-INVENTADA-PARA-PRUEBAS-9", transporte });
     let autorizada: string | null = null;
     const svc = new ServicioFelGt({ clienteDe: () => cliente, emisorDe: () => ({ emisor: facturaPrueba().emisor, huella: "0123456789abcdef" }), almacen: t.almacen, autorizaPrueba: () => autorizada, auditar: (e, _c, d) => { aud.push(e); det.push(`${e}:${d.motivo ?? ""}`); } });
     const certificar = async (id: string, empresa = A) => { const p = await svc.preparar(ctxDe(empresa), docFel(empresa, id)); autorizada = p.referencia; return { p, r: await svc.certificar(ctxDe(empresa), docFel(empresa, id), { operacionId: p.operacionId, confirmacion: CONFIRMACION_TEST, referencia: p.referencia, huellaEmisor: p.huellaEmisor }) }; };
@@ -180,7 +180,7 @@ Deno.test({ name: "restauración sobre PostgreSQL real: una base SIN la memoria 
         return ok({ REQUEST_DATA: [{ Respuesta: filas.length ? "1" : "0" }], RESPONSE: filas }); }
       return ok({});
     };
-    const cliente = new DigifactGt({ nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => "CLAVE-INVENTADA-PARA-PRUEBAS-9", transporte });
+    const cliente = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => "CLAVE-INVENTADA-PARA-PRUEBAS-9", transporte });
     let autorizada: string | null = null; const aud: string[] = [];
     const nuevo = (t: Awaited<ReturnType<typeof entorno>>) => new ServicioFelGt({ clienteDe: () => cliente, emisorDe: () => ({ emisor: facturaPrueba().emisor, huella: "0123456789abcdef" }), almacen: t.almacen, autorizaPrueba: () => autorizada, auditar: (e) => { aud.push(e); } });
     const s1 = nuevo(t1), s2 = nuevo(t2);

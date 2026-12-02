@@ -31,6 +31,8 @@ export function soloUsuario(u: string): string { const m = /^GT\.\d{12}\.(.+)$/i
 function validarUsuario(u: string): string { const x = soloUsuario(u); if (!/^[A-Za-z0-9_.-]{2,60}$/.test(x)) throw new ErrorDigifact("solicitud", "Usuario de Digifact no válido"); return x; }
 
 export interface ConfigDigifactGt {
+  /** Ambiente EFECTIVO de este cliente (lo fija quien lo construye en el servidor, nunca el navegador): se registra en cada operación nueva. */
+  ambiente?: "test" | "produccion";
   nit: string; usuario: string;
   /** Devuelve la contraseña cada vez que hace falta (p. ej. desde Deno.env). Así no se guarda como propiedad del cliente. */
   obtenerClave: () => string;
@@ -47,7 +49,7 @@ export interface OpcionesFabrica { ambiente: "test" | "produccion"; nit: string;
 export function crearDigifactGt(o: OpcionesFabrica): DigifactGt {
   if (o.ambiente !== "test") throw new ErrorDigifact("no_permitido", "Producción está bloqueada en esta versión: requiere autorización expresa y credenciales productivas propias de cada emisor");
   const transporte = crearTransporteHttp({ baseUrl: URL_BASE.test, tiempoMaximoMs: o.tiempoMaximoMs ?? 30_000, maxBytesRespuesta: 20_000_000, fetchImpl: o.fetchImpl });
-  return new DigifactGt({ nit: o.nit, usuario: o.usuario, obtenerClave: o.obtenerClave, transporte, esquemaAutorizacion: o.esquemaAutorizacion, permitirAnulacion: o.permitirAnulacion, permitirNotaCredito: o.permitirNotaCredito });
+  return new DigifactGt({ ambiente: o.ambiente, nit: o.nit, usuario: o.usuario, obtenerClave: o.obtenerClave, transporte, esquemaAutorizacion: o.esquemaAutorizacion, permitirAnulacion: o.permitirAnulacion, permitirNotaCredito: o.permitirNotaCredito });
 }
 
 export interface ArtefactosB64 { xml?: string; html?: string; pdf?: string }
@@ -108,6 +110,8 @@ export class DigifactGt {
   /** Cómo vino el token en la última autenticación (p. ej. «clave «token»»), sin el valor. */
   formaLogin: string | null = null;
   private c: ConfigDigifactGt;
+  /** Ambiente efectivo declarado por quien construyó el cliente (undefined si no lo declaró: el servicio se niega a preparar operaciones con él). */
+  get ambiente(): "test" | "produccion" | undefined { return this.c.ambiente; }
   constructor(c0: ConfigDigifactGt) {
     let c = c0;
     nit12(c.nit); c = { ...c, usuario: validarUsuario(c.usuario) }; this.c = c;

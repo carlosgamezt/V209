@@ -45,9 +45,13 @@ P|36|M-Z2|docs/multiempresa/propuesta/M-Z2_nivel_autenticacion.sql|M-L,M-M,M-N,M
 P|37|M-Z3|docs/multiempresa/propuesta/M-Z3_dispositivos.sql|M-Z2|0|politica|Dispositivos reconocidos (huella SHA-256, caducidad, revocación) y revocación de sesiones por el administrador de la empresa. Plantilla reutilizable por otros productos (un proyecto de Supabase por producto).
 P|38|M-Z4|docs/multiempresa/propuesta/M-Z4_limites_correo_autenticacion.sql|M-Z2|0|politica|Límites de consumo y alertas del correo de AUTENTICACIÓN (códigos de verificación reforzada): topes por persona y por proyecto, espera creciente, alerta al 80 %, bloqueo seguro al 100 %. Sin ampliaciones automáticas.
 P|39|M-Z8|docs/multiempresa/propuesta/M-Z8_indices_flujo.sql|M-E|0|-|Dos índices justificados por medición local (documentos por cliente; auditoría por entidad y acción): sin cambios de tablas, políticas ni permisos.
+R|M-Z15|docs/multiempresa/propuesta/reversion-M-Z15.sql|M-Z15|laxa|Quita NOT NULL y restablece el UPDATE de tabla completa de nexa_app; conserva los valores.
 R|M-Z14|docs/multiempresa/propuesta/reversion-M-Z14.sql|M-Z14|laxa|Retira disparador y restricciones y devuelve el ayudante a M-Z13; conserva columnas y valores.
 R|M-Z13|docs/multiempresa/propuesta/reversion-M-Z13.sql|M-Z13|laxa|Vuelve el ayudante a la versión de M-Z12.
 R|M-Z12|docs/multiempresa/propuesta/reversion-M-Z12.sql|M-Z12|laxa|Restaura api.documentos_listar de M-S y retira el ayudante.
+R|M-Z11|docs/multiempresa/propuesta/reversion-M-Z11.sql|M-Z11|laxa|Retira solo la lectura básica (el servidor vuelve a estado_catalogos).
+R|M-Z10|docs/multiempresa/propuesta/reversion-M-Z10.sql|M-Z10|laxa|Retira solo la publicación en api (M-Z9 y las claves registradas se conservan).
+R|M-Z9|docs/multiempresa/propuesta/reversion-M-Z9.sql|M-Z9|laxa|Retira la función y su envoltorio; CONSERVA las columnas y los identificadores registrados (no se pierden claves de idempotencia).
 R|M-Z8|docs/multiempresa/propuesta/reversion-M-Z8.sql|M-Z8|estricta|Retira los dos índices (solo rendimiento).
 R|M-Z4|docs/multiempresa/propuesta/reversion-M-Z4.sql|M-Z4|estricta|Retira las funciones de límites del correo de autenticación, su tabla y sus parámetros.
 R|M-Z3|docs/multiempresa/propuesta/reversion-M-Z3.sql|M-Z3|estricta|Retira dispositivos y sus funciones api; se niega con dispositivos vigentes.
@@ -77,11 +81,9 @@ R|M-X|docs/multiempresa/propuesta/reversion-M-X.sql|M-X|final|-
 R|mig31|docs/migracion-31/reversion-31.sql|mig31|final|-
 R|correo|docs/migracion-correo/reversion-correo.sql|correo|final|-
 P|40|M-Z9|docs/multiempresa/propuesta/M-Z9_idempotencia_solicitud.sql|M-Z8|0|-|Idempotencia persistente de «Guardar y certificar»: solicitud_id y huella en documentos, índice único por empresa y función nueva con envoltorio de sesión; aditiva, sin RLS ni tablas nuevas.
-R|M-Z9|docs/multiempresa/propuesta/reversion-M-Z9.sql|M-Z9|laxa|Retira la función y su envoltorio; CONSERVA las columnas y los identificadores registrados (no se pierden claves de idempotencia).
 P|41|M-Z10|docs/multiempresa/propuesta/M-Z10_api_guardar_solicitud.sql|M-Z9|0|-|Publica api.documento_guardar_solicitud (la Data API solo ve el esquema api): corrige que M-Z9 no la publicó. Aditiva; sin RLS ni tablas.
-R|M-Z10|docs/multiempresa/propuesta/reversion-M-Z10.sql|M-Z10|laxa|Retira solo la publicación en api (M-Z9 y las claves registradas se conservan).
 P|42|M-Z11|docs/multiempresa/propuesta/M-Z11_estado_basico.sql|M-Z10|0|-|api.estado_basico: lo indispensable para abrir la aplicación sin leer los catálogos completos de clientes y productos. Aditiva; SECURITY INVOKER; sin RLS ni tablas.
-R|M-Z11|docs/multiempresa/propuesta/reversion-M-Z11.sql|M-Z11|laxa|Retira solo la lectura básica (el servidor vuelve a estado_catalogos).
 P|43|M-Z12|docs/multiempresa/propuesta/M-Z12_canal_certificacion.sql|M-Z11|0|-|Canal REAL (proveedor y ambiente) de las certificaciones de Digifact en el listado: ayudante DEFINER acotado a la empresa de la sesión + api.documentos_listar la completa. Aditiva; sin tablas ni RLS nuevos.
 P|44|M-Z13|docs/multiempresa/propuesta/M-Z13_canal_alcance.sql|M-Z12|0|-|Acota el ayudante del canal de certificación al mismo permiso y alcance de establecimiento que la RLS de documentos. Aditiva; sin privilegios nuevos.
 P|45|M-Z14|docs/multiempresa/propuesta/M-Z14_ambiente_operacion.sql|M-Z13|0|-|Registro persistente de proveedor y ambiente por operación de Digifact (columnas nulas, valores válidos, inmutables); relleno solo con evidencia de auditoría; el ayudante lee el ambiente registrado. Aditiva; sin cambiar el motor.
+P|46|M-Z15|docs/multiempresa/propuesta/M-Z15_ambiente_obligatorio.sql|M-Z14|0|-|Proveedor y ambiente obligatorios por operación (valida registros existentes, NOT NULL, UPDATE de nexa_app solo en las columnas necesarias). Requiere el motor que los escribe.

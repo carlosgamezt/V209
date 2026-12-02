@@ -10,7 +10,7 @@ const TOKEN = `${b64({ alg: "HS256" })}.${b64({ sub: "x", exp: Math.floor(Date.n
 const ok = (o: unknown, estado = 200): RespuestaHttp => ({ estado, cuerpo: typeof o === "string" ? o : JSON.stringify(o) });
 function mundo(o: { cancel?: () => RespuestaHttp; estatus?: string | null; fecha?: string; receptor?: string; noEncontrado?: boolean; consultaCaida?: boolean; reporteAnulado?: boolean } = {}) {
   const llamadas: PeticionHttp[] = []; let anulado = o.estatus === "ANULADO";
-  const c = new DigifactGt({ nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, permitirAnulacion: true, transporte: async (p) => {
+  const c = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, permitirAnulacion: true, transporte: async (p) => {
     llamadas.push(p); if (p.ruta === "/login/get_token") return ok({ token: TOKEN });
     if (p.ruta === "/CancelFelGT") { const r = (o.cancel ?? (() => ok({ Codigo: "1", Mensaje: `Anulación Exitosa ${NIT_RECEPTOR}12`, Autorizacion: AUT })))(); if (r.estado === 200 && JSON.parse(r.cuerpo).Codigo === "1") anulado = true; return r; }
     const q = new URL("https://x" + p.ruta).searchParams, d1 = q.get("DATA1");

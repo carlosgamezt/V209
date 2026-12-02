@@ -24,7 +24,7 @@ Deno.test({ name: "seguridad: aislamiento entre empresas, permisos por rol, sesi
   for (const k of Object.keys(PERSONAS)) await sesiones.registrar(k, CLAVE_DEMO, PERSONAS[k]);
   const llamadas: PeticionHttp[] = [];
   const transporte = async (p: PeticionHttp): Promise<RespuestaHttp> => { llamadas.push(p); return { estado: 404, cuerpo: "{}" }; };
-  const cliente = new DigifactGt({ nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE_SECRETA, transporte });
+  const cliente = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE_SECRETA, transporte });
   const svc = new ServicioFelGt({ clienteDe: (e) => (e === EMPRESA ? cliente : null), emisorDe: (e) => (e === EMPRESA ? { emisor: facturaPrueba().emisor, huella: HUELLA } : null), almacen: AlmacenGtMemoria.persistenteSimulado(), autorizaPrueba: () => AUTORIZACION_CICLO,
     auditar: async (evento, ctx, d) => { await bd.filas("select public.fel_auditar($1, $2, $3, 'documento', $4, $5::jsonb)", [ctx.empresaId, ctx.actorId, evento, String(d.documento ?? d.operacion ?? ""), JSON.stringify(d)]); } });
   const api = crearApi(bd, mundo, { sesiones, practico: true, digifact: svc });

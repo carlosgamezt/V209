@@ -39,7 +39,7 @@ async function montar(o: { puerto?: PuertoCorreoDigifact | null; fuente?: (b: Fu
       return okR({ code: "1", message: "Procesado Correctamente", authNumber: aut, batch: "A7220268", serial: num, enrolledTimeStamp: "2026-11-16T10:00:05", responseData1: btoa(xml), responseData3: btoa("%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF\n") }); }
     if (p.ruta.startsWith("/Shared")) return okR({ REQUEST_DATA: [{ Respuesta: "0" }], RESPONSE: [] }); return okR({}, 404);
   };
-  const cliente = new DigifactGt({ nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte });
+  const cliente = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte });
   const svc = new ServicioFelGt({ clienteDe: (e) => (e === EMPRESA ? cliente : null), emisorDe: (e) => (e === EMPRESA ? { emisor: facturaPrueba().emisor, huella: HUELLA } : null), almacen: new AlmacenGtPg(bd.filas, bd.rpc), autorizaPrueba: () => AUTORIZACION_CICLO,
     auditar: async (evento, ctx, d) => { await bd.filas("select public.fel_auditar($1, $2, $3, 'documento', $4, $5::jsonb)", [ctx.empresaId, ctx.actorId, evento, String(d.documento ?? d.operacion ?? ""), JSON.stringify(d)]); } });
   const envDg: Record<string, string> = o.envDg ?? { FEL_DIGIFACT_CORREO: "habilitado", FEL_DIGIFACT_CORREO_EMPRESA: EMPRESA };

@@ -5,10 +5,10 @@ import { acotarFilas, TABLAS_SERVICIO } from "./acceso_directo.ts";
 import type { Rpc } from "./rpc.ts";
 
 export type Filas = <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T[]>;
-const COLS = "id, empresa_id, documento_id, referencia, hash, huella_emisor, fecha_emision, establecimiento, total, estado, creada_ms, actualizada_ms, actor_id, intento_del_documento, intentos_conciliacion, renovaciones, resultado";
+const COLS = "id, empresa_id, documento_id, referencia, hash, huella_emisor, fecha_emision, establecimiento, total, estado, creada_ms, actualizada_ms, actor_id, intento_del_documento, intentos_conciliacion, renovaciones, resultado, proveedor, ambiente";
 // deno-lint-ignore no-explicit-any
 const aOp = (r: any): OperacionGt => ({ id: r.id, empresaId: r.empresa_id, documentoId: r.documento_id, referencia: r.referencia, hash: r.hash, huellaEmisor: r.huella_emisor, fechaEmision: r.fecha_emision, establecimiento: Number(r.establecimiento),
-  total: r.total, estado: r.estado, creada: Number(r.creada_ms), actualizada: Number(r.actualizada_ms), actorId: r.actor_id, intentoDelDocumento: Number(r.intento_del_documento), intentosConciliacion: Number(r.intentos_conciliacion), renovaciones: Number(r.renovaciones ?? 0), ...(r.resultado ? { resultado: r.resultado } : {}) });
+  total: r.total, estado: r.estado, creada: Number(r.creada_ms), actualizada: Number(r.actualizada_ms), actorId: r.actor_id, intentoDelDocumento: Number(r.intento_del_documento), intentosConciliacion: Number(r.intentos_conciliacion), renovaciones: Number(r.renovaciones ?? 0), ...(r.resultado ? { resultado: r.resultado } : {}), ...(r.proveedor ? { proveedor: r.proveedor } : {}), ...(r.ambiente ? { ambiente: r.ambiente } : {}) });
 
 export class AlmacenGtPg implements AlmacenGt {
   readonly persistente = true;
@@ -17,10 +17,10 @@ export class AlmacenGtPg implements AlmacenGt {
   constructor(filas: Filas, private readonly rpc?: Rpc) { this.filas = acotarFilas(filas as never, TABLAS_SERVICIO, "almacén de Digifact") as unknown as Filas; }   // solo sus tablas propias; el resto, por funciones
   async crear(op: OperacionGt): Promise<{ op: OperacionGt; creada: boolean }> {
     for (let intento = 0; intento < 3; intento++) {
-      const nuevas = await this.filas(`insert into public.digifact_operaciones (${COLS}) select $1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text,$7::text,$8::integer,$9::text,$10::text,$11::bigint,$12::bigint,$13::uuid,$14::integer,$15::integer,0,$16::text::jsonb
+      const nuevas = await this.filas(`insert into public.digifact_operaciones (${COLS}) select $1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::text,$6::text,$7::text,$8::integer,$9::text,$10::text,$11::bigint,$12::bigint,$13::uuid,$14::integer,$15::integer,0,$16::text::jsonb,$17::text,$18::text
          where not exists (select 1 from public.digifact_operaciones b where b.empresa_id = $2 and b.documento_id = $3 and b.estado in ('enviando','certificada','desconocida'))   -- con una operación que bloquea no se prepara otra
          on conflict do nothing returning ${COLS}`,
-        [op.id, op.empresaId, op.documentoId, op.referencia, op.hash, op.huellaEmisor, op.fechaEmision, op.establecimiento, op.total, op.estado, op.creada, op.actualizada, op.actorId, op.intentoDelDocumento, op.intentosConciliacion, op.resultado ? JSON.stringify(op.resultado) : null]);
+        [op.id, op.empresaId, op.documentoId, op.referencia, op.hash, op.huellaEmisor, op.fechaEmision, op.establecimiento, op.total, op.estado, op.creada, op.actualizada, op.actorId, op.intentoDelDocumento, op.intentosConciliacion, op.resultado ? JSON.stringify(op.resultado) : null, op.proveedor ?? null, op.ambiente ?? null]);
       if (nuevas.length) return { op: aOp(nuevas[0]), creada: true };
       const previas = await this.deDocumento(op.empresaId, op.documentoId);
       const bloquea = previas.find((o) => o.estado === "enviando" || o.estado === "certificada" || o.estado === "desconocida"); if (bloquea) return { op: bloquea, creada: false };

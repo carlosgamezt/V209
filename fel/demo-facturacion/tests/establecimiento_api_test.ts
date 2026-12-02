@@ -38,7 +38,7 @@ async function entorno(conAlcance: boolean) {
     if (p.ruta.startsWith("/Shared")) return ok({ REQUEST_DATA: [{ Respuesta: "0" }], RESPONSE: [] });
     return ok({}, 404);
   };
-  const cliente = new DigifactGt({ nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte });
+  const cliente = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte });
   const svc = new ServicioFelGt({ clienteDe: (e) => (e === EMPRESA || e === EMPRESA2 ? cliente : null), emisorDe: (e) => (e === EMPRESA || e === EMPRESA2 ? { emisor: facturaPrueba().emisor, huella: HUELLA } : null), almacen: AlmacenGtMemoria.persistenteSimulado(),
     autorizaPrueba: () => AUTORIZACION_CICLO, prevueloDias: 0 });
   const api = crearApi(bd, mundo, { sesiones, practico: true, digifact: svc, ...(conAlcance ? { alcance } : {}) });

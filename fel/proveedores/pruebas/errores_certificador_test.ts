@@ -17,7 +17,7 @@ const CODIGOS: unknown[] = ["1", 1, "0", 0, "2", "3", "4", "5", "10", "99", "100
 const ESTADOS = [200, 201, 204, 301, 400, 401, 403, 404, 406, 408, 415, 422, 429, 500, 502, 503];
 function cliente(respuesta: RespuestaHttp) {
   const llamadas: PeticionHttp[] = [];
-  const c = new DigifactGt({ nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, permitirAnulacion: true, transporte: async (p) => { llamadas.push(p); return p.ruta === "/login/get_token" ? { estado: 200, cuerpo: JSON.stringify({ token: TOKEN }) } : respuesta; } });
+  const c = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, permitirAnulacion: true, transporte: async (p) => { llamadas.push(p); return p.ruta === "/login/get_token" ? { estado: 200, cuerpo: JSON.stringify({ token: TOKEN }) } : respuesta; } });
   return { c, envios: () => llamadas.filter((l) => l.ruta !== "/login/get_token").length };
 }
 const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
@@ -68,10 +68,10 @@ Deno.test("tiempo agotado y caída de red (certificar y anular): «desconocido»
   const nuc = construirNuc(facturaPrueba()), datos = { autorizacion: AUT, nitReceptor: "CF", fechaEmision: "2026-11-16T10:00:00", motivo: "Error en los datos", confirmacion: "ANULAR" };
   for (const [nombre, motivo] of [["TiempoAgotado", "timeout"], ["Error", "corte"]] as const) {
     for (const op of ["certificar", "anular"] as const) {
-      let envios = 0; const c = new DigifactGt({ nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, permitirAnulacion: true, transporte: async (p) => { if (p.ruta === "/login/get_token") return { estado: 200, cuerpo: JSON.stringify({ token: TOKEN }) }; envios++; throw Object.assign(new Error("x"), { name: nombre }); } });
+      let envios = 0; const c = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, permitirAnulacion: true, transporte: async (p) => { if (p.ruta === "/login/get_token") return { estado: 200, cuerpo: JSON.stringify({ token: TOKEN }) }; envios++; throw Object.assign(new Error("x"), { name: nombre }); } });
       const r = op === "certificar" ? await c.certificar(nuc, { referencia: REF_PRUEBA }) : await c.anular(datos); assert.deepEqual(r, { tipo: "desconocido", motivo }, `${op} ${nombre}`); assert.equal(envios, 1, `${op}: sin reintento`);
     }
   }
-  let n = 0; const c = new DigifactGt({ nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, permitirAnulacion: true, transporte: async (p) => { if (p.ruta === "/login/get_token") return { estado: 200, cuerpo: JSON.stringify({ token: TOKEN + (n++ ? "b" : "a") }) }; return { estado: 401, cuerpo: "{}" }; } });
+  let n = 0; const c = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, permitirAnulacion: true, transporte: async (p) => { if (p.ruta === "/login/get_token") return { estado: 200, cuerpo: JSON.stringify({ token: TOKEN + (n++ ? "b" : "a") }) }; return { estado: 401, cuerpo: "{}" }; } });
   await assert.rejects(() => c.anular(datos), (e: unknown) => e instanceof ErrorDigifact && e.tipo === "no_autorizado");
 });

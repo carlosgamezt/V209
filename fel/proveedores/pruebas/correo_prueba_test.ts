@@ -56,7 +56,7 @@ Deno.test("SIMULACIÓN COMPLETA de la prueba: apagado = igual que siempre; encen
     if (p.ruta.startsWith("/Shared")) return ok({ REQUEST_DATA: [{ Respuesta: "0" }], RESPONSE: certificada ? [{ REFERENCIA_INTERNA: cuerpos.at(-1)!.AdditionalDocumentInfo.AdditionalInfo[0].Code, AUTORIZACION: "BDE0DEC2-5ABE-468E-A6F1-0AB3637F2764", SERIE: "A001", NUMERO: "5", ESTABLECIMIENTO: "2", ESTATUS: "ACEPTADO", FECHA_CERTIFICACION: "2026-11-21T08:00:05", TIPO_DTE: "FACT" }] : [] });
     return { estado: 404, cuerpo: "{}" };
   };
-  const cliente = new DigifactGt({ nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => "CLAVE-INVENTADA", transporte });
+  const cliente = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => "CLAVE-INVENTADA", transporte });
   const f = facturaDePruebaTest(EMISOR, REF, "2026-11-21T08:00:00-06:00");
   // 1) interruptores APAGADOS: la factura funciona igual que siempre y sale sin Buyer.Contact
   assert.equal(resolverCorreoDePrueba(env({})).estado, "no_solicitado");

@@ -81,6 +81,11 @@ politica() {
     psql_admin --single-transaction -f "$PROP/M-Z14_ambiente_operacion.sql" >/dev/null || fallo "no se pudo aplicar M-Z14"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z14') on conflict do nothing" >/dev/null; fi
   psql_admin -At -c "select 'M-Z14: operaciones de Digifact=' || count(*) || ', con ambiente registrado=' || count(ambiente) || ' (test=' || count(*) filter (where ambiente = 'test') || ', produccion=' || count(*) filter (where ambiente = 'produccion') || '), sin registrar=' || count(*) filter (where ambiente is null) from public.digifact_operaciones" | tail -1
   ok "M-Z14: proveedor y ambiente por operación registrados (columnas, restricciones, inmutabilidad; relleno solo con evidencia)"
+  # M-Z15: proveedor y ambiente OBLIGATORIOS (NOT NULL) y UPDATE de nexa_app solo en las columnas necesarias. Exige el motor que los escribe ya desplegado (fase «pagina» antes) y 0 operaciones sin registrar.
+  if [ "$(psql_admin -At -c "select count(*) from public.zz_cadena_registro where id = 'M-Z15'" | tail -1)" = 0 ]; then
+    psql_admin --single-transaction -f "$PROP/M-Z15_ambiente_obligatorio.sql" >/dev/null || fallo "no se pudo aplicar M-Z15 (¿quedan operaciones sin registrar o el motor nuevo no está desplegado?)"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z15') on conflict do nothing" >/dev/null; fi
+  psql_admin -At -c "select 'M-Z15: proveedor NOT NULL=' || bool_and(is_nullable = 'NO') filter (where column_name = 'proveedor') || ', ambiente NOT NULL=' || bool_and(is_nullable = 'NO') filter (where column_name = 'ambiente') || ' · nexa_app actualiza ambiente=' || has_column_privilege('nexa_app', 'public.digifact_operaciones', 'ambiente', 'update') || ', estado=' || has_column_privilege('nexa_app', 'public.digifact_operaciones', 'estado', 'update') from information_schema.columns where table_schema = 'public' and table_name = 'digifact_operaciones'" | tail -1
+  ok "M-Z15: proveedor y ambiente obligatorios por operación (NOT NULL; nexa_app sin UPDATE de esas columnas)"
   limites_consumo
 }
 

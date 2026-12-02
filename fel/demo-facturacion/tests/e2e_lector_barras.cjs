@@ -29,7 +29,9 @@ async function arrancar() {
       const lineas = () => p.locator(".it[data-linea]");
       const escanear = async (codigo, { enter = true } = {}) => { await p.keyboard.type(codigo, { delay: 5 }); if (enter) await p.keyboard.press("Enter"); };
       const toast = (t) => p.waitForSelector(`#toasts >> text=${t}`, { timeout: 8000 });
-      const cantidad = (i, n) => p.waitForFunction(([i2, n2]) => new RegExp(`^${n2} × `).test(document.querySelectorAll(".it[data-linea] .it-s")[i2]?.innerText ?? ""), [i, n], { timeout: 8000 });   // el producto aparece al instante en el listado: se espera la línea, NO un aviso de confirmación
+      const cantidad = async (i, n) => {   // el producto aparece al instante en el listado: se espera la línea, NO un aviso de confirmación (sondeo por localizador: no usa waitForFunction, que la CSP estricta bloquea en algunas versiones de Playwright)
+        const t0 = Date.now(); let txt = "";
+        for (;;) { txt = await p.locator(".it[data-linea] .it-s").nth(i).innerText({ timeout: 500 }).catch(() => ""); if (new RegExp(`^${n} × `).test(txt)) return; if (Date.now() - t0 > 8000) assert.fail(`la línea ${i + 1} no llegó a «${n} ×» (texto: «${txt}»)`); await pausa(50); } };
       const sinAvisosOk = async () => assert.equal(await p.locator("#toasts .toast-ok").count(), 0, "agregar un producto NO muestra aviso de confirmación");
 
       // 1) escaneo simple con el foco fuera de cualquier campo: agrega UNA línea con cantidad 1 y UNA sola petición ligera
