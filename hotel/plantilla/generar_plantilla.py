@@ -111,4 +111,4 @@ dv(tp, "B2:B500", type="list", formula1='"alta,feriado"', error="Escribe alta o 
 dv(tp, "C2:D500", type="date", operator="greaterThan", formula1="DATE(2020,1,1)", error="Fecha no válida.")
 
 wb.properties.title = "Plantilla de alta de hotel · NEXA Hotel"; wb.properties.creator = "NEXA"
-salida = R / "plantilla_hotel.xlsx"; wb.save(salida); print("generado", salida)
+salida = R / "plantilla_hotel.xlsx"; wb.save(salida); import shutil; shutil.copy(salida, R.parents[1] / "nexa/plantillas/plantilla_hotel.xlsx"); print("generado", salida, "y nexa/plantillas/plantilla_hotel.xlsx")

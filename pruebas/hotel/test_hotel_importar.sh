@@ -72,6 +72,9 @@ end $$;
 SQL
 Q -At -f $D/t.sql 2>$D/e.txt >/dev/null || { grep -E -A3 "ERROR|FALLO" $D/e.txt | head -8; fallo "pruebas de importación"; }
 grep -E "NOTICE:  OK" $D/e.txt | sed 's/^.*NOTICE:  //'
-Q -f hotel/migraciones/H06_reversion.sql >/dev/null && [ "$(Q -At -c "select count(*) from hot.hoteles")" = 2 ] && ok "reversión H06: retira la función y conserva los hoteles importados" || fallo "reversión H06"
+SALIDA=$D/datos.json node pruebas/hotel/interfaz/plantilla_importar.cjs >$D/pl.txt 2>&1 || { cat $D/pl.txt; fallo "lector de la plantilla en el panel"; }; ok "panel: la plantilla de Excel se lee en el navegador ($(grep -c '^OK' $D/pl.txt) comprobaciones)"
+J=$(cat $D/datos.json); E1=$(Q -At -c "select id from core.empresas where nombre_comercial='Cliente Uno'"); R=$(Q -At -c "begin; select t.como('plat@t.co','aal2'); select hot.importar_hotel('$E1', \$j\$$J\$j\$::jsonb, true); commit;" 2>$D/err.txt) || { head -3 $D/err.txt; fallo "la plantilla real no se importa"; }
+echo "$R" | grep -q '"habitaciones": 16' && [ "$(Q -At -c "select count(*) from hot.habitaciones h join hot.hoteles o on o.id=h.hotel_id where o.nombre='Hotel Ejemplo'")" = 16 ] && ok "la plantilla de ejemplo, leída por el panel, se importa completa (16 habitaciones, tarifas y temporadas)" || { echo "$R"; fallo "resultado de importar la plantilla"; }
+Q -f hotel/migraciones/H06_reversion.sql >/dev/null && [ "$(Q -At -c "select count(*) from hot.hoteles")" = 3 ] && ok "reversión H06: retira la función y conserva los hoteles importados" || fallo "reversión H06"
 Q -f hotel/migraciones/H06_importacion.sql >/dev/null && ok "H06 se vuelve a aplicar después de la reversión"
 echo "HOTEL IMPORTAR OK ($(grep -c "NOTICE:  OK" $D/e.txt) comprobaciones)"

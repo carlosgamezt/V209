@@ -6,7 +6,7 @@ revoke all on hot.respaldo_h05 from public, anon, authenticated;
 insert into hot.respaldo_h05 (tabla, fila) select 'politicas', to_jsonb(x) from hot.politicas x;
 insert into hot.respaldo_h05 (tabla, fila) select 'temporadas', to_jsonb(x) from hot.temporadas x;
 insert into hot.respaldo_h05 (tabla, fila) select 'tarifas', to_jsonb(x) from hot.tarifas x;
-drop function if exists hot.reporte_caja(bigint, date, date); drop function if exists hot.reporte_por_tipo(bigint, date, date);
+drop function if exists hot.importar_hotel(uuid, jsonb, boolean); drop function if exists hot.reporte_caja(bigint, date, date); drop function if exists hot.reporte_por_tipo(bigint, date, date);
 drop function if exists hot.reporte_resumen(bigint, date, date); drop function if exists hot.reporte_ocupacion(bigint, date, date);
 drop function if exists hot.permiso_reporte(bigint, date, date, text); drop function if exists hot.cotizar(bigint, date, date);
 drop policy if exists hoteles_sel_caja on hot.hoteles; drop policy if exists hab_sel_caja on hot.habitaciones;
