@@ -25,6 +25,9 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   await p.click('#himpb'); await p.waitForFunction(() => /Hotel creado/.test(document.querySelector('#himpr').textContent));
   ok(JSON.stringify(await p.evaluate(() => window.__L)) === JSON.stringify([['importar_hotel', false], ['importar_hotel', true]]), 'ventana: primero prueba (sin guardar) y solo después guarda');
   if (MALO) { await p.evaluate(() => A.himp({ dataset: { id: 'E1' } })); await p.setInputFiles('#himpf', MALO); await p.waitForSelector('#himpr .msg.mal'); ok(await p.evaluate(() => document.querySelector('#himpb').disabled) && /Corrige 4 detalle/.test(await p.textContent('#himpr')), 'ventana: con errores muestra la lista y no deja continuar') }
+  // invitar: sugiere personas con cuenta (correo real de acceso)
+  await p.evaluate(() => { S.cache.clear(); S.sb = { schema: () => ({ rpc: async (fn, a) => ({ data: fn === 'pla_usuarios_listar' ? [{ id: 'u1', nombre: 'carlosgamez', email: 'carlosgamez@planes.ejemplo.test', activo: true }, { id: 'u2', nombre: 'Inactivo', email: 'x@planes.ejemplo.test', activo: false }] : null, error: null }) }) }; $('#modal').innerHTML = '<input id="iem"><datalist id="iemsug"></datalist>' });
+  await p.fill('#iem', 'carlos'); await p.waitForTimeout(500); ok(JSON.stringify(await p.$$eval('#iemsug option', o => o.map(x => x.value))) === JSON.stringify(['carlosgamez@planes.ejemplo.test']), 'invitar: al escribir el nombre sugiere el correo real de acceso (solo cuentas activas)');
   ok(errs.length === 0, 'sin errores de JavaScript' + (errs[0] ? ': ' + errs[0] : ''));
   await b.close(); srv.close(); console.log(fallos ? `FALLOS: ${fallos}` : 'PLANTILLA OK'); process.exit(fallos ? 1 : 0);
 })();
