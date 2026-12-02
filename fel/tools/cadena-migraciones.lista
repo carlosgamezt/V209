@@ -83,3 +83,5 @@ P|43|M-Z12|docs/multiempresa/propuesta/M-Z12_canal_certificacion.sql|M-Z11|0|-|C
 R|M-Z12|docs/multiempresa/propuesta/reversion-M-Z12.sql|M-Z12|laxa|Restaura api.documentos_listar de M-S y retira el ayudante.
 P|44|M-Z13|docs/multiempresa/propuesta/M-Z13_canal_alcance.sql|M-Z12|0|-|Acota el ayudante del canal de certificación al mismo permiso y alcance de establecimiento que la RLS de documentos. Aditiva; sin privilegios nuevos.
 R|M-Z13|docs/multiempresa/propuesta/reversion-M-Z13.sql|M-Z13|laxa|Vuelve el ayudante a la versión de M-Z12.
+P|45|M-Z14|docs/multiempresa/propuesta/M-Z14_ambiente_operacion.sql|M-Z13|0|-|Registro persistente de proveedor y ambiente por operación de Digifact (columnas nulas, valores válidos, inmutables); relleno solo con evidencia de auditoría; el ayudante lee el ambiente registrado. Aditiva; sin cambiar el motor.
+R|M-Z14|docs/multiempresa/propuesta/reversion-M-Z14.sql|M-Z14|laxa|Retira disparador y restricciones y devuelve el ayudante a M-Z13; conserva columnas y valores.

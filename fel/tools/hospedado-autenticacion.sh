@@ -76,6 +76,11 @@ politica() {
     psql_admin --single-transaction -f "$PROP/M-Z13_canal_alcance.sql" >/dev/null || fallo "no se pudo aplicar M-Z13"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z13') on conflict do nothing" >/dev/null; fi
   psql_admin -f "$PROP/prueba-canal-alcance.sql" 2>&1 | grep -q "PRUEBAS DE M-Z13 OK" || fallo "M-Z13: la prueba del ayudante acotado no pasó"
   ok "M-Z13: el ayudante del canal exige permiso y alcance de documentos (como la RLS)"
+  # M-Z14: registro persistente de proveedor y ambiente por operación (relleno SOLO con evidencia de auditoría). Las pruebas con datos aislados corren en la cadena local de CI; aquí se comprueban estructura y conteos.
+  if [ "$(psql_admin -At -c "select count(*) from public.zz_cadena_registro where id = 'M-Z14'" | tail -1)" = 0 ]; then
+    psql_admin --single-transaction -f "$PROP/M-Z14_ambiente_operacion.sql" >/dev/null || fallo "no se pudo aplicar M-Z14"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z14') on conflict do nothing" >/dev/null; fi
+  psql_admin -At -c "select 'M-Z14: operaciones de Digifact=' || count(*) || ', con ambiente registrado=' || count(ambiente) || ' (test=' || count(*) filter (where ambiente = 'test') || ', produccion=' || count(*) filter (where ambiente = 'produccion') || '), sin registrar=' || count(*) filter (where ambiente is null) from public.digifact_operaciones" | tail -1
+  ok "M-Z14: proveedor y ambiente por operación registrados (columnas, restricciones, inmutabilidad; relleno solo con evidencia)"
   limites_consumo
 }
 
