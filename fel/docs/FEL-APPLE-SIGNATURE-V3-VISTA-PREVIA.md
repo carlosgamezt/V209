@@ -16,5 +16,12 @@ Estado: **implementada en la rama `fel-apple-v3-vista-previa` (base 3c37db4 = 08
 e2e, e2e_movil, e2e_rediseno, e2e_practico, e2e_tipos, e2e_vistas, e2e_receptor: OK (sin desbordes 320–1440 px, objetivos táctiles ≥ 40 px). `nube/construir_pagina_test.ts`: OK (controles de secretos y CSP). `medir_navegacion` (red lenta emulada, PGlite local): carga inicial 3129 → 3119 ms; +1 solicitud (apple.css, 11 KB) y la fuente (48 KB) se descarga después del primer pintado; navegación y Panel/Nueva/Clientes sin cambios.
 Hallazgo previo, NO causado por V3: `navegador/pruebas/e2e_navegador.cjs` falla igual en 3c37db4 («rótulo SIMULADO visible»: la banda ahora dice «TEST · SIN VALOR FISCAL»).
 
+## «Apple fijo»: mismo aspecto en todos los equipos (2026-12-02, aprobado por Carlos)
+Propuesta y prototipo antes/después: artifact «Nexa Apple fijo». Solo presentación.
+- `web/css/nexa-apple-fijo.css` (nuevo, hoja compartida para FEL, Hotel y siguientes productos; se carga al final): Inter Variable en todos los equipos, `color-scheme: light`, controles con dibujo propio (select con flecha, fecha, número sin flechas, búsqueda, casillas y opciones, barras de desplazamiento finas), selección de texto, sin resaltado de toque, campos de 16 px en pantallas táctiles (iOS ya no hace zoom al escribir).
+- `apple.css`: se retira la letra nativa de Apple (`@supports (font:-apple-system-body)`) y el modo oscuro (la referencia V48 es solo clara); se fijan en claro las variables que `fel.css`/`demo.css` cambiaban en oscuro; cabecera de vidrio (blur 20 px, saturación 180 %, como apple.com); barra inferior del teléfono flotante de vidrio (como iOS 26/27), mismos botones y orden.
+- Motivo de Inter también en iPhone/Mac: la licencia de SF Pro no permite servirla a Windows/Android, y solo una letra común da el mismo aspecto.
+- Verificado (Chromium, teléfono en modo oscuro): 9 pantallas × 320/360/375/390/412/1440 px sin desplazamiento horizontal, fondo claro, Inter cargada, campos ≥ 16 px en móvil. No se puede igualar al 100 % el suavizado de letra de Windows (ClearType).
+
 ## Pendiente
 Aprobación visual del usuario → sustituir la interfaz oficial de TEST (solo entonces) → medir en la arquitectura real (autenticación, consultas remotas). Caché de datos de sesión, reducción adicional del DOM y acotar recálculos de estilos quedan para esa fase sobre medidas reales (la lista ya construye una sola disposición: la adaptación a teléfono es CSS sobre el mismo DOM).

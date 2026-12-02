@@ -1,15 +1,14 @@
 /* NEXA FEL · identidad Apple Signature V3 (capa de presentación sobre fel.css y demo.css).
-   Solo estilos: no cambia datos, permisos ni lógica. Tipografía: fuente nativa de Apple primero e Inter Variable como archivo propio (swap, sin precarga).
+   Solo estilos: no cambia datos, permisos ni lógica. Tipografía: Inter Variable como archivo propio en todos los equipos (swap, sin precarga); siempre claro.
    Pantallas compactadas: Panel, Nueva factura y Facturas emitidas. Sin animaciones nuevas. */
 @font-face{font-family:"InterVariable";src:url("/web/fonts/InterVariable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 :root{
   --pri:#0071e3;--sec:#2f8cf0;--fondo:#f5f5f7;--sup:#fff;--txt:#1d1d1f;--mut:#6e6e73;--line:#e9e9ed;--soft:#e8f1fc;--neutro:#d2d2d7;
   --radio:16px;--sombra:0 1px 2px rgba(29,29,31,.035);--ok:#0b7d33;--warn:#a85a00;
   --ap-lateral:#ededf0;--ap-cab:#fafafc;--ap-btn:#f2f2f5;--ap-borde:#d2d2d7;--ap-campo:#c7c7cc;--ap-link:#0066cc;
-  --ap-fuente:"InterVariable",Inter,system-ui,"Segoe UI",Roboto,sans-serif}
-/* Fuente nativa de Apple primero donde existe (Safari en iOS y macOS); en el resto, Inter Variable (archivo propio, swap, sin precarga). Chromium trata «-apple-system» como la fuente del sistema en cualquier plataforma, por eso se condiciona. */
-@supports (font:-apple-system-body){:root{--ap-fuente:-apple-system,BlinkMacSystemFont,"InterVariable",Inter,sans-serif}}
-@media(prefers-color-scheme:dark){:root{--fondo:#000;--sup:#1c1c1e;--txt:#f5f5f7;--mut:#a1a1a6;--line:#2c2c2e;--soft:#0a2a4d;--neutro:#48484a;--ap-lateral:#161618;--ap-cab:#161618;--ap-btn:#2c2c2e;--ap-borde:#3a3a3c;--ap-campo:#48484a;--ap-link:#4da3ff;--sombra:none}}
+  --ap-fuente:"InterVariable",Inter,sans-serif;
+  --ok-bg:#E3F9E9;--bad-bg:#FFE5E8;--warn-bg:#FEF1D6;--lila-bg:#ECE6FF;--lila:#6D4FD6}
+/* «Apple fijo» (2026-12-02, aprobado por Carlos): una sola letra (Inter Variable empaquetada) y siempre claro en todos los equipos; controles comunes en nexa-apple-fijo.css. */
 html,body,button,input,select,textarea{font-family:var(--ap-fuente)}
 html,body{font-size:15px;letter-spacing:-.011em;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font-family:inherit}
@@ -25,7 +24,7 @@ body{background:var(--fondo)}
 .nv.act{background:var(--sup);color:var(--ap-link);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.047)}
 .usuario{background:transparent}
 .avatar{background:var(--pri);font-weight:600}
-.cab-demo{background:var(--ap-cab);border-bottom:1px solid var(--line)}
+.cab-demo{background:rgba(251,251,253,.8);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(0,0,0,.08)}
 .cab-fila{padding:8px clamp(14px,3vw,34px)}
 .cab-tit strong{font-size:19px;font-weight:600;letter-spacing:-.03em}
 .emp-sel,.icon-circ{border-radius:12px;border-color:var(--line);background:var(--ap-btn)}
@@ -94,8 +93,14 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--pri);box-sh
 @media(min-width:1001px){.pf .card-datos .form{gap:6px}}
 @media(max-width:900px){
   .shell{grid-template-columns:1fr}
-  .nav-movil{background:color-mix(in srgb,var(--sup) 94%,transparent);border-top:0;border-radius:20px 20px 0 0;box-shadow:0 -2px 14px rgba(29,29,31,.10)}
-  .nav-movil .nv{font-weight:500}.nav-movil .nv.act{background:var(--soft);box-shadow:none}
+  /* barra inferior flotante de vidrio, como la barra de pestañas de iOS 26/27 (mismos botones y mismo orden) */
+  .nav-movil{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));width:auto;height:62px;padding:5px 6px;align-items:center;border:0;border-radius:26px;
+    background:rgba(255,255,255,.74);-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px);box-shadow:0 8px 28px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.08)}
+  .nav-movil .nv{height:52px;border-radius:20px;font-weight:500}
+  .nav-movil .nv::before,.nav-movil .nv::after{display:none}
+  .nav-movil .nv.act{background:rgba(0,113,227,.12);color:var(--pri);box-shadow:none}
+  .principal{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+  .barra-acciones{bottom:calc(80px + env(safe-area-inset-bottom))}
   .ph h1,.pf .doc-cab h1{font-size:24px}.ph p{display:none}
   .plan-col:has(>.indicadores){grid-template-columns:repeat(2,minmax(0,1fr))}
   .plan-col:has(>.indicadores) .barras{height:120px}
