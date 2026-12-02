@@ -266,3 +266,12 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--pri);box-sh
   .pf .totales .tot-total{font-size:21px;line-height:1.2}
 }
 @media(max-width:360px){.pf .totales .tot-total{font-size:21px}}
+/* ---- Panel en teléfono: acceso rápido, indicadores legibles (etiqueta completa), reportes en fila ---- */
+@media(max-width:900px){
+  .plan-col:has(>.indicadores) .indicador{align-items:start;padding:8px 10px;row-gap:2px}
+  .plan-col:has(>.indicadores) .indicador small{white-space:normal;overflow:visible;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.2}
+  .plan-col:has(>.indicadores) .indicador strong{font-size:19px;overflow-wrap:anywhere}
+  .plan-col:has(>.indicadores)>[data-panel=reportes] .acciones-fila{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+  .plan-col:has(>.indicadores)>[data-panel=reportes] .acciones-fila .btn{flex:1 1 140px;min-height:40px;justify-content:center}
+  .plan-col:has(>.indicadores)>[data-panel=reportes] .card-t{flex:1 1 100%}
+}

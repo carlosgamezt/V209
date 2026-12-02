@@ -27,5 +27,6 @@ export function pantallaPanel(ctx) {
         h("div", { class: "acciones-fila" }, ctx.tiene("borradores.ver") ? boton("Documentos (CSV)", { tipo: "sec", icon: "file", id: "reporte-documentos", onclick: bajar("/api/reportes/documentos.csv", "SIMULADO-documentos.csv") }) : null,
           ctx.tiene("facturacion.ver") ? boton("Consumo y cargos (CSV)", { tipo: "sec", icon: "package", id: "reporte-consumos", onclick: bajar("/api/reportes/consumos.csv", "SIMULADO-consumos.csv") }) : null)));
   }).catch((e) => poner(cuerpo, h("p", { class: "err", role: "alert" }, mensajeError(e))));
-  return h("section", { class: "pantalla" }, cabecera({ icon: "file", titulo: "Panel", subtitulo: "Indicadores y reportes de tu facturación (simulada)." }), cuerpo);
+  return h("section", { class: "pantalla" }, cabecera({ icon: "file", titulo: "Panel", subtitulo: "Indicadores y reportes de tu facturación (simulada).",
+    accion: ctx.tiene("borradores.crear") ? h("button", { type: "button", class: "btn btn-pri", id: "panel-nueva-factura", "aria-label": "Nueva factura", onclick: () => ctx.ir("/nueva") }, icono("plus"), h("span", { class: "t-largo" }, "Nueva factura"), h("span", { class: "t-corto" }, "Nuevo")) : null }), cuerpo);   // acceso rápido: sin consultas nuevas
 }
