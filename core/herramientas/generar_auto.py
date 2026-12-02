@@ -173,7 +173,51 @@ select jsonb_build_object('paso', 'core_invitaciones_propias', 'funcion', to_reg
 """
     return s
 
-ARCHIVOS = {"core_panel_maestro.sql": panel, "core_privilegios_minimos.sql": minimos, "core_sin_exposicion_automatica.sql": sin_exposicion, "core_invitaciones_propias.sql": invitaciones}
+def invitacion_enlace():
+    s = cabecera("INVITACIÓN CON ENLACE ÚNICO (C17): invitar a un correo personal con un enlace de un solo uso", "Agrega la columna nula core.invitaciones.token_hash (solo la huella SHA-256 del enlace) y las funciones api.pla_invitar_enlace, api.invitacion_por_enlace y api.invitacion_aceptar_enlace; no toca políticas ni el esquema public. Reversión: drop de las 4 funciones de C17 (la columna puede quedarse, es nula).", HUELLA)
+    s += """do $g2$ begin if to_regprocedure('api.invitacion_aceptar(uuid)') is null or to_regprocedure('core.exigir_plataforma(boolean)') is null then raise exception 'Detenido: falta la API de CORE (C06) o el panel maestro (C14)'; end if; end $g2$;
+""" + f"""-- ====== C17 ======
+{cuerpo('C17_invitacion_enlace')}
+""" + verificacion("huella") + """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+  if has_function_privilege('anon', 'api.invitacion_aceptar_enlace(text)', 'execute') or has_function_privilege('anon', 'api.invitacion_por_enlace(text)', 'execute') or has_function_privilege('anon', 'api.pla_invitar_enlace(uuid,text,jsonb)', 'execute') then raise exception 'DESHECHO: anon puede ejecutar una función de C17'; end if;
+  if has_function_privilege('authenticated', 'core.invitacion_de_enlace(text)', 'execute') then raise exception 'DESHECHO: authenticated puede ejecutar core.invitacion_de_enlace'; end if;
+  if not has_function_privilege('authenticated', 'api.invitacion_aceptar_enlace(text)', 'execute') then raise exception 'DESHECHO: authenticated no puede ejecutar api.invitacion_aceptar_enlace'; end if;
+end $h$;
+-- ====== prueba con una sesión REAL (se deshace siempre): un enlace inventado no es válido y no se puede aceptar; una persona sin plataforma no puede crear enlaces ======
+""" + COMO + """do $s$
+declare u1 uuid; s1 uuid := gen_random_uuid(); r jsonb; e uuid;
+begin
+  select p.auth_id into u1 from public.pa_profiles p join core.perfiles c on c.user_id = p.auth_id and c.activo
+    where not exists (select 1 from core.plataforma_admins a where a.user_id = p.auth_id) order by p.auth_id limit 1;
+  select id into e from core.empresas order by creado_en limit 1;
+  begin
+    execute format('insert into auth.sessions (id, user_id, aal) values (%L, %L, %L)', s1, u1, 'aal1');
+    perform pg_temp.g_como(u1, s1);
+    r := api.invitacion_por_enlace(repeat('ab', 32));
+    if r ->> 'estado' <> 'no_valida' then raise exception 'CORE_HUMO_MAL: %', r; end if;
+    begin perform api.invitacion_aceptar_enlace(repeat('ab', 32)); raise exception 'CORE_HUMO_MAL: aceptó un enlace inventado';
+    exception when others then if sqlerrm !~ 'CORE_INVITACION_NO_VALIDA' then raise; end if; end;
+    if e is not null then
+      begin perform api.pla_invitar_enlace(e, 'prueba@ejemplo.com', '[]'::jsonb); raise exception 'CORE_HUMO_MAL: creó un enlace sin ser plataforma';
+      exception when others then if sqlerrm ~ 'CORE_HUMO_MAL' then raise; end if; end;
+    end if;
+    execute 'reset role';
+    raise exception 'CORE_HUMO_FIN';
+  exception when others then
+    if sqlerrm <> 'CORE_HUMO_FIN' then raise exception 'DESHECHO: la prueba con sesión real falló: %', sqlerrm; end if;
+  end;
+end $s$;
+drop function pg_temp.g_como(uuid, uuid, text);
+commit;
+select jsonb_build_object('paso', 'core_invitacion_enlace', 'funcion', to_regprocedure('api.invitacion_aceptar_enlace(text)') is not null,
+  'anon_ejecuta', has_function_privilege('anon', 'api.invitacion_aceptar_enlace(text)', 'execute'),
+  'enlaces_creados', (select count(*) from core.invitaciones where token_hash is not null),
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + CONSULTA + """) z)) as core_invitacion_enlace;
+"""
+    return s
+
+ARCHIVOS = {"core_panel_maestro.sql": panel, "core_privilegios_minimos.sql": minimos, "core_sin_exposicion_automatica.sql": sin_exposicion, "core_invitaciones_propias.sql": invitaciones, "core_invitacion_enlace.sql": invitacion_enlace}
 if __name__ == "__main__":
     mal = 0
     for n, f in ARCHIVOS.items():
