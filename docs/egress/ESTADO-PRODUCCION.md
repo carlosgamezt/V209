@@ -127,7 +127,7 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - `nexa/index.html`: botón «＋ Acceso» en la cabecera solo si `mi_contexto.plataforma` (se lee en la misma consulta de Hotel). Sigue v522 (v523 en la rama).
 - Pruebas (SIMULADO): test_panel_ui (Dar acceso en celular y PC), nexa_boton_hotel (60 comprobaciones).
 
-## Roles y permisos editables por hotel (rama, SIN publicar, 2026-12-02)
+## Roles y permisos editables por hotel (PUBLICADO 2026-12-02: base run 46997970470 verificada, panel run 46998052942)
 - Decisión de Carlos: 5 roles principales para hoteles (Propietario = core.propietario + hotel.administrador; Administrador del hotel = core.administrador + hotel.administrador; Recepcionista = hotel.recepcion_caja; Cajero; Limpieza) + «Más roles». SOLO el creador edita permisos (el propietario le pide el cambio). Análisis: https://claude.ai/artifact/GoKrLZZEMocE21Y8VPnxdf
 - `core/supabase/migraciones/C18_roles_por_empresa.sql` → `supabase/auto/core_roles_por_empresa.sql`: `api.pla_roles_empresa`, `api.pla_rol_personalizar`, `api.pla_rol_restaurar` (plataforma maestro + aal2; copia del rol por empresa en core.roles, mueve a sus miembros, audita, corta concesiones; roles de CORE no editables). Sin tablas nuevas.
 - `nexa/core.html`: vista `#/permisos/<empresa>/<módulo>` con interruptores (desde la ficha de empresa y desde Dar acceso); Dar acceso muestra los 5 roles del hotel.
