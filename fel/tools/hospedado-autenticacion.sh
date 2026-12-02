@@ -456,6 +456,25 @@ SQL
   ok "CONCILIACIÓN leída (solo lectura; transacción deshecha)"
 }
 
+# ---- conciliar-dte (SOLO LECTURA): consulta a Digifact TEST (SHARED_GETDTEINFO) los documentos indicados en FEL_CONC_BR (por omisión 85,86,90) y los compara con NEXA. Sin credenciales, XML ni NIT en el registro.
+conciliar_dte() {
+  guardas_destino; digifact_pedido || fallo "conciliar-dte exige digifact=habilitado"; esperar_base
+  local brs=${FEL_CONC_BR:-85,86,90}; [[ "$brs" =~ ^[0-9]+(,[0-9]+)*$ ]] || fallo "FEL_CONC_BR inválido"
+  local docs; docs=$(psql_admin -At -F'|' -v e="$EMPRESA_FIXTURE_A" <<SQL
+begin read only;
+select d.numero_borrador, d.autorizacion_sat, d.serie, d.numero_fiscal, d.base_imponible::numeric::text, coalesce(o.resultado ->> 'fechaCertificacion', '-'), d.estado_fiscal
+  from public.documentos d left join public.digifact_operaciones o on o.empresa_id = d.empresa_id and o.documento_id = d.id and o.estado = 'certificada'
+ where d.empresa_id = :'e'::uuid and d.numero_borrador in (${brs}) order by d.numero_borrador;
+rollback;
+SQL
+  ) || fallo "no se pudo leer los documentos"
+  [ -n "$docs" ] || fallo "no hay documentos con esos correlativos"
+  echo "== Conciliación externa (solo lectura) contra Digifact TEST: BR $brs (el último con confirmación visual en el portal sirve de control positivo)"
+  ( export FEL_CONC_DOCS="$docs" DIGIFACT_TEST_USERNAME="$FEL_TEST_DIGIFACT_USERNAME" DIGIFACT_TEST_PASSWORD="$FEL_TEST_DIGIFACT_PASSWORD" DIGIFACT_TEST_NIT="$FEL_TEST_DIGIFACT_NIT"
+    cd demo-facturacion && deno run --allow-env --allow-net=testnucgt.digifact.com nube/conciliar_dte.ts ) || fallo "la conciliación externa no terminó"
+  ok "CONCILIACIÓN EXTERNA terminada (solo lectura; sin cambios)"
+}
+
 # ---- catalogo-verificar (SOLO LECTURA): los 20 productos de prueba, ¿están en la base real? ¿en la empresa del propietario? ¿los ve la API real como los pide la pantalla?
 catalogo_verificar() {
   MAL=0; guardas_destino; local c=${FEL_TEST_CUENTA_CORREO:-}; [[ "$c" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || fallo "indica cuenta_correo (el propietario)"
@@ -482,6 +501,6 @@ SQL
 }
 
 case "${1:-}" in
-  politica) politica;; medir) medir;; receptor-comparar) receptor_comparar;; tiempos-reales) tiempos_reales;; conciliacion) conciliacion;; idempotencia) idempotencia;; arranque) arranque;; catalogo-verificar) catalogo_verificar;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
+  politica) politica;; medir) medir;; receptor-comparar) receptor_comparar;; tiempos-reales) tiempos_reales;; conciliacion) conciliacion;; conciliar-dte) conciliar_dte;; idempotencia) idempotencia;; arranque) arranque;; catalogo-verificar) catalogo_verificar;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
   *) echo "uso: hospedado-autenticacion.sh politica|emisor-aal1|medir|amr|smtp|limites|tiempos-reales|catalogo-verificar"; exit 2;;
 esac

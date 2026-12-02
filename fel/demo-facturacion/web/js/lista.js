@@ -8,6 +8,10 @@ import { PREPARACION, FISCAL, codigoBorrador } from "/app/js/formato.js";
 
 // Un documento certificado con una autorización que NO empieza por «SIM-» salió del certificador de PRUEBAS (Digifact TEST): se rotula TEST, nunca como simulado ni como real.
 export const esTest = (d) => d.estado_fiscal !== "ninguno" && !!d.autorizacion_sat && !String(d.autorizacion_sat).toUpperCase().startsWith("SIM-");
+/** Canal real de la certificación: el registrado en la operación; si no hay (Digifact guarda la suya aparte), se deduce de la autorización con la MISMA regla de esTest (sin «SIM-» = Digifact TEST; con «SIM-» = simulador). «Sin enviar» solo para lo que no tiene certificación. */
+export const canalDe = (d) => d.canal_nombre ? [d.canal_nombre, d.canal_ambiente === "simulado" ? "simulado" : d.canal_ambiente]
+  : d.estado_fiscal !== "ninguno" && d.autorizacion_sat ? (esTest(d) ? ["Digifact", "TEST"] : ["Simulador", "simulado"]) : null;
+const tieneFiscal = (d) => d.estado_fiscal !== "ninguno" && !!d.serie && !!d.numero_fiscal;   // serie y número certificados: identificación principal
 export const esSimulado = (d) => !esTest(d) && (d.canal_ambiente ?? "simulado") === "simulado";
 
 /** Etiquetas de estado: la preparación interna y, si existe, el estado fiscal (marcado como SIMULADO o real). */
@@ -93,11 +97,11 @@ export function pantallaLista(ctx) {
     return a;
   };
   const fila = (d) => h("div", { class: "fila fila-fac", "data-factura": codigoBorrador(d.numero_borrador) },
-    h("div", { class: "celda celda-main", "data-et": "Documento" }, h("strong", { class: "mono" }, codigoBorrador(d.numero_borrador)), (d.tipo_dte ?? "FACT") !== "FACT" ? h("span", { class: "tag tag-tipo", "data-tipo": d.tipo_dte, title: d.origen_serie ? `Hace referencia a la serie ${d.origen_serie}, número ${d.origen_numero}` : null }, nombreTipo(d.tipo_dte)) : null, h("span", {}, d.cliente_nombre ?? "Sin receptor"), d.autorizacion_sat ? h("small", { class: "mono" }, d.autorizacion_sat) : h("small", {}, d.establecimiento_nombre ?? "Sin establecimiento")),
+    h("div", { class: "celda celda-main", "data-et": "Documento" }, h("strong", { class: "mono id-fiscal" }, tieneFiscal(d) ? `${d.serie} · ${d.numero_fiscal}` : codigoBorrador(d.numero_borrador)), tieneFiscal(d) ? h("small", { class: "mono mut ref-br" }, codigoBorrador(d.numero_borrador)) : null, (d.tipo_dte ?? "FACT") !== "FACT" ? h("span", { class: "tag tag-tipo", "data-tipo": d.tipo_dte, title: d.origen_serie ? `Hace referencia a la serie ${d.origen_serie}, número ${d.origen_numero}` : null }, nombreTipo(d.tipo_dte)) : null, h("span", {}, d.cliente_nombre ?? "Sin receptor"), d.autorizacion_sat ? h("small", { class: "mono" }, d.autorizacion_sat) : h("small", {}, d.establecimiento_nombre ?? "Sin establecimiento")),
     h("div", { class: "celda", "data-et": "Fecha" }, fechaLarga(String(d.fecha_emision_prevista ?? "").slice(0, 10))),
     h("div", { class: "celda der num", "data-et": "Importe" }, h("strong", {}, quetzales(d.base_imponible)), h("small", {}, "base imponible")),
     h("div", { class: "celda celda-tags", "data-et": "Estado" }, ...etiquetasEstado(d)),
-    h("div", { class: "celda", "data-et": "Canal" }, d.canal_nombre ? [h("span", {}, d.canal_nombre), h("small", {}, d.canal_ambiente === "simulado" ? "simulado" : d.canal_ambiente)] : h("small", {}, "Sin enviar")),
+    h("div", { class: "celda", "data-et": "Canal" }, (() => { const c = canalDe(d); return c ? [h("span", {}, c[0]), h("small", {}, c[1])] : h("small", {}, "Sin enviar"); })()),
     h("div", { class: "celda celda-ac acciones-fac" }, ...accionesDe(d)));
 
   cargar();
