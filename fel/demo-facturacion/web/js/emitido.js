@@ -28,6 +28,7 @@ export function tarjetaEmitido({ ctx, doc, abrirPrevia, nueva, volver }) {
   const copiar = async () => { try { await navigator.clipboard.writeText(String(doc.autorizacion_sat)); toast("UUID copiado"); } catch { aviso.textContent = "No se pudo copiar; selecciona el UUID manualmente."; } };
   // correo: DECISIÓN OFICIAL — lo envía Digifact al certificar; el estado del envío se ve en el panel de Digifact del detalle. Aquí no hay botón de envío ni de reenvío.
   const dato = (et, v, clase = "") => h("div", { class: `em-dato ${clase}` }, h("span", { class: "mut" }, et), h("strong", { class: "mono" }, v ?? "—"));
+  (globalThis.__felPanel ??= {}).emitido ??= performance.now();   // medición: instante en que se arma la tarjeta con PDF/XML
   return h("div", { class: "card card-emitido", "data-panel": "emitido" },
     h("div", { class: "em-cab" }, h("span", { class: "em-ok", "aria-hidden": "true" }, icono("circleCheck")), h("div", {}, h("h2", { class: "card-t" }, "Documento emitido"), h("span", { class: `tag ${esTest ? "tag-test" : "tag-sim"}`, "data-ambiente": amb, title: "Sin valor fiscal" }, esTest ? "TEST · sin valor fiscal" : "SIMULADO · sin valor fiscal"))),
     h("div", { class: "em-total" }, h("span", { class: "mut" }, "Total"), h("strong", { class: "num" }, quetzales(doc.total ?? doc.base_imponible))),

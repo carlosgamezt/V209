@@ -27,7 +27,7 @@ const { spawn } = require("child_process"), path = require("path"), assert = req
     assert.equal(A1.length, 1); assert.ok(A1[0].total > 0 && A1[0].cat > 0 && A1[0].render >= 0 && A1[0].toque === true, `primera entrada: ${JSON.stringify(A1[0])}`);
     await p.evaluate(() => { location.hash = "#/"; }); await p.waitForSelector(".cab-demo"); await p.locator('a[href="#/nueva"] >> visible=true').first().click(); await p.waitForSelector("#guardar-certificar, #guardar");
     await p.waitForFunction(() => globalThis.__felArranque.nuevas.length >= 2); const A2 = await p.evaluate(() => JSON.parse(JSON.stringify(globalThis.__felArranque.nuevas)));
-    assert.equal(A2.length, 2); assert.deepEqual(A2[0], A1[0], "la primera entrada se CONSERVA (no se sobrescribe)"); assert.equal(A2[1].cat, 0, "la segunda entrada ya tiene los catálogos (0 ms de red)");
+    assert.equal(A2.length, 2); assert.deepEqual(A2[0], A1[0], "la primera entrada se CONSERVA (no se sobrescribe)"); assert.equal(A2[1].cat, 0, "la segunda entrada ya tiene los catálogos (0 ms de red)"); assert.ok(A2[1].cons >= 0 && A2[0].cons >= 0 && typeof A2[1].mod === "number" && typeof A2[1].render === "number", "cada entrada trae construcción, módulo y renderizado");
     const N = await p.evaluate(() => { const a = globalThis.__felArranque; return { tipo: a.navTipo, html: a.navHtmlMs, rec: a.recursosN, ini: a.appInicioMs, interactivo: a.navInteractivoMs }; });
     assert.ok(N.tipo && N.html >= 0 && N.rec > 0 && N.ini > 0 && N.interactivo > 0, `apertura desde la navegación: ${JSON.stringify(N)}`);
     await p.close();

@@ -202,7 +202,7 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
     poner(cuerpo, ...partes);
   }
   // un documento RECIÉN certificado muestra el resultado con lo que devolvió la certificación; el detalle de Digifact se pide SOLO cuando la persona abre este panel (botón), nunca por desplazamiento ni por pintar la pantalla
-  if (globalThis.__felPostCert === doc.id) poner(cuerpo, boton("Ver detalle de Digifact", { tipo: "sec", id: "digifact-ver-detalle", onclick: (e) => { e.currentTarget.disabled = true; pintar(); } }));
+  if (globalThis.__felPostCert === doc.id) { (globalThis.__felPanel ??= {}).dg ??= performance.now(); poner(cuerpo, boton("Ver detalle de Digifact", { tipo: "sec", id: "digifact-ver-detalle", onclick: (e) => { e.currentTarget.disabled = true; pintar(); } })); }
   else pintar();
   return tarjeta;
 }

@@ -102,7 +102,7 @@ export function panelCorreo({ ctx, doc, mostrarError, avisar }) {
       filas.length ? h("div", { class: "correo-hist" }, h("h3", { class: "correo-sub" }, "Historial de envíos"), h("ul", { class: "correo-lista", "aria-label": "Historial de envíos por correo" }, ...filas)) : h("p", { class: "mut" }, "Todavía no se ha enviado por correo."));
   }
   // un documento RECIÉN certificado: el historial y el estado del correo se piden SOLO cuando la persona abre este panel (botón), nunca por desplazamiento ni por pintar la pantalla
-  if (globalThis.__felPostCert === doc.id) { raiz.hidden = false; poner(cuerpo, boton("Ver envíos por correo", { tipo: "sec", id: "correo-ver-historial", onclick: (e) => { e.currentTarget.disabled = true; cargar(); } })); }
+  if (globalThis.__felPostCert === doc.id) { raiz.hidden = false; (globalThis.__felPanel ??= {}).correo ??= performance.now(); poner(cuerpo, boton("Ver envíos por correo", { tipo: "sec", id: "correo-ver-historial", onclick: (e) => { e.currentTarget.disabled = true; cargar(); } })); }
   else cargar();
   return raiz;
 }
