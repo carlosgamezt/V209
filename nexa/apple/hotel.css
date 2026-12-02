@@ -37,8 +37,23 @@ main>.tabs{margin-bottom:18px}
 .hot-form .grid2 label{margin-bottom:12px}
 .hot-form .chk{display:flex;align-items:center;gap:8px;color:var(--nexa-ink);font-size:13px}
 .hot-form .chk input{width:auto;flex:none}
-.dlg-pie{justify-content:flex-end;margin:16px 0 0;flex-wrap:wrap}
-.dlg-pie button{min-height:44px}
+/* pie de los modales: jerarquía clara y foco discreto (gana a .toolbar y a los !important de V48) */
+.dlg-pie{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:20px 0 0}
+.dlg-pie .pie-izq,.dlg-pie .pie-der{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.dlg-pie .pie-der{margin-left:auto;justify-content:flex-end}
+dialog .dlg-pie button{min-height:44px;padding:0 16px;border-radius:999px;font-size:14px;font-weight:500;border:1px solid transparent;box-shadow:none;transition:background-color .15s ease,color .15s ease;white-space:nowrap}
+dialog .dlg-pie button:not(.primary):not(.action-danger){background:var(--nexa-action-neutral);color:#1d1d1f;border-color:transparent}
+dialog .dlg-pie button:not(.primary):not(.action-danger):hover{background:#e8e8ed;color:#1d1d1f}
+dialog .dlg-pie button.primary{background:var(--nexa-action-blue)!important;border-color:var(--nexa-action-blue)!important;color:#fff!important;font-weight:600}
+dialog .dlg-pie button.primary:hover,dialog .dlg-pie button.primary:active{background:#0077ed!important;border-color:#0077ed!important;color:#fff!important}
+dialog .dlg-pie button.action-danger{background:var(--nexa-exit-bg)!important;border-color:var(--nexa-exit-border)!important;color:var(--nexa-exit-text)!important}
+dialog .dlg-pie button.action-danger:hover,dialog .dlg-pie button.action-danger:active{background:#f8e8eb!important;border-color:#e9c9cf!important;color:#b9333b!important}
+dialog .dlg-pie button:disabled{opacity:.5;cursor:not-allowed}
+dialog .dlg-pie button:focus{outline:none}
+dialog .dlg-pie button:focus-visible{outline:2px solid rgba(0,113,227,.5)!important;outline-offset:2px}
+dialog:focus,dialog:focus-visible{outline:none}
+dialog{width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 48px)}
+dialog:has(.dlg-pie .pie-der button:nth-child(2)),dialog:has(.dlg-pie .pie-izq button:nth-child(2)):has(.dlg-pie .pie-der button){width:min(660px,calc(100vw - 32px))}
 dialog h3.sub{font-size:13px;color:var(--nexa-muted);font-weight:600;margin:16px 0 6px}
 .total-linea{font-size:16px}
 .res-resumen{background:#eef4fd;color:#0b3d75;border-radius:12px;padding:10px 12px;font-size:13px;margin:0 0 12px;line-height:1.5}
@@ -132,7 +147,7 @@ input.tarifa{width:110px;text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:900px){.hab-filtros{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){
   .hot-form .grid2{grid-template-columns:1fr 1fr}
-  .dlg-pie{display:grid;grid-template-columns:1fr 1fr}.dlg-pie button{width:100%}.dlg-pie button:only-child{grid-column:1/-1}
+  .dlg-pie{flex-direction:column-reverse;align-items:stretch}.dlg-pie .pie-der{margin-left:0;flex-direction:column-reverse;align-items:stretch}.dlg-pie .pie-izq{display:grid;grid-template-columns:1fr 1fr}.dlg-pie .pie-izq button:only-child{grid-column:1/-1}.dlg-pie button{width:100%}dialog{width:calc(100vw - 24px)}
   .hab-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .hab{min-height:82px;padding:11px 12px}
   .hab-num{font-size:17px}.hab-tipo{font-size:11.5px}.hab-est{font-size:11.5px;margin-top:4px}.hab-info{display:none}
