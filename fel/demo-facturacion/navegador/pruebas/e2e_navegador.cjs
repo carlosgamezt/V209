@@ -4,6 +4,8 @@
 // «produccion simulada» (sin lista), recarga (memoria: se pierde todo; ?persistir=1: se conserva), aislamiento del contexto de peticion bajo concurrencia, y que NINGUNA peticion salga a otro origen
 // ni llegue a /api/ del servidor estatico.   Uso: node e2e_navegador.cjs [carpeta-de-capturas]   (FEL_DIST=ruta · FEL_DEMO_URL=http://... para usar un servidor ya levantado)
 // las acciones del documento viven en el menú «…» de la cabecera: se abre solo si la acción no está a la vista
+// el detalle de Digifact (operaciones, XML, PDF original y anulación) está plegado tras «Ver detalle de Digifact»: se despliega solo si hace falta
+const abrirDetalleDg = async (p, sel) => { await p.waitForSelector(`${sel}, #digifact-ver-detalle`, { state: "attached", timeout: 20000 }); if (!(await p.locator(sel).count())) await p.click("#digifact-ver-detalle"); await p.waitForSelector(sel, { state: "attached" }); };
 const clicMenu = async (p, sel) => { if (!(await p.locator(sel).first().isVisible().catch(() => false))) await p.click("#menu-doc"); await p.click(sel); };
 const { spawn } = require("child_process"), fs = require("fs"), os = require("os"), path = require("path"), assert = require("assert/strict");
 const { chromium } = require("playwright");
@@ -92,11 +94,11 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
       await p.waitForSelector("#certificar-test"); await p.click("#certificar-test"); await p.waitForSelector('[data-estado="certificado"]', { timeout: 60000 });
       assert.match(await p.locator("body").innerText(), /Certificado en PRUEBAS \(Digifact TEST\)/); ok(`${donde}: certificado con Digifact TEST simulado («Certificar en TEST»)`);
       for (const [sel, tipo] of [["#digifact-xml", "xml"], ["#digifact-pdf", "pdf"]]) {
-        const [d] = await Promise.all([p.waitForEvent("download", { timeout: 20000 }), clicMenu(p, sel)]); const buf = fs.readFileSync(await d.path()); const txt = buf.toString("latin1");
+        const [d] = await Promise.all([p.waitForEvent("download", { timeout: 20000 }), (async () => { await abrirDetalleDg(p, sel); await p.click(sel); })()]); const buf = fs.readFileSync(await d.path()); const txt = buf.toString("latin1");
         assert.match(txt, /SIMULADO - SIN VALOR FISCAL/, `${tipo} marcado SIMULADO`); if (tipo === "pdf") assert.equal(buf.slice(0, 5).toString(), "%PDF-"); else assert.match(txt, /<\?xml/i);
       }
       ok(`${donde}: descarga de PDF (%PDF-) y XML, ambos marcados SIMULADO`);
-      await clicMenu(p, "#digifact-anular"); await p.fill('textarea[aria-label="Motivo de la anulación"]', "Error en los datos del receptor"); await p.fill('input[aria-label="Escribe ANULAR para confirmar"]', "ANULAR"); await p.click("#anular-confirmar");
+      await abrirDetalleDg(p, "#digifact-anular"); await p.click("#digifact-anular"); await p.fill('textarea[aria-label="Motivo de la anulación"]', "Error en los datos del receptor"); await p.fill('input[aria-label="Escribe ANULAR para confirmar"]', "ANULAR"); await p.click("#anular-confirmar");
       await hasta(async () => /anulad/i.test((await api(p, "GET", `/api/documentos/${idDoc}`)).j.documento.estado_fiscal ?? ""), "el documento queda anulado", 30000); ok(`${donde}: anulación simulada en TEST → anulado`);
       // un documento certificado por el canal «Digifact (simulado)» de la API (sin pasar por TEST) también se anula desde su pantalla
       const idB = await certificadoApi(p, `anula-${w}`); await p.goto(`${BASE}/#/f/${idB}`); await p.waitForSelector("#anular", { state: "attached" }); await clicMenu(p, "#anular"); await p.waitForSelector(".anu-dialogo");
@@ -107,7 +109,9 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
       for (const [cod, desc, precio] of [[`LB${w}1`, `Lápiz escaneable ${w}`, "5.00"], [`LB${w}2`, `Borrador escaneable ${w}`, "3.25"]]) assert.equal((await api(p, "POST", "/api/conceptos", { codigo: cod, descripcion: desc, tipo: "bien", unidad_medida: "UNI", precio_unitario: precio })).status, 200);
       await p.goto(`${BASE}/#/nueva`); await esperarNueva(p); await p.waitForSelector("#agregar-item"); await p.evaluate(() => document.activeElement?.blur());
       const lineas = () => p.locator(".it[data-linea]"), escanear = async (cod) => { await p.keyboard.type(cod, { delay: 5 }); await p.keyboard.press("Enter"); };
-      await escanear(`LB${w}1`); await toast(p, "cantidad 1"); await escanear(`LB${w}1`); await toast(p, "cantidad 2"); await escanear(`LB${w}2`); await toast(p, "Borrador escaneable");
+      // agregar un producto ya NO muestra aviso de confirmación (decisión de interfaz): se espera la línea con su cantidad
+      const cant = (i, n) => lineas().nth(i).locator(".it-s").filter({ hasText: new RegExp(`^${n} ×`) }).waitFor({ timeout: 15000 });
+      await escanear(`LB${w}1`); await cant(0, 1); await escanear(`LB${w}1`); await cant(0, 2); await escanear(`LB${w}2`); await cant(1, 1);
       assert.equal(await lineas().count(), 2); assert.match(await lineas().first().locator(".it-s").innerText(), /^2 × Q\s?5\.00/); await escanear("NOEXISTE999"); await toast(p, "no encontrado"); assert.equal(await lineas().count(), 2);
       ok(`${donde}: lector de códigos de barras (ráfaga de teclas: agrega, suma 1, segunda línea, código inexistente)`);
 
@@ -189,9 +193,9 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
       // --- «Nueva factura»: la casilla en su lugar original y el botón principal
       await nuevaCapturaCorreo(p);
       const pos = await p.evaluate(() => { const y = (e) => (e ? e.getBoundingClientRect().top + scrollY : null); const q = (t) => [...document.querySelectorAll("button, h2, h3, summary, label, span, div")].find((e) => e.children.length < 3 && new RegExp(t, "i").test(e.textContent.trim()) && e.textContent.trim().length < 40);
-        return { obs: y(q("Agregar observaciones")), correo: y(document.querySelector("#correo-fac")), items: y(q("^Ítems$")) }; });
+        return { obs: y(document.querySelector("#agregar-observaciones") ?? q("Agregar observaciones")), correo: y(document.querySelector("#correo-fac")), items: y(document.querySelector("#items-titulo") ?? q("^Ítems$")) }; });   // ids actuales de «+ Observaciones» y «ÍTEMS (n)»
       assert.ok(pos.obs && pos.correo && pos.items && pos.obs < pos.correo && pos.correo < pos.items, `${donde}: la casilla va debajo de «Agregar observaciones» y antes de ÍTEMS (${JSON.stringify(pos)})`);
-      assert.equal((await p.locator("#guardar-certificar").innerText()).trim(), "Certificar en TEST"); assert.equal((await p.locator("#guardar").innerText()).trim(), "Guardar borrador");
+      assert.equal((await p.locator("#guardar-certificar").innerText()).trim(), "Certificar en TEST"); assert.equal((await p.locator("#guardar").innerText()).trim(), "Guardar");   // con Digifact TEST habilitado, el secundario se llama «Guardar» (junto a «Vista previa»)
       assert.match(await p.locator("#correo-fac").innerText(), /Enviar factura por correo/); await sinDesborde(p, `${donde} nueva factura`);
       // marcar / desmarcar
       assert.equal(await p.locator("#correo-fac-texto").isVisible(), false, "desmarcada: el campo no se ve"); await p.locator("#correo-fac").scrollIntoViewIfNeeded(); await captura(p, `${w}-1-nueva-casilla-desmarcada.png`);
@@ -208,7 +212,7 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
         if (i) { await nuevaCapturaCorreo(p); await p.locator("#correo-fac-chk").check(); await p.fill("#correo-fac-texto", d); }
         await p.click("#guardar-certificar"); await p.waitForSelector('[data-estado="certificado"]', { timeout: 60000 }); const idDoc = p.url().split("/").pop(); if (!idCert) idCert = idDoc;
         assert.equal(await p.locator(".consentimiento").count(), 0, `${donde}: en comercial simulado nunca se pide confirmación del destinatario`); assert.ok(!(await p.locator("body").innerText()).includes("documento de PRUEBA de Digifact"), "sin el texto de confirmación");
-        await p.locator("text=envío solicitado a Digifact").first().waitFor({ timeout: 20000 }); const t = await p.locator("body").innerText();
+        if (!(await p.locator("text=envío solicitado a Digifact").count())) await p.click("text=Ver detalle de Digifact"); await p.locator("text=envío solicitado a Digifact").first().waitFor({ timeout: 20000 }); const t = await p.locator("body").innerText();
         assert.match(t, /envío solicitado a Digifact/); assert.match(t, new RegExp(`${d[0]}\\*\\*\\*@${d.split("@")[1].replace(/\./g, "\\.")}`), `${donde}: ${k}: el destinatario se muestra enmascarado`); assert.doesNotMatch(t, /Entregado|entregado al destinatario/, "nunca «entregado» para Digifact");
         assert.match(t, /TEST · sin valor fiscal/); assert.match(t, /SIMULADO - SIN VALOR FISCAL/); assert.match(t, /Certificado en PRUEBAS \(Digifact TEST\)/);
         const ev = await api(p, "GET", `/api/documentos/${idDoc}/digifact`); assert.equal(ev.status, 200); assert.equal(ev.j.operaciones.at(-1).estado, "certificada");
@@ -232,7 +236,7 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
       await p.click("#correo-reenviar-ok"); await toast(p, "Reenvío solicitado a Digifact"); assert.equal(await p.locator("#correo-posterior-nota.err").count(), 0, "sin mensajes de error espurios"); await captura(p, `${w}-8-reenvio-solicitado.png`); await p.click("#reenvio-cerrar");
       ok(`${donde}: «Facturas emitidas» → bloque único de correo: se corrige el destinatario, el reenvío pide REENVIAR (exacto) y queda «Envío posterior solicitado a Digifact», sin «entregado» ni segundo panel`);
       // --- anular el documento certificado en TEST (simulado) sigue funcionando
-      await p.goto(`${BASE}/#/f/${idCert}`); await p.waitForSelector("#digifact-anular", { state: "attached" }); await clicMenu(p, "#digifact-anular");
+      await p.goto(`${BASE}/#/f/${idCert}`); await abrirDetalleDg(p, "#digifact-anular"); await p.click("#digifact-anular");
       await p.fill('textarea[aria-label="Motivo de la anulación"]', "Error en los datos del receptor (prueba)"); await p.fill('input[aria-label="Escribe ANULAR para confirmar"]', "ANULAR"); await p.click("#anular-confirmar");
       await hasta(async () => /anulad/i.test((await api(p, "GET", `/api/documentos/${idCert}`)).j.documento.estado_fiscal ?? ""), "el documento queda anulado", 30000);
       ok(`${donde}: anulación en TEST (simulada) del documento certificado → anulado`);
@@ -247,7 +251,7 @@ const hasta = async (cond, msg, ms = 15000) => { const t = Date.now(); while (Da
       { const t = await p.locator(".consentimiento").innerText(); assert.ok(t.includes("Este correo recibirá un documento de PRUEBA de Digifact, sin valor fiscal. Confirmo que su titular aceptó recibirlo."), `texto aprobado («${t}»)`); assert.ok(t.includes("a***@gmail.com") && !t.includes(DT), "dirección enmascarada"); }
       assert.equal(await p.locator("#consentimiento-confirmar").isDisabled(), true); assert.equal(await p.locator('[data-estado="certificado"]').count(), 0, "sin confirmar no se certifica ni sale nada");
       await sinDesborde(p, "412 confirmación"); await p.locator(".consentimiento").scrollIntoViewIfNeeded(); await captura(p, "412-8-modo-test-confirmacion.png");
-      await p.locator(".consentimiento .chk-correo").click(); await p.click("#consentimiento-confirmar"); await hasta(async () => !(await p.locator("#guardar-certificar").isDisabled()), "«Certificar» se habilita al confirmar"); assert.equal(await p.locator('[data-estado="certificado"]').count(), 0, "confirmar no certifica por sí solo"); await p.click("#guardar-certificar"); await p.waitForSelector('[data-estado="certificado"]', { timeout: 60000 }); await p.locator("text=envío solicitado a Digifact").first().waitFor({ timeout: 20000 });
+      await p.locator(".consentimiento .chk-correo").click(); await p.click("#consentimiento-confirmar"); await hasta(async () => !(await p.locator("#guardar-certificar").isDisabled()), "«Certificar» se habilita al confirmar"); assert.equal(await p.locator('[data-estado="certificado"]').count(), 0, "confirmar no certifica por sí solo"); await p.click("#guardar-certificar"); await p.waitForSelector('[data-estado="certificado"]', { timeout: 60000 }); if (!(await p.locator("text=envío solicitado a Digifact").count()) && (await p.locator("#digifact-ver-detalle").count())) await p.click("#digifact-ver-detalle"); await p.locator("text=envío solicitado a Digifact").first().waitFor({ timeout: 20000 });
       { const t = await p.locator("body").innerText(); assert.match(t, /a\*\*\*@gmail\.com/); assert.doesNotMatch(t, /Entregado/); } await p.locator("text=envío solicitado a Digifact").first().scrollIntoViewIfNeeded(); await captura(p, "412-9-modo-test-continua.png");
       { const l = (await api(p, "GET", "/api/correo/destinatarios-prueba")).j.destinatarios.find((x) => x.destinatario === DT); assert.ok(l?.vence_en, "el consentimiento quedó registrado con su vigencia"); }
       // topes por día (reloj real del navegador): 3 solicitudes por destinatario; la cuarta, 429 con mensaje claro; la baja bloquea y se reactiva solo con confirmación explícita

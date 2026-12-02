@@ -568,7 +568,7 @@ export function pantallaFactura(ctx, id) {
         principal = boton("Certificar en TEST", { icon: "shield", id: "guardar-certificar", disabled: consBloquea(), onclick: guardarYCertificar });
         secundaria = boton("Guardar", { tipo: "sec", id: "guardar", onclick: () => guardar() });
       } else if (ed && (sucio || !doc.id)) principal = boton(doc.id ? "Guardar cambios" : "Guardar borrador", { icon: "check", id: "guardar", onclick: () => guardar() });
-      else if (doc.id && !sucio && puedeCertificarAhora() && ["borrador", "revisado"].includes(prep)) principal = boton("Certificar en TEST", { icon: "shield", id: "certificar-test", disabled: consBloquea(), onclick: certificarEnTest });
+      else if (doc.id && !sucio && puedeCertificarAhora() && ["borrador", "revisado"].includes(prep)) principal = boton("Certificar en TEST", { icon: "shield", id: "certificar-test", disabled: consBloquea(), onclick: () => certificarEnTest() });
       else if (puedeRevisar) principal = boton("Marcar como revisado", { icon: "circleCheck", id: "revisar", onclick: () => cambiar("revisado") });
       else principal = boton("Vista previa e impresión", { icon: "eye", id: "ver-previa", onclick: abrirPrevia });
       // Sin menú «Más»: acción principal a todo el ancho, debajo las secundarias (Guardar borrador · Vista previa) y, en texto discreto, las acciones propias del documento.
