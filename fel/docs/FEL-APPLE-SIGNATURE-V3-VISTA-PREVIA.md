@@ -21,6 +21,7 @@ Propuesta y prototipo antes/después: artifact «Nexa Apple fijo». Solo present
 - `web/css/nexa-apple-fijo.css` (nuevo, hoja compartida para FEL, Hotel y siguientes productos; se carga al final): Inter Variable en todos los equipos, `color-scheme: light`, controles con dibujo propio (select con flecha, fecha, número sin flechas, búsqueda, casillas y opciones, barras de desplazamiento finas), selección de texto, sin resaltado de toque, campos de 16 px en pantallas táctiles (iOS ya no hace zoom al escribir).
 - `apple.css`: se retira la letra nativa de Apple (`@supports (font:-apple-system-body)`) y el modo oscuro (la referencia V48 es solo clara); se fijan en claro las variables que `fel.css`/`demo.css` cambiaban en oscuro; cabecera de vidrio (blur 20 px, saturación 180 %, como apple.com); barra inferior del teléfono flotante de vidrio (como iOS 26/27), mismos botones y orden.
 - Motivo de Inter también en iPhone/Mac: la licencia de SF Pro no permite servirla a Windows/Android, y solo una letra común da el mismo aspecto.
+- Pruebas: e2e, e2e_movil, e2e_rediseno, e2e_practico, e2e_tipos, e2e_vistas, e2e_receptor OK; prueba de navegador (dist-navegador) 46 en verde. Barra inferior de 58 px (la prueba exige 56–60).
 - Verificado (Chromium, teléfono en modo oscuro): 9 pantallas × 320/360/375/390/412/1440 px sin desplazamiento horizontal, fondo claro, Inter cargada, campos ≥ 16 px en móvil. No se puede igualar al 100 % el suavizado de letra de Windows (ClearType).
 
 ## Pendiente
