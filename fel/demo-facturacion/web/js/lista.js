@@ -97,7 +97,9 @@ export function pantallaLista(ctx) {
     return a;
   };
   // teléfono: las acciones contextuales (Continuar, Revisar, Enviar, Resolver, Correo) se abren con «⋯»; «Consultar» (detalle) queda siempre a la vista. En escritorio el botón «⋯» no se muestra.
-  const menuMovil = (a) => a.length > 1 ? [...a, h("button", { type: "button", class: "icon-btn menu-fila-btn solo-movil", title: "Más acciones", "aria-label": "Más acciones", "aria-expanded": "false", onclick: (e) => { const f = e.currentTarget.closest(".fila-fac"), abre = !f.classList.contains("abierto"); cerrarMenus(); if (abre) { f.classList.add("abierto"); e.currentTarget.setAttribute("aria-expanded", "true"); } } }, "⋯")] : a;
+  const mqMovil = matchMedia("(max-width:900px)"), alCambiarAncho = () => { if (!lista.isConnected) mqMovil.removeEventListener("change", alCambiarAncho); else pintar(); };   // solo se construye la disposición activa: el botón «⋯» existe únicamente en teléfono
+  mqMovil.addEventListener("change", alCambiarAncho);
+  const menuMovil = (a) => a.length > 1 && mqMovil.matches ? [...a, h("button", { type: "button", class: "icon-btn menu-fila-btn solo-movil", title: "Más acciones", "aria-label": "Más acciones", "aria-expanded": "false", onclick: (e) => { const f = e.currentTarget.closest(".fila-fac"), abre = !f.classList.contains("abierto"); cerrarMenus(); if (abre) { f.classList.add("abierto"); e.currentTarget.setAttribute("aria-expanded", "true"); } } }, "⋯")] : a;
   const cerrarMenus = () => { for (const f of document.querySelectorAll(".fila-fac.abierto")) { f.classList.remove("abierto"); f.querySelector(".menu-fila-btn")?.setAttribute("aria-expanded", "false"); } };
   if (!globalThis.__felMenuFila) { globalThis.__felMenuFila = true; document.addEventListener("click", (e) => { if (!e.target.closest?.(".fila-fac.abierto .acciones-fac")) for (const f of document.querySelectorAll(".fila-fac.abierto")) { f.classList.remove("abierto"); f.querySelector(".menu-fila-btn")?.setAttribute("aria-expanded", "false"); } }); }
   const fila = (d) => h("div", { class: "fila fila-fac", "data-factura": codigoBorrador(d.numero_borrador) },
