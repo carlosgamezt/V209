@@ -202,3 +202,9 @@ header .icono svg{width:18px;height:18px}
 label>.nuevo{justify-self:start;margin:0}
 #hotBtn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
 @media(max-width:650px){#hotBtn{max-width:140px;padding-inline:12px}.cab-der{gap:6px}}
+/* [Nuevo] disponibilidad */
+.disp-res{background:#fff;border:1px solid #e4e4e8;border-radius:14px;padding:11px 14px;margin:0 0 14px;font-size:13.5px;color:var(--nexa-muted)}
+.disp-res b{color:var(--nexa-ink)}
+.hab .disp-acc{color:#0066cc;font-weight:500}
+#nLibres{font-weight:400;display:inline}
+@media(max-width:650px){.hab .disp-acc{display:block;font-size:11.5px;margin-top:3px}}
