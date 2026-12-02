@@ -56,7 +56,7 @@ async function recorrido(nav, srv, vp, nombre, errores) {
   // ---------------------------------------------------------------- 4) el administrador de CORE (aal1) ve la solicitud pero NO puede aprobar (dar acceso exige verificación en dos pasos)
   await p.goto(srv.url + "/#/core"); await p.waitForSelector('[data-panel="core-solicitudes"]'); assert.ok(await p.locator('a[href="#/core"]').count() >= 1, `${nombre}: la pantalla de vínculos está en el menú de quien tiene core.vincular`);
   await p.waitForSelector('[data-panel="core-solicitudes"] >> text=Lectora de NEXA'); await sinDesborde(p, `${nombre}: pantalla de vínculos`);
-  await p.locator('[data-panel="core-solicitudes"] button', { hasText: "Aprobar" }).first().click(); await p.waitForSelector("#toasts .toast-error"); assert.match(await p.locator("#toasts .toast-error").first().innerText(), /dos pasos/i, `${nombre}: sin aal2 no se aprueba`);
+  await p.locator('[data-panel="core-solicitudes"] button', { hasText: "Aprobar" }).first().click(); await p.waitForSelector("#toasts .toast-error"); assert.match(await p.locator("#toasts .toast-error").first().innerText(), /verificación reciente|dos pasos/i, `${nombre}: sin aal2 no se aprueba (mensaje de la aplicación para aal2)`);
   // ---------------------------------------------------------------- 5) la propietaria NATIVA (contraseña + TOTP, aal2) aprueba; el trabajador crea la cuenta; la persona entra
   const N = await nuevoContexto(nav, vp, errores, nombre + "/nativa"), q = N.p;
   await q.goto(srv.url + "/"); await q.fill("#login-correo", nativa.correo); await q.fill("#login-clave", nativa.clave); await q.click("#login-entrar"); await q.waitForSelector("#login-codigo", { state: "visible" });
