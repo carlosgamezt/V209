@@ -95,7 +95,7 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
       const L = await ctx(w, h, ua); await entrar(L.p, "pedro"); await simular(L.p, { capacidad: true, pedidoAlCertificar: true }); await L.p.goto(`${srv.url}/#/f/${id}`); await L.p.waitForSelector(BLOQUE, { timeout: 20000 });
       assert.equal(await L.p.locator("#correo-abrir").count(), 0, "el lector no tiene la acción"); assert.match(await L.p.locator("#digifact-correo-limite").innerText(), /Tu rol no puede/); await L.c.close();
       // ---- G) desde Facturas emitidas (lista): el atajo «Correo» abre la MISMA ventana
-      await p.goto(`${srv.url}/#/documentos`); await p.waitForSelector('[data-accion="correo"]', { timeout: 20000 }); await p.locator('[data-accion="correo"]').first().click(); await p.waitForSelector(`${MODAL}`); await p.locator("#correo-reenvio #correo-posterior-destinatario, #correo-reenvio #reenvio-limite").first().waitFor(); await cerrar(p);
+      await p.goto(`${srv.url}/#/documentos`); await p.waitForSelector('[data-accion="correo"]', { state: "attached", timeout: 20000 }); { const it = p.locator('[data-accion="correo"]').first(); if (!(await it.isVisible())) await p.locator('.fila-fac:has([data-accion="correo"]) .menu-fila-btn').first().click(); await it.click(); } await p.waitForSelector(`${MODAL}`); await p.locator("#correo-reenvio #correo-posterior-destinatario, #correo-reenvio #reenvio-limite").first().waitFor(); await cerrar(p);
       console.log(`  ✓ ${donde}: pendiente · enviar · solicitado · otro destinatario · reenvío confirmado · fallido/rechazado · pedido al certificar · lector · desde la lista`);
     }
     assert.deepEqual(errores, [], "sin errores de página: " + errores.join("; "));

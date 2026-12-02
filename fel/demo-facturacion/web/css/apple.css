@@ -195,3 +195,30 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--pri);box-sh
   .fila-con .celda[data-et]::before{display:none}
   .fila-con .celda[data-et="Precio sugerido"] small{display:none}
 }
+/* ---- Facturas emitidas en teléfono (reemplaza la tarjeta anterior): serie · número y BR, receptor, importe, estado, fecha, proveedor; acciones en «⋯» ---- */
+@media(max-width:900px){
+  .fila-fac:not(.fila-cab){grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"m i" "m e" "f a" "c a";gap:1px 10px;padding:8px 12px;align-items:center;position:relative}
+  .fila-fac .celda-main{grid-area:m;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;min-width:0}
+  .fila-fac .celda-main .id-fiscal{white-space:nowrap;overflow-wrap:normal;word-break:keep-all}
+  .fila-fac .celda-main .ref-br{display:inline;margin:0;font-size:11.5px}
+  .fila-fac .celda-main>span:not(.tag){flex:1 1 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fila-fac .celda-main>small:not(.ref-br){display:none}
+  .fila-fac .celda[data-et="Importe"]{grid-area:i;text-align:right;white-space:nowrap}.fila-fac .celda[data-et="Importe"] small{display:none}
+  .fila-fac .celda-tags{grid-area:e;justify-content:flex-end;flex-wrap:nowrap}
+  .fila-fac .celda[data-et="Fecha"]{grid-area:f;font-size:12.5px;color:var(--mut)}
+  .fila-fac .celda[data-et="Canal"]{grid-area:c;flex-direction:row;gap:5px;align-items:baseline;font-size:12px;color:var(--mut);margin:0}
+  .fila-fac .celda-ac{grid-area:a;position:relative;display:flex;align-items:center;justify-content:flex-end;margin:0}
+  .fila-fac .acciones-fac{display:flex;flex-wrap:nowrap;gap:6px;justify-content:flex-end;position:static}
+  .fila-fac .acciones-fac .btn-mini{display:none}
+  .fila-fac .acciones-fac .icon-btn{width:40px;height:40px;min-height:40px}
+  .fila-fac.abierto .acciones-fac .btn-mini{display:inline-flex;position:absolute;right:0;z-index:20;width:auto;min-width:150px;height:44px;min-height:44px;background:var(--sup);box-shadow:0 8px 24px rgba(0,0,0,.18);justify-content:flex-start;padding:0 14px}
+  .fila-fac.abierto .acciones-fac .slot-1{top:44px}.fila-fac.abierto .acciones-fac .slot-2{top:94px}
+  .menu-fila-btn{font-size:18px;font-weight:700;line-height:1;color:var(--ap-link)}
+}
+@media(max-width:900px){
+  .pantalla-fac .pestanas{flex-wrap:nowrap;gap:0;margin:0 0 8px;overflow:visible}
+  .pantalla-fac .pestana{flex:1 1 0;min-width:0;padding:8px 4px;font-size:13px;white-space:nowrap;justify-content:center}
+  .pantalla-fac .pestana .n{font-size:11px;margin-left:4px}
+  .pantalla-fac .barra-buscar .buscador{flex:1 1 140px}
+}
+@media(max-width:360px){.pantalla-fac .ph h1{font-size:20px;white-space:nowrap}}

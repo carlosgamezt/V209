@@ -96,13 +96,17 @@ export function pantallaLista(ctx) {
     a.push(h("a", { class: "icon-btn slot-3", href: `#/f/${d.id}`, title: "Consultar", "aria-label": `Consultar ${codigoBorrador(d.numero_borrador)}`, "data-accion": "consultar" }, icono("eye")));
     return a;
   };
+  // teléfono: las acciones contextuales (Continuar, Revisar, Enviar, Resolver, Correo) se abren con «⋯»; «Consultar» (detalle) queda siempre a la vista. En escritorio el botón «⋯» no se muestra.
+  const menuMovil = (a) => a.length > 1 ? [...a, h("button", { type: "button", class: "icon-btn menu-fila-btn solo-movil", title: "Más acciones", "aria-label": "Más acciones", "aria-expanded": "false", onclick: (e) => { const f = e.currentTarget.closest(".fila-fac"), abre = !f.classList.contains("abierto"); cerrarMenus(); if (abre) { f.classList.add("abierto"); e.currentTarget.setAttribute("aria-expanded", "true"); } } }, "⋯")] : a;
+  const cerrarMenus = () => { for (const f of document.querySelectorAll(".fila-fac.abierto")) { f.classList.remove("abierto"); f.querySelector(".menu-fila-btn")?.setAttribute("aria-expanded", "false"); } };
+  if (!globalThis.__felMenuFila) { globalThis.__felMenuFila = true; document.addEventListener("click", (e) => { if (!e.target.closest?.(".fila-fac.abierto .acciones-fac")) for (const f of document.querySelectorAll(".fila-fac.abierto")) { f.classList.remove("abierto"); f.querySelector(".menu-fila-btn")?.setAttribute("aria-expanded", "false"); } }); }
   const fila = (d) => h("div", { class: "fila fila-fac", "data-factura": codigoBorrador(d.numero_borrador) },
     h("div", { class: "celda celda-main", "data-et": "Documento" }, h("strong", { class: "mono id-fiscal" }, tieneFiscal(d) ? `${d.serie} · ${d.numero_fiscal}` : codigoBorrador(d.numero_borrador)), tieneFiscal(d) ? h("small", { class: "mono mut ref-br" }, codigoBorrador(d.numero_borrador)) : null, (d.tipo_dte ?? "FACT") !== "FACT" ? h("span", { class: "tag tag-tipo", "data-tipo": d.tipo_dte, title: d.origen_serie ? `Hace referencia a la serie ${d.origen_serie}, número ${d.origen_numero}` : null }, nombreTipo(d.tipo_dte)) : null, h("span", {}, d.cliente_nombre ?? "Sin receptor"), d.autorizacion_sat ? h("small", { class: "mono" }, d.autorizacion_sat) : h("small", {}, d.establecimiento_nombre ?? "Sin establecimiento")),
     h("div", { class: "celda", "data-et": "Fecha" }, fechaLarga(String(d.fecha_emision_prevista ?? "").slice(0, 10))),
     h("div", { class: "celda der num", "data-et": "Importe" }, h("strong", {}, quetzales(d.base_imponible)), h("small", {}, "base imponible")),
     h("div", { class: "celda celda-tags", "data-et": "Estado" }, ...etiquetasEstado(d)),
     h("div", { class: "celda", "data-et": "Canal" }, (() => { const c = canalDe(d); return c ? [h("span", {}, c[0]), h("small", {}, c[1])] : h("small", {}, "Sin enviar"); })()),
-    h("div", { class: "celda celda-ac acciones-fac" }, ...accionesDe(d)));
+    h("div", { class: "celda celda-ac acciones-fac" }, ...menuMovil(accionesDe(d))));
 
   // «Filtros»: acceso compacto junto al buscador (que siempre se ve); el panel con los filtros secundarios se abre debajo y no quita ninguno. El conteo indica cuántos hay activos.
   const insigniaFiltros = h("span", { class: "filtros-n", hidden: true }), contarFiltros = () => { const n = [filtroTipo, filtroEstado, desde, hasta, nit].filter(Boolean).length; insigniaFiltros.hidden = !n; insigniaFiltros.textContent = String(n); };
@@ -111,9 +115,9 @@ export function pantallaLista(ctx) {
   filtrosMas.addEventListener("toggle", () => { panelFiltros.hidden = !filtrosMas.open; });
   for (const el of [selEstado, selTipo, campoNit]) el.addEventListener("change", contarFiltros), el.addEventListener("input", contarFiltros);
   cargar();
-  return h("section", { class: "pantalla" },
+  return h("section", { class: "pantalla pantalla-fac" },
     cabecera({ icon: "file", titulo: "Facturas emitidas", subtitulo: "Consulta tus facturas guardadas, emitidas en TEST y simuladas.",
-      accion: puedeCrear ? boton("Nueva factura", { icon: "plus", onclick: () => ctx.ir("/nueva") }) : null }),
+      accion: puedeCrear ? h("button", { type: "button", class: "btn btn-pri", "aria-label": "Nueva factura", onclick: () => ctx.ir("/nueva") }, icono("plus"), h("span", { class: "t-largo" }, "Nueva factura"), h("span", { class: "t-corto" }, "Nuevo")) : null }),
     pestanas,
     h("div", { class: "barra barra-compacta barra-buscar" }, h("label", { class: "buscador" }, icono("search"), h("input", { type: "search", placeholder: "Buscar cliente, serie, número o UUID…", "aria-label": "Buscar documentos", oninput: (e) => { busqueda = e.target.value.trim(); pagina = 1; esperar(); } })), filtrosMas, resumen),
     panelFiltros,
