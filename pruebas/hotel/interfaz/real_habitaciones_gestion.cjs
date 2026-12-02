@@ -25,7 +25,7 @@ await p.click('[data-act=nuevoHotel]');await p.fill('#fHotel [name=n]','Hotel Re
 await p.fill('#fHotel [name=n]','Hotel Lago');await p.click('#fHotel [type=submit]');await p.waitForTimeout(200);log.push('hoteles: '+await p.$$eval('.arbol h2',x=>x.map(e=>e.textContent).join(' | '))+' | módulos: '+await p.evaluate(()=>__db.modulos.map(m=>m.nombre).join(',')));
 await p.screenshot({path:(process.env.CAP||'/tmp')+'/real-gestion-hoteles.png',fullPage:true});
 await p.click('[data-hotel]:not([data-hotel=""])');await p.waitForTimeout(200);log.push('cambio hotel: '+await p.textContent('#hotBtn')+' habs='+await p.evaluate(()=>D().habs.length));
-log.push('estadías real: '+await p.evaluate(()=>{ir('estadias');return document.querySelector('main h2').textContent}));
+log.push('caja real: '+await p.evaluate(()=>{ir('caja');return document.querySelector('main h2').textContent}));
 await p.close();
 // servidor rechaza el cambio: se recarga y se muestra el error
 p=await pagina({rechazarUpdate:true});await p.evaluate(()=>ir('habitaciones'));const h3=await p.evaluate(()=>D().habs.find(h=>h.codigo==='103').id);await p.click(`[data-hab="${h3}"]`);await p.click('#dlg [data-lista]');await p.waitForTimeout(200);
