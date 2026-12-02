@@ -25,6 +25,36 @@
   {
    "codigo": "limpieza.operar",
    "descripcion": "Estado de limpieza"
+  },
+  {
+   "codigo": "caja.ver",
+   "descripcion": "Ver caja, movimientos y cierres"
+  },
+  {
+   "codigo": "caja.cobrar",
+   "descripcion": "Cobrar y emitir recibos internos"
+  },
+  {
+   "codigo": "caja.operar",
+   "descripcion": "Abrir y cerrar caja"
+  },
+  {
+   "codigo": "caja.anular",
+   "descripcion": "Anular recibos con motivo",
+   "sensible": true
+  },
+  {
+   "codigo": "reportes.ver",
+   "descripcion": "Ver reportes del hotel"
+  },
+  {
+   "codigo": "reportes.caja",
+   "descripcion": "Ver reportes de caja"
+  },
+  {
+   "codigo": "auditoria.ver",
+   "descripcion": "Ver bitácora y auditoría",
+   "sensible": true
   }
  ],
  "roles": [
@@ -36,7 +66,31 @@
     "reservas.gestionar",
     "habitaciones.gestionar",
     "checkin.operar",
-    "limpieza.operar"
+    "limpieza.operar",
+    "caja.ver",
+    "caja.cobrar",
+    "caja.operar",
+    "caja.anular",
+    "reportes.ver",
+    "reportes.caja",
+    "auditoria.ver"
+   ]
+  },
+  {
+   "codigo": "gerente",
+   "nombre": "Gerente",
+   "permisos": [
+    "reservas.ver",
+    "reservas.gestionar",
+    "checkin.operar",
+    "limpieza.operar",
+    "caja.ver",
+    "caja.cobrar",
+    "caja.operar",
+    "caja.anular",
+    "reportes.ver",
+    "reportes.caja",
+    "auditoria.ver"
    ]
   },
   {
@@ -46,6 +100,38 @@
     "reservas.ver",
     "reservas.gestionar",
     "checkin.operar"
+   ]
+  },
+  {
+   "codigo": "recepcion_caja",
+   "nombre": "Recepción con caja",
+   "permisos": [
+    "reservas.ver",
+    "reservas.gestionar",
+    "checkin.operar",
+    "caja.cobrar"
+   ]
+  },
+  {
+   "codigo": "cajero",
+   "nombre": "Cajero",
+   "permisos": [
+    "caja.ver",
+    "caja.cobrar",
+    "caja.operar",
+    "caja.anular",
+    "reportes.caja"
+   ]
+  },
+  {
+   "codigo": "auditor",
+   "nombre": "Auditor",
+   "permisos": [
+    "reservas.ver",
+    "caja.ver",
+    "reportes.ver",
+    "reportes.caja",
+    "auditoria.ver"
    ]
   },
   {
