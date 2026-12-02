@@ -18,12 +18,14 @@ do $$ begin
     assert has_table_privilege('nexa_app', 'public.digifact_operaciones', 'insert'), 'nexa_app inserta';
   end if;
 end $$;
+set local session_replication_role = replica;   -- solo para sembrar el documento de prueba; el resto de la prueba corre con todos los disparadores
 do $$ declare a uuid := '10000000-0000-0000-0000-00000000000a'; e2 uuid; cli uuid; d uuid; begin
   select id into e2 from public.establecimientos where empresa_id = a and codigo_sat = '2';
   insert into public.clientes (empresa_id, tipo_identificacion, numero_identificacion, nombre) values (a, 'NIT', '8400001-1', 'Cliente Obligatorio') returning id into cli;
   insert into public.documentos (empresa_id, numero_borrador, cliente_id, establecimiento_id, subtotal, base_imponible, total, estado_preparacion, estado_fiscal, fecha_emision_prevista) values (a, 961, cli, e2, 10, 10, 11.2, 'revisado', 'ninguno', date '2026-11-20') returning id into d;
   create temp table t_d as select d as id; grant select on t_d to public;
 end $$;
+set local session_replication_role = origin;
 select pg_temp.espera($q$insert into public.digifact_operaciones (id, empresa_id, documento_id, referencia, hash, huella_emisor, fecha_emision, establecimiento, total, estado, creada_ms, actualizada_ms, actor_id, intento_del_documento) select gen_random_uuid(), '10000000-0000-0000-0000-00000000000a', id, gen_random_uuid(), repeat('b', 16), repeat('a', 16), '2026-11-20', 2, '11.2', 'preparada', 1, 1, '00000000-0000-0000-0000-0000000000c1', 0 from t_d$q$, 'null value|not-null');
 select pg_temp.espera($q$insert into public.digifact_operaciones (id, empresa_id, documento_id, referencia, hash, huella_emisor, fecha_emision, establecimiento, total, estado, creada_ms, actualizada_ms, actor_id, intento_del_documento, proveedor, ambiente) select gen_random_uuid(), '10000000-0000-0000-0000-00000000000a', id, gen_random_uuid(), repeat('b', 16), repeat('a', 16), '2026-11-20', 2, '11.2', 'preparada', 1, 1, '00000000-0000-0000-0000-0000000000c1', 0, 'digifact', 'sandbox' from t_d$q$, 'digifact_op_ambiente_valido');
 do $$ begin

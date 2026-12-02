@@ -31,7 +31,7 @@ const item = (br, extra) => ({ id: `00000000-0000-4000-8000-${String(br).padStar
     await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
     await c.route(/\/api\/digifact\/estado/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ habilitado: true, certificacion: true, ambiente: "TEST", correoPosterior: { disponible: false } }) }));
     const p = await c.newPage(); await p.goto(url); await p.waitForSelector("#login-usuario"); await p.selectOption("#login-usuario", "ana"); await p.fill("#login-clave", "demo1234"); await p.click("#login-entrar");
-    await p.waitForFunction(() => /TEST · SIN VALOR FISCAL/.test(document.querySelector(".banda-simulado strong")?.textContent ?? ""), null, { timeout: 20000 });
+    await p.locator(".banda-simulado strong", { hasText: "TEST · SIN VALOR FISCAL" }).waitFor({ timeout: 20000 });
     const banda = await p.locator(".banda-simulado").innerText(); assert.ok(!/ningún certificador/.test(banda), `el aviso ya no niega la conexión: ${banda}`); assert.match(banda, /Digifact TEST/);
     assert.deepEqual(errores, [], "sin errores de página");
     console.log("OK e2e_lista_canal: serie y número como identificación principal (BR secundario), canal Digifact TEST / simulador / Sin enviar según corresponda y aviso superior coherente (390 y 1100 px)");

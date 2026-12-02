@@ -17,6 +17,8 @@ export async function crearBd(): Promise<BdDemo> {
   if (Deno.env.get("FEL_PROPUESTA_31") === "1") await db.exec(await Deno.readTextFile(`${RAIZ}docs/migracion-31/20261125000100_fel_certificacion_test_tipos.sql`));
   // M-Z9 (idempotencia por solicitud): solo para PROBAR en memoria (FEL_PROPUESTA_Z9=1). En nexa-fel-test se aplica por la cadena de migraciones.
   if (Deno.env.get("FEL_PROPUESTA_Z9") === "1") await db.exec(await Deno.readTextFile(`${RAIZ}docs/multiempresa/propuesta/M-Z9_idempotencia_solicitud.sql`));
+  // M-Z15 (proveedor y ambiente obligatorios por operación de Digifact): el motor ya los escribe al preparar, así que la base de pruebas en memoria los exige igual que nexa-fel-test.
+  await db.exec(await Deno.readTextFile(`${RAIZ}docs/multiempresa/propuesta/M-Z15_ambiente_obligatorio.sql`));
   // Propuesta 32 (fuera de supabase/migrations, NO aprobada): almacén de anulaciones de Digifact TEST. Solo para PROBAR en memoria (FEL_PROPUESTA_32=1). Nunca se aplica a una base persistente desde aquí.
   if (Deno.env.get("FEL_PROPUESTA_32") === "1") await db.exec(await Deno.readTextFile(`${RAIZ}docs/migracion-32/20261126000100_fel_digifact_anulaciones.sql`));
   // Propuesta (fuera de supabase/migrations): historial de envíos por correo. Solo se aplica cuando se pide el correo (FEL_CORREO); el conjunto de 29 migraciones no cambia.
