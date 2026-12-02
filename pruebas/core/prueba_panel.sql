@@ -3,7 +3,7 @@
 -- API del panel maestro (C13). Empresa propia E5 (propietario m4) y persona m5; no depende del estado de las pruebas anteriores salvo las personas y administradores creados en ellas.
 create function t.esperar(p_sql text, p_frag text) returns boolean language plpgsql as $$ begin execute p_sql; return false; exception when others then return position(p_frag in sqlerrm) > 0; end $$;
 grant execute on function t.esperar(text, text) to public;
-do $$ declare e5 uuid; inv uuid; r jsonb; u4 uuid := '00000000-0000-0000-0000-0000000000f4'; u5 uuid := '00000000-0000-0000-0000-0000000000f5'; fn text; n int; begin
+do $$ declare e5 uuid; inv uuid; r jsonb; fab text[]; u4 uuid := '00000000-0000-0000-0000-0000000000f4'; u5 uuid := '00000000-0000-0000-0000-0000000000f5'; fn text; n int; begin
   -- 1. autorización de TODAS las funciones: persona normal fuera; soporte solo lee; maestro sin aal2 fuera
   foreach fn in array array['pla_resumen()', 'pla_usuarios_listar()', 'pla_planes_listar()', 'pla_suscripciones_listar()', 'pla_modulos_estado()', 'pla_aprovisionamientos_listar()', 'pla_seguridad()', 'pla_consumo()', 'pla_parametros_listar()', 'pla_roles_listar()', 'pla_permisos_listar()'] loop
     perform t.como('m1@t.co'); perform t.ok(t.esperar('select api.' || fn, 'CORE_PLATAFORMA_REQUERIDA'), 'una persona normal no ejecuta api.' || fn);
@@ -102,4 +102,27 @@ do $$ declare e5 uuid; inv uuid; r jsonb; u4 uuid := '00000000-0000-0000-0000-00
   execute 'reset role'; update core.invitaciones set expira_en = now() - interval '1 minute' where id = (r ->> 'id')::uuid;
   perform t.como('m2@t.co'); perform t.ok(api.invitacion_por_enlace(r ->> 'token') ->> 'estado' = 'vencida' and t.esperar(format('select api.invitacion_aceptar_enlace(%L)', r ->> 'token'), 'CORE_INVITACION_VENCIDA'), 'enlace: vencido no se puede aceptar');
   execute 'reset role'; perform t.ok(not has_function_privilege('anon', 'api.invitacion_aceptar_enlace(text)', 'execute') and not has_function_privilege('anon', 'api.invitacion_por_enlace(text)', 'execute') and not has_function_privilege('authenticated', 'core.invitacion_de_enlace(text)', 'execute'), 'enlace: anon no ejecuta nada y la búsqueda interna no está expuesta');
+  -- C18: roles personalizados por empresa (solo el creador)
+  perform t.como('admin@t.co', 'aal2'); perform api.pla_modulo_activar_manual(e5, 'hotel');
+  execute 'reset role'; select codigo, (select array_agg(rp.permiso_codigo order by rp.permiso_codigo) from core.rol_permisos rp where rp.rol_id = r.id) into fn, fab from core.roles r where empresa_id is null and modulo = 'hotel' and exists (select 1 from core.rol_permisos rp where rp.rol_id = r.id) order by codigo limit 1;
+  perform t.como('admin@t.co', 'aal2'); perform api.pla_miembro_roles_asignar(e5, u5, jsonb_build_array(jsonb_build_object('modulo', 'core', 'codigo', 'administrador'), jsonb_build_object('modulo', 'hotel', 'codigo', fn)));
+  perform t.como('m5@t.co'); perform t.ok(api.permisos(e5, 'hotel') @> fab, 'roles: antes de personalizar rigen los permisos de fábrica');
+  perform t.como('m4@t.co'); perform t.ok(t.esperar(format('select api.pla_rol_personalizar(%L, ''hotel'', %L, ''{}'')', e5, fn), 'CORE_PLATAFORMA_REQUERIDA'), 'roles: el propietario del cliente no edita permisos (decisión: solo el creador)');
+  perform t.como('soporte@t.co', 'aal2'); perform t.ok(t.esperar(format('select api.pla_rol_personalizar(%L, ''hotel'', %L, ''{}'')', e5, fn), 'CORE_PLATAFORMA_REQUERIDA'), 'roles: soporte no edita permisos');
+  perform t.como('admin@t.co', 'aal1'); perform t.ok(t.esperar(format('select api.pla_rol_personalizar(%L, ''hotel'', %L, ''{}'')', e5, fn), 'CORE_MFA_REQUERIDA'), 'roles: el creador sin segundo factor no edita');
+  perform t.como('admin@t.co', 'aal2');
+  perform t.ok(t.esperar(format('select api.pla_rol_personalizar(%L, ''core'', ''propietario'', ''{}'')', e5), 'CORE_ROL_NO_EDITABLE'), 'roles: los roles de CORE no se personalizan');
+  perform t.ok(t.esperar(format('select api.pla_rol_personalizar(%L, ''hotel'', %L, ''{inventado.x}'')', e5, fn), 'CORE_PERMISO_INEXISTENTE'), 'roles: no acepta permisos inventados');
+  r := api.pla_rol_personalizar(e5, 'hotel', fn, array[fab[1]]);
+  perform t.ok((r ->> 'personalizado')::boolean and r -> 'permisos' = jsonb_build_array(fab[1]), 'roles: personalizar deja solo los permisos elegidos');
+  perform t.como('m5@t.co'); perform t.ok(api.permisos(e5, 'hotel') = array[fab[1]], 'roles: el cambio rige de inmediato para quien tiene ese rol');
+  execute 'reset role'; perform t.ok((select array_agg(rp.permiso_codigo order by rp.permiso_codigo) from core.rol_permisos rp join core.roles g on g.id = rp.rol_id where g.empresa_id is null and g.modulo = 'hotel' and g.codigo = fn) = fab, 'roles: la plantilla de fábrica no cambia (los demás hoteles siguen igual)');
+  perform t.como('admin@t.co', 'aal2'); r := api.pla_roles_empresa(e5, 'hotel');
+  perform t.ok(exists (select 1 from jsonb_array_elements(r -> 'roles') x where x ->> 'codigo' = fn and (x ->> 'personalizado')::boolean and (x ->> 'personas')::int = 1 and jsonb_array_length(x -> 'fabrica') = cardinality(fab)), 'roles: la lista muestra el rol como personalizado, con su valor de fábrica y sus personas');
+  r := api.pla_rol_personalizar(e5, 'hotel', fn, fab);
+  r := api.pla_rol_restaurar(e5, 'hotel', fn); perform t.ok(not (r ->> 'personalizado')::boolean, 'roles: restaurar valores de fábrica');
+  perform t.como('m5@t.co'); perform t.ok(api.permisos(e5, 'hotel') = fab, 'roles: tras restaurar la persona conserva su rol con los permisos de fábrica');
+  execute 'reset role'; perform t.ok(not exists (select 1 from core.roles where empresa_id = e5 and modulo = 'hotel' and codigo = fn), 'roles: restaurar borra la copia de la empresa');
+  perform t.ok(t.q(format('select count(*) from core.auditoria where empresa_id = %L and accion in (''rol_personalizado'', ''rol_restaurado'') and origen = ''plataforma''', e5)) = '3', 'roles: cada cambio queda auditado');
+  perform t.ok(not has_function_privilege('anon', 'api.pla_rol_personalizar(uuid,text,text,text[])', 'execute') and not has_function_privilege('anon', 'api.pla_roles_empresa(uuid,text)', 'execute'), 'roles: anon no ejecuta nada');
 end $$;

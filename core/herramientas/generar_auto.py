@@ -217,7 +217,48 @@ select jsonb_build_object('paso', 'core_invitacion_enlace', 'funcion', to_regpro
 """
     return s
 
-ARCHIVOS = {"core_panel_maestro.sql": panel, "core_privilegios_minimos.sql": minimos, "core_sin_exposicion_automatica.sql": sin_exposicion, "core_invitaciones_propias.sql": invitaciones, "core_invitacion_enlace.sql": invitacion_enlace}
+def roles_empresa():
+    s = cabecera("ROLES PERSONALIZADOS POR EMPRESA (C18): el creador prende o apaga permisos de un rol de módulo para una sola empresa", "Agrega api.pla_roles_empresa, api.pla_rol_personalizar y api.pla_rol_restaurar (solo plataforma maestro + aal2); sin tablas nuevas; no toca políticas ni el esquema public. Reversión: drop de las 3 funciones (antes, restaurar los roles personalizados).", HUELLA)
+    s += """do $g2$ begin if to_regprocedure('core.exigir_plataforma(boolean)') is null or to_regprocedure('core.revocar_concesiones(uuid,uuid,text,text)') is null then raise exception 'Detenido: falta el panel maestro (C13) o el pase de módulo (C09)'; end if; end $g2$;
+""" + f"""-- ====== C18 ======
+{cuerpo('C18_roles_por_empresa')}
+""" + verificacion("huella") + """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+  if has_function_privilege('anon', 'api.pla_roles_empresa(uuid,text)', 'execute') or has_function_privilege('anon', 'api.pla_rol_personalizar(uuid,text,text,text[])', 'execute') or has_function_privilege('anon', 'api.pla_rol_restaurar(uuid,text,text)', 'execute') then raise exception 'DESHECHO: anon puede ejecutar una función de C18'; end if;
+  if not has_function_privilege('authenticated', 'api.pla_rol_personalizar(uuid,text,text,text[])', 'execute') then raise exception 'DESHECHO: authenticated no puede ejecutar api.pla_rol_personalizar'; end if;
+end $h$;
+-- ====== prueba con una sesión REAL (se deshace siempre): una persona sin plataforma no lee ni cambia roles ======
+""" + COMO + """do $s$
+declare u1 uuid; s1 uuid := gen_random_uuid(); e uuid;
+begin
+  select p.auth_id into u1 from public.pa_profiles p join core.perfiles c on c.user_id = p.auth_id and c.activo
+    where not exists (select 1 from core.plataforma_admins a where a.user_id = p.auth_id) order by p.auth_id limit 1;
+  select id into e from core.empresas order by creado_en limit 1;
+  begin
+    execute format('insert into auth.sessions (id, user_id, aal) values (%L, %L, %L)', s1, u1, 'aal1');
+    perform pg_temp.g_como(u1, s1);
+    if e is not null then
+      begin perform api.pla_roles_empresa(e, 'hotel'); raise exception 'CORE_HUMO_MAL: leyó roles sin ser plataforma';
+      exception when others then if sqlerrm !~ 'CORE_PLATAFORMA_REQUERIDA' then raise; end if; end;
+      begin perform api.pla_rol_personalizar(e, 'hotel', 'recepcion', '{}'); raise exception 'CORE_HUMO_MAL: cambió un rol sin ser plataforma';
+      exception when others then if sqlerrm !~ 'CORE_PLATAFORMA_REQUERIDA' then raise; end if; end;
+    end if;
+    execute 'reset role';
+    raise exception 'CORE_HUMO_FIN';
+  exception when others then
+    if sqlerrm <> 'CORE_HUMO_FIN' then raise exception 'DESHECHO: la prueba con sesión real falló: %', sqlerrm; end if;
+  end;
+end $s$;
+drop function pg_temp.g_como(uuid, uuid, text);
+commit;
+select jsonb_build_object('paso', 'core_roles_por_empresa', 'funcion', to_regprocedure('api.pla_rol_personalizar(uuid,text,text,text[])') is not null,
+  'anon_ejecuta', has_function_privilege('anon', 'api.pla_rol_personalizar(uuid,text,text,text[])', 'execute'),
+  'roles_personalizados', (select count(*) from core.roles where empresa_id is not null),
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + CONSULTA + """) z)) as core_roles_por_empresa;
+"""
+    return s
+
+ARCHIVOS = {"core_panel_maestro.sql": panel, "core_privilegios_minimos.sql": minimos, "core_sin_exposicion_automatica.sql": sin_exposicion, "core_invitaciones_propias.sql": invitaciones, "core_invitacion_enlace.sql": invitacion_enlace, "core_roles_por_empresa.sql": roles_empresa}
 if __name__ == "__main__":
     mal = 0
     for n, f in ARCHIVOS.items():
