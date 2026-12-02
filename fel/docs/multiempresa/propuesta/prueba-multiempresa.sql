@@ -1,6 +1,8 @@
 -- Pruebas SQL de M-A a M-D en un PostgreSQL temporal (no tocan ningún proyecto de Supabase): permisos, aislamiento entre empresas, RLS, secretos, reglas y acceso excepcional del maestro.
 \set ON_ERROR_STOP on
 begin;
+-- M-Z15: proveedor y ambiente son obligatorios por operación. Esta prueba siembra operaciones de Digifact a mano; dentro de ESTA transacción (se deshace al final) se declaran como del proveedor y ambiente de TEST. No cambia la base real.
+do $$ begin if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'digifact_operaciones' and column_name = 'ambiente') then alter table public.digifact_operaciones alter column proveedor set default 'digifact', alter column ambiente set default 'test'; end if; end $$;
 create or replace function pg_temp.espera_error(p_sql text, p_patron text) returns void language plpgsql as $$
 declare v_ok boolean := false;
 begin

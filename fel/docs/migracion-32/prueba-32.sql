@@ -4,6 +4,8 @@
 -- (C) nexa_app: puede LEER (y ve las filas) pero cualquier escritura o llamada se rechaza por privilegios. Cada rechazo se comprueba por su mensaje, no por «cualquier error».
 \set ON_ERROR_STOP on
 begin;
+-- M-Z15: proveedor y ambiente son obligatorios por operación. Esta prueba siembra operaciones de Digifact a mano; dentro de ESTA transacción (se deshace al final) se declaran como del proveedor y ambiente de TEST. No cambia la base real.
+do $$ begin if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'digifact_operaciones' and column_name = 'ambiente') then alter table public.digifact_operaciones alter column proveedor set default 'digifact', alter column ambiente set default 'test'; end if; end $$;
 create or replace function pg_temp.espera(p_sql text, p_patron text) returns void language plpgsql as $$
 declare v_msg text := null;
 begin begin execute p_sql; exception when others then v_msg := sqlerrm; end;
