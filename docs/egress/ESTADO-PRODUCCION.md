@@ -112,3 +112,11 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - **Propuesta «NEXA como plataforma de apps»** (Claude Doc https://claude.ai/artifact/3yimjDyq5BfMuec1dEgLGG). Confirmado: los usuarios de Sistegua siguen igual; solo cambia la interfaz del creador.
 - **Pendiente detectado:** las personas sin perfil en Planes de Acción no pueden entrar a NEXA (`afterLogin` exige `pa_profiles`), y falta cómo crear la cuenta de un cliente nuevo.
 - **Siguiente paso exacto:** Carlos prueba creando la empresa «Hotel de prueba», importa la plantilla y se invita con el rol NEXA Hotel · Administrador. Después: cuentas para clientes nuevos y entrada sin perfil de Planes de Acción, selector de apps y Administrar apps (fases 2 y 3), PIN (fase 4).
+
+## Invitación con enlace único (rama `claude/project-thread-9hcps0`, SIN publicar, 2026-12-02)
+- Motivo: los usuarios entran con correos internos `@planes.sistegua.com`; Carlos quiere invitar a correos personales. Decisión de Carlos: enlace único.
+- `core/supabase/migraciones/C17_invitacion_enlace.sql` → `supabase/auto/core_invitacion_enlace.sql`: columna nula `core.invitaciones.token_hash` (solo huella SHA-256), `api.pla_invitar_enlace` (maestro + aal2), `api.invitacion_por_enlace`, `api.invitacion_aceptar_enlace` (un solo uso, vence según `invitacion_dias` = 7, auditado con el correo invitado). Definer justificado (core.* no legible por authenticated, igual que C06/C16). Verificación + prueba con sesión real dentro del archivo.
+- `nexa/core.html`: Invitar genera el enlace y lo muestra una sola vez (Copiar, Correo, WhatsApp). `nexa/index.html` v522: lee `?invitacion=`, lo quita de la dirección, tras entrar muestra «Te invitaron a…» y acepta con la cuenta de quien abre el enlace.
+- Pruebas (SIMULADO): test_core (11 comprobaciones de enlace), test_auto_incremental, test_panel_ui (enlace en PC y celular; la falla de la línea 59 ya existía en main), nexa_boton_hotel (enlace pendiente/usado/vencido/no válido), suite_integral OK.
+- Límite conocido: quien no tiene perfil de Planes de Acción (`pa_profiles`) aún no puede entrar a NEXA, así que el enlace sirve hoy para personas con usuario de NEXA.
+- **Siguiente paso exacto:** autorización de Carlos → publicar 1) `supabase/auto/core_invitacion_enlace.sql` y verificar; 2) `nexa/index.html`, `sw.js`, `manifest.webmanifest`, `core.html`.

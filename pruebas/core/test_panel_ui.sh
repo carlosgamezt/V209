@@ -11,7 +11,7 @@ Q() { "$PGBIN/psql" -h /tmp -p $PORT -U postgres -d nexa_core -v ON_ERROR_STOP=1
 ok() { echo "OK    $1"; }; fallo() { echo "FALLO $1"; exit 1; }
 Q -f pruebas/core/shim_supabase.sql >/dev/null 2>&1
 Q -c "create table public.pa_profiles (auth_id uuid primary key, user_id text unique not null, role text, region text, branch text, assigned jsonb)" >/dev/null
-for f in C00_roles C01_base_empresas_identidad C02_catalogos_roles_permisos C03_planes_suscripciones_modulos C04_eventos_aprovisionamiento_auditoria C05_funciones_internas C06_api C07_semillas C08_acceso_local_rls C09_pase_de_modulo C10_integracion_operaciones C11_privilegios C12_integracion_exclusiones C13_panel_maestro C14_privilegios_minimos C15_panel_acciones; do Q -f $M/$f.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "no carga $f"; }; done
+for f in C00_roles C01_base_empresas_identidad C02_catalogos_roles_permisos C03_planes_suscripciones_modulos C04_eventos_aprovisionamiento_auditoria C05_funciones_internas C06_api C07_semillas C08_acceso_local_rls C09_pase_de_modulo C10_integracion_operaciones C11_privilegios C12_integracion_exclusiones C13_panel_maestro C14_privilegios_minimos C15_panel_acciones C16_invitaciones_propias C17_invitacion_enlace; do Q -f $M/$f.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "no carga $f"; }; done
 gen() { head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 20; }
 export A_PASS=$(gen) B_PASS=$(gen) ADM_PASS=$(gen) C_PASS=$(gen)
 sed "s/__PASS_A__/$A_PASS/; s/__PASS_B__/$B_PASS/; s/__PASS_ADM__/$ADM_PASS/; s/__PASS_C__/$C_PASS/" $PR/validacion_cuentas.sql | Q -At >/dev/null; Q -At -f $PR/validacion_datos.sql >/dev/null
