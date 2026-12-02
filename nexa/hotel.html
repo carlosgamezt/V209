@@ -96,7 +96,7 @@ async function boot(){
   try{await cargarHoteles()}catch(e){S.real.err=msgErr(e);S.D.hoteles=emps.map(e=>({id:'e:'+e.id,empresa:e.id,nombre:e.nombre,virtual:true,rol:rolDe(e)}))}
   let pref=null;try{pref=localStorage.getItem('hot.hotel')}catch(e){}
   const h=S.D.hoteles.find(x=>x.id===pref)||S.D.hoteles[0];elegirHotel(h.id)}
-const ROLMAP={administrador:'administrador',gerente:'gerente',recepcion:'recepcion',cajero:'cajero',auditor:'auditor',limpieza:'limpieza',lector:'lector'};
+const ROLMAP={administrador:'administrador',gerente:'gerente',recepcion:'recepcion',recepcion_caja:'recepcion',cajero:'cajero',auditor:'auditor',limpieza:'limpieza',lector:'lector'};
 const rolDe=e=>ROLMAP[((e.roles||[]).find(x=>x.startsWith('hotel.'))||'').slice(6)]||'lector';
 const sinTabla=e=>e&&(e.code==='42P01'||e.code==='PGRST205'||/does not exist|could not find the table/i.test(e.message||''));
 async function cargarHoteles(){const emps=S.real.emps,{data,error}=await S.sb.schema('hot').from('hoteles').select('id,empresa_id,nombre,direccion').in('empresa_id',emps.map(e=>e.id)).eq('activo',true).order('nombre').limit(500);
