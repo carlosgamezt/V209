@@ -86,4 +86,20 @@ do $$ declare e5 uuid; inv uuid; r jsonb; u4 uuid := '00000000-0000-0000-0000-00
   perform t.ok(not has_function_privilege('anon', 'api.mis_invitaciones()', 'execute'), 'mis_invitaciones: anon no la ejecuta');
   perform t.como('m1@t.co'); perform api.invitacion_aceptar(inv); perform t.ok(jsonb_array_length(api.mis_invitaciones()) = 0, 'mis_invitaciones: tras aceptar ya no aparece');
   perform t.ok(t.q(format('select count(*) from core.membresias where empresa_id = %L and user_id = (select id from auth.users where email = ''m1@t.co'') and estado = ''activa''', e5)) = '1', 'al aceptar queda como miembro activo de la empresa');
+  -- C17: invitación con enlace único (correo personal)
+  perform t.como('m1@t.co'); perform t.ok(t.esperar(format('select api.pla_invitar_enlace(%L, ''p@gmail.test'')', e5), 'CORE_PLATAFORMA_REQUERIDA'), 'enlace: una persona normal no crea invitaciones con enlace');
+  perform t.como('admin@t.co', 'aal2'); r := api.pla_invitar_enlace(e5, 'Personal@Gmail.test', '[{"modulo":"core","codigo":"lector"}]'::jsonb);
+  perform t.ok(length(r ->> 'token') = 64 and r ->> 'token' ~ '^[0-9a-f]{64}$', 'enlace: se genera un secreto de 64 hex');
+  execute 'reset role'; perform t.ok((select token_hash <> r ->> 'token' and length(token_hash) = 64 and email = 'personal@gmail.test' from core.invitaciones where id = (r ->> 'id')::uuid), 'enlace: en la base solo queda la huella del secreto, no el secreto');
+  perform t.como('m3@t.co'); perform t.ok(api.invitacion_por_enlace(r ->> 'token') ->> 'estado' = 'pendiente' and api.invitacion_por_enlace(r ->> 'token') ->> 'empresa' = 'Panel Cinco Editada' and api.invitacion_por_enlace(r ->> 'token') -> 'roles' = '["Lector"]'::jsonb, 'enlace: quien lo abre ve empresa y rol (aunque su correo de acceso sea otro)');
+  perform t.ok(api.invitacion_por_enlace(repeat('a', 64)) ->> 'estado' = 'no_valida' and api.invitacion_por_enlace('x') ->> 'estado' = 'no_valida', 'enlace: un secreto falso o mal formado no revela nada');
+  perform api.invitacion_aceptar_enlace(r ->> 'token');
+  perform t.ok(t.q(format('select count(*) from core.membresias where empresa_id = %L and user_id = (select id from auth.users where email = ''m3@t.co'') and estado = ''activa''', e5)) = '1', 'enlace: al aceptar, quien abrió el enlace queda como miembro con su cuenta');
+  perform t.como('m2@t.co'); perform t.ok(t.esperar(format('select api.invitacion_aceptar_enlace(%L)', r ->> 'token'), 'CORE_INVITACION_USADA'), 'enlace: es de un solo uso');
+  perform t.ok(api.invitacion_por_enlace(r ->> 'token') ->> 'estado' = 'usada', 'enlace: ya usado se informa como usado');
+  perform t.ok(t.q(format('select count(*) from core.auditoria where entidad_id = %L and accion = ''invitacion_aceptada''', r ->> 'id')) = '1', 'enlace: la aceptación queda auditada');
+  perform t.como('admin@t.co', 'aal2'); r := api.pla_invitar_enlace(e5, 'otra@gmail.test', '[{"modulo":"core","codigo":"lector"}]'::jsonb);
+  execute 'reset role'; update core.invitaciones set expira_en = now() - interval '1 minute' where id = (r ->> 'id')::uuid;
+  perform t.como('m2@t.co'); perform t.ok(api.invitacion_por_enlace(r ->> 'token') ->> 'estado' = 'vencida' and t.esperar(format('select api.invitacion_aceptar_enlace(%L)', r ->> 'token'), 'CORE_INVITACION_VENCIDA'), 'enlace: vencido no se puede aceptar');
+  execute 'reset role'; perform t.ok(not has_function_privilege('anon', 'api.invitacion_aceptar_enlace(text)', 'execute') and not has_function_privilege('anon', 'api.invitacion_por_enlace(text)', 'execute') and not has_function_privilege('authenticated', 'core.invitacion_de_enlace(text)', 'execute'), 'enlace: anon no ejecuta nada y la búsqueda interna no está expuesta');
 end $$;
