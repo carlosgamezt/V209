@@ -99,7 +99,16 @@ export function pantallaLista(ctx) {
   // teléfono: las acciones contextuales (Continuar, Revisar, Enviar, Resolver, Correo) se abren con «⋯»; «Consultar» (detalle) queda siempre a la vista. En escritorio el botón «⋯» no se muestra.
   const mqMovil = matchMedia("(max-width:900px)"), alCambiarAncho = () => { if (!lista.isConnected) mqMovil.removeEventListener("change", alCambiarAncho); else pintar(); };   // solo se construye la disposición activa: el botón «⋯» existe únicamente en teléfono
   mqMovil.addEventListener("change", alCambiarAncho);
-  const menuMovil = (a) => a.length > 1 && mqMovil.matches ? [...a, h("button", { type: "button", class: "icon-btn menu-fila-btn solo-movil", title: "Más acciones", "aria-label": "Más acciones", "aria-expanded": "false", onclick: (e) => { const f = e.currentTarget.closest(".fila-fac"), abre = !f.classList.contains("abierto"); cerrarMenus(); if (abre) { f.classList.add("abierto"); e.currentTarget.setAttribute("aria-expanded", "true"); } } }, "⋯")] : a;
+  const menuMovil = (a) => a.length > 1 && mqMovil.matches ? [...a, h("button", { type: "button", class: "icon-btn menu-fila-btn solo-movil", title: "Más acciones", "aria-label": "Más acciones", "aria-expanded": "false", onclick: (e) => { const f = e.currentTarget.closest(".fila-fac"), abre = !f.classList.contains("abierto"); cerrarMenus(); if (abre) { posicionarMenu(f, e.currentTarget); f.classList.add("abierto"); e.currentTarget.setAttribute("aria-expanded", "true"); } } }, "⋯")] : a;
+  // el menú se abre hacia abajo o hacia arriba según el espacio libre (sin tapar la navegación inferior ni salirse de la pantalla); es de posición fija para que la lista no lo recorte
+  const posicionarMenu = (f, btn) => {
+    const n = f.querySelectorAll(".acciones-fac .btn-mini").length, alto = 44, sep = 6, total = n * alto + Math.max(0, n - 1) * sep, r = btn.getBoundingClientRect();
+    const tope = (document.querySelector(".cab-demo")?.getBoundingClientRect().bottom ?? 0) + 8, base = (document.querySelector(".nav-movil")?.getBoundingClientRect().top ?? innerHeight) - 8;
+    const abajo = base - r.bottom - 6, arriba = r.top - 6 - tope, haciaArriba = abajo < total && arriba > abajo;
+    const y0 = haciaArriba ? Math.max(tope, r.top - 6 - total) : Math.min(r.bottom + 6, Math.max(tope, base - total));
+    f.style.setProperty("--mr", `${Math.max(8, Math.round(innerWidth - r.right))}px`); f.style.setProperty("--m1", `${Math.round(y0)}px`); f.style.setProperty("--m2", `${Math.round(y0 + alto + sep)}px`);
+  };
+  if (!globalThis.__felMenuFilaScroll) { globalThis.__felMenuFilaScroll = true; for (const ev of ["scroll", "resize"]) addEventListener(ev, () => { for (const f of document.querySelectorAll(".fila-fac.abierto")) { f.classList.remove("abierto"); f.querySelector(".menu-fila-btn")?.setAttribute("aria-expanded", "false"); } }, { passive: true }); }
   const cerrarMenus = () => { for (const f of document.querySelectorAll(".fila-fac.abierto")) { f.classList.remove("abierto"); f.querySelector(".menu-fila-btn")?.setAttribute("aria-expanded", "false"); } };
   if (!globalThis.__felMenuFila) { globalThis.__felMenuFila = true; document.addEventListener("click", (e) => { if (!e.target.closest?.(".fila-fac.abierto .acciones-fac")) for (const f of document.querySelectorAll(".fila-fac.abierto")) { f.classList.remove("abierto"); f.querySelector(".menu-fila-btn")?.setAttribute("aria-expanded", "false"); } }); }
   const fila = (d) => h("div", { class: "fila fila-fac", "data-factura": codigoBorrador(d.numero_borrador) },

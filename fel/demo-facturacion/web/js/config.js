@@ -117,5 +117,5 @@ export function pantallaConfig(ctx) {
   }
   async function cargar() { try { cfg = await api.configuracion(); pintarCuerpo(); } catch (e) { poner(cuerpo, h("p", { class: "err", role: "alert" }, mensajeError(e))); } }
   pintarTabs(); pintarCuerpo(); cargar();
-  return h("section", { class: "pantalla" }, cabecera({ icon: "building", titulo: "Configuración FEL", subtitulo: "Datos fiscales, establecimientos y parámetros de facturación." }), tabs, cuerpo);
+  return h("section", { class: "pantalla pantalla-cfg" }, cabecera({ icon: "building", titulo: "Configuración FEL", subtitulo: "Datos fiscales, establecimientos y parámetros de facturación." }), tabs, cuerpo);
 }
