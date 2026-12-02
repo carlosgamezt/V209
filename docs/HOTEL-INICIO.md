@@ -10,4 +10,4 @@ Hotel es un módulo **local** de CORE: mismo proyecto de Supabase, esquema propi
 3. Lecturas ligeras: columnas necesarias, paginación por clave, agregados (ocupación, ingresos) en funciones/vistas de PostgreSQL; nada de `select *` ni Base64 en filas listadas (fotos de habitaciones o documentos: carga directa a almacenamiento con credenciales temporales, solo la referencia en la fila).
 4. Sincronización incremental por `actualizado_en`; Realtime solo para estados operativos (habitaciones, limpieza) y por empresa.
 5. Cada migración: aditiva, idempotente, con reversión probada y prueba en `pruebas/hotel/`; archivos de producción por el flujo `supabase/auto` con verificación interna.
-6. Siguiente paso técnico: H01 (reservas, huéspedes, tarifas) y la interfaz del módulo (página propia, misma sesión).
+6. Hecho en banco local: H01 (estructura física) y H02 (huéspedes y reservas sin dobles reservas), pruebas en `pruebas/hotel/test_hotel_h01_h02.sh`; interfaz `nexa/hotel.html` conectada para Habitaciones y Gestión. Siguiente: reservas reales en la interfaz, H03 estadías y H04 caja.
