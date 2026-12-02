@@ -73,6 +73,11 @@ copiarDir(path.join(AQUI, "fuentes"), path.join(SALIDA, "navegador/fuentes"));
   if (!c.includes(A) || !c.includes(C)) throw new Error("web/js/correo.js cambio de forma: revisa la adaptacion de build.mjs (4b)");
   fs.writeFileSync(f, c.replace(A, B).replace(C, "let pedirReenvio = false; " + C)); }
 
+// ---- 4c. main.js: aviso de ambiente (en la COPIA del dist; el original no se toca). Aqui el «Digifact TEST» es SIMULADO dentro del navegador: el aviso NO debe decir que esta conectado a Digifact TEST. Se conserva el rotulo «SIMULADO - SIN VALOR FISCAL».
+{ const f = path.join(SALIDA, "web/js/main.js"); const c = leer(f), A = "dgP.then((dg) => { if (dg?.habilitado) {";
+  if (c.split(A).length !== 2) throw new Error("web/js/main.js cambio de forma: revisa la adaptacion de build.mjs (4c)");
+  fs.writeFileSync(f, c.replace(A, "dgP.then((dg) => { if (false && dg?.habilitado) {")); }
+
 // ---- 5. puente (con las URL de los assets) y service worker
 const cfg = { worker: `/assets/${nWorker}`, wasm: `/assets/${nWasm}`, data: `/assets/${nData}`, version: SQL.version };
 fs.writeFileSync(path.join(SALIDA, "navegador/puente.js"), leer(path.join(AQUI, "puente.js")).replace("/*CFG*/ {}", JSON.stringify(cfg)));
