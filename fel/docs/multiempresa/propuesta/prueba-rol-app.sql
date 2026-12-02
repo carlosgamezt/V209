@@ -55,7 +55,9 @@ do $$ begin
   assert not has_table_privilege('nexa_app', 'public.empresas', 'insert') and not has_table_privilege('nexa_app', 'public.empresas', 'update') and not has_table_privilege('nexa_app', 'public.empresas', 'delete'), 'NO crea ni borra empresas directamente';
   assert not has_table_privilege('nexa_app', 'public.plataforma_admins', 'insert'), 'NO se agrega maestros';
   assert has_table_privilege('nexa_app', 'public.digifact_operaciones', 'insert') and has_any_column_privilege('nexa_app', 'public.digifact_operaciones', 'update') and not has_table_privilege('nexa_app', 'public.digifact_operaciones', 'delete'), 'operaciones: insertar y actualizar, jamás borrar';   -- desde M-Z15 el UPDATE es por columnas
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'digifact_operaciones' and column_name = 'ambiente') then   -- solo cuando M-Z14/M-Z15 ya están aplicadas (esta prueba también corre en pasos anteriores de la cadena)
   assert has_column_privilege('nexa_app', 'public.digifact_operaciones', 'estado', 'update') and not has_column_privilege('nexa_app', 'public.digifact_operaciones', 'ambiente', 'update') and not has_column_privilege('nexa_app', 'public.digifact_operaciones', 'proveedor', 'update'), 'operaciones: se actualiza el estado, nunca el proveedor ni el ambiente registrados';
+  end if;
   assert not has_table_privilege('nexa_app', 'public.auditoria', 'insert') and not has_table_privilege('nexa_app', 'public.auditoria', 'update') and not has_table_privilege('nexa_app', 'public.auditoria', 'delete'), 'la auditoría solo se escribe por fel_auditar';
 end $$;
 select pg_temp.espera_error($$update public.documentos set estado_fiscal = 'certificado'$$, 'permission denied|42501');
