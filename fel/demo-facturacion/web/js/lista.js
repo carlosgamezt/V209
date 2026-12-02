@@ -8,9 +8,9 @@ import { PREPARACION, FISCAL, codigoBorrador } from "/app/js/formato.js";
 
 // Un documento certificado con una autorización que NO empieza por «SIM-» salió del certificador de PRUEBAS (Digifact TEST): se rotula TEST, nunca como simulado ni como real.
 export const esTest = (d) => d.estado_fiscal !== "ninguno" && !!d.autorizacion_sat && !String(d.autorizacion_sat).toUpperCase().startsWith("SIM-");
-/** Canal real de la certificación: el registrado en la operación; si no hay (Digifact guarda la suya aparte), se deduce de la autorización con la MISMA regla de esTest (sin «SIM-» = Digifact TEST; con «SIM-» = simulador). «Sin enviar» solo para lo que no tiene certificación. */
-export const canalDe = (d) => d.canal_nombre ? [d.canal_nombre, d.canal_ambiente === "simulado" ? "simulado" : d.canal_ambiente]
-  : d.estado_fiscal !== "ninguno" && d.autorizacion_sat ? (esTest(d) ? ["Digifact", "TEST"] : ["Simulador", "simulado"]) : null;
+/** Canal REAL de la certificación (proveedor y ambiente registrados por el servidor: operaciones del simulador o de Digifact); nunca se deduce de la autorización. Certificado sin canal registrado: se dice tal cual. «Sin enviar» solo para lo que no tiene certificación. */
+export const canalDe = (d) => d.canal_nombre ? [d.canal_nombre, d.canal_ambiente === "simulado" ? "simulado" : String(d.canal_ambiente ?? "").toUpperCase()]
+  : d.estado_fiscal !== "ninguno" && d.autorizacion_sat ? ["Certificado", "canal no registrado"] : null;
 const tieneFiscal = (d) => d.estado_fiscal !== "ninguno" && !!d.serie && !!d.numero_fiscal;   // serie y número certificados: identificación principal
 export const esSimulado = (d) => !esTest(d) && (d.canal_ambiente ?? "simulado") === "simulado";
 

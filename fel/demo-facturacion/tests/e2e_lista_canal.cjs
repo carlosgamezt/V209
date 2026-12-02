@@ -12,15 +12,16 @@ const item = (br, extra) => ({ id: `00000000-0000-4000-8000-${String(br).padStar
     for (const [ancho, alto] of [[390, 844], [1100, 800]]) {
       const c = await nav.newContext({ viewport: { width: ancho, height: alto }, locale: "es-GT", serviceWorkers: "block" });
       await c.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
-      const items = [item(86, { estado_fiscal: "certificado", serie: "82917FEF", numero_fiscal: "1558660041", autorizacion_sat: "82917FEF-5CE7-43C9-9415-A02C1DEF65C4" }),
+      const items = [item(86, { estado_fiscal: "certificado", serie: "82917FEF", numero_fiscal: "1558660041", autorizacion_sat: "82917FEF-5CE7-43C9-9415-A02C1DEF65C4", canal_id: "digifact", canal_nombre: "Digifact", canal_ambiente: "test" }), item(40, { estado_fiscal: "certificado", serie: "ABCD1234", numero_fiscal: "9", autorizacion_sat: "ABCD1234-0000-4000-8000-000000000000" }),
         item(12, { estado_fiscal: "certificado", serie: "SIM", numero_fiscal: "77", autorizacion_sat: "SIM-0001", canal_id: "sim", canal_nombre: "Simulador", canal_ambiente: "simulado" }), item(95)];
-      await c.route(/\/api\/documentos(\?|$)/, (r) => r.request().method() === "GET" && /pagina=/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items, total: 3, pagina: 1, paginas: 1, tam: 25, conteos: { emitidos: 2, borradores: 1, anulados: 0, pendientes: 0 } }) }) : r.continue());
+      await c.route(/\/api\/documentos(\?|$)/, (r) => r.request().method() === "GET" && /pagina=/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items, total: 4, pagina: 1, paginas: 1, tam: 25, conteos: { emitidos: 2, borradores: 1, anulados: 0, pendientes: 0 } }) }) : r.continue());
       const p = await c.newPage(); p.on("pageerror", (e) => errores.push(`${ancho} ${e.message}`));
       await p.goto(url); await p.waitForSelector("#login-usuario"); await p.selectOption("#login-usuario", "ana"); await p.fill("#login-clave", "demo1234"); await p.click("#login-entrar");
       await p.waitForSelector(".celda-main", { timeout: 20000 }); await p.click('[role="tab"]:has-text("Todos")').catch(() => {}); await p.waitForTimeout(300);
       const filas = await p.locator(".celda-main").evaluateAll((els) => els.map((e) => ({ principal: e.querySelector("strong")?.textContent, ref: e.querySelector(".ref-br")?.textContent ?? null, canal: e.parentElement.querySelector('[data-et="Canal"]')?.innerText.replace(/\s+/g, " ").trim() })));
       const f86 = filas.find((x) => /82917FEF/.test(x.principal ?? "")), f12 = filas.find((x) => /SIM/.test(x.principal ?? "")), f95 = filas.find((x) => x.principal === "BR-0095");
       assert.ok(f86, `${ancho}: el certificado muestra serie y número como identificación principal ${JSON.stringify(filas)}`); assert.equal(f86.principal, "82917FEF · 1558660041"); assert.equal(f86.ref, "BR-0086", "el correlativo BR queda como referencia secundaria"); assert.match(f86.canal, /Digifact\s*TEST/, `${ancho}: ${f86.canal}`); assert.ok(!/Sin enviar/.test(f86.canal));
+      const f40 = filas.find((x) => /ABCD1234/.test(x.principal ?? "")); assert.ok(f40 && /Certificado\s*canal no registrado/.test(f40.canal), `${ancho}: sin canal registrado NO se deduce del prefijo: ${JSON.stringify(f40)}`);
       assert.ok(f12 && /Simulador\s*simulado/.test(f12.canal), `${ancho}: la simulación se rotula como simulada ${JSON.stringify(f12)}`);
       assert.ok(f95 && /Sin enviar/.test(f95.canal) && f95.ref === null, `${ancho}: un borrador sigue mostrando BR y «Sin enviar» ${JSON.stringify(f95)}`);
       await c.close();

@@ -79,3 +79,5 @@ P|41|M-Z10|docs/multiempresa/propuesta/M-Z10_api_guardar_solicitud.sql|M-Z9|0|-|
 R|M-Z10|docs/multiempresa/propuesta/reversion-M-Z10.sql|M-Z10|laxa|Retira solo la publicación en api (M-Z9 y las claves registradas se conservan).
 P|42|M-Z11|docs/multiempresa/propuesta/M-Z11_estado_basico.sql|M-Z10|0|-|api.estado_basico: lo indispensable para abrir la aplicación sin leer los catálogos completos de clientes y productos. Aditiva; SECURITY INVOKER; sin RLS ni tablas.
 R|M-Z11|docs/multiempresa/propuesta/reversion-M-Z11.sql|M-Z11|laxa|Retira solo la lectura básica (el servidor vuelve a estado_catalogos).
+P|43|M-Z12|docs/multiempresa/propuesta/M-Z12_canal_certificacion.sql|M-Z11|0|-|Canal REAL (proveedor y ambiente) de las certificaciones de Digifact en el listado: ayudante DEFINER acotado a la empresa de la sesión + api.documentos_listar la completa. Aditiva; sin tablas ni RLS nuevos.
+R|M-Z12|docs/multiempresa/propuesta/reversion-M-Z12.sql|M-Z12|laxa|Restaura api.documentos_listar de M-S y retira el ayudante.

@@ -292,6 +292,7 @@ SQL
   else echo "FALLO concurrencia: documentos=$n A=$(tr '\n' ' ' < "$WORK/carrera.A") B=$(tr '\n' ' ' < "$WORK/carrera.B") espera=${dt}s"; return 1; fi; }
 cp_M_Z10() { prueba "M-Z10: api.documento_guardar_solicitud existe, solo la ejecuta authenticated y no recibe actor ni empresa" "PRUEBAS DE M-Z10 OK" PSQL $DATOS -f $D/prueba-api-guardar-solicitud.sql || return 1; }
 cp_M_Z11() { prueba "M-Z11: api.estado_basico (solo establecimientos y parámetros, idénticos a estado_catalogos; solo authenticated; SECURITY INVOKER)" "PRUEBAS DE M-Z11 OK" PSQL $DATOS -f $D/prueba-api-estado-basico.sql || return 1; }
+cp_M_Z12() { prueba "M-Z12: canal real de la certificación (ayudante DEFINER acotado a la empresa de la sesión; listado INVOKER)" "PRUEBAS DE M-Z12 OK" PSQL $DATOS -f $D/prueba-canal-certificacion.sql || return 1; }
 cp_M_Z4() { regresion_limites $DATOS || return 1
   mutaciones_limites || return 1
   local previo=${APLICADOS[$((${#APLICADOS[@]} - 2))]}

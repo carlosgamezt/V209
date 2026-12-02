@@ -67,6 +67,11 @@ politica() {
     psql_admin --single-transaction -f "$PROP/M-Z11_estado_basico.sql" >/dev/null || fallo "no se pudo aplicar M-Z11"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z11') on conflict do nothing" >/dev/null; fi
   psql_admin -f "$PROP/prueba-api-estado-basico.sql" 2>&1 | grep -q "PRUEBAS DE M-Z11 OK" || fallo "M-Z11: la prueba de api.estado_basico no pasó (ver prueba-api-estado-basico.sql)"
   ok "M-Z11: api.estado_basico publicada (solo authenticated; SECURITY INVOKER; sin catálogos de clientes ni productos)"
+  # M-Z12: canal REAL de la certificación en el listado (ayudante DEFINER acotado a la empresa de la sesión). Aditiva; la verificación REAL con sesión autenticada es la fase «arranque».
+  if [ "$(psql_admin -At -c "select count(*) from public.zz_cadena_registro where id = 'M-Z12'" | tail -1)" = 0 ]; then
+    psql_admin --single-transaction -f "$PROP/M-Z12_canal_certificacion.sql" >/dev/null || fallo "no se pudo aplicar M-Z12"; psql_admin -c "insert into public.zz_cadena_registro (id) values ('M-Z12') on conflict do nothing" >/dev/null; fi
+  psql_admin -f "$PROP/prueba-canal-certificacion.sql" 2>&1 | grep -q "PRUEBAS DE M-Z12 OK" || fallo "M-Z12: la prueba del canal de certificación no pasó (ver prueba-canal-certificacion.sql)"
+  ok "M-Z12: canal real de la certificación en el listado (DEFINER acotado a la empresa; listado sigue INVOKER)"
   limites_consumo
 }
 
