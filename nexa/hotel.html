@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f5f5f7">
+<link rel="icon" href="icon-192.png?v=424"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>NEXA Hotel</title>
+<link rel="stylesheet" href="apple/nexa-apple-v48.css?v=1"><link rel="stylesheet" href="apple/hotel.css?v=1">
+</head><body>
+<div class="shell"><aside><div class="brand"><span class="logo">N</span>Nexa</div><nav id="nav" aria-label="Secciones de Hotel"></nav><div class="account" id="cuenta">—</div></aside>
+<section><header><div><b>Nexa Hotel</b> <small> / Hospedaje</small></div><button id="empBtn" type="button" data-act="empresas" aria-haspopup="dialog">—</button></header><div class="notice" id="aviso"></div><main id="main"><p class="hot-ro">Cargando…</p></main><footer>Nexa Hotel · Apple Signature V48</footer></section></div>
+<nav class="mobile" id="mobile" aria-label="Secciones de Hotel"></nav><dialog id="dlg"></dialog>
+<script src="config.js"></script><script src="supabase.js"></script>
+<script>
+/* NEXA Hotel · interfaz del módulo local de CORE (esquema hot). Misma sesión de NEXA (mismo origen).
+   Toda la autorización la hace el servidor: RLS de hot.* con core_rls.empresas_con('hotel', permiso) y disparadores que limitan a recepción/limpieza a cambiar solo el estado.
+   Esta pantalla solo refleja esos permisos para no ofrecer acciones que el servidor rechazaría.
+   Lecturas ligeras: una sola consulta de columnas necesarias por empresa; el Panel se calcula sobre esa misma lista (sin consultas extra, sin sondeos ni tiempo real). */
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=n=>Number(n||0).toLocaleString('es-GT');
+const ESTADOS=[['disponible','Disponible'],['ocupada','Ocupada'],['limpieza','En limpieza'],['mantenimiento','Mantenimiento'],['fuera_de_servicio','Fuera de servicio']];
+const ESTN=Object.fromEntries(ESTADOS);
+const TIPOS=[['estandar','Estándar'],['doble','Doble'],['suite','Suite'],['familiar','Familiar']];
+const tipoN=t=>(TIPOS.find(x=>x[0]===t)||[t,t?t.charAt(0).toUpperCase()+t.slice(1):'—'])[1];
+/* Roles de fábrica del manifiesto hotel/manifiesto.json (solo para mostrar u ocultar acciones; el servidor decide). */
+const ROLES={administrador:['reservas.ver','reservas.gestionar','habitaciones.gestionar','checkin.operar','limpieza.operar'],recepcion:['reservas.ver','reservas.gestionar','checkin.operar'],limpieza:['limpieza.operar'],lector:['reservas.ver']};
+const COLS='id,codigo,tipo,capacidad,estado,notas,actualizado_en';
+const S={sb:null,demo:false,me:null,emps:[],emp:null,perm:new Set(),habs:null,vista:'panel',f:{q:'',e:'',t:''},orden:{col:0,dir:1},msg:null};
+const VISTAS=[['panel','Panel','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'],['habitaciones','Habitaciones','M3 21V8l9-5 9 5v13 M9 21v-6h6v6 M3 21h18']];
+const ico=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const puede=p=>S.perm.has(p);
+const ERR={PGRST106:'Hotel aún no está habilitado en el servidor de NEXA (el esquema «hot» no está expuesto).',42501:'Sin permiso para esa operación.','23505':'Ya existe una habitación con ese código.','23514':'Algún dato no es válido (revisa código y capacidad).'};
+function msgErr(e){const c=e&&e.code;if(c&&ERR[c])return ERR[c];const m=String((e&&e.message)||e||'');if(/schema must be one of/i.test(m))return ERR.PGRST106;if(/permission denied|row-level security/i.test(m))return ERR[42501];if(/duplicate key/i.test(m))return ERR['23505'];return m.slice(0,200)||'Error inesperado.'}
+
+/* ---------- datos (Supabase real o demostración local con datos ficticios) ---------- */
+const DEMO_HABS=(()=>{const est=['disponible','ocupada','ocupada','limpieza','disponible','ocupada','disponible','mantenimiento','ocupada','disponible','limpieza','ocupada','disponible','ocupada','fuera_de_servicio','disponible','ocupada','disponible'];let id=0;const r=[];[1,2,3].forEach(p=>{for(let n=1;n<=6;n++){const t=n<=3?'estandar':n<=5?'doble':'suite';r.push({id:++id,codigo:`${p}0${n}`,tipo:t,capacidad:t==='estandar'?2:t==='doble'?3:4,estado:est[id-1],notas:est[id-1]==='mantenimiento'?'Fuga en lavamanos':est[id-1]==='fuera_de_servicio'?'Remodelación de baño':null,actualizado_en:new Date(Date.now()-id*3.6e6).toISOString()})}});return r})();
+const demoPermitido=()=>/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||/^[^.]+\.[^.]+\.pages\.dev$/.test(location.hostname);
+async function cargarHabs(){if(S.demo){S.habs=DEMO_HABS.map(h=>({...h}));return}
+  const{data,error}=await S.sb.schema('hot').from('habitaciones').select(COLS).eq('empresa_id',S.emp.id).order('codigo').limit(1000);if(error)throw error;S.habs=data||[]}
+async function guardarHab(id,campos){if(S.demo){const h=S.habs.find(x=>x.id===id);if(S.habs.some(x=>x.id!==id&&campos.codigo&&x.codigo.toLowerCase()===campos.codigo.toLowerCase()))throw{code:'23505'};Object.assign(h,campos,{actualizado_en:new Date().toISOString()});return h}
+  const{data,error}=await S.sb.schema('hot').from('habitaciones').update(campos).eq('id',id).eq('empresa_id',S.emp.id).select(COLS).single();if(error)throw error;Object.assign(S.habs.find(x=>x.id===id),data);return data}
+async function crearHab(campos){if(S.demo){if(S.habs.some(x=>x.codigo.toLowerCase()===campos.codigo.toLowerCase()))throw{code:'23505'};const h={id:Math.max(0,...S.habs.map(x=>x.id))+1,notas:null,...campos,actualizado_en:new Date().toISOString()};S.habs.push(h);return h}
+  const{data,error}=await S.sb.schema('hot').from('habitaciones').insert({...campos,empresa_id:S.emp.id}).select(COLS).single();if(error)throw error;S.habs.push(data);return data}
+
+/* ---------- arranque ---------- */
+async function boot(){
+  if(new URLSearchParams(location.search).has('demo')&&demoPermitido()){S.demo=true;S.me={nombre:'Usuario de prueba'};S.emps=[{id:'demo-a',nombre:'Hotel de prueba A',roles:['hotel.administrador']},{id:'demo-b',nombre:'Hotel de prueba B',roles:['hotel.limpieza']}];$('#aviso').textContent='DEMOSTRACIÓN · Datos ficticios, sin conexión a NEXA';return elegir(S.emps[0].id)}
+  const cfg=window.PA_CONFIG;if(!cfg||!window.supabase)return gate('No se pudo cargar la configuración','Recarga la página.');
+  S.sb=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+  const{data:{session}}=await S.sb.auth.getSession();
+  if(!session)return gate('Inicia sesión en NEXA','Hotel usa tu misma sesión de NEXA. <a href="./">Ir a NEXA</a> y vuelve aquí.');
+  try{const{data,error}=await S.sb.schema('api').rpc('mi_contexto');if(error)throw error;S.me=data}catch(e){return gate('No se pudo validar tu acceso',esc(msgErr(e)))}
+  S.emps=(S.me.empresas||[]).filter(e=>(e.modulos||[]).some(m=>m.modulo==='hotel'));
+  if(!S.emps.length)return gate('Sin acceso a Hotel','Ninguna de tus empresas tiene NEXA Hotel activo. <a href="./">Volver a NEXA</a>');
+  let pref=null;try{pref=localStorage.getItem('hot.emp')}catch(e){}
+  elegir((S.emps.find(e=>e.id===pref)||S.emps[0]).id)
+}
+function gate(t,h){$('.shell').style.display='none';$('#mobile').style.display='none';document.body.insertAdjacentHTML('beforeend',`<div class="hot-gate"><div class="card"><span class="logo">N</span><h1 style="margin-top:14px">${esc(t)}</h1><p>${h}</p></div></div>`)}
+async function elegir(id){
+  S.emp=S.emps.find(e=>e.id===id);S.perm=new Set((S.emp.roles||[]).filter(r=>r.startsWith('hotel.')).flatMap(r=>ROLES[r.slice(6)]||[]));S.habs=null;
+  try{localStorage.setItem('hot.emp',id)}catch(e){}
+  $('#empBtn').textContent=S.emp.nombre+' ⌄';
+  const rol=(S.emp.roles||[]).filter(r=>r.startsWith('hotel.')).map(r=>r.slice(6)).join(', ')||'sin rol de Hotel';
+  $('#cuenta').innerHTML=`${esc(S.emp.nombre)}<br><small>${esc(S.me.nombre||'')} · ${esc(rol)}</small>`;
+  ir(S.vista)
+}
+
+/* ---------- navegación (menú lateral en PC, barra inferior en teléfono) ---------- */
+function menus(){
+  $('#nav').innerHTML='<div class="group">HOTEL</div>'+VISTAS.map(([k,n,d])=>`<button type="button" class="${S.vista===k?'active':''}" data-ir="${k}" ${S.vista===k?'aria-current="page"':''}>${ico(d)}${n}</button>`).join('');
+  $('#mobile').innerHTML=VISTAS.map(([k,n,d])=>`<button type="button" class="${S.vista===k?'active':''}" data-ir="${k}" ${S.vista===k?'aria-current="page"':''}>${ico(d)}${n}</button>`).join('')+`<button type="button" data-act="mas">${ico('M5 12h.01 M12 12h.01 M19 12h.01')}<span>Más</span></button>`;
+}
+async function ir(v){S.vista=v;menus();const m=$('#main');
+  if(!S.habs){m.innerHTML='<p class="hot-ro">Cargando habitaciones…</p>';try{await cargarHabs()}catch(e){m.innerHTML=`<div class="card empty">${ico('M12 9v4 M12 17h.01 M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z')}<h2>No se pudieron cargar las habitaciones</h2><p>${esc(msgErr(e))}</p></div>`;return}}
+  m.innerHTML=(v==='habitaciones'?vHabitaciones():vPanel());if(v==='habitaciones'){pintarFilas()}
+  m.scrollTop=0;window.scrollTo(0,0)}
+const head=(t,s,b='')=>`<div class="heading"><div><h1>${t}</h1><p>${s}</p></div>${b}</div>`;
+const msgHtml=()=>S.msg?`<div class="hot-msg ${S.msg.k}" role="status">${esc(S.msg.t)}</div>`:'';
+function aviso(t,k='ok'){S.msg={t,k};const b=$('#hotMsg');if(b)b.innerHTML=msgHtml();setTimeout(()=>{if(S.msg&&S.msg.t===t){S.msg=null;const x=$('#hotMsg');if(x)x.innerHTML=''}},5000)}
+
+/* ---------- Panel ---------- */
+function conteo(){const c=Object.fromEntries(ESTADOS.map(([k])=>[k,0]));S.habs.forEach(h=>{c[h.estado]=(c[h.estado]||0)+1});return c}
+function vPanel(){const h=S.habs,c=conteo(),tot=h.length,oper=tot-c.fuera_de_servicio,occ=oper?Math.round(c.ocupada*100/oper):0;
+  const met=[['Habitaciones',num(tot)],['Ocupación',occ+' %'],['Disponibles',num(c.disponible)],['Ocupadas',num(c.ocupada)],['En limpieza',num(c.limpieza)],['Mantenimiento',num(c.mantenimiento)],['Fuera de servicio',num(c.fuera_de_servicio)]];
+  const porTipo={};h.forEach(x=>{const t=porTipo[x.tipo]||(porTipo[x.tipo]={n:0,libres:0,cap:0});t.n++;t.cap+=x.capacidad;if(x.estado==='disponible')t.libres++});
+  const aten=h.filter(x=>['limpieza','mantenimiento','fuera_de_servicio'].includes(x.estado)).sort((a,b)=>ESTADOS.findIndex(e=>e[0]===b.estado)-ESTADOS.findIndex(e=>e[0]===a.estado)||a.codigo.localeCompare(b.codigo,'es',{numeric:true}));
+  const b=puede('habitaciones.gestionar')?'<button class="primary" type="button" data-act="nueva">＋ Nueva habitación</button>':'';
+  if(!tot)return head('Panel','Resumen de hospedaje',b)+`<div class="card empty">${ico(VISTAS[1][2])}<h2>Aún no hay habitaciones</h2><p>${puede('habitaciones.gestionar')?'Registra la primera habitación para ver la ocupación.':'Un administrador de Hotel debe registrar las habitaciones.'}</p></div>`;
+  return head('Panel','Resumen de hospedaje · '+esc(S.emp.nombre),b)+`<div id="hotMsg">${msgHtml()}</div><div class="metrics">${met.map(([k,v])=>`<div class="card metric"><span>${k}</span><strong>${v}</strong></div>`).join('')}</div>
+  <div class="card"><h2>Estado de las habitaciones</h2><div class="occ" role="img" aria-label="${ESTADOS.map(([k,n])=>`${n}: ${c[k]}`).join(', ')}">${ESTADOS.filter(([k])=>c[k]).map(([k,n])=>`<i class="est-${k}" style="width:${c[k]*100/tot}%" title="${n}: ${c[k]}"></i>`).join('')}</div><div class="toolbar" style="margin:0;gap:16px">${ESTADOS.map(([k,n])=>`<span class="hot-ro"><span class="dot est-${k}"></span>${n} <b>${c[k]}</b></span>`).join('')}</div></div>
+  <div class="columns"><div class="card"><h2>Por tipo de habitación</h2>${Object.entries(porTipo).sort((a,b)=>b[1].n-a[1].n).map(([t,v])=>`<div class="line"><span>${esc(tipoN(t))}<small>${num(v.n)} habitaciones · capacidad ${num(v.cap)} personas</small></span><b>${num(v.libres)} libres</b></div>`).join('')}</div>
+  <div class="card"><h2>Requieren atención</h2>${aten.length?aten.slice(0,8).map(x=>`<div class="line"><span>Habitación ${esc(x.codigo)}<small>${esc(x.notas||tipoN(x.tipo))}</small></span><span class="pill est-${x.estado}">${ESTN[x.estado]}</span></div>`).join('')+(aten.length>8?`<p class="hot-ro" style="margin-top:10px">y ${aten.length-8} más en Habitaciones.</p>`:''):'<p class="hot-ro">Todas las habitaciones están disponibles u ocupadas.</p>'}</div></div>`}
+
+/* ---------- Habitaciones ---------- */
+function vHabitaciones(){const f=S.f,tipos=[...new Set(S.habs.map(h=>h.tipo))];
+  const b=puede('habitaciones.gestionar')?'<button class="primary" type="button" data-act="nueva">＋ Nueva habitación</button>':'';
+  return '<div class="people">'+head('Habitaciones','Estado, tipo y capacidad · '+esc(S.emp.nombre),b)+`<div id="hotMsg">${msgHtml()}</div><div class="people-filters"><label>Buscar<input id="fq" type="search" placeholder="Número o nota" value="${esc(f.q)}"></label><label>Estado<select id="fe"><option value="">Todos</option>${ESTADOS.map(([k,n])=>`<option value="${k}" ${f.e===k?'selected':''}>${n}</option>`).join('')}</select></label><label>Tipo<select id="ft"><option value="">Todos</option>${tipos.map(t=>`<option value="${esc(t)}" ${f.t===t?'selected':''}>${esc(tipoN(t))}</option>`).join('')}</select></label></div>
+  <div class="people-mobile-sort"><select aria-label="Ordenar habitaciones" id="fo">${['Habitación','Tipo','Capacidad','Estado'].map((n,i)=>`<option value="${i}" ${S.orden.col===i?'selected':''}>${n}</option>`).join('')}</select><button type="button" data-act="dir" aria-label="Cambiar dirección del orden">${S.orden.dir===1?'↑':'↓'}</button></div><div id="filas"></div></div>`}
+const VALOR=[h=>h.codigo,h=>tipoN(h.tipo),h=>h.capacidad,h=>ESTADOS.findIndex(e=>e[0]===h.estado)];
+function pintarFilas(){const f=S.f,q=f.q.trim().toLowerCase(),o=S.orden;
+  const rows=S.habs.filter(h=>(!q||(h.codigo+' '+(h.notas||'')).toLowerCase().includes(q))&&(!f.e||h.estado===f.e)&&(!f.t||h.tipo===f.t))
+    .sort((a,b)=>{const x=VALOR[o.col](a),y=VALOR[o.col](b);return o.dir*(typeof x==='number'?x-y:String(x).localeCompare(String(y),'es',{numeric:true}))});
+  const th=(n,i)=>`<th aria-sort="${o.col===i?(o.dir===1?'ascending':'descending'):'none'}"><button type="button" class="sort-head" data-col="${i}">${n}<span class="sort-indicator" aria-hidden="true">${o.col===i?(o.dir===1?'↑':'↓'):'↕'}</span></button></th>`;
+  $('#filas').innerHTML=`<div class="people-summary">${num(rows.length)} ${rows.length===1?'habitación':'habitaciones'}</div><div class="card tablewrap" style="padding:0"><table data-sortable><thead><tr>${['Habitación','Tipo','Capacidad','Estado'].map(th).join('')}</tr></thead><tbody>${rows.map(h=>`<tr class="person-row" tabindex="0" data-hab="${h.id}" aria-label="Abrir habitación ${esc(h.codigo)}"><td><b>${esc(h.codigo)}</b><span class="person-meta">${esc(tipoN(h.tipo))} · ${h.capacidad} pers.${h.notas?' · '+esc(h.notas):''}</span></td><td>${esc(tipoN(h.tipo))}</td><td>${h.capacidad} personas</td><td><span class="pill est-${h.estado}">${ESTN[h.estado]||esc(h.estado)}</span></td></tr>`).join('')}</tbody></table>${rows.length?'':'<p style="padding:14px">Sin resultados</p>'}</div>`}
+
+/* ---------- ficha de habitación ---------- */
+const dlg=$('#dlg');
+function ficha(id){const h=id?S.habs.find(x=>x.id===id):{codigo:'',tipo:'estandar',capacidad:2,estado:'disponible',notas:''};
+  const gest=puede('habitaciones.gestionar'),est=gest||puede('limpieza.operar')||puede('checkin.operar');
+  const selEst=`<label>Estado<select name="estado" ${est?'':'disabled'}>${ESTADOS.map(([k,n])=>`<option value="${k}" ${h.estado===k?'selected':''}>${n}</option>`).join('')}</select></label>`;
+  const tiposOpc=[...TIPOS];if(h.tipo&&!TIPOS.some(t=>t[0]===h.tipo))tiposOpc.push([h.tipo,tipoN(h.tipo)]);
+  const cuerpo=gest?`<label>Número o código<input name="codigo" required maxlength="20" value="${esc(h.codigo)}" autocomplete="off"></label><div class="grid2"><label>Tipo<select name="tipo">${tiposOpc.map(([k,n])=>`<option value="${esc(k)}" ${h.tipo===k?'selected':''}>${esc(n)}</option>`).join('')}</select></label><label>Capacidad<input name="capacidad" type="number" min="1" max="20" required value="${h.capacidad}"></label></div>${selEst}<label>Notas<textarea name="notas" maxlength="500" placeholder="Opcional">${esc(h.notas||'')}</textarea></label>`
+    :`<div class="line"><span>Tipo</span><b>${esc(tipoN(h.tipo))}</b></div><div class="line"><span>Capacidad</span><b>${h.capacidad} personas</b></div>${h.notas?`<div class="line"><span>Notas</span><b>${esc(h.notas)}</b></div>`:''}${selEst}${est?'<p class="hot-ro">Tu rol solo permite cambiar el estado.</p>':'<p class="hot-ro">Tu rol es de consulta.</p>'}`;
+  dlg.innerHTML=`<h2>${id?'Habitación '+esc(h.codigo):'Nueva habitación'}</h2><p>${esc(S.emp.nombre)}</p><form class="hot-form" data-id="${id||''}">${cuerpo}<p id="hotErr" role="alert" style="color:var(--nexa-exit-text)"></p><div class="toolbar"><button class="action-danger" type="button" data-act="cerrar">${est?'Cancelar':'Cerrar'}</button>${est?`<button class="primary" type="submit">${id?'Guardar cambios':'Crear habitación'}</button>`:''}</div></form>`;
+  if(!dlg.open)dlg.showModal();const p=dlg.querySelector('input,select:not([disabled])');if(p&&!id)p.focus()}
+async function guardar(form){const id=Number(form.dataset.id)||null,fd=new FormData(form),err=$('#hotErr'),btn=form.querySelector('[type=submit]');err.textContent='';
+  let campos;if(puede('habitaciones.gestionar')){campos={codigo:String(fd.get('codigo')).trim(),tipo:fd.get('tipo'),capacidad:Number(fd.get('capacidad')),estado:fd.get('estado'),notas:String(fd.get('notas')||'').trim()||null};
+    if(!campos.codigo||campos.codigo.length>20)return err.textContent='Indica un número o código de hasta 20 caracteres.';if(!(campos.capacidad>=1&&campos.capacidad<=20))return err.textContent='La capacidad va de 1 a 20 personas.'}
+  else campos={estado:fd.get('estado')};
+  btn.disabled=true;try{const h=id?await guardarHab(id,campos):await crearHab(campos);dlg.close();aviso(id?`Habitación ${h.codigo} actualizada.`:`Habitación ${h.codigo} creada.`);ir(S.vista)}catch(e){err.textContent=msgErr(e)}finally{btn.disabled=false}}
+function empresas(){dlg.innerHTML=`<h2>Empresa</h2><p>Elige el hotel con el que vas a trabajar.</p><div class="emp-list">${S.emps.map(e=>`<button type="button" data-emp="${esc(e.id)}" class="${e.id===S.emp.id?'selected':''}">${esc(e.nombre)}<span>${e.id===S.emp.id?'✓':''}</span></button>`).join('')}</div><div class="toolbar" style="margin-top:16px;justify-content:flex-end"><button class="action-danger" type="button" data-act="cerrar">Cerrar</button></div>`;dlg.showModal()}
+function mas(){dlg.innerHTML=`<h2>Más</h2><p>${esc(S.emp.nombre)}</p><div class="emp-list">${S.emps.length>1?'<button type="button" data-act="empresas">Cambiar de empresa<span>›</span></button>':''}<button type="button" data-act="nexa">Volver a NEXA<span>›</span></button></div><div class="toolbar" style="margin-top:16px;justify-content:flex-end"><button class="action-danger" type="button" data-act="cerrar">Cerrar</button></div>`;if(!dlg.open)dlg.showModal()}
+
+/* ---------- eventos (delegados; sin manejadores en línea) ---------- */
+const ACT={nueva:()=>ficha(null),cerrar:()=>dlg.close(),empresas:()=>{dlg.close();empresas()},mas,nexa:()=>{location.href='./'},dir:()=>{S.orden.dir*=-1;$('[data-act=dir]').textContent=S.orden.dir===1?'↑':'↓';pintarFilas()}};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-ir],[data-act],[data-hab],[data-col],[data-emp]');if(!t)return;
+  if(t.dataset.ir)return ir(t.dataset.ir);if(t.dataset.act)return ACT[t.dataset.act]&&ACT[t.dataset.act]();
+  if(t.dataset.hab)return ficha(Number(t.dataset.hab));if(t.dataset.emp){dlg.close();return elegir(t.dataset.emp)}
+  if(t.dataset.col){const c=Number(t.dataset.col);S.orden={col:c,dir:S.orden.col===c?-S.orden.dir:1};const o=$('#fo');if(o)o.value=c;$('[data-act=dir]').textContent=S.orden.dir===1?'↑':'↓';pintarFilas()}});
+document.addEventListener('keydown',e=>{const t=e.target.closest&&e.target.closest('[data-hab]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();ficha(Number(t.dataset.hab))}});
+document.addEventListener('input',e=>{if(e.target.id==='fq'){S.f.q=e.target.value;pintarFilas()}});
+document.addEventListener('change',e=>{const id=e.target.id;if(id==='fe'||id==='ft'){S.f[id==='fe'?'e':'t']=e.target.value;pintarFilas()}else if(id==='fo'){S.orden.col=Number(e.target.value);pintarFilas()}});
+document.addEventListener('submit',e=>{if(e.target.classList.contains('hot-form')){e.preventDefault();guardar(e.target)}});
+boot();
+</script>
+</body></html>

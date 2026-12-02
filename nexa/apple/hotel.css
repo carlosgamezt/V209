@@ -1,0 +1,37 @@
+/* NEXA Hotel · ajustes propios sobre la hoja aprobada nexa-apple-v48.css (no la reemplaza).
+   Solo lo que Hotel necesita y la hoja no trae: fuente propia, colores de estado de habitación y la barra de ocupación. */
+@font-face{font-family:"InterVariable";src:url("InterVariable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+.notice:empty{display:none}
+.pill.est-disponible{background:#e7f5eb;color:#23623a}
+.pill.est-ocupada{background:#e6effc;color:#0058b9}
+.pill.est-limpieza{background:#fff4dc;color:#8a5a00}
+.pill.est-mantenimiento{background:#f0f0f4;color:#55555e}
+.pill.est-fuera_de_servicio{background:var(--nexa-exit-bg);color:var(--nexa-exit-text)}
+.pill{white-space:nowrap}
+.occ{display:flex;height:12px;border-radius:999px;overflow:hidden;background:#ececf0;margin:6px 0 14px}
+.occ i{display:block;height:100%}
+.occ .est-disponible,.dot.est-disponible{background:#34a853}
+.occ .est-ocupada,.dot.est-ocupada{background:var(--nexa-action-blue)}
+.occ .est-limpieza,.dot.est-limpieza{background:#f2b33d}
+.occ .est-mantenimiento,.dot.est-mantenimiento{background:#a1a1a8}
+.occ .est-fuera_de_servicio,.dot.est-fuera_de_servicio{background:var(--nexa-exit-text)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:1px}
+.line b{font-variant-numeric:tabular-nums}
+.line small{display:block;color:var(--nexa-muted);font-size:12px;margin-top:2px}
+.hot-gate{max-width:460px;margin:64px auto;padding:0 16px}
+.hot-gate .card{padding:24px}
+.hot-gate h1{font-size:24px}
+.hot-gate p{margin-top:8px;line-height:1.5}
+.hot-gate a{color:#0066cc}
+.hot-msg{margin:0 0 14px;padding:10px 14px;border-radius:12px;font-size:13px;background:#e7f5eb;color:#23623a}
+.hot-msg.mal{background:var(--nexa-exit-bg);color:var(--nexa-exit-text)}
+.hot-form .toolbar{justify-content:flex-end;margin-top:12px}
+.hot-form .toolbar button{min-height:44px}
+.hot-form label input,.hot-form label select,.hot-form label textarea{width:100%;color:var(--nexa-ink)}
+.hot-form textarea{border:1px solid #d9d9df;border-radius:9px;padding:10px;font:inherit;min-height:72px;resize:vertical}
+.hot-form .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hot-form .grid2 label{margin-bottom:12px}
+.hot-ro{font-size:13px;color:var(--nexa-muted);line-height:1.5}
+.emp-list button{display:flex;justify-content:space-between;width:100%;text-align:left;margin-top:6px}
+.emp-list button.selected{color:#0066cc;font-weight:600}
+@media(max-width:650px){.hot-form .toolbar{display:grid;grid-template-columns:1fr 1fr}.hot-form .toolbar button{width:100%}}
