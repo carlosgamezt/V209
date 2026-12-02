@@ -78,4 +78,12 @@ do $$ declare e5 uuid; inv uuid; r jsonb; u4 uuid := '00000000-0000-0000-0000-00
   perform t.como('admin@t.co', 'aal2'); perform api.pla_empresa_actualizar(e5, 'Panel Cinco Editada', 'Cinco Editada, S.A.', '5555555-5');
   perform t.ok(t.q(format('select nombre_comercial from core.empresas where id = %L', e5)) = 'Panel Cinco Editada', 'pla_empresa_actualizar: edita los datos de la empresa');
   perform t.ok(t.q(format('select count(*) from core.auditoria where empresa_id = %L and accion = ''empresa_actualizada'' and origen = ''plataforma''', e5)) = '1', 'la edición queda auditada con su valor anterior');
+  -- C16: invitaciones propias (la persona ve solo las suyas y puede aceptarlas)
+  perform t.como('admin@t.co', 'aal2'); inv := api.pla_invitar(e5, 'm1@t.co', '[{"modulo":"core","codigo":"lector"}]'::jsonb);
+  perform t.como('m1@t.co'); r := api.mis_invitaciones();
+  perform t.ok(jsonb_array_length(r) = 1 and r -> 0 ->> 'id' = inv::text and r -> 0 ->> 'empresa' = 'Panel Cinco Editada' and r -> 0 -> 'roles' = '["Lector"]'::jsonb, 'mis_invitaciones: la persona ve su invitación con empresa y rol legibles');
+  perform t.como('m2@t.co'); perform t.ok(not exists (select 1 from jsonb_array_elements(api.mis_invitaciones()) x where x ->> 'id' = inv::text), 'mis_invitaciones: otra persona no ve invitaciones ajenas');
+  perform t.ok(not has_function_privilege('anon', 'api.mis_invitaciones()', 'execute'), 'mis_invitaciones: anon no la ejecuta');
+  perform t.como('m1@t.co'); perform api.invitacion_aceptar(inv); perform t.ok(jsonb_array_length(api.mis_invitaciones()) = 0, 'mis_invitaciones: tras aceptar ya no aparece');
+  perform t.ok(t.q(format('select count(*) from core.membresias where empresa_id = %L and user_id = (select id from auth.users where email = ''m1@t.co'') and estado = ''activa''', e5)) = '1', 'al aceptar queda como miembro activo de la empresa');
 end $$;

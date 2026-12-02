@@ -139,7 +139,41 @@ select jsonb_build_object('paso', 'core_sin_exposicion_automatica', 'lote', 'd1'
 """
     return s
 
-ARCHIVOS = {"core_panel_maestro.sql": panel, "core_privilegios_minimos.sql": minimos, "core_sin_exposicion_automatica.sql": sin_exposicion}
+def invitaciones():
+    s = cabecera("INVITACIONES PROPIAS (C16): la persona ve sus invitaciones pendientes para aceptarlas", "Agrega solo api.mis_invitaciones() (lectura por el correo de la cuenta que llama); no toca tablas, políticas ni el esquema public. Reversión: drop function if exists api.mis_invitaciones();", HUELLA)
+    s += """do $g2$ begin if to_regprocedure('api.invitacion_aceptar(uuid)') is null then raise exception 'Detenido: falta la API de CORE (C06)'; end if; end $g2$;
+""" + f"""-- ====== C16 ======
+{cuerpo('C16_invitaciones_propias')}
+""" + verificacion("huella") + """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+  if has_function_privilege('anon', 'api.mis_invitaciones()', 'execute') then raise exception 'DESHECHO: anon puede ejecutar api.mis_invitaciones'; end if;
+  if not has_function_privilege('authenticated', 'api.mis_invitaciones()', 'execute') then raise exception 'DESHECHO: authenticated no puede ejecutar api.mis_invitaciones'; end if;
+end $h$;
+-- ====== prueba con una sesión REAL (se deshace siempre): devuelve una lista y solo con las invitaciones del correo de esa persona ======
+""" + COMO + """do $s$
+declare u1 uuid; s1 uuid := gen_random_uuid(); r jsonb; mail text; esperado int;
+begin
+  select p.auth_id into u1 from public.pa_profiles p join core.perfiles c on c.user_id = p.auth_id and c.activo order by p.auth_id limit 1;
+  select lower(email) into mail from auth.users where id = u1;
+  select count(*) into esperado from core.invitaciones i join core.empresas e on e.id = i.empresa_id where i.email = mail and i.estado = 'pendiente' and i.expira_en > now() and e.estado = 'activa';
+  begin
+    execute format('insert into auth.sessions (id, user_id, aal) values (%L, %L, %L)', s1, u1, 'aal1');
+    perform pg_temp.g_como(u1, s1); r := api.mis_invitaciones(); execute 'reset role';
+    if jsonb_typeof(r) <> 'array' or jsonb_array_length(r) <> esperado then raise exception 'CORE_HUMO_MAL: % en vez de %', r, esperado; end if;
+    raise exception 'CORE_HUMO_FIN';
+  exception when others then
+    if sqlerrm <> 'CORE_HUMO_FIN' then raise exception 'DESHECHO: la prueba con sesión real falló: %', sqlerrm; end if;
+  end;
+end $s$;
+drop function pg_temp.g_como(uuid, uuid, text);
+commit;
+select jsonb_build_object('paso', 'core_invitaciones_propias', 'funcion', to_regprocedure('api.mis_invitaciones()') is not null,
+  'anon_ejecuta', has_function_privilege('anon', 'api.mis_invitaciones()', 'execute'),
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + CONSULTA + """) z)) as core_invitaciones_propias;
+"""
+    return s
+
+ARCHIVOS = {"core_panel_maestro.sql": panel, "core_privilegios_minimos.sql": minimos, "core_sin_exposicion_automatica.sql": sin_exposicion, "core_invitaciones_propias.sql": invitaciones}
 if __name__ == "__main__":
     mal = 0
     for n, f in ARCHIVOS.items():
