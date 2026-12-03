@@ -313,3 +313,56 @@ button:focus:not(:focus-visible){outline:none}
 .cal-bnum{flex:none;font-size:10.5px;font-weight:600;opacity:.85;font-variant-numeric:tabular-nums}
 .cal.cal-mes .cal-b{gap:3px}
 .cal{min-width:0}
+/* v544 · Nueva reservación tipo calendario */
+.rp{margin-bottom:12px}
+.rp-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.rp-chips{display:flex;gap:6px;flex-wrap:wrap}
+.rp-chip{border:1px solid #e2e2e7;background:#fff;border-radius:999px;padding:5px 12px;min-height:32px;font-size:13px;font-weight:500;color:var(--nexa-ink)}
+.rp-chip.on,.rp-chip.on:hover{background:#1d1d1f;color:#fff;border-color:#1d1d1f}
+.rp-nav{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--nexa-muted)}
+.rp-nav button{min-height:32px;min-width:36px;padding:4px 10px}
+.rp-nav button:disabled{opacity:1;color:#8e8e93}
+.rp-nav span{margin-left:4px;white-space:nowrap}
+.rp-grid{border:1px solid #e5e5ea;border-radius:14px;overflow:hidden;background:#fff}
+.rp-row{display:grid;position:relative;border-bottom:1px solid #f0f0f3;min-height:40px}
+.rp-row:last-child{border-bottom:0}
+.rp-head{background:#fafafc;min-height:40px}
+.rp-d{display:grid;place-items:center;align-content:center;font-size:12px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.rp-d small{font-size:10px;color:var(--nexa-muted);font-weight:500}
+.rp-d.fin{background:#f3f3f6}
+.rp-d.hoy{background:#0071e3;color:#fff;border-radius:8px;margin:4px 1px}.rp-d.hoy small{color:#e3eeff}
+.rp-h{grid-column:1;grid-row:1;padding:4px 8px;display:grid;align-content:center;border-right:1px solid #f0f0f3;line-height:1.2}
+.rp-h b{font-size:13px}.rp-h small{font-size:10.5px;color:var(--nexa-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-c{grid-row:1;border-left:1px solid #f3f3f6}
+.rp-c[data-rph]{cursor:pointer}
+.rp-c[data-rph]:hover{background:#eef4fd}
+.rp-ocu,.rp-mant,.rp-sel{grid-row:1;align-self:center;margin:0 1px;height:26px;border-radius:7px;font-size:11px;font-weight:600;padding:5px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:1;color:#fff}
+.rp-ocu.r-confirmada{background:#7a5af8}.rp-ocu.r-en_casa{background:#0071e3;opacity:.55}.rp-ocu.r-tentativa{background:#e5e5ea;color:#3a3a3c}
+.rp-mant{background:repeating-linear-gradient(135deg,#e5e5ea 0 6px,#f2f2f5 6px 12px);color:#48484a}
+.rp-sel{background:#1d1d1f;height:30px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0000002e;z-index:2}
+.rp-chica .rp-h{opacity:.5}
+.rp-nota{margin:6px 2px 0;font-size:12px}
+.rp-habsel{font-weight:600;margin-bottom:2px}
+.rp-falta{margin-top:4px;color:var(--nexa-muted)}
+.rp-mov{display:none}
+.rp-mnav{display:flex;justify-content:space-between;align-items:center}
+.rp-mnav button{min-height:40px;min-width:44px}
+.rp-mes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center;margin:6px 0 10px}
+.rp-dn{font-size:11px;color:var(--nexa-muted);padding:4px 0;text-transform:capitalize}
+.rp-mes button{border:0;background:transparent;min-height:42px;padding:0;border-radius:10px;font-size:15px;font-variant-numeric:tabular-nums;color:var(--nexa-ink)}
+.rp-mes button:disabled{color:#a1a1a6;opacity:1}
+.rp-mes button.rng{background:#e8f1fc;border-radius:0}
+.rp-mes button.a,.rp-mes button.b,.rp-mes button.a:hover,.rp-mes button.b:hover{background:#0071e3;color:#fff}
+.rp-lista{display:grid;gap:8px;margin-top:10px}
+.rp-hab{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid #e5e5ea;border-radius:14px;padding:10px 12px;background:#fff;color:var(--nexa-ink);font-weight:400;margin:0}
+.rp-hab.on{border-color:#0071e3;box-shadow:0 0 0 1px #0071e3;background:#f7faff}
+.rp-hab small{display:block;color:var(--nexa-muted);font-size:12px}
+.rp-pr{font-weight:600;white-space:nowrap}
+.rp-tag{display:inline-block;font-size:11px;font-weight:600;color:#1f7a3a;background:#e7f6ec;border-radius:999px;padding:2px 8px;margin-top:3px}
+.rp-tag.no{color:#b42318;background:#fdecea}
+.rp-hab:disabled{opacity:.55}
+@media (min-width:900px){dialog:has(#fRes){width:min(1080px,calc(100vw - 48px))}#fRes .res-cols{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+@media (max-width:899px){.rp-pc{display:none}.rp-mov{display:block}}
+.rp-grid{max-height:min(62vh,560px);overflow:auto}
+.rp-head{position:sticky;top:0;z-index:3}
+.rp-h{background:#fff}
