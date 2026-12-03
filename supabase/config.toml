@@ -21,3 +21,7 @@ verify_jwt = false
 # Accesos con usuario y contraseña temporal (solo el creador da altas; cualquiera con sesión cambia SU contraseña). La autorización la decide PostgreSQL con la sesión de quien llama.
 [functions.core-accesos]
 verify_jwt = true
+
+# NEXA Hotel · factura FEL de PRUEBAS (Digifact TEST). La persona entra con su sesión (JWT); qué puede y qué se factura lo decide PostgreSQL (hot.fel_contexto). Apagada si faltan sus secretos.
+[functions.hotel-fel]
+verify_jwt = true
