@@ -10,12 +10,16 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
   S.sb.functions.invoke = async (fn, o) => { if (fn !== 'hotel-fel') return orig(fn, o); const b = o.body; st.llamadas.push(b.accion);
     const est = () => ({ ok: true, habilitado: true, puedeCertificar: true, ambiente: 'test', reserva: { codigo: 'R-00001', estado: 'en_casa', cargos: 500, saldo: 0, lineas }, documento: st.doc, operaciones: [] });
     if (b.accion === 'estado') return { data: est(), error: null };
+    if (b.accion === 'cui') return { data: { ok: true, encontrado: true, nombre: 'JUAN PEREZ DE PRUEBA' }, error: null };
     if (b.accion === 'nit') return { data: { ok: true, encontrado: true, nit: b.nit, nombre: 'CLIENTE DE PRUEBA, S.A.' }, error: null };
     if (b.accion === 'preparar') { st.receptor = b.receptor; st.correo = b.correo; return { data: { ok: true, lineas, preparacion: { operacionId: 'op1', referencia: 'ref1', huellaEmisor: 'h1', total: '500.000000', receptor: { tipoId: b.receptor.tipoId, id: b.receptor.id || 'CF', nombre: b.receptor.nombre || 'Consumidor Final' } } }, error: null }; }
     if (b.accion === 'certificar') { st.cert = b; st.doc = { estadoFiscal: 'certificado', total: '500.00', receptor: st.receptor, serie: 'A1B2C3D4', numero: '1001', autorizacion: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE' }; return { data: { ok: true, operacion: { estado: 'certificada' }, documento: st.doc }, error: null }; }
     if (b.accion === 'descargar') return { data: { ok: true, nombre: 'DTE-A1B2C3D4-1001.pdf', mime: 'application/pdf', base64: btoa('%PDF-1.4\n%%EOF') }, error: null };
     return { data: null, error: { message: 'x', context: { json: async () => ({ ok: false, error: 'no simulado' }) } } };
-  } };
+  };
+  const sch = S.sb.schema.bind(S.sb); const resId = D().reservas.find(r => r.estado === 'en_casa').id;
+  S.sb.schema = n => { const o = sch(n); if (n !== 'hot') return o; const fr = o.from.bind(o); o.from = t => { if (t !== 'fel_documentos') return fr(t); const q = { select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: st.doc ? [{ reserva_id: resId, receptor: { tipoId: 'NIT', id: '1234567', nombre: 'CLIENTE DE PRUEBA, S.A.' }, total: '500.00', estado_fiscal: 'certificado', serie: 'A1B2C3D4', numero: '1001', fecha_certificacion: '2026-12-03T10:00:00', creado_en: '2026-12-03' }] : [], error: null }) }; return q; }; return o; };
+};
 (async () => {
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const port = srv.address().port, b = await chromium.launch();
   for (const movil of [true, false]) {
@@ -37,6 +41,17 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
     const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('[data-act=felPdf]').click()]);
     ok(dl.suggestedFilename() === 'DTE-A1B2C3D4-1001.pdf', `${D}: «Ver PDF» descarga el PDF certificado`);
     if (movil) { const w = await p.evaluate(() => document.documentElement.scrollWidth); ok(w <= 390, `${D}: sin desplazamiento horizontal (${w}px)`); await p.screenshot({ path: '/tmp/factura_movil.png' }); }
+    // DPI (CUI): nombre real por Digifact
+    await p.evaluate(() => { window.__fel.doc = null }); await p.evaluate(() => { dlg.close(); hotFel(D().reservas.find(r => r.estado === 'en_casa').id) }); await p.waitForSelector('#fFel');
+    await p.locator('#fFel [data-act=felTipo][data-k=CUI]').click(); await p.fill('#fFel [name=rid]', '1234567890101'); await p.locator('[data-act=felNit]').click();
+    await p.waitForFunction(() => document.querySelector('#fFel [name=nombre]') && document.querySelector('#fFel [name=nombre]').value === 'JUAN PEREZ DE PRUEBA');
+    ok(await p.evaluate(() => window.__fel.llamadas.includes('cui')), `${D}: «Buscar nombre por DPI» consulta el CUI y llena el nombre`);
+    // facturas guardadas: Caja → Facturas
+    await p.evaluate(() => { window.__fel.doc = { estadoFiscal: 'certificado', total: '500.00', receptor: { tipoId: 'NIT', id: '1234567', nombre: 'CLIENTE DE PRUEBA, S.A.' }, serie: 'A1B2C3D4', numero: '1001', autorizacion: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE' }; dlg.close(); }); await p.evaluate(() => { ir('caja') }); await p.waitForTimeout(150);
+    await p.locator('[data-tab="caja:fel"]').first().click(); await p.waitForSelector('[data-act=felAbrir]');
+    ok((await p.locator('main, body').first().innerText()).includes('A1B2C3D4-1001'), `${D}: Caja → Facturas lista la factura guardada (serie-número, cliente, total)`);
+    await p.locator('[data-act=felAbrir]').first().click(); await p.waitForSelector('#dlg[open]');
+    ok(await p.evaluate(() => window.__fel.llamadas[window.__fel.llamadas.length - 1] === 'estado'), `${D}: tocar la factura la abre (con PDF y XML)`);
     await p.evaluate(() => { dlg.close(); S.rol = 'recepcion'; fichaEst(D().reservas.find(r => r.estado === 'en_casa').id) }); await p.waitForTimeout(150);
     ok(await p.locator('#dlg [data-paso=factura]').count() === 0, `${D}: recepción (sin caja) no ve «Factura»`);
     ok(!errs.length, `${D}: sin errores de JavaScript ${errs.join(' | ')}`);
