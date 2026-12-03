@@ -67,7 +67,7 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
     ok(await p.evaluate(() => { const l = window.__fel.llamadas; return l.includes('emitir') && l.lastIndexOf('certificar') < l.lastIndexOf('emitir') - 0 && !l.slice(l.lastIndexOf('emitir') - 1).includes('preparar') }), `${D}: el cobro certifica en UNA sola llamada («emitir», como NEXA FEL)`);
     ok(/Tiempo de certificación/.test(await p.innerText('#dlg')), `${D}: la factura certificada muestra cuánto tardó la certificación`);
     ok(await p.evaluate(() => { const l = window.__fel.llamadas; return l[l.length - 1] === 'emitir' }), `${D}: la factura se abre con lo que devolvió la certificación, sin una segunda llamada`);
-    ok(/Digifact 2,5 s · Nexa 0,5 s · cobro y red/.test(await p.innerText('#dlg')), `${D}: muestra cuánto fue de Digifact, del servidor de Nexa y del cobro y la red`);
+    ok(/Digifact 2,5 s · Nexa 0,5 s · cobro [0-9,]+ s · red/.test(await p.innerText('#dlg')), `${D}: muestra cuánto fue de Digifact, del servidor de Nexa, del cobro y de la red`);
     ok(await p.evaluate(() => typeof window.__fel.cert.cliente.antesMs === 'number'), `${D}: la factura lleva cuánto tardó el teléfono antes de pedirla (medición)`);
     // abrir el check-in o el cobro calienta Digifact (token + una consulta de solo lectura), como NEXA FEL
     { const n0 = await p.evaluate(() => { dlg.close(); S.felCal = 0; const r = D().reservas.find(r => r.estado === 'en_casa'); window.__fel.llamadas.length = 0; PASO.cobrar(r.id); return window.__fel.llamadas.filter(x => x === 'calentar').length });

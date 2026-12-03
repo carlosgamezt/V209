@@ -6,7 +6,8 @@ import { manejar, type CtxHotel, type CtxBusqueda, type Deps } from "./handler.t
 import { canalDesdeEntorno, type Canal } from "./entorno.ts";
 
 const env = (n: string) => Deno.env.get(n) ?? undefined;
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+// v565: el navegador guarda el permiso CORS 2 h (sin Max-Age lo pedía de nuevo cada 5 s: una ida y vuelta extra antes de cada factura)
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Max-Age": "7200" };
 const sql = postgres(env("SUPABASE_DB_URL") ?? "", { max: 3, idle_timeout: 300, prepare: false });
 const comoQuien = (jwt: string) => createClient(env("SUPABASE_URL") ?? "", env("SUPABASE_ANON_KEY") ?? "", { auth: { persistSession: false }, global: { headers: { Authorization: "Bearer " + jwt } } });
 // el canal (cliente de Digifact con su token en memoria) se arma una vez por instancia

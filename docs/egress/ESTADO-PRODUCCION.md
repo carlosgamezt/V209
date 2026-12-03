@@ -148,6 +148,11 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - hotel-fel `emitir`: pide a Digifact solo el XML (el PDF de Digifact se trae y guarda al pedirlo; Hotel imprime su ticket/carta) y guarda `hotel.tiempos` en hot.fel_bitacora (ms por tramo + nombres de región). Deno 12/12.
 - Pantalla: el tiempo se mide desde el toque de «Confirmar»; nueva reservación con solo la noche de hoy por omisión, lista con solo habitaciones disponibles (las demás a un toque) y la elegida resaltada (`hotel.css?v=28`). Interfaz 13/13.
 
+## NEXA Hotel — v565: permiso CORS guardado 2 h y medición de la red (3-dic-2026)
+- Medición real v564 (16:47–16:49): servidor 2,4–2,7 s (Digifact 2,3 s con chequeo 0,45–0,75; Nexa ~0,2 s), teléfono antes 0,4–0,9 s; Carlos ve 5–6 s ⇒ ~2 s entre el teléfono y la función.
+- hotel-fel: `Access-Control-Max-Age: 7200` (sin él el navegador repetía la consulta previa CORS cada 5 s: una ida y vuelta extra antes de cada factura); guarda en `hotel.tiempos` lo que midió el teléfono en la factura anterior (`ultimoFnMs`, `ultimoTotalMs`, `ultimoAntesMs`).
+- Pantalla: el desglose separa «cobro» y «red». Deno 13/13; interfaz OK (simulado).
+
 ## NEXA Hotel — v564: la región se elige solo por la base (3-dic-2026, PUBLICADO 16:46 UTC, PR #29)
 - Medición real de v563 (16:39): base a 3 ms desde us-west-2 (20 us-west-1, 61 ca-central-1, 70 us-east-1, 175 sa-east-1): la base está en us-west-2. La pantalla eligió sa-east-1 por una medición de Digifact con ruido (la primera consulta despierta a Digifact): certificaciones de 9,5 y 7,2 s en el servidor.
 - Corrección: puntaje = 12 × ida a la base + contexto (sin Digifact); clave nueva `nexa_fel_region3` para que cada equipo vuelva a medir.

@@ -185,7 +185,9 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
       // medición (como NEXA FEL): cuánto es de la base/función y cuánto de Digifact; solo milisegundos y nombres de región (sin datos personales). Queda en la bitácora para medir en producción.
       const ms = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 600_000 ? Math.round(v) : null, cli = (b.cliente && typeof b.cliente === "object" ? b.cliente : {}) as Record<string, unknown>;
       const tiempos = { contextoMs, prepararMs, digifactMs: cc.tiempoDigifactMs ?? null, prevueloMs: cc.prevueloMs ?? null, totalMs: Math.round(performance.now() - t0), ...(d.regiones ? { region: d.regiones().funcion, regionBase: d.regiones().base } : {}),
-        ...(ms(cli.antesMs) !== null ? { clienteAntesMs: ms(cli.antesMs) } : {}), ...(typeof cli.region === "string" ? { regionPedida: cli.region.slice(0, 20) } : {}) };
+        ...(ms(cli.antesMs) !== null ? { clienteAntesMs: ms(cli.antesMs) } : {}), ...(typeof cli.region === "string" ? { regionPedida: cli.region.slice(0, 20) } : {}),
+        // v565: lo que midió el teléfono en la factura ANTERIOR (ida y vuelta a la función y total del servidor): la diferencia es la red
+        ...(cli.ultimo && typeof cli.ultimo === "object" && ms((cli.ultimo as Record<string, unknown>).fnMs) !== null ? { ultimoFnMs: ms((cli.ultimo as Record<string, unknown>).fnMs), ultimoTotalMs: ms((cli.ultimo as Record<string, unknown>).totalMs), ultimoAntesMs: ms((cli.ultimo as Record<string, unknown>).antesMs) } : {}) };
       // v563: la medición se guarda DESPUÉS de responder (no retrasa la factura); nunca la bloquea
       await segundoPlano(d.filas("insert into hot.fel_bitacora (empresa_id, actor_id, evento, detalle) values ($1::uuid, $2::uuid, 'hotel.tiempos', $3::text::jsonb)", [ctx.empresa_id, ctx.actor, JSON.stringify(tiempos)]));
       return { status: 200, json: { ok: true, ...c, preparacion: r, documento, tiempos } };
