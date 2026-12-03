@@ -64,7 +64,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
       // check-in de una habitación con nombre propio: el documento queda en esa reserva, no en el encargado
       const im = await p.evaluate(() => D().reservas.find(r => r.ocu === 'María Uno').id); await p.evaluate(id => { dlg.close(); checkin(id) }, im); await p.waitForTimeout(200);
       ok(/Check-in · María Uno/.test(await p.innerText('#dlg h2')), `${D} real: el check-in muestra a quien ocupa la habitación`);
-      await p.fill('#fIn [name=num]', '2999888770101'); await p.check('#fIn [name=firma]'); await p.click('#fIn [type=submit]'); await p.waitForTimeout(500);
+      await p.fill('#fIn [name=num]', '2999888770101'); await p.click('#fIn [type=submit]'); await p.waitForTimeout(500);
       const ck = await p.evaluate(id => { const r = window.__db.reservas.find(x => x.id === id); return { doc: r.ocupante_doc, est: r.estado, enc: window.__db.huespedes.find(h => h.id === r.huesped_id).doc_num || null } }, im);
       const lg = await p.evaluate(() => window.__log.slice(-6).join(','));ok(ck.doc === 'DPI 2999888770101' && ck.enc === null && /update reservas,rpc checkin_con_cobro/.test(lg), `${D} real: el DPI se guarda en la reserva (ocupante) y no cambia el del encargado; luego llama a hot.checkin_con_cobro ${JSON.stringify(ck)}`);
       ok(!errs.length, `${D} real: sin errores ${errs.join(' | ')}`); await ctx.close() }

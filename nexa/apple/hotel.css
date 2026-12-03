@@ -443,3 +443,9 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:10
 .nit-est{margin:2px 0 6px;font-size:12px}.nit-est:empty{display:none}
 textarea.auto-alto{resize:none;overflow:hidden;min-height:44px;line-height:1.35;white-space:pre-wrap;word-break:break-word}
 .fel-acciones{margin-top:14px}.fel-acciones .hot-ro{margin:12px 0 6px;font-size:13px}.fel-acciones .rol-sel button{flex:1 1 auto}
+/* v559: factura de la estadía a la mano (ficha y recibo) */
+.est-fel .line small{white-space:normal}
+.fel-mini{margin:8px 0 2px}
+.fel-mini button{min-height:34px;font-size:14px;padding:0 12px}
+.fel-mini button.primary{background:#0071e3;color:#fff}
+.fel-espera{margin:4px 0;color:#86868b;font-size:14px}

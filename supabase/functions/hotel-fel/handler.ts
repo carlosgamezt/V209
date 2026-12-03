@@ -70,7 +70,7 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
   if (!jwt) return { status: 401, json: { ok: false, error: "Inicia sesión de nuevo." } };
   let b: Record<string, unknown>; try { b = JSON.parse(cuerpo || "{}"); } catch { return { status: 400, json: { ok: false, error: "Solicitud no válida." } }; }
   const accion = String(b.accion ?? ""), reserva = Number(b.reserva), hotel = Number(b.hotel);
-  if (!["estado", "nit", "cui", "preparar", "certificar", "conciliar", "descargar"].includes(accion)) return { status: 400, json: { ok: false, error: "Acción no válida." } };
+  if (!["estado", "nit", "cui", "preparar", "certificar", "emitir", "conciliar", "descargar", "calentar"].includes(accion)) return { status: 400, json: { ok: false, error: "Acción no válida." } };
   // nit/cui también por HOTEL (alta de huésped sin reserva): mismos permisos por la empresa del hotel (hot.fel_contexto_hotel), mismo tope y bitácora
   const porHotel = (accion === "nit" || accion === "cui") && b.reserva == null && b.hotel != null;
   if (porHotel ? !Number.isSafeInteger(hotel) || hotel <= 0 : !Number.isSafeInteger(reserva) || reserva <= 0) return { status: 400, json: { ok: false, error: porHotel ? "Falta el hotel." : "Falta la reserva." } };
@@ -129,10 +129,13 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
       return { status: 200, json: { ok: true, nombre: a.nombre, mime: a.mime, base64: btoa(bin) } };
     }
     if (accion === "conciliar") return { status: 200, json: { ok: true, ...(await s.conciliar(fel, b.operacionId)), documento: publicoDoc(await leerDoc()) } };
+    // calentamiento (como NEXA FEL): token de Digifact y, si se pide, UNA consulta de solo lectura con referencia al azar mientras se llena el check-in o el cobro. No certifica ni toca documentos; nunca falla hacia afuera.
+    if (accion === "calentar") { if (ctx.puede_certificar) { try { await s.calentar(fel, { consulta: b.consulta === true }); } catch { /* solo es una optimización */ } } return { status: 200, json: { ok: true } }; }
     if (!ctx.puede_certificar) return { status: 403, json: { ok: false, error: "Tu rol no puede emitir facturas (requiere cobrar en caja)." } };
     if (!["en_casa", "salida"].includes(ctx.estado)) return { status: 409, json: { ok: false, error: "Solo se factura una reserva en casa o con salida." } };
     if (!(Number(ctx.cargos) > 0) || !ctx.lineas.length) return { status: 409, json: { ok: false, error: "La cuenta no tiene cargos para facturar." } };
-    if (accion === "preparar") {
+    // preparar (y «emitir» = preparar + certificar en UNA llamada, como «certificar-todo» de NEXA FEL: un viaje menos; mismas garantías y misma confirmación explícita)
+    const prepararDoc = async () => {
       const receptor = receptorDe(b.receptor);
       // documento de la reserva: se crea o se actualiza con la cuenta de HOY mientras no se haya enviado (la base lo impide si ya salió hacia Digifact)
       const up = await d.filas<DocFila>(`insert into hot.fel_documentos (empresa_id, hotel_id, reserva_id, receptor, lineas, total, creado_por) values ($1::uuid, $2::bigint, $3::bigint, $4::text::jsonb, $5::text::jsonb, $6::numeric, $7::uuid)
@@ -140,8 +143,16 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
           where hot.fel_documentos.estado_fiscal = 'ninguno' and not exists (select 1 from hot.fel_operaciones o where o.documento_id = hot.fel_documentos.id and o.estado in ('enviando','certificada','desconocida'))
           returning ${DOC_COLS}`, [ctx.empresa_id, ctx.hotel_id, reserva, JSON.stringify(receptor), JSON.stringify(ctx.lineas), ctx.cargos, ctx.actor]);
       const doc = up[0] ?? await leerDoc(); if (!doc) throw new ErrorFelGt("ESTADO", "No se pudo preparar el documento");
-      const r = await s.preparar(fel, aDocumentoFel(doc), { correo: b.correo });
-      return { status: 200, json: { ok: true, preparacion: r, lineas: doc.lineas } };
+      // la sesión de Digifact se precalienta EN PARALELO con la preparación (no envía nada; nunca falla hacia afuera)
+      const [r] = await Promise.all([s.preparar(fel, aDocumentoFel(doc), { correo: b.correo }), s.precalentarSesion(fel)]);
+      return { doc, r };
+    };
+    if (accion === "preparar") { const { doc, r } = await prepararDoc(); return { status: 200, json: { ok: true, preparacion: r, lineas: doc.lineas } }; }
+    if (accion === "emitir") {
+      if (b.confirmacion !== CONFIRMACION_TEST) return { status: 400, json: { ok: false, codigo: "CONFIRMACION", error: `Falta la confirmación explícita: escribe ${CONFIRMACION_TEST}` } };
+      const { doc, r } = await prepararDoc();
+      const c = await s.certificar(fel, aDocumentoFel(doc), { operacionId: r.operacionId, confirmacion: CONFIRMACION_TEST, referencia: r.referencia, huellaEmisor: r.huellaEmisor, correo: b.correo });
+      return { status: 200, json: { ok: true, ...c, preparacion: r, documento: publicoDoc(await leerDoc()) } };
     }
     // certificar: lo que se envía es EXACTAMENTE lo preparado, y la cuenta no debe haber cambiado desde entonces
     const doc = await leerDoc(); if (!doc) return { status: 404, json: { ok: false, error: "Primero revisa la factura." } };

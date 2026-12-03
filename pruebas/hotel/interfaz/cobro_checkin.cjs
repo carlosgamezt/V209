@@ -32,7 +32,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     await p.click('.cob-mas'); await l.nth(2).locator('[name=lq]').fill('100');
     ok(await l.nth(2).locator('[name=lm]').inputValue() === 'Tarjeta' && /Autorización/.test(await l.nth(2).innerText()), `${D}: la tercera línea es tarjeta con autorización opcional`);
     ok(/saldo cubierto/.test(await p.innerText('#cobSuma')), `${D}: la suma muestra el saldo cubierto`);
-    await p.check('#fIn [name=firma]');
+    ok(await p.locator("#fIn [name=firma]").count() === 0, `${D}: el check-in ya no pide la casilla «El huésped firmó la tarjeta de registro»`);
     await p.click('#fIn [type=submit]'); ok(await p.evaluate(() => document.querySelector('#dlg').open && !document.querySelector('#fIn').checkValidity()), `${D}: no deja confirmar un depósito sin boleta`);
     await l.nth(1).locator('[name=lb]').fill('004512');
     await l.nth(2).locator('[name=lq]').fill('150'); await p.click('#fIn [type=submit]');
@@ -64,13 +64,13 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     ok(await p.evaluate(id => D().movs.find(m => m.reserva === id && m.metodo === 'Depósito bancario').verificado === true, rid) && !/Por verificar en el banco/.test(await p.innerText('body')), `${D}: «Verificar» marca el pago y desaparece de pendientes`);
     // «Después»: check-in sin cobro
     const rid2 = await p.evaluate(() => { const r = resH().find(r => r.pn <= HOY && ['confirmada', 'tentativa'].includes(r.estado)); if (!r) return null; r.pn = HOY; const h = habDe(r.hab); h.estado = 'disponible'; return r.id });
-    if (rid2) { await p.evaluate(id => checkin(id), rid2); await p.waitForSelector('#fIn .cobro-bloque'); await p.click('#fIn .cob-modo:has-text("Después")'); await p.check('#fIn [name=firma]'); await p.click('#fIn [type=submit]'); await p.waitForFunction(() => !document.querySelector('#dlg').open);
+    if (rid2) { await p.evaluate(id => checkin(id), rid2); await p.waitForSelector('#fIn .cobro-bloque'); await p.click('#fIn .cob-modo:has-text("Después")'); await p.click('#fIn [type=submit]'); await p.waitForFunction(() => !document.querySelector('#dlg').open);
       if (process.env.DEPURA) console.log(await p.evaluate(id => JSON.stringify([D().reservas.find(r => r.id === id), D().movs.filter(m => m.reserva === id), document.querySelector('#hotErr') && document.querySelector('#hotErr').textContent]), rid2));
       ok(await p.evaluate(id => D().reservas.find(r => r.id === id).estado === 'en_casa' && D().movs.filter(m => m.reserva === id && !m.previo).length === 0, rid2), `${D}: «Después» hace el check-in sin cobrar`) }
     // llamada real simulada: lo que se envía al servidor
     const env = await p.evaluate(async id => {
       const r = D().reservas.find(r => r.id === id); r.estado = 'confirmada'; r.pn = HOY; D().movs = D().movs.filter(m => m.reserva !== id); habDe(r.hab).estado = 'disponible';
-      checkin(id); const f = document.querySelector('#fIn'); f.querySelector('.cob-modo input[value=Transferencia]').click(); f.querySelector('#cobLineas [name=lb]').value = 'TRX-1'; f.querySelector('#cobLineas [name=lv]').checked = true; f.firma.checked = true;
+      checkin(id); const f = document.querySelector('#fIn'); f.querySelector('.cob-modo input[value=Transferencia]').click(); f.querySelector('#cobLineas [name=lb]').value = 'TRX-1'; f.querySelector('#cobLineas [name=lv]').checked = true;
       const llamadas = []; S.demo = false; S.real = { sinH08: false }; recargar = async () => {}; window.hotFacturar = async () => {};
       S.sb = { schema: () => ({ from: t => ({ update: v => ({ eq: async () => { llamadas.push(['update', t, v]); return { error: null } } }) }), rpc: async (fn, a) => { llamadas.push(['rpc', fn, a]); return { data: { grupo: 'g', recibos: ['REC-000001'] }, error: null } } }) };
       hacerCheckin(f); await new Promise(z => setTimeout(z, 300)); S.demo = true; return llamadas }, rid);
