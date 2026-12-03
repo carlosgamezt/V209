@@ -72,6 +72,12 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     ok(/verificación en dos pasos/.test(await p.innerText('#hotErr')), `${D}: sin verificación en dos pasos explica qué hacer`);
     await p.evaluate(() => { window.__MOCK.sinMfa = false; dlg.open && dlg.close() });
     await p.evaluate(() => { window.__pinC = null; S.me.plataforma = false; window.__MOCK.creador = false });
+    // v548: hotel único de su empresa se puede quitar (con aviso) y cada hotel muestra su empresa
+    await p.evaluate(() => { dlg.open && dlg.close(); const hs = D().hoteles; hs.forEach(h => h.empNombre = 'Hotel Del Río PR'); hs.push({ id: 'h999', dbid: 999, empresa: 'E9', empNombre: 'Empresa NEXA', nombre: 'HOTEL DEL RÍO', ciudad: 'Sacapulas', rol: hs[0].rol }); ir('gestion', 'hoteles') }); await p.waitForTimeout(300);
+    const g = await p.innerText('main'); ok(/Empresa NEXA/.test(g) && /Hotel Del Río PR/.test(g), `${D}: con varias empresas, cada hotel muestra a cuál pertenece`);
+    await p.evaluate(() => ACT.editarHotel({ dataset: { hid: D().hoteles.find(h => h.empresa === 'E9').id } })); await p.waitForTimeout(200);
+    ok(await p.locator('#dlg [data-act=quitarHotel]').isVisible() && /único hotel de su empresa/.test(await p.innerText('#dlg')), `${D}: el único hotel de una empresa también se puede quitar, con aviso`);
+    await p.evaluate(() => { dlg.close(); D().hoteles = D().hoteles.filter(h => h.id !== 'h999') });
     ok(!errs.length, `${D}: sin errores de JavaScript ${errs.join(' | ')}`); await ctx.close();
   }
   await b.close(); srv.close(); console.log(fallos ? `${fallos} FALLOS` : 'HOTELES Y TIPOS OK'); process.exit(fallos ? 1 : 0);
