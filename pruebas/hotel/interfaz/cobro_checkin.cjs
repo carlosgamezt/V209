@@ -38,8 +38,12 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     await l.nth(2).locator('[name=lq]').fill('150'); await p.click('#fIn [type=submit]');
     ok(/supera el saldo/.test(await p.innerText('#hotErr')), `${D}: no deja cobrar más que el saldo`); await l.nth(2).locator('[name=lq]').fill('100');
     // factura con NIT
-    await p.click('.cob-fac summary'); await p.click('.cob-fac .seg-op:has-text("NIT")'); await p.fill('#fIn [name=fid]', '1234567-k'); await p.fill('#fIn [name=fno]', 'Comercial Prueba');
+    await p.click('.cob-fac summary'); await p.fill('#fIn [name=fid]', '1234567-k'); await p.fill('#fIn [name=fno]', 'Comercial Prueba');
     ok(/NIT 1234567-k/.test(await p.innerText('#facRes')), `${D}: el resumen de la factura muestra el NIT`);
+    ok(await p.locator('.cob-fac [name=ft]').count() === 0 && await p.locator('.cob-fac [name=fid]').count() === 1, `${D}: factura simple: un solo campo «NIT o DPI», sin selector NIT/CUI/CF`);
+    { const prev = await p.inputValue('#fIn [name=fid]'); await p.fill('#fIn [name=fid]', '1234567890101'); ok(/^DPI 1234567890101/.test(await p.innerText('#facRes')), `${D}: 13 dígitos se reconocen como DPI`);
+      await p.fill('#fIn [name=fid]', ''); ok(/Consumidor final/.test(await p.innerText('#facRes')) && await p.locator('#fIn .fac-datos').isHidden(), `${D}: vacío = Consumidor final (se oculta el nombre)`); await p.fill('#fIn [name=fid]', prev); await p.fill('#fIn [name=fno]', 'Comercial Prueba') }
+    if (CAP && movil) { await p.evaluate(() => document.querySelector('#fIn .cob-fac').scrollIntoView({ block: 'center' })); await p.screenshot({ path: path.join(CAP, 'factura-simple-celular.png') }) }
     if (CAP && movil) { await p.evaluate(() => document.querySelector('#fIn .cobro-bloque').scrollIntoView()); await p.screenshot({ path: path.join(CAP, 'checkin-cobro-mixto-celular.png') }) }
     if (CAP && !movil) await p.locator('#dlg').screenshot({ path: path.join(CAP, 'checkin-cobro-mixto-pc.png') });
     await p.evaluate(() => { window.__fac = null; window.hotFacturar = async (r, d) => { window.__fac = [r, d] } });
