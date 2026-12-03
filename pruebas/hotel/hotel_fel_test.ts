@@ -2,7 +2,7 @@
 // Pruebas de la función hotel-fel (supabase/functions/hotel-fel) contra PostgreSQL REAL y un Digifact TEST SIMULADO. Lo arranca test_hotel_fel_funcion.sh.
 import postgres from "npm:postgres@3.4.5";
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { manejar, type CtxHotel, type Deps } from "../../supabase/functions/hotel-fel/handler.ts";
+import { manejar, type CtxHotel, type CtxBusqueda, type Deps } from "../../supabase/functions/hotel-fel/handler.ts";
 import { canalDesdeEntorno } from "../../supabase/functions/hotel-fel/entorno.ts";
 import { huellaEmisor, type DatosEmisor } from "../../supabase/functions/hotel-fel/_fel/datos_emisor.ts";
 
@@ -12,6 +12,7 @@ const EMISOR: DatosEmisor = { nit: "5888492", nombre: "EMISOR DE PRUEBA", nombre
   direccion: { direccion: "4 AVENIDA 15-70 ZONA 10", codigoPostal: "01010", municipio: "Guatemala", departamento: "Guatemala", pais: "GT" }, frases: [{ tipo: 1, escenario: 2 }] };
 const HUELLA = await huellaEmisor(EMISOR);
 const e1 = (await sql`select id::text from t.ids where clave = 'e1'`)[0].id as string;
+const H1 = Number((await sql`select id from hot.hoteles order by id limit 1`)[0].id);
 const reservas = (await sql`select id::int from hot.reservas order by id`).map((r) => Number(r.id));
 
 // ---------- Digifact TEST simulado (mismas rutas y formas que usa el cliente de FEL)
@@ -45,6 +46,7 @@ function deps(empresa = e1): Deps {
   return {
     // en producción es hot.fel_contexto por la Data API con el JWT de la persona; aquí, la misma función con la sesión simulada de esa persona
     async contexto(jwt, reserva) { return await sql.begin(async (tx) => { await tx`select t.como(${jwt})`; const r = await tx`select hot.fel_contexto(${reserva}) as c`; return r[0].c as CtxHotel; }) as unknown as CtxHotel; },
+    async contextoHotel(jwt, hotel) { return await sql.begin(async (tx) => { await tx`select t.como(${jwt})`; const r = await tx`select hot.fel_contexto_hotel(${hotel}) as c`; return r[0].c as CtxBusqueda; }) as unknown as CtxBusqueda; },
     filas: (q, p) => sql.unsafe(q, (p ?? []) as never[]) as never,
     canal: () => canal,
   };
@@ -80,6 +82,22 @@ T("consulta de DPI (CUI) en Digifact: nombre real; DPI inválido rechazado", asy
   assertEquals(r.status, 200); assertEquals(r.json.encontrado, true); assertEquals(r.json.nombre, "JUAN PEREZ DE PRUEBA");
   assertEquals((await llamar("caja@t.co", { accion: "cui", reserva: R1, cui: "123" })).status, 400);
 });
+T("NIT y DPI por HOTEL (alta de huésped sin reserva): mismo permiso, mismo tope y bitácora", async () => {
+  const n = await llamar("caja@t.co", { accion: "nit", hotel: H1, nit: "1234567" });
+  assertEquals(n.status, 200, JSON.stringify(n.json)); assertEquals(n.json.nombre, "CLIENTE DE PRUEBA, S.A.");
+  const antes = Number((await sql`select count(*) from hot.fel_bitacora where evento = 'digifact_test.cui_consultado'`)[0].count);
+  const c = await llamar("dueno@t.co", { accion: "cui", hotel: H1, cui: "1234567890101" });
+  assertEquals(c.status, 200, JSON.stringify(c.json)); assertEquals(c.json.nombre, "JUAN PEREZ DE PRUEBA");
+  assertEquals(Number((await sql`select count(*) from hot.fel_bitacora where evento = 'digifact_test.cui_consultado'`)[0].count), antes + 1, "queda en la bitácora");
+  assertEquals((await llamar("recep@t.co", { accion: "cui", hotel: H1, cui: "1234567890101" })).status, 403, "recepción sin caja.cobrar no consulta DPI");
+  assertEquals((await llamar("recep@t.co", { accion: "nit", hotel: H1, nit: "1234567" })).status, 403, "ni NIT");
+  assertEquals((await llamar("caja@t.co", { accion: "cui", hotel: 999999, cui: "1234567890101" })).status, 404, "hotel ajeno o inexistente");
+  assertEquals((await llamar("caja@t.co", { accion: "nit", hotel: H1, nit: "1234567" }, deps(crypto.randomUUID()))).status, 409, "otra empresa no habilitada");
+  assertEquals((await llamar("caja@t.co", { accion: "preparar", hotel: H1, receptor: { tipoId: "CF" } })).status, 400, "por hotel solo nit/cui");
+  assertEquals((await llamar("caja@t.co", { accion: "cui", hotel: "x", cui: "1234567890101" })).status, 400);
+  let r429 = 0; for (let i = 0; i < 6; i++) if ((await llamar("caja@t.co", { accion: "cui", hotel: H1, cui: "1234567890101" })).status === 429) r429++;
+  assert(r429 >= 1, "el tope de 5 por minuto por empresa también aplica por hotel");
+});
 T("preparar → certificar: UN envío; repetir no reenvía; serie y número quedan en la reserva; PDF descargable", async () => {
   const p = anota(await llamar("caja@t.co", { accion: "preparar", reserva: R1, receptor: { tipoId: "NIT", id: "1234567", nombre: "Cliente de Prueba, S.A." } })) as { status: number; json: any };
   assertEquals(p.status, 200, JSON.stringify(p.json)); assertEquals(sim.nuc, 0, "preparar no envía nada");
@@ -95,6 +113,13 @@ T("preparar → certificar: UN envío; repetir no reenvía; serie y número qued
   assertEquals(p2.status, 409); assertEquals(sim.nuc, 1, "una reserva certificada no se vuelve a facturar");
   const pdf = await llamar("dueno@t.co", { accion: "descargar", reserva: R1, tipo: "pdf" });
   assertEquals(pdf.status, 200); assert(String(pdf.json.base64).startsWith("JVBER")); assertEquals(pdf.json.mime, "application/pdf");
+  for (const tipo of ["carta", "ticket", "ticket58"]) {   // impresión como NEXA FEL: hoja carta y ticket térmico 80/58 mm, con los datos guardados y rótulo de PRUEBAS
+    const t = await llamar("recep@t.co", { accion: "descargar", reserva: R1, tipo });
+    assertEquals(t.status, 200, JSON.stringify(t.json)); assertEquals(t.json.mime, "application/pdf"); assert(t.json.nombre.includes(c.json.documento.numero) && t.json.nombre.endsWith(`${tipo.toUpperCase()}.pdf`));
+    const txt = atob(t.json.base64); assert(txt.startsWith("%PDF") && txt.includes("PRUEBAS") && txt.includes(c.json.documento.serie) && txt.includes("/Im1 Do") && txt.includes("/DCTDecode"), "PDF de " + tipo + " con serie, rótulo de pruebas y logo del hotel");
+  }
+  assertEquals(Number((await sql`select count(*) from hot.fel_bitacora where evento = 'documento.impreso'`)[0].count), 3, "cada impresión queda en la bitácora");
+  assertEquals((await llamar("dueno@t.co", { accion: "descargar", reserva: R2, tipo: "ticket" })).status, 404, "sin factura no hay ticket");
   const e = await llamar("recep@t.co", { accion: "estado", reserva: R1 });
   assertEquals(e.json.documento.numero, c.json.documento.numero, "recepción ve la factura emitida");
 });

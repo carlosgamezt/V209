@@ -14,6 +14,7 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
     if (b.accion === 'nit') return { data: { ok: true, encontrado: true, nit: b.nit, nombre: 'CLIENTE DE PRUEBA, S.A.' }, error: null };
     if (b.accion === 'preparar') { st.receptor = b.receptor; st.correo = b.correo; return { data: { ok: true, lineas, preparacion: { operacionId: 'op1', referencia: 'ref1', huellaEmisor: 'h1', total: '500.000000', receptor: { tipoId: b.receptor.tipoId, id: b.receptor.id || 'CF', nombre: b.receptor.nombre || 'Consumidor Final' } } }, error: null }; }
     if (b.accion === 'certificar') { st.cert = b; st.doc = { estadoFiscal: 'certificado', total: '500.00', receptor: st.receptor, serie: 'A1B2C3D4', numero: '1001', autorizacion: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE' }; return { data: { ok: true, operacion: { estado: 'certificada' }, documento: st.doc }, error: null }; }
+    if (b.accion === 'descargar' && b.tipo !== 'pdf' && b.tipo !== 'xml') { (st.tipos = st.tipos || []).push(b.tipo); return { data: { ok: true, nombre: 'FACTURA-PRUEBAS-A1B2C3D4-1001-' + String(b.tipo).toUpperCase() + '.pdf', mime: 'application/pdf', base64: btoa('%PDF-1.4\n%%EOF') }, error: null }; }
     if (b.accion === 'descargar') return { data: { ok: true, nombre: 'DTE-A1B2C3D4-1001.pdf', mime: 'application/pdf', base64: btoa('%PDF-1.4\n%%EOF') }, error: null };
     return { data: null, error: { message: 'x', context: { json: async () => ({ ok: false, error: 'no simulado' }) } } };
   };
@@ -40,6 +41,13 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
     ok(txt.includes('A1B2C3D4') && txt.includes('1001') && await p.evaluate(() => window.__fel.cert.confirmacion === 'CERTIFICAR-TEST' && window.__fel.cert.correo === 'cliente@example.test'), `${D}: «Certificar en pruebas» muestra serie, número y autorización`);
     const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('[data-act=felPdf]').click()]);
     ok(dl.suggestedFilename() === 'DTE-A1B2C3D4-1001.pdf', `${D}: «Ver PDF» descarga el PDF certificado`);
+    // imprimir ticket/carta y enviar (como NEXA FEL): en PC se imprime directo; en el teléfono sin «compartir» se descarga
+    ok(await p.locator('[data-act=felImp][data-k=ticket]').count() === 1 && await p.locator('[data-act=felImp][data-k=ticket58]').count() === 1 && await p.locator('[data-act=felImp][data-k=carta]').count() === 1 && await p.locator('[data-act=felEnviar]').count() === 1, `${D}: la factura certificada ofrece Ticket 80 mm, Ticket 58 mm, Carta y Enviar al cliente`);
+    await p.evaluate(() => { window.__mmOrig = window.matchMedia; });
+    if (movil) { const [d2] = await Promise.all([p.waitForEvent('download'), p.locator('[data-act=felImp][data-k=ticket]').click()]); ok(d2.suggestedFilename().endsWith('TICKET.pdf'), `${D}: «Ticket» en el teléfono entrega el PDF del ticket (${d2.suggestedFilename()})`); }
+    else { await p.locator('[data-act=felImp][data-k=ticket]').click(); await p.waitForFunction(() => [...document.querySelectorAll('iframe')].some(f => String(f.src).startsWith('blob:')), null, { timeout: 4000 }).catch(() => {});
+      ok(await p.evaluate(() => [...document.querySelectorAll('iframe')].some(f => String(f.src).startsWith('blob:'))) && await p.evaluate(() => window.__fel.tipos.includes('ticket')), `${D}: «Ticket» en PC manda a imprimir el PDF del ticket`); }
+    { const [d3] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => { const o = location; window.__mail = null; ACT.felEnviar(document.querySelector('[data-act=felEnviar]')); })]); ok(d3.suggestedFilename().endsWith('CARTA.pdf'), `${D}: «Enviar al cliente» sin «compartir» descarga la factura carta para adjuntarla`); }
     if (movil) { const w = await p.evaluate(() => document.documentElement.scrollWidth); ok(w <= 390, `${D}: sin desplazamiento horizontal (${w}px)`); await p.screenshot({ path: '/tmp/factura_movil.png' }); }
     // check-in: el NIT del bloque «Factura» también busca el nombre solo
     { const hay = await p.evaluate(() => { dlg.close(); const r = D().reservas.find(r => r.estado === 'confirmada') || D().reservas[0]; window.__est = [r, r.estado]; r.estado = 'confirmada'; S.real.sinH08 = false; window.__caja = D().cajas[S.hotel].abierta; D().cajas[S.hotel].abierta = true; checkin(r.id); return !!document.querySelector('#fIn [data-act=cobNit]') });
@@ -47,6 +55,10 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
         await p.waitForFunction(() => document.querySelector('#fIn [name=fno]').value === 'CLIENTE DE PRUEBA, S.A.', null, { timeout: 4000 }).catch(() => {});
         ok(await p.evaluate(() => document.querySelector('#fIn [name=fno]').value) === 'CLIENTE DE PRUEBA, S.A.', `${D}: en el check-in, al escribir el NIT se llena el nombre solo`); await p.evaluate(() => { dlg.close(); window.__est[0].estado = window.__est[1]; D().cajas[S.hotel].abierta = window.__caja }); }
       else ok(false, `${D}: no hay reserva confirmada con bloque de factura para probar el check-in`); }
+    // después del cobro con factura: al cerrar el cobro se abre la factura certificada con imprimir/enviar
+    await p.evaluate(async () => { window.__fel.doc = null; dlg.close(); abrir('<h2>Cobro</h2>' + pie('')); const id = D().reservas.find(r => r.estado === 'en_casa').id; await window.hotFacturar(id, { receptor: { tipoId: 'CF' } }); dlg.close(); });
+    await p.waitForSelector('[data-act=felImp][data-k=ticket]', { timeout: 4000 }).catch(() => {});
+    ok(await p.locator('[data-act=felImp][data-k=ticket]').count() === 1, `${D}: al terminar el cobro con factura se abre la factura con Ticket, Carta y Enviar`);
     // DPI (CUI): nombre real por Digifact
     await p.evaluate(() => { window.__fel.doc = null }); await p.evaluate(() => { dlg.close(); hotFel(D().reservas.find(r => r.estado === 'en_casa').id) }); await p.waitForSelector('#fFel');
     await p.locator('#fFel [data-act=felTipo][data-k=CUI]').click(); await p.fill('#fFel [name=rid]', '1234567890101'); await p.locator('[data-act=felNit]').click();

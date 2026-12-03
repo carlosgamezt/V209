@@ -4,14 +4,19 @@
 import { AUTORIZACION_CICLO, CONFIRMACION_TEST, ErrorFelGt, ServicioFelGt, type ContextoFel, type DocumentoFel } from "./_fel/felgt_servicio.ts";
 import type { ReceptorGt } from "./_fel/nuc_gt.ts";
 import { ErrorDigifact } from "./_fel/digifact_gt.ts";
+import { ivaIncluidoPdf, pdfDemo, type FormatoPdf } from "./pdf_hotel.ts";
+import { logoDe } from "./marcas.ts";
 import { AlmacenHotel, type Filas } from "./almacen.ts";
 import type { Canal } from "./entorno.ts";
 
 export interface LineaHotel { tipo: "Servicio" | "Bien"; descripcion: string; cantidad: string; precioUnitario: string; descuento: string }
 export interface CtxHotel { empresa_id: string; hotel_id: number; reserva_id: number; codigo: string; estado: string; actor: string | null; puede_certificar: boolean; puede_ver: boolean; cargos: number; saldo: number; lineas: LineaHotel[] }
+export interface CtxBusqueda { empresa_id: string; hotel_id: number; actor: string | null; puede_certificar: boolean; puede_ver: boolean }
 export interface Deps {
   /** hot.fel_contexto con el JWT de la persona (la base decide). Lanza Error con el mensaje de la base si no puede. */
   contexto(jwt: string, reserva: number): Promise<CtxHotel>;
+  /** hot.fel_contexto_hotel con el JWT de la persona: mismos permisos sobre la empresa del hotel, sin reserva (solo para nit/cui). */
+  contextoHotel?(jwt: string, hotel: number): Promise<CtxBusqueda>;
   /** Conexión del servidor a la base (solo tablas hot.fel_*). */
   filas: Filas;
   /** Canal de Digifact TEST (secretos del servidor) o el motivo por el que está apagado. */
@@ -21,6 +26,12 @@ export interface Deps {
 export interface Salida { status: number; json: Record<string, unknown> }
 interface DocFila { id: string; empresa_id: string; receptor: ReceptorGt; lineas: LineaHotel[]; total: string; estado_fiscal: string; autorizacion: string | null; serie: string | null; numero: string | null; fecha_certificacion: string | null }
 
+/** cantidad × precio − descuento, en texto decimal de 2 cifras (sin flotantes). */
+function centavos(cant: string, precio: string, desc: string): string {
+  const m = (t: string) => { const [e, dd = ""] = String(t ?? "0").split("."); return BigInt(e || "0") * 1_000_000n + BigInt(dd.padEnd(6, "0").slice(0, 6)); };
+  const v = (m(cant) * m(precio)) / 1_000_000n - m(desc), c = (v + 5_000n) / 10_000n;
+  return `${c / 100n}.${String(c % 100n).padStart(2, "0")}`;
+}
 const RE_NIT = /^\d{1,11}[0-9K]$/i, RE_CUI = /^\d{13}$/;
 const servicios = new WeakMap<Canal, ServicioFelGt>(), consultasCui = new Map<string, number[]>();
 function servicioDe(canal: Canal, d: Deps): ServicioFelGt {
@@ -58,14 +69,17 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
   const jwt = (auth ?? "").replace(/^Bearer\s+/i, "").trim();
   if (!jwt) return { status: 401, json: { ok: false, error: "Inicia sesión de nuevo." } };
   let b: Record<string, unknown>; try { b = JSON.parse(cuerpo || "{}"); } catch { return { status: 400, json: { ok: false, error: "Solicitud no válida." } }; }
-  const accion = String(b.accion ?? ""), reserva = Number(b.reserva);
+  const accion = String(b.accion ?? ""), reserva = Number(b.reserva), hotel = Number(b.hotel);
   if (!["estado", "nit", "cui", "preparar", "certificar", "conciliar", "descargar"].includes(accion)) return { status: 400, json: { ok: false, error: "Acción no válida." } };
-  if (!Number.isSafeInteger(reserva) || reserva <= 0) return { status: 400, json: { ok: false, error: "Falta la reserva." } };
+  // nit/cui también por HOTEL (alta de huésped sin reserva): mismos permisos por la empresa del hotel (hot.fel_contexto_hotel), mismo tope y bitácora
+  const porHotel = (accion === "nit" || accion === "cui") && b.reserva == null && b.hotel != null;
+  if (porHotel ? !Number.isSafeInteger(hotel) || hotel <= 0 : !Number.isSafeInteger(reserva) || reserva <= 0) return { status: 400, json: { ok: false, error: porHotel ? "Falta el hotel." : "Falta la reserva." } };
+  if (porHotel && !d.contextoHotel) return { status: 400, json: { ok: false, error: "Falta la reserva." } };
   let ctx: CtxHotel;
-  try { ctx = await d.contexto(jwt, reserva); }
+  try { ctx = porHotel ? { ...(await d.contextoHotel!(jwt, hotel)), reserva_id: 0, codigo: "", estado: "", cargos: 0, saldo: 0, lineas: [] } : await d.contexto(jwt, reserva); }
   catch (e) {
     const m = String((e as Error)?.message ?? "");
-    if (/HOTEL_NO_EXISTE|no encontrada/.test(m)) return { status: 404, json: { ok: false, error: "No encontramos esa reserva." } };
+    if (/HOTEL_NO_EXISTE|no encontrad/.test(m)) return { status: 404, json: { ok: false, error: porHotel ? "No encontramos ese hotel." : "No encontramos esa reserva." } };
     if (/HOTEL_FEL|HOTEL_SIN_PERMISO|permission denied|42501/.test(m)) return { status: 403, json: { ok: false, error: m.replace(/^.*?HOTEL_\w+:\s*/, "") || "No tienes permiso." } };
     if (/JWT|sesi[oó]n/i.test(m)) return { status: 401, json: { ok: false, error: "Inicia sesión de nuevo." } };
     throw e;
@@ -97,6 +111,19 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
     }
     if (accion === "descargar") {
       const doc = await leerDoc(); if (!doc) return { status: 404, json: { ok: false, error: "Esta reserva aún no tiene factura." } };
+      if (["carta", "ticket", "ticket58"].includes(String(b.tipo))) {   // impresión en hoja carta o ticket térmico (80/58 mm), igual que NEXA FEL: la genera NEXA con los datos GUARDADOS de la factura certificada (rótulo «PRUEBAS»)
+        if (doc.estado_fiscal !== "certificado") return { status: 409, json: { ok: false, error: "La factura aún no está certificada." } };
+        const em = (canal as Canal).emisor.emisor, fmt = String(b.tipo) as FormatoPdf;
+        const netos = doc.lineas.map((l) => centavos(l.cantidad, l.precioUnitario, l.descuento));
+        const nombres = (await d.filas<{ hotel: string; empresa: string }>("select h.nombre as hotel, coalesce(e.nombre_comercial, '') || ' ' || coalesce(e.razon_social, '') as empresa from hot.hoteles h left join core.empresas e on e.id = h.empresa_id where h.id = $1::bigint", [ctx.hotel_id]))[0];
+        const logo = logoDe(nombres?.hotel ?? "", nombres?.empresa ?? "", em.establecimiento.nombre ?? "");
+        const bytes = pdfDemo({ ...(logo ? { logo } : {}), formato: fmt, modo: "prueba", empresa: em.establecimiento.nombre || em.nombre, nit: em.nit, receptor: doc.receptor.nombre, receptorId: doc.receptor.tipoId === "CF" ? "CF" : `${doc.receptor.tipoId} ${doc.receptor.id}`,
+          fecha: String(doc.fecha_certificacion ?? "").slice(0, 10).split("-").reverse().join("/") || "—", numeroBorrador: ctx.codigo || "—", estado: "Certificado en PRUEBAS (Digifact TEST)", serie: doc.serie, numero: doc.numero, autorizacion: doc.autorizacion,
+          lineas: doc.lineas.map((l, i) => ({ descripcion: l.descripcion, cantidad: l.cantidad, precio: l.precioUnitario, neto: netos[i] })), subtotal: doc.total, descuento: "0", base: doc.total, iva: ivaIncluidoPdf(netos), total: doc.total });
+        await d.filas("insert into hot.fel_bitacora (empresa_id, actor_id, evento, detalle) values ($1::uuid, $2::uuid, 'documento.impreso', $3::text::jsonb)", [ctx.empresa_id, ctx.actor, JSON.stringify({ documento: doc.id, formato: fmt })]);
+        let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        return { status: 200, json: { ok: true, nombre: `FACTURA-PRUEBAS-${doc.serie}-${doc.numero}-${fmt.toUpperCase()}.pdf`, mime: "application/pdf", base64: btoa(bin) } };
+      }
       const a = await s.descargar(fel, doc.id, b.tipo === "xml" ? "xml" : "pdf");
       let bin = ""; for (let i = 0; i < a.contenido.length; i += 0x8000) bin += String.fromCharCode(...a.contenido.subarray(i, i + 0x8000));
       return { status: 200, json: { ok: true, nombre: a.nombre, mime: a.mime, base64: btoa(bin) } };
