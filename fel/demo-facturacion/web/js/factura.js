@@ -19,6 +19,8 @@ import { instalarMayusculas, mayus } from "./mayusculas.js";
 // Al certificar se pide a Digifact SOLO el XML (el documento fiscal), como NEXA Hotel desde la v561: Digifact responde antes y no viajan ~120 KB de PDF que la pantalla no usa
 // (NEXA arma su propio PDF, ticket y carta). El PDF de Digifact se trae al pedirlo («PDF de Digifact»): caso previsto y reparable del motor.
 const FORMATOS_CERT = ["XML"];
+// Límite mensual de NEXA CORE (solo certificadas, mes calendario en hora de Guatemala): aviso desde el 80 %; al 100 % el servidor no envía nada y responde con el motivo.
+function avisoLimite(u) { const us = Number(u?.usadas), li = Number(u?.limite); if (!Number.isFinite(us) || !Number.isFinite(li) || li <= 0 || us < li * 0.8) return; toast(us >= li ? `Llegaste al límite de ${li} documentos certificados de este mes. Para ampliarlo, contacta a NEXA.` : `Llevas ${us} de ${li} documentos certificados este mes (${Math.floor(us * 100 / li)} %). Al llegar a ${li} ya no se podrá certificar; para ampliarlo, contacta a NEXA.`, "error"); }
 const CAMPO_PF = ".pf input, .pf textarea, .pf select";
 let temporizadorTeclado = 0;
 document.addEventListener("focusin", (e) => { if (e.target instanceof Element && e.target.matches(CAMPO_PF)) { clearTimeout(temporizadorTeclado); document.body.classList.add("pf-teclado"); } });
@@ -526,7 +528,7 @@ export function pantallaFactura(ctx, id) {
         }
         const op = r.operacion?.estado;
         if (r.error) err.textContent = `No se envió a Digifact: ${r.error.mensaje} El documento quedó guardado.`;
-        else if (op === "certificada") { if (r.reutilizada) toast("Este documento ya estaba certificado en TEST."); }   // la confirmación se muestra dentro de la pantalla (tarjeta «Documento emitido»), sin avisos ni ventanas
+        else if (op === "certificada") { if (r.reutilizada) toast("Este documento ya estaba certificado en TEST."); avisoLimite(r.uso_mes); }   // la confirmación se muestra dentro de la pantalla (tarjeta «Documento emitido»), sin avisos ni ventanas
         else if (op === "rechazada") err.textContent = `Digifact TEST rechazó el documento: ${r.operacion?.resultado?.mensaje ?? ""} El documento quedó guardado.`;
         else err.textContent = "No se sabe si Digifact TEST lo certificó. El documento quedó guardado y BLOQUEADO para no duplicarlo: usa «Consultar a Digifact» en el panel de abajo.";
       } catch (e) {

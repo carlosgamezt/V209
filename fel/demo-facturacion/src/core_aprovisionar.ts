@@ -6,20 +6,43 @@
 //   · LIMPIA: sesiones sin sesión de Auth o vencidas, aperturas abandonadas, contraseñas efímeras que sobren y membresías sin sesión.
 // Garantías: idempotente (la base resuelve «ya existe»; un reintento no duplica empresa, bolsón, cuenta ni vínculo), la emisión real NUNCA se habilita (se ignora cualquier `emision_real_habilitada` de CORE), sin secretos en mensajes.
 import { ErrorBd, type Rpc } from "../../proveedores/src/rpc.ts";
-import type { PuertoCore } from "./core_sdk.ts";
+import type { PuertoCore, PuertoCoreLimites } from "./core_sdk.ts";
 import { correoDeCuentaCore, idFelDe, leasePorOmision, MAPEO_PERMISOS, RE_UUID, TECHO_POR_OMISION_S, traducirPermisos, TTL_POR_OMISION_S } from "./core_modulo.ts";
 
 export interface ResultadoTickCore {
   estado: "ok" | "core_no_disponible"; tomados: number; completados: number; fallidos: number; sinConfirmar: number; vinculados: number; vinculosFallidos: number;
   sesionesVerificadas: number; sesionesCerradas: number; sesionesSinVerificar: number; limpiadas: number;
+  /** límites de uso aplicados desde CORE en este ciclo (eventos + aprovisionamientos) */ limitesAplicados: number;
 }
 export interface OpcionesTickCore {
-  cliente: PuertoCore; /** funciones `fel_sys_core_*` (credencial nexa_sys) */ rpc: Rpc;
+  cliente: PuertoCore & PuertoCoreLimites; /** funciones `fel_sys_core_*` (credencial nexa_sys) */ rpc: Rpc;
   /** alta de la cuenta sintética en Auth de FEL (API de administración en hospedado; fila en auth.users en local). Idempotente. */ crearUsuario: (id: string, email: string) => Promise<void>;
   /** antigüedad (ms) a partir de la cual el sistema vuelve a verificar una sesión; por omisión 60 s */ ttlMs?: number; max?: number; lote?: number; leaseS?: number; techoS?: number;
   /** la primera persona con permiso de administración de una empresa sin vínculos se vincula sola (APAGADO por omisión) */ autovincular?: boolean; avisar?: (m: string) => void;
 }
 type Aprov = { id?: unknown; accion?: unknown; empresa?: { id?: unknown; nombre_comercial?: unknown; razon_social?: unknown; nit?: unknown } | null; config?: Record<string, unknown> | null };
+
+const FUNCION_AUSENTE = /42883|PGRST202|could not find the function|function .* does not exist|no existe la función/i;
+const funcionAusente = (e: unknown) => FUNCION_AUSENTE.test(`${(e as { codigo?: unknown }).codigo ?? ""} ${(e as Error)?.message ?? ""}`);
+/** LÍMITE MENSUAL (C20 → M-Z16): el valor vigente de CORE para `certificaciones_mes` (entero ≥ 0) o null = sin límite (clave ausente o null). */
+export function limiteDeCore(limites: unknown): number | null {
+  const v = limites && typeof limites === "object" && !Array.isArray(limites) ? (limites as Record<string, unknown>).certificaciones_mes : undefined;
+  return typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null;
+}
+/** Copia en FEL el límite vigente de CORE para la empresa. Devuelve true si la empresa existe en FEL y quedó aplicado. Una base sin M-Z16 no hace nada (no falla). */
+async function aplicarLimite(o: OpcionesTickCore, empresa: string, limites: unknown): Promise<boolean> {
+  try { const r = await o.rpc("fel_sys_limites_aplicar", { p_empresa: empresa, p_valor: limiteDeCore(limites), p_origen: "core" }) as { existe?: boolean } | null; return r?.existe === true; }
+  catch (e) { if (funcionAusente(e)) return false; throw e; }
+}
+/** Pide a CORE el contexto de la empresa y aplica su límite. Si CORE no responde, NO cambia nada (se conserva el último valor recibido). */
+async function sincronizarLimiteEmpresa(o: OpcionesTickCore, empresa: string): Promise<"aplicado" | "sin_empresa" | "core_no_disponible"> {
+  if (!o.cliente.empresaContexto) return "core_no_disponible";
+  let r; try { r = await o.cliente.empresaContexto(empresa); } catch { r = null; }
+  if (!r || r.status !== 200 || !r.json || typeof r.json !== "object") return "core_no_disponible";
+  if (!("limites" in r.json)) return "core_no_disponible";   // CORE sin C20: no se toca nada
+  return await aplicarLimite(o, empresa, r.json.limites) ? "aplicado" : "sin_empresa";
+}
+const EVENTOS_CON_LIMITES = new Set(["suscripcion_cambiada", "modulo_activado"]);
 
 /** Motivo breve y SIN secretos para devolver a CORE: el código de la regla de FEL y su mensaje (que no lleva datos sensibles) o un genérico. */
 function motivoSeguro(e: unknown): string {
@@ -42,11 +65,12 @@ async function procesar(a: Aprov, o: OpcionesTickCore): Promise<void> {
   }
   await o.rpc("fel_sys_core_aprovisionar", { p_core_empresa: empresa, p_aprov: id, p_empresa: { nombre_comercial: a.empresa?.nombre_comercial ?? null, razon_social: a.empresa?.razon_social ?? null, nit: a.empresa?.nit ?? null }, p_admin: admin });   // objetos (no texto): el adaptador los envía como JSON
   if (accion === "reanudar") await o.rpc("fel_sys_core_empresa_estado", { p_core_empresa: empresa, p_estado: "activa", p_aprov: id });
+  try { await sincronizarLimiteEmpresa(o, empresa); } catch { /* el límite se reintenta con los eventos; el aprovisionamiento no falla por esto */ }
 }
 
 /** Un ciclo del trabajador. Nunca lanza por un fallo de CORE o de un aprovisionamiento: lo cuenta y sigue (los reintentos los gobierna CORE: máx. 5 intentos). */
 export async function tickCore(o: OpcionesTickCore): Promise<ResultadoTickCore> {
-  const res: ResultadoTickCore = { estado: "ok", tomados: 0, completados: 0, fallidos: 0, sinConfirmar: 0, vinculados: 0, vinculosFallidos: 0, sesionesVerificadas: 0, sesionesCerradas: 0, sesionesSinVerificar: 0, limpiadas: 0 };
+  const res: ResultadoTickCore = { estado: "ok", tomados: 0, completados: 0, fallidos: 0, sinConfirmar: 0, vinculados: 0, vinculosFallidos: 0, sesionesVerificadas: 0, sesionesCerradas: 0, sesionesSinVerificar: 0, limpiadas: 0, limitesAplicados: 0 };
   const aviso = (m: string) => { try { o.avisar?.(m); } catch { /* sin efecto */ } };
   const ttlS = Math.round((o.ttlMs ?? TTL_POR_OMISION_S * 1000) / 1000), leaseS = o.leaseS ?? leasePorOmision(ttlS), techoS = o.techoS ?? TECHO_POR_OMISION_S;
   // 1) aprovisionamientos
@@ -88,6 +112,28 @@ export async function tickCore(o: OpcionesTickCore): Promise<ResultadoTickCore> 
     }
     const l = await o.rpc("fel_sys_core_limpiar", {}) as Record<string, number> | null; res.limpiadas = Object.values(l ?? {}).reduce((a, n) => a + (n > 0 ? n : 0), 0);
   } catch (e) { aviso(`core: verificación de sesiones falló (${(e as Error).name})`); }
+  // 4) LÍMITES DE USO (C20): eventos de CORE desde el cursor propio de FEL. «limites_cambiados» trae el valor vigente; un cambio de suscripción o una activación se consulta a CORE.
+  //    El cursor avanza SOLO hasta el último evento procesado: si CORE o la base fallan a mitad, el resto se reintenta en el próximo ciclo (aplicar es idempotente). Sin CORE se conserva el último valor.
+  if (o.cliente.eventosLeer) try {
+    let desde: number; try { desde = Number(await o.rpc("fel_sys_cursor_core_leer", {})) || 0; } catch (e) { if (funcionAusente(e)) throw new Error("sin_m_z16"); throw e; }
+    let ev; try { ev = await o.cliente.eventosLeer(desde, 100); } catch { ev = null; }
+    if (!ev || ev.status !== 200 || !Array.isArray(ev.json)) aviso(`core: no se pudieron leer eventos${ev ? ` (${ev.status})` : ""}`);
+    else {
+      let hasta = desde;
+      for (const x of ev.json as { id?: unknown; tipo?: unknown; empresa_id?: unknown; payload?: { modulo?: unknown; limites?: unknown } | null }[]) {
+        const id = Number(x.id); if (!Number.isSafeInteger(id) || id <= hasta) continue;
+        const emp = typeof x.empresa_id === "string" && RE_UUID.test(x.empresa_id) ? x.empresa_id : null;
+        if (emp && x.tipo === "limites_cambiados" && x.payload?.modulo === "fel") { if (await aplicarLimite(o, emp, x.payload.limites)) res.limitesAplicados++; }
+        else if (emp && typeof x.tipo === "string" && EVENTOS_CON_LIMITES.has(x.tipo)) {
+          const s = await sincronizarLimiteEmpresa(o, emp);
+          if (s === "core_no_disponible") break;   // se reintenta desde este evento
+          if (s === "aplicado") res.limitesAplicados++;
+        }
+        hasta = id;
+      }
+      if (hasta > desde) { await o.rpc("fel_sys_cursor_core_guardar", { p_hasta: hasta }); try { await o.cliente.eventosConfirmar?.(hasta); } catch { /* solo informativo para CORE */ } }
+    }
+  } catch (e) { if ((e as Error).message !== "sin_m_z16") aviso(`core: sincronización de límites falló (${motivoSeguro(e).slice(0, 40)})`); }
   return res;
 }
 

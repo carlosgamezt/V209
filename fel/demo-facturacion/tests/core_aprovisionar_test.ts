@@ -41,6 +41,34 @@ Deno.test({ name: "aprovisionar: empresa con el MISMO id de CORE, rol de adminis
   } finally { await m.cerrar(); }
 } });
 
+Deno.test({ name: "límites de uso (C20 → M-Z16): al aprovisionar y por eventos de CORE, con cursor propio; sin CORE se conserva el último valor; null = sin límite", ...opts, fn: async () => {
+  const m = await montar();
+  try {
+    const lim = async (e: string) => (await m.bd.filas<{ l: number | null }>("select certificaciones_mes as l from public.empresa_limites where empresa_id = $1", [e]))[0]?.l;
+    const e = empresaCore(m, 1); m.core.modulosActivos.delete(`${e}|fel`); m.core.limites.set(`${e}|fel`, { certificaciones_mes: 100 });
+    m.core.encolar(e, "fel", "activar");
+    let r = await tickCore(sys(m)); assert.equal(r.completados, 1); assert.equal(await lim(e), 100, "al aprovisionar se copia el límite vigente de CORE");
+    // evento con el valor: se aplica sin consultar a CORE
+    const ctx0 = m.core.contar("empresa_contexto"); m.core.definirLimites(e, "fel", { certificaciones_mes: 500 });
+    r = await tickCore(sys(m)); assert.equal(r.limitesAplicados, 1); assert.equal(await lim(e), 500); assert.equal(m.core.contar("empresa_contexto"), ctx0, "limites_cambiados trae el valor: sin otra consulta");
+    assert.equal(Number(await m.bd.rpc("fel_sys_cursor_core_leer", {})), m.core.eventos.length, "el cursor avanzó"); assert.equal(m.core.confirmado, m.core.eventos.length, "y se confirmó a CORE");
+    r = await tickCore(sys(m)); assert.equal(r.limitesAplicados, 0, "un evento ya procesado no se repite");
+    // cambio de suscripción: se consulta a CORE; si CORE no responde, NO se toca el valor y el evento se reintenta
+    m.core.cambiarSuscripcion(e, "fel", { certificaciones_mes: 50 }); m.core.contextoCaido = true;
+    r = await tickCore(sys(m)); assert.equal(await lim(e), 500, "sin CORE se conserva el último valor"); assert.equal(Number(await m.bd.rpc("fel_sys_cursor_core_leer", {})), m.core.eventos.length - 1, "el cursor no pasa el evento pendiente");
+    m.core.contextoCaido = false; r = await tickCore(sys(m)); assert.equal(r.limitesAplicados, 1); assert.equal(await lim(e), 50, "al volver CORE, se aplica");
+    // null (excepción «sin límite») o clave ausente = sin límite: la fila desaparece
+    m.core.definirLimites(e, "fel", { certificaciones_mes: null }); await tickCore(sys(m)); assert.equal(await lim(e), undefined, "sin límite = sin fila");
+    m.core.definirLimites(e, "fel", { certificaciones_mes: 7 }); await tickCore(sys(m)); assert.equal(await lim(e), 7);
+    m.core.definirLimites(e, "fel", {}); await tickCore(sys(m)); assert.equal(await lim(e), undefined, "clave ausente = sin límite");
+    // evento de una empresa que no está en FEL: se salta sin fallar y el cursor sigue
+    const otra = empresaCore(m, 2); m.core.definirLimites(otra, "fel", { certificaciones_mes: 3 }); r = await tickCore(sys(m)); assert.equal(r.limitesAplicados, 0); assert.equal(await lim(otra), undefined);
+    assert.equal(Number(await m.bd.rpc("fel_sys_cursor_core_leer", {})), m.core.eventos.length);
+    const aud = await n(m, "from public.auditoria where empresa_id = $1 and accion = 'limite.aplicado' and origen = 'core'", [e]); assert.ok(aud >= 5, `cada cambio queda auditado (${aud})`);
+    assert.ok(!m.avisos.some((x) => /límites falló/.test(x)), m.avisos.join(" | "));
+  } finally { await m.cerrar(); }
+} });
+
 Deno.test({ name: "aprovisionar es IDEMPOTENTE: dos ejecuciones, reofertas de CORE, confirmación perdida y aprovisionamientos duplicados = UNA empresa, UN bolsón", ...opts, fn: async () => {
   const m = await montar();
   try {

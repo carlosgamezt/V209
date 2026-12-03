@@ -97,10 +97,18 @@ Deno.test({ name: "Digifact TEST por la API: permisos, aislamiento entre empresa
   const sinAut = await ana.llamar("POST", R(docId, "/certificar"), c); assert.equal(sinAut.status, 403); assert.equal(sinAut.json.codigo, "prueba_no_autorizada");
   assert.equal(llamadas.filter((l) => l.ruta.startsWith("/v2/")).length, 0, "sin autorización de la prueba no sale nada");
 
-  // ---- 6. con todo en regla: UN envío; repetir (o doble clic simultáneo) no reenvía
+  // ---- 5b. M-Z16 · límite mensual de NEXA CORE: en el tope NO se llama a Digifact (mensaje claro); con margen, la respuesta trae el uso del mes para el aviso del 80 %
   autorizada = p.json.referencia;
+  await bd.filas("select public.fel_sys_limites_aplicar($1, '0'::jsonb)", [EMPRESA]);
+  const enTope = await ana.llamar("POST", R(docId, "/certificar"), c); assert.equal(enTope.status, 409); assert.equal(enTope.json.codigo, "limite_mensual"); assert.match(enTope.json.mensaje, /límite de 0 documentos.*No se envió nada a Digifact/);
+  assert.equal(llamadas.filter((l) => l.ruta.startsWith("/v2/")).length, 0, "en el tope del límite mensual no sale nada");
+  await bd.filas("select public.fel_sys_limites_aplicar($1, '5'::jsonb)", [EMPRESA]);
+
+  // ---- 6. con todo en regla: UN envío; repetir (o doble clic simultáneo) no reenvía
   const [r1, r2, r3] = await Promise.all([ana.llamar("POST", R(docId, "/certificar"), c), ana.llamar("POST", R(docId, "/certificar"), c), ana.llamar("POST", R(docId, "/certificar"), c)]);
   assert.deepEqual([r1.status, r2.status, r3.status], [200, 200, 200]);
+  assert.equal(r1.json.uso_mes?.limite, 5, "la respuesta trae el uso del mes (aviso del 80 % en la pantalla)");
+  await bd.filas("select public.fel_sys_limites_aplicar($1, 'null'::jsonb)", [EMPRESA]);
   assert.equal(llamadas.filter((l) => l.ruta.startsWith("/v2/transform/nuc_json")).length, 1, "un solo envío aunque el botón se pulse varias veces a la vez");
   const fin = (await ana.llamar("GET", R(docId, ""))).json.operaciones as J[]; assert.equal(fin.length, 1); assert.equal(fin[0].estado, "certificada"); assert.equal(fin[0].resultado.autorizacion, AUT);
   assert.equal((await ana.llamar("POST", R(docId, "/certificar"), c)).json.reutilizada, true);

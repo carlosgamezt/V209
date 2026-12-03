@@ -18,6 +18,13 @@ export class CoreSimulado {
   modulosActivos = new Set<string>(); sesionesVivas = new Set<string>();
   pases = new Map<string, Pase>(); concesiones = new Map<string, Concesion>(); aprovs: AprovCore[] = [];
   llamadas: { accion: string }[] = [];
+  /** C20 · límites vigentes por «empresa|módulo» (como core.limites_vigentes) y eventos (como core.eventos); `contextoCaido` simula CORE sin responder empresa_contexto */
+  limites = new Map<string, Record<string, number | null>>(); eventos: { id: number; tipo: string; empresa_id: string | null; modulo: string | null; payload: Record<string, unknown> }[] = []; confirmado = 0; contextoCaido = false;
+  /** Como api.pla_plan_limites_definir / pla_empresa_limites_definir: cambia el vigente y emite «limites_cambiados» con el valor. */
+  definirLimites(empresa: string, modulo: string, limites: Record<string, number | null>) { this.limites.set(`${empresa}|${modulo}`, limites); this.evento("limites_cambiados", empresa, modulo, { modulo, origen: "plan", limites }); }
+  /** Como api.pla_suscripcion_asignar: cambia el vigente SIN mandar el valor (el módulo lo consulta). */
+  cambiarSuscripcion(empresa: string, modulo: string, limites: Record<string, number | null>) { this.limites.set(`${empresa}|${modulo}`, limites); this.evento("suscripcion_cambiada", empresa, null, { plan: "x", estado: "activa" }); }
+  evento(tipo: string, empresa: string | null, modulo: string | null, payload: Record<string, unknown>) { this.eventos.push({ id: this.eventos.length + 1, tipo, empresa_id: empresa, modulo, payload }); }
   /** estado de abuso PROPIO de cada simulador (la pasarela real lo comparte entre peticiones del mismo despliegue; aquí no se mezcla entre pruebas) */
   readonly estado = estadoNuevo();
   readonly url = "http://core-simulado.local/functions/v1/core-modulos";
@@ -96,6 +103,17 @@ export class CoreSimulado {
       if (ok) { x.estado = "completado"; if (x.accion === "activar" || x.accion === "reanudar") this.modulosActivos.add(`${x.empresa}|${modulo}`); } else { x.ultimoError = error ?? undefined; x.estado = x.intentos >= 5 ? "fallido" : "pendiente"; }
       return null;
     }
+    if (fn === "empresa_contexto") {
+      const [empresa] = a as [string], e = this.empresas.get(empresa);
+      if (this.contextoCaido) throw new Error("CORE no disponible");
+      if (!e) return null;
+      return { empresa: { id: e.id, nombre_comercial: e.nombre_comercial, razon_social: e.razon_social, nit: e.nit }, modulo: { estado: this.modulosActivos.has(`${empresa}|${modulo}`) ? "activo" : "inactivo" }, configuracion: {}, limites: this.limites.get(`${empresa}|${modulo}`) ?? {} };
+    }
+    if (fn === "eventos_leer") {
+      const [desde, limite] = a as [number, number];
+      return this.eventos.filter((x) => x.id > desde && (x.modulo === modulo || (x.modulo === null && x.empresa_id !== null))).slice(0, limite).map((x) => ({ id: x.id, tipo: x.tipo, empresa_id: x.empresa_id, version: 1, payload: x.payload }));
+    }
+    if (fn === "eventos_confirmar") { const [hasta] = a as [number]; this.confirmado = Math.max(this.confirmado, hasta); return null; }
     throw new Error("función no simulada: " + fn);
   }
   readonly db: Db = { transaccion: async (modulo, fn) => {

@@ -5,12 +5,15 @@ import type { BdDemo } from "./bd.ts";
 import { marcar } from "./medicion.ts";
 import { enAlcance, type Alcance } from "./alcance_establecimientos.ts";
 import { tiposDisponibles } from "./tipos_disponibles.ts";
+import { ErrorBd } from "../../proveedores/src/rpc.ts";
 import { ErrorFelGt, type ContextoFel, type DocumentoFel, type ServicioFelGt } from "../../proveedores/src/felgt_servicio.ts";
 import { consultarReceptorNit, crearLimitador, ErrorReceptorNit, TOPE_REAL_GLOBAL, TOPE_REAL_POR_EMPRESA } from "./receptor_nit.ts";
 import type { ConsultorNit } from "./digifact_nit_entorno.ts";
 import type { ConsultorCui } from "./digifact_cui_entorno.ts";
 import { tiposCertificablesTest } from "./tipos_prueba.ts";
 import { correoConFormatoNuc, type PoliticaCorreoDigifact } from "./digifact_correo_entorno.ts";
+// la comprobación PREVIA no está disponible (base sin M-Z16, o sin delegación a nexa-sys: nexa_app no ejecuta fel_sys_*): no se bloquea aquí; la guardia de la base sigue decidiendo al pasar a «enviando»
+const SIN_COMPROBACION_PREVIA = /42883|42501|PGRST202|could not find the function|function .* does not exist|no existe la función|permission denied/i;
 import { EnvioPosteriorNoDisponible, MENSAJE_PENDIENTE_UI, type PuertoCorreoDigifact } from "../../proveedores/src/correo_digifact_posterior.ts";
 import { consultarReceptorCui, TOPE_CUI_GLOBAL, TOPE_CUI_POR_EMPRESA } from "./receptor_cui.ts";
 
@@ -106,6 +109,10 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
   if (esEstado) return c.json({ habilitado: !!svc, certificacion: !!svc, consultaNit: !!consultor && c.empresa.toLowerCase() === consultor.empresaId, consultaCui: !!consultorCui && c.empresa.toLowerCase() === consultorCui.empresaId, correoDigifact: { habilitado: !!politicaCorreo && await politicaCorreo.habilitadaPara(c.empresa), ambiente: politicaCorreo ? await politicaCorreo.ambiente(c.empresa) : "TEST", puedeAdministrarDestinatarios: (await c.permisos()).includes("correos.destinatarios_prueba") }, correoPosterior: { disponible: puerto.capacidades().envioPosterior, proveedor: puerto.nombre, ...(puerto.capacidades().envioPosterior ? {} : { mensaje: MENSAJE_PENDIENTE_UI }) }, ambiente: "TEST", produccion: "bloqueada", anulacion: svc?.anulacionHabilitada(c.empresa) ? "test" : "cerrada", confirmacionAnulacion: "ANULAR", notaCredito: "cerrada", confirmacion: "CERTIFICAR-TEST", almacenamiento: svc ? (svc.almacenPersistente ? "persistente" : "temporal") : null, ...(svc ? { empresaConCanal: svc.estadoCanal(c.empresa).canal, ciclo: svc.estadoCanal(c.empresa).ciclo } : {}) });   // «certificacion» y «consultaNit» son interruptores distintos
   if (!svc) return c.json(NO_HABILITADO, 503);
   const ctx: ContextoFel = { empresaId: c.empresa, actorId: c.a.id, permisos: await c.permisos() };
+  // M-Z16 · LÍMITE MENSUAL de CORE: se comprueba ANTES de cualquier llamada a Digifact (mensaje claro, sin consultar al proveedor). La garantía está en la base (la operación no pasa a «enviando» en el tope);
+  // esto solo evita el viaje. Si la comprobación previa no está disponible, decide la guardia de la base. El uso del mes vuelve en la respuesta para el aviso del 80 %.
+  const limiteVerificar = async (): Promise<void> => { try { await bd.rpc("fel_sys_limite_verificar", { p_empresa: c.empresa }); } catch (e) { if (!SIN_COMPROBACION_PREVIA.test(`${(e as { codigo?: unknown }).codigo ?? ""} ${(e as Error).message ?? ""}`)) throw e; } };
+  const usoMes = async (): Promise<{ usadas: number; limite: number } | null> => { try { const u = await bd.rpc("fel_sys_uso_mes", { p_empresa: c.empresa }) as { usadas?: unknown; limite?: unknown } | null; const us = Number(u?.usadas), li = u?.limite == null ? NaN : Number(u.limite); return Number.isFinite(us) && Number.isFinite(li) ? { usadas: us, limite: li } : null; } catch { return null; } };
   try {
     if (esNit) { const b = await c.cuerpo(); return c.json(await svc.consultarNit(ctx, b.nit)); }
     const [, docRaw, accion] = r!; const docId = c.id(docRaw);
@@ -241,6 +248,7 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
       }
       // La reserva de los topes (TEST) y la preparación son INDEPENDIENTES: van a la vez (la preparación no envía nada a Digifact; si la reserva se rechaza, la operación queda solo «preparada», como tras cualquier reintento). Digifact se llama únicamente con la reserva ya concedida.
       // Además, la sesión de Digifact se precalienta EN PARALELO (login ≈ 0,6 s solo en frío; sin enviar nada, sin permisos nuevos: exige el mismo de certificar y nunca falla hacia afuera): al llegar a certificar, el token ya está.
+      await limiteVerificar();
       const [rvR, prepR] = await Promise.allSettled([reservarCorreo(pc.correo), med("preparar", () => svc.preparar(ctx, d0, { correo: pc.correo })), svc.precalentarSesion ? svc.precalentarSesion(ctx, d0) : Promise.resolve()]);
       if (rvR.status === "rejected") { if (prepR.status === "fulfilled") { /* nada que cerrar: no se reservó */ } throw rvR.reason; }
       const rv = rvR.value; if (rv.rechazo) return rv.rechazo;   // topes de TEST (por día)
@@ -250,10 +258,10 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
       catch (e) { await cerrarReserva(rv.reserva, false); throw e; }
       { const r = res as { prevueloMs?: number; tiempoDigifactMs?: number }; if (typeof r.prevueloMs === "number") marcar("prevuelo", r.prevueloMs); if (typeof r.tiempoDigifactMs === "number") marcar("dfx_total", r.tiempoDigifactMs); }   // tiempos de PARED (no sumas de llamadas en paralelo): chequeo previo y total de Digifact
       // El resultado fiscal ya está confirmado: el cierre de la reserva y la lectura del documento actualizado van a la vez; NADA del correo se espera (Digifact solo confirma la SOLICITUD; la entrega al buzón no la conoce nadie en NEXA).
-      let actualizado: unknown;
-      await Promise.all([med("correo_cerrar", () => cerrarReserva(rv.reserva, salioCertificada(res))), (async () => { if (c.detalle) { try { actualizado = await c.detalle(docId); } catch { /* la pantalla lo pedirá como siempre */ } } })()]);
+      let actualizado: unknown, uso: Awaited<ReturnType<typeof usoMes>> = null;
+      await Promise.all([med("correo_cerrar", () => cerrarReserva(rv.reserva, salioCertificada(res))), (async () => { if (c.detalle) { try { actualizado = await c.detalle(docId); } catch { /* la pantalla lo pedirá como siempre */ } } })(), (async () => { uso = await usoMes(); })()]);
       if (pc.correo) await auditarTiempos(res);
-      return c.json({ ...res, preparacion: { operacionId: prep.operacionId, referencia: prep.referencia }, ...(actualizado ? { documento_actualizado: actualizado } : {}) });
+      return c.json({ ...res, preparacion: { operacionId: prep.operacionId, referencia: prep.referencia }, ...(actualizado ? { documento_actualizado: actualizado } : {}), ...(uso ? { uso_mes: uso } : {}) });
     }
     if (accion === "validar" || accion === "preparar" || accion === "certificar") {
       const pc = await pedirCorreo(); if (pc.rechazo) return pc.rechazo;
@@ -267,13 +275,14 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
         if (!ref) return c.json({ codigo: "correo_sin_preparacion", mensaje: "Prepara de nuevo la certificación con este correo antes de certificar." }, 400);
         if (ref !== await refCorreo(String(b.operacionId ?? ""), pc.correo)) return c.json({ codigo: "correo_distinto", mensaje: "El correo no coincide con el de la preparación. Prepara de nuevo la certificación con el correo que quieres usar." }, 409);
       }
+      await limiteVerificar();
       const rv = await reservarCorreo(pc.correo); if (rv.rechazo) return rv.rechazo;   // topes de TEST (por día)
       let res: Awaited<ReturnType<typeof svc.certificar>>;
       try { res = await svc.certificar(ctx, await doc(), { operacionId: b.operacionId, confirmacion: b.confirmacion, referencia: b.referencia, huellaEmisor: b.huellaEmisor, correo: pc.correo, formatos: b.formatos }); } catch (e) { await cerrarReserva(rv.reserva, false); throw e; }
-      let actualizado: unknown;   // cierre de la reserva y lectura del documento a la vez; el correo no se espera
-      await Promise.all([med("correo_cerrar", () => cerrarReserva(rv.reserva, salioCertificada(res))), (async () => { if (c.detalle) { try { actualizado = await c.detalle(docId); } catch { /* la pantalla lo pedirá como siempre */ } } })()]);
+      let actualizado: unknown, uso: Awaited<ReturnType<typeof usoMes>> = null;   // cierre de la reserva, lectura del documento y uso del mes a la vez; el correo no se espera
+      await Promise.all([med("correo_cerrar", () => cerrarReserva(rv.reserva, salioCertificada(res))), (async () => { if (c.detalle) { try { actualizado = await c.detalle(docId); } catch { /* la pantalla lo pedirá como siempre */ } } })(), (async () => { uso = await usoMes(); })()]);
       if (pc.correo) await auditarTiempos(res);
-      return c.json(actualizado ? { ...res, documento_actualizado: actualizado } : res);
+      return c.json({ ...res, ...(actualizado ? { documento_actualizado: actualizado } : {}), ...(uso ? { uso_mes: uso } : {}) });
     }
     if (accion === "conciliar") return c.json(await svc.conciliar(ctx, b.operacionId));
     // ANULACIÓN en TEST: apagada por omisión (el servicio responde «anulacion_no_habilitada»); permiso, ANULAR, motivo, empresa, documento certificado en TEST y una sola llamada los exige el SERVIDOR
@@ -290,6 +299,7 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
     }
     return null;
   } catch (e) {
+    if (e instanceof ErrorBd && e.codigo === "FEL_LIMITE_MENSUAL") return c.json({ codigo: "limite_mensual", mensaje: e.message.replace(/^FEL_[A-Z_]+:\s*/, "") }, 409);   // la ruta unificada adjunta el documento guardado (no se pierde)
     if (e instanceof ErrorFelGt) return c.json({ codigo: e.codigo.toLowerCase(), mensaje: e.message, ...(e.errores ? { errores: e.errores } : {}), ...(e.detalle ? { detalle: e.detalle } : {}) }, e.status);
     throw e;
   }

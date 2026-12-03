@@ -296,6 +296,7 @@ cp_M_Z12() { prueba "M-Z12: canal real de la certificación (ayudante DEFINER ac
 cp_M_Z13() { prueba "M-Z13: el ayudante del canal exige permiso y alcance de documentos (solo authenticated; DEFINER con search_path fijo)" "PRUEBAS DE M-Z13 OK" PSQL $DATOS -f $D/prueba-canal-alcance.sql || return 1; prueba "M-Z13 con datos aislados: personas, empresas, establecimientos y permisos distintos; acceso directo al ayudante" "PRUEBAS DE M-Z13 CON DATOS OK" PSQL $DATOS -f $D/prueba-canal-alcance-datos.sql || return 1; }
 cp_M_Z14() { prueba "M-Z14: registro de proveedor y ambiente por operación (restricciones, inmutabilidad, relleno solo con evidencia, ayudante)" "PRUEBAS DE M-Z14 OK" PSQL $DATOS -f $D/prueba-ambiente-operacion.sql || return 1; }
 cp_M_Z15() { prueba "M-Z15: proveedor y ambiente obligatorios (NOT NULL, valores válidos, nexa_app sin UPDATE de esas columnas)" "PRUEBAS DE M-Z15 OK" PSQL $DATOS -f $D/prueba-ambiente-obligatorio.sql || return 1; }
+cp_M_Z16() { prueba "M-Z16: límite mensual de CORE (bloquea preparada→enviando en el tope; solo certificadas del mes GT y en vuelo; sin límite no bloquea; superficie cerrada)" "PRUEBAS DE M-Z16 OK" PSQL $DATOS -f $D/prueba-limite-mensual.sql || return 1; }
 cp_M_Z4() { regresion_limites $DATOS || return 1
   mutaciones_limites || return 1
   local previo=${APLICADOS[$((${#APLICADOS[@]} - 2))]}

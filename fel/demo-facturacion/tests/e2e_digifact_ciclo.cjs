@@ -62,7 +62,8 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
         env.llamadas.push({ accion: "certificar-todo", cuerpo: { version: det.documento.version, ...certificacion }, id });
         env.ops = [{ id: "op-1", documentoId: id, referencia: "11111111-2222-4333-8444-555555555555", estado: "preparada", total: "300.00", fechaEmision: "2026-11-24", huellaEmisor: "HUELLA-1" }];
         if (certificacion?.confirmacion !== "CERTIFICAR-TEST") return json(r, { codigo: "confirmacion", mensaje: "Falta la confirmación explícita", documento_guardado: det }, 400);
-        if (env.cert === "certificada") { env.ops = [{ ...env.ops[0], estado: "certificada", resultado: { serie: "A7220268", numero: "198134837", autorizacion: "A7220268-0BCF-4C35-9661-6791E5ADF2DC" } }]; return json(r, { reutilizada: false, operacion: env.ops[0], documento_actualizado: det }); }
+        if (env.cert === "limite") return json(r, { codigo: "limite_mensual", mensaje: "Tu empresa llegó al límite de 10 documentos certificados de este mes. No se envió nada a Digifact. Para ampliarlo, contacta a NEXA.", documento_guardado: det }, 409);   // M-Z16: respuesta del servidor en el tope
+        if (env.cert === "certificada") { env.ops = [{ ...env.ops[0], estado: "certificada", resultado: { serie: "A7220268", numero: "198134837", autorizacion: "A7220268-0BCF-4C35-9661-6791E5ADF2DC" } }]; return json(r, { reutilizada: false, operacion: env.ops[0], documento_actualizado: det, ...(env.uso ? { uso_mes: env.uso } : {}) }); }
         if (env.cert === "error") { env.ops = [{ ...env.ops[0], estado: "no_enviada", resultado: { codigo: "autenticacion", mensaje: "credenciales" } }]; return json(r, { reutilizada: false, operacion: env.ops[0], error: { tipo: "autenticacion", mensaje: "Digifact rechazó las credenciales." }, documento_actualizado: det }); }
         if (env.cert === "caida") return json(r, { codigo: "error_interno", mensaje: "Conexión interrumpida", documento_guardado: det }, 502);
         env.ops = [{ ...env.ops[0], estado: "desconocida", resultado: { motivoDesconocido: "timeout" } }]; return json(r, { reutilizada: false, operacion: env.ops[0], documento_actualizado: det });
@@ -120,6 +121,18 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
       env.ops = []; env.llamadas.length = 0; env.cert = "caida"; const n4 = (await listaApi()).length;
       await nuevaConItem(); await toque("#guardar-certificar");
       await hasta(async () => /quedó guardado/.test(await p.locator(".err.area-msg").innerText()), "mensaje tras la caída"); assert.equal((await listaApi()).length, n4 + 1, `${donde}: tras una caída de red el documento sigue guardado`);
+
+      // ---- 4b) LÍMITE MENSUAL de NEXA CORE: aviso desde el 80 % tras certificar; en el tope, mensaje claro y el documento queda guardado
+      env.ops = []; env.llamadas.length = 0; env.cert = "certificada"; env.uso = { usadas: 8, limite: 10 };
+      await nuevaConItem(); await toque("#guardar-certificar");
+      await hasta(async () => /Llevas 8 de 10 documentos certificados este mes \(80 %\)/.test(await p.locator("#toasts").innerText()), "aviso del 80 % del límite mensual");
+      env.uso = { usadas: 3, limite: 10 }; env.ops = []; env.llamadas.length = 0;
+      await nuevaConItem(); await toque("#guardar-certificar"); await hasta(() => env.llamadas.some((l) => l.accion === "certificar-todo"), "se certifica"); await p.waitForTimeout(500);
+      assert.ok(!/de 10 documentos certificados este mes \(30/.test(await p.locator("#toasts").innerText()), `${donde}: por debajo del 80 % no hay aviso`); env.uso = null;
+      env.ops = []; env.llamadas.length = 0; env.cert = "limite"; const n5 = (await listaApi()).length;
+      await nuevaConItem(); await toque("#guardar-certificar");
+      await hasta(async () => /límite de 10 documentos certificados/.test(await p.locator(".err.area-msg").innerText()), "mensaje del límite mensual alcanzado");
+      assert.match(await p.locator(".err.area-msg").innerText(), /No se envió nada a Digifact/); assert.equal((await listaApi()).length, n5 + 1, `${donde}: en el tope el documento queda guardado`);
 
       // ---- 5) doble clic / dos toques seguidos: UNA sola preparación y UNA sola certificación (el botón se bloquea y muestra el avance)
       env.ops = []; env.llamadas.length = 0; env.cert = "certificada";

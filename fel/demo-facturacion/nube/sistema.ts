@@ -48,7 +48,7 @@ const manejador = crearManejadorSistema({
       const cliente = new ClienteCore({ modulo: cfg.modulo, kid: cfg.kid, clavePrivada: cfg.clavePrivada, url: cfg.url }), crear = creadorAdminApi({ url: urlSb, claveServicio: llaveSb });
       return async () => {
         const r = await tickCore({ cliente, rpc: (fn, a) => (sys ??= crearBdPg(Deno.env.get("FEL_SYS_BD_URL") ?? "")).rpc(fn, a), crearUsuario: (id, email) => crear.crear(id, email), ttlMs: cfg.ttlMs, leaseS: cfg.leaseS, techoS: cfg.techoS, autovincular: cfg.autovincular, avisar: (m) => console.error(m) });
-        return { estado: r.estado, tomados: r.tomados, completados: r.completados, fallidos: r.fallidos, vinculados: r.vinculados, vinculosFallidos: r.vinculosFallidos, sesionesVerificadas: r.sesionesVerificadas, sesionesCerradas: r.sesionesCerradas, sesionesSinVerificar: r.sesionesSinVerificar, limpiadas: r.limpiadas };
+        return { estado: r.estado, tomados: r.tomados, completados: r.completados, fallidos: r.fallidos, vinculados: r.vinculados, vinculosFallidos: r.vinculosFallidos, sesionesVerificadas: r.sesionesVerificadas, sesionesCerradas: r.sesionesCerradas, sesionesSinVerificar: r.sesionesSinVerificar, limpiadas: r.limpiadas, limitesAplicados: r.limitesAplicados };
       };
     };
     return async () => await (await (listo ??= iniciar().catch((e) => { listo = null; throw e; })))();

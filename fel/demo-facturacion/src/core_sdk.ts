@@ -43,3 +43,5 @@ export class ClienteCore {
 }
 /** La superficie de CORE que usa FEL (permite sustituirla en pruebas). */
 export type PuertoCore = Pick<ClienteCore, "canjearPase" | "verificarConcesion" | "aprovisionamientosTomar" | "aprovisionamientoCompletar">;
+/** Opcional (límites de uso, C20): contexto de la empresa y eventos. Sin ellos el trabajador no sincroniza límites (y nada bloquea: sin límite = sin bloqueo). */
+export type PuertoCoreLimites = Partial<Pick<ClienteCore, "empresaContexto" | "eventosLeer" | "eventosConfirmar">>;
