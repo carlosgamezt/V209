@@ -407,3 +407,4 @@ td .pill{display:inline-block;min-width:96px;text-align:center;box-sizing:border
 html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .hot-sesion{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.hot-sesion button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px}.hot-sesion svg{width:18px;height:18px}
 .hot-salir{color:var(--nexa-exit-text,#b42318);background:var(--nexa-exit-bg,#fdecea);border-color:transparent}
+.p1-chk{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:13px;color:var(--nexa-ink)}.p1-chk input{width:20px;height:20px;min-height:0;flex:none}
