@@ -1,7 +1,11 @@
 {
   "name": "Nexa",
   "short_name": "Nexa",
+<<<<<<< HEAD
   "description": "Nexa (v536)",
+=======
+  "description": "Nexa (v538)",
+>>>>>>> origin/main
   "lang": "es",
   "start_url": "./",
   "scope": "./",
