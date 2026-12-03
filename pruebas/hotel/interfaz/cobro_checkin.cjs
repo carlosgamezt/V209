@@ -38,6 +38,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     await l.nth(2).locator('[name=lq]').fill('150'); await p.click('#fIn [type=submit]');
     ok(/supera el saldo/.test(await p.innerText('#hotErr')), `${D}: no deja cobrar más que el saldo`); await l.nth(2).locator('[name=lq]').fill('100');
     // factura con NIT
+    ok(await p.locator('#fIn [name=fco]').isVisible(), `${D}: el correo del huésped se ve en el check-in sin abrir «Factura»`); await p.fill('#fIn [name=fco]', 'factura@example.test');
     await p.click('.cob-fac summary'); await p.fill('#fIn [name=fid]', '1234567-k'); await p.fill('#fIn [name=fno]', 'Comercial Prueba');
     ok(/NIT 1234567-k/.test(await p.innerText('#facRes')), `${D}: el resumen de la factura muestra el NIT`);
     ok(await p.locator('.cob-fac [name=ft]').count() === 0 && await p.locator('.cob-fac [name=fid]').count() === 1, `${D}: factura simple: un solo campo «NIT o DPI», sin selector NIT/CUI/CF`);
@@ -54,7 +55,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     ok(st.dep && st.dep.boleta === '004512' && st.dep.verificado === false && st.dep.fechaPago, `${D}: el depósito queda con boleta, fecha y «por verificar»`);
     const fac = await p.evaluate(() => window.__fac);
     ok(fac && fac[1].receptor.tipoId === 'NIT' && fac[1].receptor.id === '1234567K' && fac[1].receptor.nombre === 'Comercial Prueba' && fac[1].lineas.length === 3, `${D}: el espacio de la factura recibe NIT normalizado, nombre y las líneas`);
-    ok(st.nit === '1234567K', `${D}: el NIT queda en el huésped para la próxima vez`);
+    ok(st.nit === '1234567K', `${D}: el NIT queda en el huésped para la próxima vez`); ok(fac && fac[1].correo === 'factura@example.test' && await p.evaluate(id => hues(D().reservas.find(r => r.id === id).huesped).correo, rid) === 'factura@example.test', `${D}: el correo va a la factura y queda guardado en el huésped`);
     // Caja: por verificar y verificación
     await p.evaluate(() => ir('caja')); await p.waitForTimeout(200);
     ok(/Por verificar en el banco/.test(await p.innerText('#main, body')) && /004512/.test(await p.innerText('body')), `${D}: Caja muestra el depósito por verificar con su boleta`);
