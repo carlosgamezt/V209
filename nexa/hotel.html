@@ -572,6 +572,11 @@ document.addEventListener('change',e=>{const id=e.target.id,f=e.target.form;
   if(f&&(f.id==='fIn'||f.id==='fCob')){const n=e.target.name;if(n==='cm')return cobModo(f,e.target.value);if(n==='lm'){const l=e.target.closest('.cob-linea'),x=l.querySelector('.cob-extra');x.outerHTML=extrasLinea(e.target.value);return cobSuma(f)}
     if(n==='ft'){const v=e.target.value,d=f.querySelector('.fac-datos');d.hidden=v==='CF';$('#facIdT',f).textContent=v==='CUI'?'CUI (DPI)':'NIT';if(v==='CF')f.fid.value='';const bn=f.querySelector('.cob-nit');if(bn)bn.hidden=v==='CF';$('#facRes',f).textContent=v==='CF'?'Consumidor final (CF)':v;return}}
   if(f&&f.id==='fRes'){if(e.target.name==='hu')f.querySelectorAll('.hu-nuevo').forEach(x=>x.hidden=e.target.value!=='nuevo');if(['pn','un'].includes(e.target.name)&&e.target.name==='pn'&&f.un.value<f.pn.value)f.un.value=f.pn.value;resRecalc()}});
+// búsqueda automática del nombre al terminar de escribir el NIT o el DPI (como NEXA FEL): espera 800 ms sin teclear, solo si el dato está completo y no se buscó ya
+let autoNomT=null;document.addEventListener('input',e=>{const el=e.target,n=el.name;if(n!=='fid'&&n!=='rid')return;clearTimeout(autoNomT);const f=el.form;if(!f)return;
+  const cui=n==='fid'?((f.querySelector('[name=ft]:checked')||{}).value==='CUI'):FEL.tipo==='CUI',v=(el.value||'').replace(/[\s-]/g,'').toUpperCase();
+  if(!(cui?/^[0-9]{13}$/.test(v):/^[0-9]{6,12}K?$/.test(v))||el.dataset.buscado===v)return;
+  autoNomT=setTimeout(()=>{if(!el.isConnected||(el.value||'').replace(/[\s-]/g,'').toUpperCase()!==v)return;const b=n==='fid'?f.querySelector('[data-act=cobNit]'):f.querySelector('[data-act=felNit]');if(!b||b.hidden||b.disabled)return;el.dataset.buscado=v;ACT[b.dataset.act](b)},800)});
 document.addEventListener('input',e=>{const id=e.target.id,f=e.target.form;
   if(id==='gq'){const r=$('#gres');r.innerHTML=buscar(e.target.value);r.hidden=!e.target.value.trim();return}
   if(id==='gqm'){$('#gresm').innerHTML=buscar(e.target.value);return}
