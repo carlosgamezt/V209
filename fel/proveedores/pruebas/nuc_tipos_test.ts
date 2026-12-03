@@ -29,9 +29,9 @@ function validarEsquema(v: unknown, e: Esq, ruta: string, errs: string[]) {
 const esquema: Esq = esquemaOficial;
 const contraEsquema = (j: unknown) => { const e: string[] = []; validarEsquema(j, esquema, "NUC", e); return e; };
 
-const ORIGEN = { tipo: "FACT", autorizacion: "62496FB5-75B4-4C75-83FA-DFBEF92DE92D", fechaEmision: "2026-11-01", serie: "62496FB5", numero: "1974750325", receptorId: "CF" };
-const nota = (tipo: "NCRE" | "NDEB", extra: Partial<FacturaGt> = {}) => facturaPrueba({ tipoDoc: tipo, origen: ORIGEN, motivoAjuste: "Devolución de mercadería", ...extra });
+const ORIGEN = { tipo: "FACT", autorizacion: "62496FB5-75B4-4C75-83FA-DFBEF92DE92D", fechaEmision: "2026-11-01", serie: "62496FB5", numero: "1974750325", receptorId: "77454820" };   // a NIT: la SAT no admite nota de crédito a CF (regla 5004 de Digifact)
 const NIT_RECEPTOR = { tipoId: "NIT" as const, id: "77454820", nombre: "RECEPTOR DE PRUEBA" };
+const nota = (tipo: "NCRE" | "NDEB", extra: Partial<FacturaGt> = {}) => facturaPrueba({ tipoDoc: tipo, origen: ORIGEN, motivoAjuste: "Devolución de mercadería", receptor: NIT_RECEPTOR, ...extra });
 const recibo = (extra: Partial<FacturaGt> = {}) => facturaPrueba({ tipoDoc: "RECI", tipoRecibo: "Colegio", receptor: NIT_RECEPTOR, ...extra });
 const campos = (f: FacturaGt) => validarFactura(f).map((e) => e.campo);
 
@@ -67,7 +67,8 @@ Deno.test("NUC por tipo: una nota NO es una factura con otro nombre — sin orig
     assert.ok(campos(nota(t, { origen: { ...ORIGEN, tipo: "NCRE" } })).includes("documento_origen"), "nota sobre nota");
     assert.ok(campos(nota(t, { origen: { ...ORIGEN, autorizacion: "123" } })).includes("documento_origen.autorizacion"));
     assert.ok(campos(nota(t, { origen: { ...ORIGEN, fechaEmision: "2026-11-20" } })).includes("documento_origen.fechaEmision"), "nota anterior al origen");
-    assert.ok(campos(nota(t, { receptor: { tipoId: "NIT", id: "77454820", nombre: "OTRO RECEPTOR" } })).includes("receptor"), "otro receptor");
+    assert.ok(campos(nota(t, { receptor: { tipoId: "NIT", id: "44653948", nombre: "OTRO RECEPTOR" } })).includes("receptor"), "otro receptor");
+    if (t === "NCRE") assert.ok(campos(nota(t, { receptor: { tipoId: "CF", id: "CF", nombre: "CONSUMIDOR FINAL" }, origen: { ...ORIGEN, receptorId: "CF" } })).includes("receptor"), "NCRE a CF: la SAT no la admite (regla 5004)");
     assert.throws(() => construirNuc(facturaPrueba({ tipoDoc: t })), NucInvalido);
   }
   assert.deepEqual(campos(nota("NCRE")), []); assert.deepEqual(campos(nota("NDEB")), []);

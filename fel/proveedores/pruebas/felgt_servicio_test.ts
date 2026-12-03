@@ -447,8 +447,8 @@ Deno.test("renovación: una operación «enviando», «certificada» o «descono
 });
 
 /* ---------------------------------------------------------------- tipos de documento (catálogo): solo FACT certifica; los demás se validan y se previsualizan */
-const ORIGEN_NOTA = { tipo: "FACT", autorizacion: AUT, fechaEmision: "2026-11-01", serie: "BDE0DEC2", numero: "5", receptorId: "CF" };
-const docTipo = (tipoDte: string, extra: Partial<DocumentoFel> = {}) => doc(EMPRESA_A, "dt-" + tipoDte, { tipoDte, ...extra });
+const ORIGEN_NOTA = { tipo: "FACT", autorizacion: AUT, fechaEmision: "2026-11-01", serie: "BDE0DEC2", numero: "5", receptorId: "44653948" };   // a NIT: la SAT no admite nota de crédito a CF (regla 5004 de Digifact)
+const docTipo = (tipoDte: string, extra: Partial<DocumentoFel> = {}) => doc(EMPRESA_A, "dt-" + tipoDte, { tipoDte, ...(["NCRE", "NDEB"].includes(tipoDte) ? { receptor: { tipoId: "NIT" as const, id: "44653948", nombre: "RECEPTOR" } } : {}), ...extra });
 
 Deno.test("tipos: un documento sin tipo es FACT y su validación sigue igual (certificable, sin aviso)", async () => {
   const m = mundo(); const r = await m.s.validar(ctx(), doc());
