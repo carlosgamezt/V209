@@ -148,7 +148,7 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - hotel-fel `emitir`: pide a Digifact solo el XML (el PDF de Digifact se trae y guarda al pedirlo; Hotel imprime su ticket/carta) y guarda `hotel.tiempos` en hot.fel_bitacora (ms por tramo + nombres de región). Deno 12/12.
 - Pantalla: el tiempo se mide desde el toque de «Confirmar»; nueva reservación con solo la noche de hoy por omisión, lista con solo habitaciones disponibles (las demás a un toque) y la elegida resaltada (`hotel.css?v=28`). Interfaz 13/13.
 
-## NEXA Hotel — v563: certificación más rápida por región medida (3-dic-2026, EN RAMA, sin publicar)
+## NEXA Hotel — v563: certificación más rápida por región medida (3-dic-2026, PUBLICADO 16:38 UTC, PR #28)
 - Medición real de v561 (16:15): total del servidor 5,3 s, de ellos Digifact 1,9 s + chequeo previo 0,4 s; ~13 consultas a la base a ~230 ms cada una (la función corre en us-east-1 y la base no dice su región: x-region nunca se activó). Carlos vio 9 s.
 - hotel-fel: «calentar» con `sondeo:true` mide (token, `select 1`, la consulta de solo lectura del calentamiento) y lo deja en la bitácora (`hotel.sondeo`, solo ms y región); conexión a la base abierta 300 s (antes 20 s, se cerraba entre el calentamiento y la factura); la medición `hotel.tiempos` se guarda después de responder (EdgeRuntime.waitUntil) y guarda `clienteAntesMs`/`regionPedida`; el documento certificado se devuelve sin releerlo.
 - Pantalla: una vez por semana por equipo mide 5 regiones de América a la vez y fija la más rápida (localStorage `nexa_fel_region2`); si falla, repite sin región y vuelve a medir. La factura muestra el desglose «Digifact · Nexa · cobro y red».
