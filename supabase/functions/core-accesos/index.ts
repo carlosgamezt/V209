@@ -15,7 +15,7 @@ const deps: Deps = {
   async buscar(correo) { const r = await sql`select core.usuario_por_correo(${correo}) as c`; return r[0]?.c ?? null; },
   async crearCuenta(correo, clave, nombre) { const { data, error } = await admin.auth.admin.createUser({ email: correo, password: clave, email_confirm: true, user_metadata: { nombre } }); if (error || !data?.user) throw new Error(error?.message || "sin cuenta"); return data.user.id; },
   async borrarCuenta(id) { await admin.auth.admin.deleteUser(id); },
-  async otorgar(actor, empresa, user, roles, nueva) { await sql`select core.acceso_otorgar(${actor}::uuid, ${empresa}::uuid, ${user}::uuid, ${JSON.stringify(roles)}::jsonb, ${nueva})`; },
+  async otorgar(actor, empresa, user, roles, nueva) { await sql`select core.acceso_otorgar(${actor}::uuid, ${empresa}::uuid, ${user}::uuid, ${sql.json(roles as unknown as postgres.JSONValue)}::jsonb, ${nueva})`; },
   async restablecer(actor, empresa, user) { await sql`select core.acceso_restablecer(${actor}::uuid, ${empresa}::uuid, ${user}::uuid)`; },
   async ponerClave(id, clave) { const { error } = await admin.auth.admin.updateUserById(id, { password: clave }); if (error) throw new Error("No se pudo guardar la contraseña."); },
   async claveCambiada(id) { await sql`select core.clave_cambiada(${id}::uuid)`; },
