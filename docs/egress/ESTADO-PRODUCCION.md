@@ -156,3 +156,4 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - Pruebas (SIMULADO): test_hotel_auto.sh, test_hotel_importar.sh (26), mi_cuenta.cjs, roles_permisos.cjs (descarga real del .xlsx), clave_primera, nexa_boton_hotel, plantilla_importar, mfa_ui en verde.
 
 - v528 (ebd1a6d, PUBLICADO): «Salir» de Hotel cierra sesión local con tiempo límite y borra la sesión guardada (sb-*-auth-token) aunque el servidor no responda; antes NEXA podía regresar a Hotel.
+- v529 (1357022, PUBLICADO): «Salir» de NEXA (index) también borra sb-*-auth-token; supabase-js no la borra si el servidor responde session_not_found (p. ej. tras cambiar la contraseña).
