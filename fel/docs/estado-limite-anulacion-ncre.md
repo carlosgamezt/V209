@@ -1,6 +1,6 @@
 # Estado de NEXA FEL: límite mensual, anulación y NCRE en TEST (3/12/2026)
 
-Todo lo de este documento está probado en LOCAL (PostgreSQL temporal, PGlite, Digifact y CORE simulados). Nada se aplicó todavía en `nexa-fel-test` ni en producción.
+Probado en LOCAL y, desde el 3/12/2026 21:20 UTC, **aplicado en `nexa-fel-test`** con la autorización de Carlos. Las corridas de fel-hospedado fueron: migraciones 47203502239 (M-Z16 aplicada; mig31 y mig32 ya estaban), desplegar 47203728442 (anulación `test` encendida), pagina 47203978105 (página publicada; la comprobación final dio 503 por el arranque en frío) y arranque 47204844976 (todo en verde con sesión real). CORE (C20 y el panel) sigue sin publicar en producción.
 
 ## Decisiones de Carlos (3/12/2026)
 - El límite lo define NEXA CORE y FEL lo obedece. Solo cuentan los documentos **certificados**, por mes calendario en hora de Guatemala. Aviso al 80 % y bloqueo al 100 %, **antes** de enviar nada a Digifact.
@@ -26,4 +26,4 @@ Todo lo de este documento está probado en LOCAL (PostgreSQL temporal, PGlite, D
   - Cada corrida necesita la aprobación de Carlos en el entorno protegido `fel-test`.
 
 ## Siguiente paso exacto
-Con la autorización de Carlos: pasar la rama a `fel-finalizacion-20261129`, correr `migraciones` y luego `desplegar` (con digifact habilitado y anulación `test`). Después, probar en la pantalla una factura → NCRE y una anulación con Digifact TEST.
+Carlos prueba en la pantalla de TEST: certificar una factura, emitir su NCRE y anular otra con Digifact TEST. Después, con su autorización expresa, se publica C20 y el panel de CORE en producción (`main`).
