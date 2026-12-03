@@ -10,7 +10,7 @@ window.PA_CONFIG={url:'https://simulado.invalid',key:'simulada'};
     add('reservas',{empresa_id:'E1',hotel_id:h.id,codigo:'R-00001',huesped_id:hu.id,habitacion_id:db.habitaciones[0].id,primera_noche:hoy,ultima_noche:hoy,adultos:2,ninos:0,estado:'en_casa',total_hospedaje:500})}
   window.__log=[];
   function B(t){const q={t,f:[],op:'select'};const b={single(){q.single=true;return b},select(c){q.cols=c;return b},insert(r){q.op='insert';q.rows=[].concat(r);return b},update(o){q.op='update';q.set=o;return b},
-    eq(k,v){q.f.push(r=>r[k]===v);return b},is(k,v){q.f.push(r=>(r[k]??null)===v);return b},in(k,v){q.f.push(r=>v.includes(r[k]));return b},gte(k,v){q.f.push(r=>r[k]>=v);return b},order(){return b},limit(){return b},
+    eq(k,v){q.f.push(r=>r[k]===v);return b},is(k,v){q.f.push(r=>(r[k]??null)===v);return b},in(k,v){q.f.push(r=>v.includes(r[k]));return b},gte(k,v){q.f.push(r=>r[k]>=v);return b},order(){return b},limit(){return b},or(e){window.__or=e;const cs=e.split(',').map(c=>{const m=c.match(/^(\w+)\.ilike\.\*(.*)\*$/);return m&&[m[1],m[2].toLowerCase()]}).filter(Boolean);q.f.push(r=>cs.some(([k,v])=>String(r[k]??'').toLowerCase().includes(v)));return b},
     then(res,rej){return Promise.resolve(run(q)).then(res,rej)}};return b}
   function run(q){window.__log.push(q.op+' '+q.t);
     if(M.sinH01&&q.t!=='habitaciones')return{data:null,error:{code:'42P01',message:'relation "hot.'+q.t+'" does not exist'}};

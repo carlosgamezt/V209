@@ -280,3 +280,13 @@ button:focus:not(:focus-visible){outline:none}
   #fRes textarea{min-height:52px}
   #fRes .pol{margin:0}
 }
+/* v539 · Huésped con autocompletado en «Nueva reservación». */
+.hu-busca{position:relative}
+.hu-sug{position:absolute;left:0;right:0;top:calc(100% - 6px);z-index:5;background:#fff;border:1px solid #e2e2e7;border-radius:12px;box-shadow:0 10px 28px #0000001f;padding:4px;max-height:260px;overflow:auto}
+.hu-sug .hu-op{display:block;width:100%;text-align:left;border:0;background:transparent;border-radius:8px;padding:8px 10px;min-height:44px;color:var(--nexa-ink)}
+.hu-sug .hu-op small{display:block;color:var(--nexa-muted);font-size:12px;font-weight:400}
+.hu-sug .hu-op:hover,.hu-sug .hu-op:focus-visible{background:#f0f4fa}
+.hu-sug .hu-op-nuevo{color:#0066cc;font-weight:500;border-top:1px solid #f0f0f3;border-radius:0 0 8px 8px}
+.hu-ficha{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#f5f8fd;border:1px solid #e3ecf8;border-radius:12px;padding:10px 12px;margin:0 0 12px}
+.hu-ficha small{display:block;color:var(--nexa-muted);font-size:12px;margin-top:2px}
+.hu-nota{margin:0 0 8px;font-size:12px}
