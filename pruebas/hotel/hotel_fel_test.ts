@@ -30,6 +30,7 @@ const fetchFalso: typeof fetch = async (input, init) => {
   }
   if (u.pathname.endsWith("/Shared")) {
     const d1 = u.searchParams.get("DATA1"), d2 = u.searchParams.get("DATA2") ?? "";
+    if (d1 === "SHARED_GETINFOCUI") return json({ RESPONSE: [{ CUI: d2.split("|")[1], NOMBRE: "JUAN PEREZ DE PRUEBA" }] });
     if (d1 === "SHARED_GETINFONITcom") return json({ RESPONSE: [{ NIT: d2.split("|")[1], NOMBRE: "CLIENTE DE PRUEBA, S.A." }] });
     if (d1 === "SHARED_GETREPORTDAILYACUSES") {
       const filas = [...sim.certificados].map(([ref, c]) => ({ GUID: c.aut, SERIE: c.serie, NUMERO: c.numero, TIPO_DTE: "FACT", FECHA_DE_CERTIFICACION: "2026-12-03", REFERENCIA_INTERNA: ref, ACUSE_RECEPCION_ESTADO: "ACEPTADO_SAT", ESTATUS: "", TOTAL: "1" }));
@@ -73,6 +74,11 @@ T("sin sesión, reserva ajena o rol sin caja.cobrar: rechazado", async () => {
 T("consulta de NIT en Digifact (solo lectura)", async () => {
   const r = await llamar("caja@t.co", { accion: "nit", reserva: R1, nit: "1234567" });
   assertEquals(r.status, 200); assertEquals(r.json.nombre, "CLIENTE DE PRUEBA, S.A.");
+});
+T("consulta de DPI (CUI) en Digifact: nombre real; DPI inválido rechazado", async () => {
+  const r = await llamar("caja@t.co", { accion: "cui", reserva: R1, cui: "1234 56789 0101" });
+  assertEquals(r.status, 200); assertEquals(r.json.encontrado, true); assertEquals(r.json.nombre, "JUAN PEREZ DE PRUEBA");
+  assertEquals((await llamar("caja@t.co", { accion: "cui", reserva: R1, cui: "123" })).status, 400);
 });
 T("preparar → certificar: UN envío; repetir no reenvía; serie y número quedan en la reserva; PDF descargable", async () => {
   const p = anota(await llamar("caja@t.co", { accion: "preparar", reserva: R1, receptor: { tipoId: "NIT", id: "1234567", nombre: "Cliente de Prueba, S.A." } })) as { status: number; json: any };
