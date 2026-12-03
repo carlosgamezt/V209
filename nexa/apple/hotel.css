@@ -442,3 +442,4 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:10
 .nit-nom input[readonly]{background:#f5f5f7;color:#1d1d1f;cursor:pointer}
 .nit-est{margin:2px 0 6px;font-size:12px}.nit-est:empty{display:none}
 textarea.auto-alto{resize:none;overflow:hidden;min-height:44px;line-height:1.35;white-space:pre-wrap;word-break:break-word}
+.fel-acciones{margin-top:14px}.fel-acciones .hot-ro{margin:12px 0 6px;font-size:13px}.fel-acciones .rol-sel button{flex:1 1 auto}
