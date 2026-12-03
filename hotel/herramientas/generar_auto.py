@@ -266,9 +266,204 @@ select jsonb_build_object('paso', 'hotel_h10_modulos_administrador',
   'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h10_modulos_administrador;
 """
     return s
+SALIDA_H11 = R / "supabase/auto/hotel_h11_habitaciones_del_rio.sql"
+def generar_h11():
+    s = f"""-- NEXA HOTEL · H11 (carga inicial de 12 habitaciones en «HOTEL 2» de la empresa «Hotel Del Río PR»: 8 Individual Q125 y 4 Doble Q250). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
+-- Solo datos de esa empresa (con respaldo previo en hot.respaldo_h11, se aplica una sola vez). No toca public, FEL ni otras empresas. Pedido de Carlos 2026-12-03.
+-- Una transacción; si cualquier comprobación falla, todo se deshace. Reversión: hotel/migraciones/H11_reversion.sql.
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '100s';
+create temp table _g (clave text primary key, valor text) on commit drop;
+insert into _g select 'huella', {core.HUELLA};
+do $g$ begin
+  if to_regclass('hot.habitaciones') is null or to_regclass('hot.modulos') is null then raise exception 'Detenido: falta Hotel H01'; end if;
+end $g$;
+-- ====== H11_habitaciones_del_rio ======
+{cuerpo('H11_habitaciones_del_rio')}
+"""
+    s += core.verificacion("huella")
+    s += """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+end $h$;
+do $hv$ declare h bigint; begin
+  select (fila->>'hotel_id')::bigint into h from hot.respaldo_h11 where tabla = 'marca' limit 1;
+  if h is not null and (select count(*) from hot.habitaciones where hotel_id = h and activo) < 12 then raise exception 'DESHECHO: HOTEL 2 no quedó con sus 12 habitaciones'; end if;
+  if (select count(*) from pg_trigger where tgname = 'habitaciones_proteger' and tgenabled = 'O') <> 1 then raise exception 'DESHECHO: el disparador de protección de habitaciones no quedó activo'; end if;
+end $hv$;
+commit;
+select jsonb_build_object('paso', 'hotel_h11_habitaciones_del_rio',
+  'habitaciones_hotel_2', (select jsonb_object_agg(t, n) from (select coalesce(x.tipo, '?') t, count(*) n from hot.habitaciones x where x.activo and x.hotel_id = (select (fila->>'hotel_id')::bigint from hot.respaldo_h11 where tabla = 'marca' limit 1) group by 1) z),
+  'respaldo_filas', (select count(*) from hot.respaldo_h11),
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h11_habitaciones_del_rio;
+"""
+    return s
+
+def generar_h14():
+    s = f"""-- NEXA HOTEL · H14 (el hotel de «Hotel Del Río» que cargó H11 sube un nivel: habitaciones de los niveles 1–3 a 2–4; códigos, tipos y reservas igual). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
+-- Solo datos de esa empresa (con respaldo previo en hot.respaldo_h14, se aplica una sola vez). No toca public, FEL ni otras empresas. Pedido de Carlos 2026-12-03.
+-- Una transacción; si cualquier comprobación falla, todo se deshace. Reversión: hotel/migraciones/H14_reversion.sql.
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '100s';
+create temp table _g (clave text primary key, valor text) on commit drop;
+insert into _g select 'huella', {core.HUELLA};
+do $g$ begin
+  if to_regclass('hot.habitaciones') is null or to_regclass('hot.modulos') is null then raise exception 'Detenido: falta Hotel H01'; end if;
+end $g$;
+-- ====== H14_niveles_del_rio ======
+{cuerpo('H14_niveles_del_rio')}
+"""
+    s += core.verificacion("huella")
+    s += """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+end $h$;
+do $hv$ declare m bigint; begin
+  select (fila->>'modulo_id')::bigint into m from hot.respaldo_h14 where tabla = 'marca' limit 1;
+  if m is not null and (select min(nivel) from hot.habitaciones where modulo_id = m and activo) is distinct from 2 then raise exception 'DESHECHO: las habitaciones no quedaron desde el nivel 2'; end if;
+  if (select count(*) from pg_trigger where tgname = 'habitaciones_proteger' and tgenabled = 'O') <> 1 then raise exception 'DESHECHO: el disparador de protección de habitaciones no quedó activo'; end if;
+end $hv$;
+commit;
+select jsonb_build_object('paso', 'hotel_h14_niveles_del_rio',
+  'niveles', (select jsonb_object_agg(nivel, n) from (select x.nivel, count(*) n from hot.habitaciones x where x.activo and x.modulo_id = (select (fila->>'modulo_id')::bigint from hot.respaldo_h14 where tabla = 'marca' limit 1) group by 1) z),
+  'respaldo_filas', (select count(*) from hot.respaldo_h14),
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h14_niveles_del_rio;
+"""
+    return s
+
+def generar_h15():
+    s = f"""-- NEXA HOTEL · H15 (precio con 1 persona por tipo de habitación: columna opcional + permiso de editarla). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
+-- Aditivo e idempotente; no cambia datos ni políticas. No toca public ni FEL. Pedido de Carlos 2026-12-03.
+-- Una transacción; si cualquier comprobación falla, todo se deshace. Reversión: hotel/migraciones/H15_reversion.sql.
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '100s';
+create temp table _g (clave text primary key, valor text) on commit drop;
+insert into _g select 'huella', {core.HUELLA};
+do $g$ begin
+  if to_regclass('hot.habitaciones') is null or to_regclass('hot.modulos') is null then raise exception 'Detenido: falta Hotel H01'; end if;
+end $g$;
+-- ====== H15_precio_una_persona ======
+{cuerpo('H15_precio_una_persona')}
+"""
+    s += core.verificacion("huella")
+    s += """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+end $h$;
+do $hv$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'hot' and table_name = 'tipos_habitacion' and column_name = 'precio_una_persona') then raise exception 'DESHECHO: falta la columna precio_una_persona'; end if;
+  if not has_column_privilege('authenticated', 'hot.tipos_habitacion', 'precio_una_persona', 'UPDATE') then raise exception 'DESHECHO: falta el permiso de editar precio_una_persona'; end if;
+end $hv$;
+commit;
+select jsonb_build_object('paso', 'hotel_h15_precio_una_persona',
+  'columna', (select count(*) from information_schema.columns where table_schema = 'hot' and table_name = 'tipos_habitacion' and column_name = 'precio_una_persona'),
+  'con_precio', (select count(*) from hot.tipos_habitacion where precio_una_persona is not null),
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h15_precio_una_persona;
+"""
+    return s
+def generar_h16():
+    s = f"""-- NEXA HOTEL · H16 (reservación de grupo: columnas opcionales grupo/ocupante/ocupante_doc, secuencia y función del código G-0001, permiso de editar el ocupante). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
+-- Aditivo e idempotente; no cambia datos ni políticas. No toca public ni FEL. Pedido de Carlos 2026-12-03 (prototipo aprobado).
+-- Una transacción; si cualquier comprobación falla, todo se deshace. Reversión: hotel/migraciones/H16_reversion.sql.
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '100s';
+create temp table _g (clave text primary key, valor text) on commit drop;
+insert into _g select 'huella', {core.HUELLA};
+do $g$ begin
+  if to_regclass('hot.habitaciones') is null or to_regclass('hot.modulos') is null then raise exception 'Detenido: falta Hotel H01'; end if;
+end $g$;
+-- ====== H16_reserva_grupo ======
+{cuerpo('H16_reserva_grupo')}
+"""
+    s += core.verificacion("huella")
+    s += """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+end $h$;
+do $hv$ begin
+  if (select count(*) from information_schema.columns where table_schema = 'hot' and table_name = 'reservas' and column_name in ('grupo', 'ocupante', 'ocupante_doc')) <> 3 then raise exception 'DESHECHO: faltan columnas de grupo'; end if;
+  if not has_column_privilege('authenticated', 'hot.reservas', 'ocupante', 'UPDATE') or not has_column_privilege('authenticated', 'hot.reservas', 'ocupante_doc', 'UPDATE') then raise exception 'DESHECHO: falta el permiso de editar el ocupante'; end if;
+  if has_column_privilege('authenticated', 'hot.reservas', 'grupo', 'UPDATE') or has_column_privilege('authenticated', 'hot.reservas', 'huesped_id', 'UPDATE') then raise exception 'DESHECHO: permiso de más en reservas'; end if;
+  if to_regprocedure('hot.nuevo_grupo()') is null or (select prosecdef from pg_proc where oid = to_regprocedure('hot.nuevo_grupo()')) then raise exception 'DESHECHO: hot.nuevo_grupo debe existir y ser SECURITY INVOKER'; end if;
+  if has_function_privilege('anon', 'hot.nuevo_grupo()', 'EXECUTE') then raise exception 'DESHECHO: anon no debe ejecutar hot.nuevo_grupo'; end if;
+end $hv$;
+commit;
+select jsonb_build_object('paso', 'hotel_h16_reserva_grupo',
+  'columnas', (select count(*) from information_schema.columns where table_schema = 'hot' and table_name = 'reservas' and column_name in ('grupo', 'ocupante', 'ocupante_doc')),
+  'funcion', (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'hot' and p.proname = 'nuevo_grupo'),
+  'reservas_en_grupo', (select count(*) from hot.reservas where grupo is not null),
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h16_reserva_grupo;
+"""
+    return s
+SALIDA_H12 = R / "supabase/auto/hotel_h12_hoteles_administrador.sql"
+def generar_h12():
+    s = f"""-- NEXA HOTEL · H12 (propietario/administrador dan de alta y renombran hoteles; quitar un hotel exige PIN fijo del creador o PIN de un solo uso que él genera). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
+-- Cambia la política de alta de hot.hoteles, agrega un disparador que impide desactivar hoteles sin PIN y las funciones/tablas del PIN (solo huellas). No toca datos, public ni FEL. Decisión de Carlos 2026-12-03.
+-- Una transacción; si cualquier comprobación falla, todo se deshace. Reversión: hotel/migraciones/H12_reversion.sql.
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '100s';
+create temp table _g (clave text primary key, valor text) on commit drop;
+insert into _g select 'huella', {core.HUELLA};
+do $g$ begin
+  if to_regclass('hot.hoteles') is null or to_regprocedure('hot.es_creador()') is null then raise exception 'Detenido: falta Hotel H07'; end if;
+end $g$;
+-- ====== H12_hoteles_administrador ======
+{cuerpo('H12_hoteles_administrador')}
+"""
+    s += core.verificacion("huella")
+    s += """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+end $h$;
+do $hv$ begin
+  if (select count(*) from pg_policies where schemaname = 'hot' and policyname = 'hoteles_ins' and with_check like '%habitaciones.gestionar%' and with_check not like '%es_creador()%') <> 1 then raise exception 'DESHECHO: la política de alta de hoteles no quedó como se esperaba'; end if;
+  if (select count(*) from pg_trigger where tgname = 'hoteles_proteger') <> 1 then raise exception 'DESHECHO: falta el disparador que protege quitar hoteles'; end if;
+  if has_table_privilege('authenticated', 'hot.pines_quitar', 'select') or has_table_privilege('authenticated', 'hot.pin_creador', 'select') or has_table_privilege('anon', 'hot.pin_creador', 'select') then raise exception 'DESHECHO: las tablas de PIN quedaron legibles'; end if;
+  if has_function_privilege('anon', 'hot.hotel_quitar(bigint,text)', 'execute') or has_function_privilege('authenticated', 'hot.pin_creador_ok(text)', 'execute') then raise exception 'DESHECHO: permisos de funciones del PIN demasiado amplios'; end if;
+end $hv$;
+commit;
+select jsonb_build_object('paso', 'hotel_h12_hoteles_administrador',
+  'hoteles_administrador', (select count(*) from pg_policies where schemaname = 'hot' and policyname = 'hoteles_ins' and with_check not like '%es_creador()%'),
+  'funciones_pin', (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'hot' and p.proname in ('hotel_quitar', 'pin_quitar_generar', 'pin_creador_fijar', 'pin_creador_estado', 'pin_creador_ok')),
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h12_hoteles_administrador;
+"""
+    return s
+SALIDA_H13 = R / "supabase/auto/hotel_h13_pin_creador_presencial.sql"
+SALIDA_H14 = R / "supabase/auto/hotel_h14_niveles_del_rio.sql"
+SALIDA_H15 = R / "supabase/auto/hotel_h15_precio_una_persona.sql"
+SALIDA_H16 = R / "supabase/auto/hotel_h16_reserva_grupo.sql"
+def generar_h13():
+    s = f"""-- NEXA HOTEL · H13 (el PIN fijo del creador también desbloquea «quitar hotel» escrito en la sesión del cliente). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
+-- Redefine hot.hotel_quitar y agrega hot.pin_creador_presencial (sin permiso para authenticated). No toca datos, tablas, políticas, public ni FEL. Decisión de Carlos 2026-12-03.
+-- Una transacción; si cualquier comprobación falla, todo se deshace. Reversión: hotel/migraciones/H13_reversion.sql.
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '100s';
+create temp table _g (clave text primary key, valor text) on commit drop;
+insert into _g select 'huella', {core.HUELLA};
+do $g$ begin
+  if to_regprocedure('hot.pin_creador_ok(text)') is null or to_regclass('hot.pin_creador') is null then raise exception 'Detenido: falta Hotel H12'; end if;
+end $g$;
+-- ====== H13_pin_creador_presencial ======
+{cuerpo('H13_pin_creador_presencial')}
+"""
+    s += core.verificacion("huella")
+    s += """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+end $h$;
+do $hv$ begin
+  if has_function_privilege('authenticated', 'hot.pin_creador_presencial(text)', 'execute') or has_function_privilege('anon', 'hot.hotel_quitar(bigint,text)', 'execute') then raise exception 'DESHECHO: permisos de funciones del PIN demasiado amplios'; end if;
+  if not has_function_privilege('authenticated', 'hot.hotel_quitar(bigint,text)', 'execute') then raise exception 'DESHECHO: authenticated no puede quitar hoteles con PIN'; end if;
+end $hv$;
+commit;
+select jsonb_build_object('paso', 'hotel_h13_pin_creador_presencial',
+  'pin_presencial', to_regprocedure('hot.pin_creador_presencial(text)') is not null,
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h13_pin_creador_presencial;
+"""
+    return s
 if __name__ == "__main__":
     mal = 0
-    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H09, generar_h09()), (SALIDA_H08, generar_h08()), (SALIDA_H10, generar_h10())):
+    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H09, generar_h09()), (SALIDA_H08, generar_h08()), (SALIDA_H10, generar_h10()), (SALIDA_H11, generar_h11()), (SALIDA_H12, generar_h12()), (SALIDA_H13, generar_h13()), (SALIDA_H14, generar_h14()), (SALIDA_H15, generar_h15()), (SALIDA_H16, generar_h16())):
         if len(sys.argv) > 1 and sys.argv[1] == "--verificar":
             if not (salida.exists() and salida.read_text() == sql): print("NO coincide:", salida.name); mal = 1
         else: salida.write_text(sql); print("generado", salida.relative_to(R), len(sql))

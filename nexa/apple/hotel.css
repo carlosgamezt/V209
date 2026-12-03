@@ -301,3 +301,137 @@ button:focus:not(:focus-visible){outline:none}
 .logo-mini{display:inline-grid;width:18px;height:18px;border-radius:5px;font-size:10px;vertical-align:-3px;margin-right:6px;border:0}
 @media (min-width:651px){.con-marca .cab-logo{display:none}}
 @media (max-width:650px){.cab-logo{height:30px}.con-marca #cabHotel{display:none}footer{padding-bottom:calc(100px + env(safe-area-inset-bottom))}}
+/* v543 · Calendario: leyenda de colores arriba y noches dentro de cada barra. */
+.cal-ley{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:12px;color:var(--nexa-muted);margin:0 2px 10px}
+.cal-ley span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.cal-ley i{display:inline-block;width:16px;height:10px;border-radius:4px;background:#e5e5ea}
+.cal-ley i.r-confirmada{background:#7a5af8}.cal-ley i.r-en_casa{background:#0071e3}.cal-ley i.r-tentativa{background:#e5e5ea;box-shadow:inset 0 0 0 1px #d1d1d6}
+.cal-ley i.ley-hoy{background:#f2f7fe;box-shadow:inset 0 0 0 1px #c9dcf5}.cal-ley i.ley-libre{background:#fff;box-shadow:inset 0 0 0 1px #d1d1d6}
+.cal-ley .ley-n b{font-size:11px;font-weight:600;color:var(--nexa-ink);background:#f0f0f3;border-radius:5px;padding:1px 5px}
+.cal-b{display:flex;align-items:center;gap:6px}
+.cal-bn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-bnum{flex:none;font-size:10.5px;font-weight:600;opacity:.85;font-variant-numeric:tabular-nums}
+.cal.cal-mes .cal-b{gap:3px}
+.cal{min-width:0}
+/* v544 · Nueva reservación tipo calendario */
+.rp{margin-bottom:12px}
+.rp-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.rp-chips{display:flex;gap:6px;flex-wrap:wrap}
+.rp-chip{border:1px solid #e2e2e7;background:#fff;border-radius:999px;padding:5px 12px;min-height:32px;font-size:13px;font-weight:500;color:var(--nexa-ink)}
+.rp-chip.on,.rp-chip.on:hover{background:#1d1d1f;color:#fff;border-color:#1d1d1f}
+.rp-nav{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--nexa-muted)}
+.rp-nav button{min-height:32px;min-width:36px;padding:4px 10px}
+.rp-nav button:disabled{opacity:1;color:#8e8e93}
+.rp-nav span{margin-left:4px;white-space:nowrap}
+.rp-grid{border:1px solid #e5e5ea;border-radius:14px;overflow:hidden;background:#fff}
+.rp-row{display:grid;position:relative;border-bottom:1px solid #f0f0f3;min-height:40px}
+.rp-row:last-child{border-bottom:0}
+.rp-head{background:#fafafc;min-height:40px}
+.rp-d{display:grid;place-items:center;align-content:center;font-size:12px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.rp-d small{font-size:10px;color:var(--nexa-muted);font-weight:500}
+.rp-d.fin{background:#f3f3f6}
+.rp-d.hoy{background:#0071e3;color:#fff;border-radius:8px;margin:4px 1px}.rp-d.hoy small{color:#e3eeff}
+.rp-h{grid-column:1;grid-row:1;padding:4px 8px;display:grid;align-content:center;border-right:1px solid #f0f0f3;line-height:1.2}
+.rp-h b{font-size:13px}.rp-h small{font-size:10.5px;color:var(--nexa-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-c{grid-row:1;border-left:1px solid #f3f3f6}
+.rp-c[data-rph]{cursor:pointer}
+.rp-c[data-rph]:hover{background:#eef4fd}
+.rp-ocu,.rp-mant,.rp-sel{grid-row:1;align-self:center;margin:0 1px;height:26px;border-radius:7px;font-size:11px;font-weight:600;padding:5px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:1;color:#fff}
+.rp-ocu.r-confirmada{background:#7a5af8}.rp-ocu.r-en_casa{background:#0071e3;opacity:.55}.rp-ocu.r-tentativa{background:#e5e5ea;color:#3a3a3c}
+.rp-mant{background:repeating-linear-gradient(135deg,#e5e5ea 0 6px,#f2f2f5 6px 12px);color:#48484a}
+.rp-sel{background:#1d1d1f;height:30px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0000002e;z-index:2}
+.rp-chica .rp-h{opacity:.5}
+.rp-nota{margin:6px 2px 0;font-size:12px}
+.rp-habsel{font-weight:600;margin-bottom:2px}
+.rp-falta{margin-top:4px;color:var(--nexa-muted)}
+.rp-mov{display:none}
+.rp-mnav{display:flex;justify-content:space-between;align-items:center}
+.rp-mnav button{min-height:40px;min-width:44px}
+.rp-mes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center;margin:6px 0 10px}
+.rp-dn{font-size:11px;color:var(--nexa-muted);padding:4px 0;text-transform:capitalize}
+.rp-mes button{border:0;background:transparent;min-height:42px;padding:0;border-radius:10px;font-size:15px;font-variant-numeric:tabular-nums;color:var(--nexa-ink)}
+.rp-mes button:disabled{color:#a1a1a6;opacity:1}
+.rp-mes button.rng{background:#e8f1fc;border-radius:0}
+.rp-mes button.a,.rp-mes button.b,.rp-mes button.a:hover,.rp-mes button.b:hover{background:#0071e3;color:#fff}
+.rp-lista{display:grid;gap:8px;margin-top:10px}
+.rp-hab{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid #e5e5ea;border-radius:14px;padding:10px 12px;background:#fff;color:var(--nexa-ink);font-weight:400;margin:0}
+.rp-hab.on{border-color:#0071e3;box-shadow:0 0 0 1px #0071e3;background:#f7faff}
+.rp-hab small{display:block;color:var(--nexa-muted);font-size:12px}
+.rp-pr{font-weight:600;white-space:nowrap}
+.rp-tag{display:inline-block;font-size:11px;font-weight:600;color:#1f7a3a;background:#e7f6ec;border-radius:999px;padding:2px 8px;margin-top:3px}
+.rp-tag.no{color:#b42318;background:#fdecea}
+.rp-hab:disabled{opacity:.55}
+@media (min-width:900px){dialog:has(#fRes){width:min(1080px,calc(100vw - 48px))}#fRes .res-cols{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+@media (max-width:899px){.rp-pc{display:none}.rp-mov{display:block}}
+.rp-grid{max-height:min(62vh,560px);overflow:auto}
+.rp-head{position:sticky;top:0;z-index:3}
+.rp-h{background:#fff}
+/* v546: editar/quitar hotel y tipo de habitación editable */
+.hot-quitar{margin-top:14px;padding-top:12px;border-top:1px solid var(--nexa-line,#e5e5ea);display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start}
+.hot-quitar .action-danger{background:var(--nexa-exit-bg);border:1px solid var(--nexa-exit-border);color:var(--nexa-exit-text);min-height:40px;padding:8px 14px;border-radius:10px}
+.hab-tipo-ed{align-items:center;gap:12px}
+.hab-tipo-ed select{max-width:60%;font-size:16px;min-height:40px}
+.pin-num{font-size:20px;letter-spacing:.12em;font-variant-numeric:tabular-nums;color:var(--nexa-ink)}
+.pin-cliente{margin:4px 0 6px;padding:10px 12px;border-radius:12px;background:var(--nexa-action-neutral,#f5f5f7)}.pin-cliente button{margin-bottom:6px}
+/* v547: usuarios de la empresa (creador) */
+.usr-lista{padding:0}
+.usr-it{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--nexa-line,#e5e5ea)}
+.usr-it:last-child{border-bottom:0}
+.usr-av{width:40px;height:40px;border-radius:50%;background:#e8f1fc;color:#0062c4;display:grid;place-items:center;font-weight:600;font-size:14px;flex:none}
+.usr-tx{flex:1;display:flex;flex-direction:column;line-height:1.3}
+.usr-tx b{font-size:16px}
+.usr-tx small{color:var(--nexa-muted,#6e6e73);font-size:13px}
+.usr-it .btn-chico{flex:none;white-space:nowrap}
+@media(max-width:520px){.usr-it{flex-wrap:wrap}.usr-it .btn-chico{margin-left:52px}}
+.usr-cred{display:grid;gap:10px;margin:12px 0;padding:14px;border-radius:14px;background:var(--nexa-action-neutral,#f5f5f7)}
+.usr-cred small{display:block;color:var(--nexa-muted,#6e6e73);font-size:13px}
+.usr-cred b{font-size:18px;overflow-wrap:anywhere}
+.mod-ed{margin-left:8px;padding:4px 10px;font-size:13px;min-height:0}
+td .pill{display:inline-block;min-width:96px;text-align:center;box-sizing:border-box}
+.num-step{display:flex;align-items:stretch;gap:6px}.num-step input{flex:1;min-width:0;text-align:center;-moz-appearance:textfield}.num-step input::-webkit-inner-spin-button,.num-step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.num-step button{min-width:44px;min-height:44px;padding:0;font-size:13px;color:var(--nexa-action-blue,#0071e3)}.num-step button:disabled{color:#6e6e73;cursor:default}
+.per-tope{margin:-4px 0 10px;font-size:12px}
+.arbol-ed{display:grid;gap:8px;margin-top:8px}.niv-ed{display:grid;grid-template-columns:72px 1fr;gap:8px;align-items:start}.niv-n{font-size:12px;color:#62626a;padding-top:10px}
+.niv-habs{display:flex;flex-wrap:wrap;gap:6px}.hab-ed{display:grid;justify-items:start;gap:0;min-width:84px;padding:6px 10px;text-align:left}.hab-ed b{font-size:15px}.hab-ed small{font-size:11px;color:#62626a}
+.tipos-ed .line{align-items:center}.tipo-pr{display:flex;align-items:center;gap:8px;margin-left:auto}
+@media(max-width:650px){.niv-ed{grid-template-columns:1fr}.niv-n{padding-top:0}}
+.rp-mes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.rp-oc{display:flex;gap:1px;width:78%;height:4px;border-radius:2px;overflow:hidden}.rp-oc span{flex:1;min-width:1px}
+.o-libre{background:#bfe5c9}.o-bloq{background:#ff9f0a}.rp-mes button.a .rp-oc,.rp-mes button.b .rp-oc{box-shadow:0 0 0 1px #fff}
+.rp-mes button:disabled .rp-oc{opacity:.45}
+.rp-ley{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:#62626a;margin:0 2px 10px}.rp-ley span{display:flex;align-items:center;gap:4px}.rp-ley i{width:10px;height:4px;border-radius:2px;display:inline-block}
+.rp-noche{display:grid;gap:6px;margin:4px 0 8px}.rp-noche button{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e6e6eb;border-radius:12px;background:#fff;text-align:left;width:100%;min-height:44px;color:var(--nexa-ink)}.rp-noche button:disabled{background:#fafafa;cursor:default;opacity:1}.rp-noche small{color:#62626a;font-size:12px}.rp-noche .rp-tag{margin-left:auto;margin-top:0}
+.rp-oc .r-confirmada,.rp-ley .r-confirmada{background:#7a5af8}.rp-oc .r-en_casa,.rp-ley .r-en_casa{background:#0071e3}.rp-oc .r-tentativa,.rp-ley .r-tentativa{background:#aeaeb2}
+.rp-oc{gap:0;height:5px}
+.rp-noche .rp-tag.r-confirmada{background:#efeafe;color:#5b3fd1}.rp-noche .rp-tag.r-en_casa{background:#e6effc;color:#0058b9}.rp-noche .rp-tag.r-tentativa{background:#f0f0f4;color:#55555e}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.hot-sesion{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.hot-sesion button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px}.hot-sesion svg{width:18px;height:18px}
+.hot-salir{color:var(--nexa-exit-text,#b42318);background:var(--nexa-exit-bg,#fdecea);border-color:transparent}
+.p1-chk{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:13px;color:var(--nexa-ink)}.p1-chk input{width:20px;height:20px;min-height:0;flex:none}
+/* v554 · Versión de Nexa visible arriba (PC y teléfono). */
+.cab-ver{flex:none;font-size:11px;font-weight:600;line-height:1;color:#515154;background:#f0f0f3;border-radius:999px;padding:4px 7px;letter-spacing:0}
+/* v555 · Reservación de grupo: modo, habitaciones elegidas y nombres por habitación. */
+.grp-modo{display:flex;gap:4px;background:#f0f0f3;border-radius:12px;padding:3px;margin:0 0 12px}
+.grp-modo button{flex:1;border:0;background:transparent;border-radius:9px;padding:8px 10px;font:inherit;font-size:14px;font-weight:600;color:#424245;min-height:36px}
+.grp-modo button.on{background:#fff;color:#1d1d1f;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.grp-tit{font-size:13px;font-weight:600;margin:10px 0 6px}.grp-tit small{font-weight:400;margin-left:4px}
+.grp-habs{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;margin:0 0 10px}
+.grp-hab{border:1px solid #d2d2d7;background:#fff;border-radius:10px;padding:7px 4px;font:inherit;text-align:center;color:#1d1d1f;min-height:44px}
+.grp-hab b{display:block;font-size:15px}.grp-hab small{display:block;font-size:11px;color:#515154}
+.grp-hab.on{background:#0071e3;border-color:#0071e3;color:#fff}.grp-hab.on small{color:#fff}
+.grp-card{border:1px solid #e5e5ea;border-radius:12px;padding:10px 12px;margin:0 0 8px;background:#fff}
+.grp-cab{display:flex;align-items:baseline;gap:8px;margin:0 0 6px}.grp-cab small{color:#515154;font-size:12px;flex:1}
+.grp-q{border:0;background:#f0f0f3;color:#424245;border-radius:999px;width:28px;height:28px;font-size:13px;line-height:1}
+.grp-fila{display:flex;align-items:center;gap:10px;margin-top:6px}.grp-fila b{margin-left:auto}
+.grp-ficha{border:1px solid #e3ecf8;background:#f5f8fd;border-radius:12px;padding:10px 12px;margin:0 0 12px}
+.grp-ftit{display:flex;flex-direction:column;gap:2px;margin:0 0 8px}.grp-ftit small{color:#515154;font-size:12px}
+.grp-fnom{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:8px;margin:0 0 6px}.grp-fnom span small{color:#515154;font-size:11px;display:block}
+.grp-fnom.yo span b{color:#0071e3}
+.grp-fila .num-step input{flex:none;width:52px}.grp-fila>.hot-ro{white-space:nowrap}
+.grp-fila b{white-space:nowrap}
+/* v556 · Selección visible en iPhone (el «hover» pegado tras tocar no tapa el azul). */
+.grp-hab:not(.on):hover{background:#f5f5f7}
+.grp-hab.on,.grp-hab.on:hover,.grp-hab.on:active,.grp-hab.on:focus{background:#0071e3;border-color:#0071e3;color:#fff}
+.rp-hab.on,.rp-hab.on:hover,.rp-hab.on:active,.rp-hab.on:focus{border-color:#0071e3;box-shadow:0 0 0 1px #0071e3;background:#e8f1fc}
+.rp-hab:not(.on):hover{background:#fff}
+.rp-tag.sel{background:#0071e3;color:#fff}

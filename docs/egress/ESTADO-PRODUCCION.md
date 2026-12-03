@@ -112,3 +112,9 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - **Decisión de Carlos:** el propietario y el administrador del hotel (permiso `habitaciones.gestionar`) dan de alta módulos de SUS hoteles; dar de alta hoteles sigue solo para el creador (H07).
 - **REAL:** H10 aplicado (commit 2b0a018, run 47024161982: verificacion_ok, hoteles_solo_creador 1, modulos_administrador 1). App v534 (71cf59f) muestra «＋ Módulo» al administrador; Cloudflare ok.
 - **Archivos:** `hotel/migraciones/H10_modulos_administrador.sql` + `H10_reversion.sql` (vuelve a H07, conserva módulos), `supabase/auto/hotel_h10_modulos_administrador.sql` (generado), `pruebas/hotel/test_hotel_h10.sh` (9), `test_hotel_auto.sh` (H10 + reversión H10→H02), `interfaz/mi_cuenta.cjs`.
+## Hotel v538–v546 (3-dic-2026, REAL)
+- v538–v543: estados de botones, Inicio compacto, cancelar reservación en el check-in, vista de mes completa, autocompletar huésped con NIT, logo de Hotel Del Río arriba e isotipo de Nexa abajo, leyenda y noches en el calendario.
+- v544: Nueva reservación tipo calendario (habitaciones disponibles a la vista); logo también por nombre de empresa.
+- H11 (supabase/auto/hotel_h11_habitaciones_del_rio.sql): HOTEL 2 de «Hotel Del Río PR» con 12 habitaciones (101–104, 201–204 Individual Q125; 301–304 Doble Q250). Verificado: {"doble":4,"individual":8}. Reversión: hotel/migraciones/H11_reversion.sql.
+- H12 + v546: propietario/administrador crean y renombran hoteles; quitar hotel con PIN fijo del creador o PIN de un solo uso (hot.pin_creador, hot.pines_quitar, hot.hotel_quitar). Tipo de habitación editable. Pruebas: pruebas/hotel/test_hotel_h11_h12.sh, test_hotel_auto.sh, interfaz/hoteles_editar.cjs.
+- Siguiente: prototipo de usuarios (nombre + usuario editables, recuperar contraseña con código al correo) esperando aprobación de Carlos; requiere un servicio de correo (p. ej. Resend, plan gratuito).

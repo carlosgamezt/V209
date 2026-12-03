@@ -17,6 +17,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     ok(await p.locator(movil ? '#pieIso' : '#nxFirma').isVisible() && !(await p.locator(movil ? '#cabNexa' : '#brandNexa').isVisible()), `${D}: el isotipo de Nexa pasa abajo`);
     await p.evaluate(async () => { const o = D().hoteles.find(x => x.id !== S.hotel); if (o) await elegirHotel(o.id) });
     ok(await p.evaluate(() => !document.body.classList.contains('con-marca') && document.querySelector('#cabLogo').hidden), `${D}: al cambiar a otro hotel vuelve el aspecto normal`);
+    ok(await p.evaluate(async () => { const h = D().hoteles.find(x => x.id === S.hotel); h.nombre = 'HOTEL 2'; h.empNombre = 'Hotel Del Río PR'; await elegirHotel(S.hotel); return document.body.classList.contains('con-marca') }), `${D}: un hotel con otro nombre dentro de la empresa Hotel Del Río PR también muestra el logo`);
     ok(!errs.length, `${D}: sin errores de página ${errs.join(' | ')}`); await ctx.close();
   }
   await b.close(); srv.close(); console.log(fallos ? `${fallos} FALLOS` : 'TODO OK'); process.exit(fallos ? 1 : 0);
