@@ -408,3 +408,5 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:10
 .hot-sesion{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.hot-sesion button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px}.hot-sesion svg{width:18px;height:18px}
 .hot-salir{color:var(--nexa-exit-text,#b42318);background:var(--nexa-exit-bg,#fdecea);border-color:transparent}
 .p1-chk{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:13px;color:var(--nexa-ink)}.p1-chk input{width:20px;height:20px;min-height:0;flex:none}
+/* v554 · Versión de Nexa visible arriba (PC y teléfono). */
+.cab-ver{flex:none;font-size:11px;font-weight:600;line-height:1;color:#515154;background:#f0f0f3;border-radius:999px;padding:4px 7px;letter-spacing:0}

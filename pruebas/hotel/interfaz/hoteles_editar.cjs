@@ -7,7 +7,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const port = srv.address().port, b = await chromium.launch();
   for (const movil of [true, false]) {
     const D = movil ? 'celular' : 'PC', ctx = await b.newContext(movil ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 900 } }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e)));
-    await p.addInitScript(m => { window.__MOCK = m }, {}); await p.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: MOCK })); await p.route('**/supabase.js', r => r.fulfill({ contentType: 'text/javascript', body: '' })); await p.route(/fonts\.|jsdelivr/, r => r.abort());
+    await p.addInitScript(m => { window.__MOCK = m }, {}); await p.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: MOCK })); await p.route('**/supabase.js', r => r.fulfill({ contentType: 'text/javascript', body: '' })); await p.route(/fonts\.|jsdelivr/, r => r.abort()); await p.route('**/version.json*', r => r.fulfill({ contentType: 'application/json', body: '{"v":"v554"}' }));
     await p.goto(`http://127.0.0.1:${port}/hotel.html`); await p.waitForFunction(() => typeof ir === 'function' && typeof S !== 'undefined' && S.me && S.me.empresas && S.hotel); await p.waitForTimeout(500);
     // tipo de habitación editable
     await p.evaluate(() => { __db.tipos_habitacion.push({ id: 900, empresa_id: 'E1', hotel_id: __db.hoteles[0].id, codigo: 'individual', nombre: 'Individual', capacidad: 1, precio_base: 125, activo: true }); return recargar() }); await p.waitForTimeout(400);
@@ -129,6 +129,9 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     const ga = await p.innerText('main'); ok(/Hoteles · acceso admin/.test(ga) && !/Nexa Sistegua PA/.test(ga), `${D}: el creador ve «Hoteles · acceso admin» en lugar de la empresa vacía`);
     await p.evaluate(async () => { S.me.plataforma = false; await cargarHoteles() }); ok(await p.evaluate(() => D().hoteles.some(h => h.virtual && h.nombre === 'Nexa Sistegua PA')), `${D}: a quien no es creador se le sigue mostrando el nombre de la empresa`);
     await p.evaluate(async () => { S.real.emps = S.real.emps.filter(e => e.id !== 'E8'); await cargarHoteles() });
+    // v554: la versión de Nexa se ve arriba, junto al nombre del hotel (PC y teléfono)
+    await p.waitForFunction(() => !document.querySelector('#cabVer').hidden, null, { timeout: 3000 }).catch(() => {});
+    { const cv = p.locator('#cabVer'); const bx = await cv.boundingBox(); ok(await cv.isVisible() && (await cv.innerText()) === 'v554' && bx && bx.y < 70, `${D}: la versión v554 se ve en la barra de arriba`); }
     ok(!errs.length, `${D}: sin errores de JavaScript ${errs.join(' | ')}`); await ctx.close();
   }
   await b.close(); srv.close(); console.log(fallos ? `${fallos} FALLOS` : 'HOTELES Y TIPOS OK'); process.exit(fallos ? 1 : 0);
