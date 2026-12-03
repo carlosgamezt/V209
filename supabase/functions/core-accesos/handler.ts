@@ -1,0 +1,73 @@
+// NEXA CORE · Edge Function «core-accesos»: accesos con USUARIO y CONTRASEÑA TEMPORAL (como NEXA Sistegua). Manejador PURO (sin red ni base de datos: se inyectan) para probarlo sin nada real.
+// Seguridad: la autorización la decide PostgreSQL con la sesión de quien llama (api.pla_acceso_validar: plataforma maestro + aal2); las funciones internas vuelven a comprobar al actor.
+// Nunca se crea un perfil de NEXA Sistegua (pa_profiles): las cuentas nuevas solo existen en CORE. La contraseña temporal se devuelve UNA vez al creador y nunca se guarda ni se registra.
+export interface Rol { modulo: string; codigo: string }
+export interface Cuenta { id: string; sistegua: boolean; plataforma: boolean }
+export interface Deps {
+  validar(jwt: string, empresa: string, roles: Rol[]): Promise<string>;          // devuelve el id del creador o lanza Error con el código CORE_*
+  usuarioDe(jwt: string): Promise<{ id: string } | null>;
+  buscar(correo: string): Promise<Cuenta | null>;
+  crearCuenta(correo: string, clave: string, nombre: string): Promise<string>;
+  borrarCuenta(id: string): Promise<void>;
+  otorgar(actor: string, empresa: string, user: string, roles: Rol[], nueva: boolean): Promise<void>;
+  restablecer(actor: string, empresa: string, user: string): Promise<void>;
+  ponerClave(id: string, clave: string): Promise<void>;
+  claveCambiada(id: string): Promise<void>;
+  azar(n: number): Uint32Array;
+}
+export interface Salida { status: number; json: Record<string, unknown> }
+export const DOMINIO = "@planes.sistegua.com";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const USUARIO = /^[a-z0-9][a-z0-9._-]{2,39}$/;
+const COD = /^[a-z][a-z0-9_]{1,29}$/;
+const ALFA = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+export const generarClave = (d: Deps, n = 10) => Array.from(d.azar(n), (x) => ALFA[x % ALFA.length]).join("");
+export function normalizarUsuario(u: unknown): { correo: string; usuario: string } | null {
+  const s = String(u ?? "").trim().toLowerCase();
+  if (s.includes("@")) return CORREO.test(s) && s.length <= 120 ? { correo: s, usuario: s.endsWith(DOMINIO) ? s.slice(0, -DOMINIO.length) : s } : null;
+  const l = s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, ".");
+  return USUARIO.test(l) ? { correo: l + DOMINIO, usuario: l } : null;
+}
+const mal = (status: number, error: string): Salida => ({ status, json: { ok: false, error } });
+const codigo = (e: unknown) => (String((e as Error)?.message ?? e).match(/CORE_[A-Z_]+/) || ["CORE_ERROR"])[0];
+const rolesValidos = (r: unknown): Rol[] | null => Array.isArray(r) && r.length >= 1 && r.length <= 4 && r.every((x) => x && COD.test(String(x.modulo)) && COD.test(String(x.codigo)))
+  ? r.map((x) => ({ modulo: String(x.modulo), codigo: String(x.codigo) })) : null;
+
+export async function manejar(auth: string | null, cuerpo: string, d: Deps): Promise<Salida> {
+  const jwt = (auth || "").replace(/^Bearer\s+/i, "");
+  if (!jwt) return mal(401, "Inicia sesión en NEXA.");
+  if (cuerpo.length > 4096) return mal(413, "Petición demasiado grande.");
+  let b: Record<string, unknown>;
+  try { b = JSON.parse(cuerpo || "{}"); } catch { return mal(400, "Petición no válida."); }
+  const accion = String(b.accion || "");
+  if (accion === "clave") {
+    const u = await d.usuarioDe(jwt); if (!u) return mal(401, "Tu sesión terminó. Vuelve a entrar.");
+    const pw = String(b.clave ?? "");
+    if (pw.length < 8 || pw.length > 72) return mal(400, "La contraseña debe tener al menos 8 caracteres.");
+    if (/^(12345678|password|contrase|qwerty)/i.test(pw) || /^(.)\1+$/.test(pw)) return mal(400, "Elige una contraseña menos obvia.");
+    await d.ponerClave(u.id, pw); await d.claveCambiada(u.id);
+    return { status: 200, json: { ok: true } };
+  }
+  if (accion !== "crear" && accion !== "restablecer") return mal(400, "Acción no válida.");
+  const empresa = String(b.empresa || ""); if (!UUID.test(empresa)) return mal(400, "Empresa no válida.");
+  if (accion === "restablecer") {
+    const user = String(b.user || ""); if (!UUID.test(user)) return mal(400, "Persona no válida.");
+    let actor: string; try { actor = await d.validar(jwt, empresa, []); } catch (e) { return mal(403, codigo(e)); }
+    try { await d.restablecer(actor, empresa, user); } catch (e) { return mal(400, codigo(e)); }
+    const clave = generarClave(d); await d.ponerClave(user, clave);
+    return { status: 200, json: { ok: true, clave } };
+  }
+  const roles = rolesValidos(b.roles); if (!roles) return mal(400, "Elige un rol.");
+  const n = normalizarUsuario(b.usuario); if (!n) return mal(400, "Escribe un usuario (3 a 40 letras, números, punto o guion) o un correo válido.");
+  let actor: string; try { actor = await d.validar(jwt, empresa, roles); } catch (e) { return mal(403, codigo(e)); }
+  const ex = await d.buscar(n.correo);
+  if (ex) {
+    try { await d.otorgar(actor, empresa, ex.id, roles, false); } catch (e) { return mal(400, codigo(e)); }
+    return { status: 200, json: { ok: true, existente: true, usuario: n.usuario } };
+  }
+  const clave = generarClave(d); let id: string;
+  try { id = await d.crearCuenta(n.correo, clave, String(b.nombre || n.usuario).slice(0, 80)); } catch (e) { return mal(400, /already|registered|exists/i.test(String((e as Error)?.message)) ? "Ese usuario ya está en uso." : "No se pudo crear la cuenta."); }
+  try { await d.otorgar(actor, empresa, id, roles, true); } catch (e) { await d.borrarCuenta(id); return mal(400, codigo(e)); }
+  return { status: 200, json: { ok: true, existente: false, usuario: n.usuario, clave } };
+}

@@ -17,3 +17,7 @@ verify_jwt = false
 # Pasarela firmada de NEXA CORE para módulos REMOTOS (p. ej. FEL). La autenticación es la firma Ed25519 del módulo, no un JWT de usuario.
 [functions.core-modulos]
 verify_jwt = false
+
+# Accesos con usuario y contraseña temporal (solo el creador da altas; cualquiera con sesión cambia SU contraseña). La autorización la decide PostgreSQL con la sesión de quien llama.
+[functions.core-accesos]
+verify_jwt = true

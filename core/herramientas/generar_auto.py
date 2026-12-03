@@ -258,7 +258,48 @@ select jsonb_build_object('paso', 'core_roles_por_empresa', 'funcion', to_regpro
 """
     return s
 
-ARCHIVOS = {"core_panel_maestro.sql": panel, "core_privilegios_minimos.sql": minimos, "core_sin_exposicion_automatica.sql": sin_exposicion, "core_invitaciones_propias.sql": invitaciones, "core_invitacion_enlace.sql": invitacion_enlace, "core_roles_por_empresa.sql": roles_empresa}
+def accesos_clave():
+    s = cabecera("ACCESOS CON USUARIO Y CONTRASEÑA TEMPORAL (C19): el creador da de alta a la persona y la primera vez debe cambiar su contraseña", "Agrega la columna core.perfiles.debe_cambiar (falso por omisión), api.pla_acceso_validar, api.mi_debe_cambiar y funciones internas core.* que solo usa la función core-accesos; no toca políticas, pa_profiles ni el esquema public. Reversión: drop de las funciones de C19 (la columna puede quedarse).", HUELLA)
+    s += """do $g2$ begin if to_regprocedure('core.exigir_plataforma(boolean)') is null or to_regprocedure('core.resolver_roles(uuid,jsonb)') is null then raise exception 'Detenido: falta la API de CORE'; end if; end $g2$;
+""" + f"""-- ====== C19 ======
+{cuerpo('C19_accesos_con_clave')}
+""" + verificacion("huella") + """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+  if has_function_privilege('anon', 'api.pla_acceso_validar(uuid,jsonb)', 'execute') or has_function_privilege('anon', 'api.mi_debe_cambiar()', 'execute') then raise exception 'DESHECHO: anon puede ejecutar una función de C19'; end if;
+  if has_function_privilege('authenticated', 'core.acceso_otorgar(uuid,uuid,uuid,jsonb,boolean)', 'execute') or has_function_privilege('authenticated', 'core.usuario_por_correo(text)', 'execute') or has_function_privilege('service_role', 'core.acceso_otorgar(uuid,uuid,uuid,jsonb,boolean)', 'execute') then raise exception 'DESHECHO: una función interna de C19 quedó expuesta'; end if;
+  if exists (select 1 from core.perfiles where debe_cambiar) then raise exception 'DESHECHO: la columna nueva marcó cuentas existentes'; end if;
+end $h$;
+-- ====== prueba con una sesión REAL (se deshace siempre): una persona sin plataforma no valida altas y nadie existente debe cambiar contraseña ======
+""" + COMO + """do $s$
+declare u1 uuid; s1 uuid := gen_random_uuid(); e uuid;
+begin
+  select p.auth_id into u1 from public.pa_profiles p join core.perfiles c on c.user_id = p.auth_id and c.activo
+    where not exists (select 1 from core.plataforma_admins a where a.user_id = p.auth_id) order by p.auth_id limit 1;
+  select id into e from core.empresas order by creado_en limit 1;
+  begin
+    execute format('insert into auth.sessions (id, user_id, aal) values (%L, %L, %L)', s1, u1, 'aal1');
+    perform pg_temp.g_como(u1, s1);
+    if api.mi_debe_cambiar() then raise exception 'CORE_HUMO_MAL: una cuenta existente debe cambiar contraseña'; end if;
+    if e is not null then
+      begin perform api.pla_acceso_validar(e, '[]'::jsonb); raise exception 'CORE_HUMO_MAL: validó un alta sin ser plataforma';
+      exception when others then if sqlerrm !~ 'CORE_PLATAFORMA_REQUERIDA' then raise; end if; end;
+    end if;
+    execute 'reset role';
+    raise exception 'CORE_HUMO_FIN';
+  exception when others then
+    if sqlerrm <> 'CORE_HUMO_FIN' then raise exception 'DESHECHO: la prueba con sesión real falló: %', sqlerrm; end if;
+  end;
+end $s$;
+drop function pg_temp.g_como(uuid, uuid, text);
+commit;
+select jsonb_build_object('paso', 'core_accesos_con_clave', 'funcion', to_regprocedure('api.pla_acceso_validar(uuid,jsonb)') is not null,
+  'anon_ejecuta', has_function_privilege('anon', 'api.pla_acceso_validar(uuid,jsonb)', 'execute'),
+  'deben_cambiar', (select count(*) from core.perfiles where debe_cambiar),
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + CONSULTA + """) z)) as core_accesos_con_clave;
+"""
+    return s
+
+ARCHIVOS = {"core_panel_maestro.sql": panel, "core_privilegios_minimos.sql": minimos, "core_sin_exposicion_automatica.sql": sin_exposicion, "core_invitaciones_propias.sql": invitaciones, "core_invitacion_enlace.sql": invitacion_enlace, "core_roles_por_empresa.sql": roles_empresa, "core_accesos_con_clave.sql": accesos_clave}
 if __name__ == "__main__":
     mal = 0
     for n, f in ARCHIVOS.items():

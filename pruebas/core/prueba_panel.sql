@@ -125,4 +125,23 @@ do $$ declare e5 uuid; inv uuid; r jsonb; fab text[]; u4 uuid := '00000000-0000-
   execute 'reset role'; perform t.ok(not exists (select 1 from core.roles where empresa_id = e5 and modulo = 'hotel' and codigo = fn), 'roles: restaurar borra la copia de la empresa');
   perform t.ok(t.q(format('select count(*) from core.auditoria where empresa_id = %L and accion in (''rol_personalizado'', ''rol_restaurado'') and origen = ''plataforma''', e5)) = '3', 'roles: cada cambio queda auditado');
   perform t.ok(not has_function_privilege('anon', 'api.pla_rol_personalizar(uuid,text,text,text[])', 'execute') and not has_function_privilege('anon', 'api.pla_roles_empresa(uuid,text)', 'execute'), 'roles: anon no ejecuta nada');
+  -- C19: accesos con usuario y contraseña temporal (la cuenta la crea la función core-accesos con service_role)
+  perform t.como('m1@t.co'); perform t.ok(t.esperar(format('select api.pla_acceso_validar(%L, ''[]'')', e5), 'CORE_PLATAFORMA_REQUERIDA'), 'accesos: una persona normal no valida altas');
+  perform t.como('admin@t.co', 'aal1'); perform t.ok(t.esperar(format('select api.pla_acceso_validar(%L, ''[]'')', e5), 'CORE_MFA_REQUERIDA'), 'accesos: el creador sin segundo factor no da altas');
+  perform t.como('admin@t.co', 'aal2'); perform t.ok(api.pla_acceso_validar(e5, '[{"modulo":"hotel","codigo":"limpieza"}]'::jsonb) = '00000000-0000-0000-0000-0000000000a1', 'accesos: el creador con segundo factor valida y la función recibe su identidad');
+  perform t.ok(t.esperar(format('select api.pla_acceso_validar(%L, ''[{"modulo":"hotel","codigo":"inventado"}]'')', e5), 'CORE_ROL_INEXISTENTE'), 'accesos: un rol inexistente se rechaza antes de crear la cuenta');
+  execute 'reset role'; insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000c9', 'recepcion.prueba@planes.sistegua.com') on conflict do nothing;
+  perform t.ok(core.usuario_por_correo('Recepcion.Prueba@planes.sistegua.com') ->> 'id' = '00000000-0000-0000-0000-0000000000c9', 'accesos: encuentra la cuenta por correo sin importar mayúsculas');
+  perform t.ok(t.esperar(format('select core.acceso_otorgar(%L, %L, %L, ''[]'', true)', '00000000-0000-0000-0000-0000000000b1', e5, '00000000-0000-0000-0000-0000000000c9'), 'CORE_PLATAFORMA_REQUERIDA'), 'accesos: la función no otorga si el actor no es maestro');
+  perform core.acceso_otorgar('00000000-0000-0000-0000-0000000000a1', e5, '00000000-0000-0000-0000-0000000000c9', '[{"modulo":"hotel","codigo":"limpieza"}]'::jsonb, true);
+  perform t.ok(t.q(format('select count(*) from core.membresia_roles mr join core.roles r on r.id = mr.rol_id where mr.empresa_id = %L and mr.user_id = ''00000000-0000-0000-0000-0000000000c9'' and r.codigo = ''limpieza''', e5)) = '1', 'accesos: la persona queda en la empresa con su rol');
+  perform t.ok((select debe_cambiar from core.perfiles where user_id = '00000000-0000-0000-0000-0000000000c9'), 'accesos: una cuenta nueva queda marcada para cambiar la contraseña');
+  perform t.ok(t.q(format('select count(*) from core.auditoria where empresa_id = %L and accion = ''acceso_otorgado'' and actor_user_id = ''00000000-0000-0000-0000-0000000000a1''', e5)) = '1', 'accesos: el alta queda auditada a nombre del creador');
+  perform t.como('recepcion.prueba@planes.sistegua.com'); perform t.ok(api.mi_debe_cambiar(), 'accesos: al entrar, la persona sabe que debe cambiar su contraseña');
+  execute 'reset role'; perform core.clave_cambiada('00000000-0000-0000-0000-0000000000c9');
+  perform t.como('recepcion.prueba@planes.sistegua.com'); perform t.ok(not api.mi_debe_cambiar(), 'accesos: tras cambiarla ya no se le pide');
+  execute 'reset role'; perform core.acceso_restablecer('00000000-0000-0000-0000-0000000000a1', e5, '00000000-0000-0000-0000-0000000000c9');
+  perform t.ok((select debe_cambiar from core.perfiles where user_id = '00000000-0000-0000-0000-0000000000c9'), 'accesos: «Nueva contraseña» vuelve a pedir el cambio');
+  perform t.ok(t.esperar(format('select core.acceso_restablecer(%L, %L, %L)', '00000000-0000-0000-0000-0000000000a1', e5, '00000000-0000-0000-0000-0000000000a1'), 'CORE_'), 'accesos: no se restablece la contraseña de un administrador de plataforma ni de alguien fuera de la empresa');
+  perform t.ok(not has_function_privilege('authenticated', 'core.acceso_otorgar(uuid,uuid,uuid,jsonb,boolean)', 'execute') and not has_function_privilege('authenticated', 'core.usuario_por_correo(text)', 'execute') and not has_function_privilege('anon', 'api.mi_debe_cambiar()', 'execute') , 'accesos: las funciones internas no las ejecuta nadie desde la Data API');
 end $$;
