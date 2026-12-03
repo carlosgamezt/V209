@@ -23,28 +23,54 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     const dos = await p.evaluate(() => D().hoteles.find(h => h.nombre === 'Hotel Real Dos').id);
     await p.evaluate(id => { ACT.editarHotel({ dataset: { hid: id } }) }, dos); await p.waitForTimeout(150); await p.click('#dlg [data-act=quitarHotel]'); await p.waitForTimeout(150);
     ok(await p.locator('#dlg [name=pin]').isVisible() && await p.locator('#dlg [data-act=pinHotel]').count() === 0, `${D}: quitar pide PIN y el administrador no puede generarlo`);
-    await p.fill('#dlg [name=pin]', '111111'); await p.click('#dlg [type=submit]'); await p.waitForTimeout(300);
-    ok(/no hay un PIN vigente/.test(await p.innerText('#hotErr')) && await p.evaluate(() => __db.hoteles.find(h => h.nombre === 'Hotel Real Dos').activo), `${D}: sin PIN del creador no se quita nada`);
+    await p.fill('#dlg [name=pin]', '1111'); await p.waitForTimeout(300);
+    ok(/PIN incorrecto/.test(await p.innerText('#hotErr')) && await p.evaluate(() => __db.hoteles.find(h => h.nombre === 'Hotel Real Dos').activo), `${D}: sin PIN del creador no se quita nada`);
     // creador: primero configura su PIN fijo, luego genera un PIN de un solo uso para el cliente
     await p.evaluate(() => { S.me.plataforma = true; window.__MOCK.creador = true; dlg.open && dlg.close(); ir('gestion') }); await p.waitForTimeout(300);
     ok(await p.locator('[data-act=pinCreador]').isVisible(), `${D}: el creador ve «PIN de creador»`);
     await p.evaluate(id => ACT.quitarHotel({ dataset: { hid: id } }), dos); await p.waitForTimeout(300);
     ok(await p.locator('#fPinCreador').isVisible() && await p.locator('#fPinCreador [name=a]').count() === 0, `${D}: si aún no tiene PIN de creador, se le pide configurarlo antes de quitar`);
-    await p.fill('#dlg [name=n]', '739251'); await p.fill('#dlg [name=r]', '739251'); await p.click('#dlg [type=submit]'); await p.waitForTimeout(500);
+    await p.fill('#dlg [name=n]', '5927'); await p.fill('#dlg [name=r]', '5927'); await p.click('#dlg [type=submit]'); await p.waitForTimeout(500);
     ok(await p.locator('#fQuitarHotel').isVisible() && /creador/.test(await p.innerText('#fQuitarHotel label')), `${D}: guardado el PIN, vuelve a «¿Quitar?» pidiendo su PIN de creador`);
-    await p.click('#dlg [data-act=pinHotel]'); await p.waitForTimeout(200); ok(/Escribe primero tu PIN/.test(await p.innerText('#hotErr')), `${D}: generar PIN para un cliente exige su PIN de creador`);
-    await p.fill('#dlg [name=pin]', '111111'); await p.click('#dlg [data-act=pinHotel]'); await p.waitForTimeout(300); ok(/PIN de creador incorrecto/.test(await p.innerText('#hotErr')), `${D}: con PIN de creador equivocado no genera nada`);
-    await p.fill('#dlg [name=pin]', '739251'); await p.click('#dlg [data-act=pinHotel]'); await p.waitForTimeout(300); ok(/482913/.test(await p.innerText('#pinOut')), `${D}: con su PIN genera un PIN de un solo uso para el cliente`);
+    await p.locator('#dlg [name=pin]').pressSequentially('1111', { delay: 20 }); await p.waitForTimeout(400); ok(/PIN de creador incorrecto/.test(await p.innerText('#hotErr')) && await p.locator('#fQuitarHotel').isVisible(), `${D}: con PIN de creador equivocado no quita nada (se envía solo al completar 4 dígitos)`);
+    await p.evaluate(() => { dlg.close() }); await p.evaluate(id => ACT.pinTemp({ dataset: { hid: id } }), dos); await p.waitForTimeout(300); await p.locator('#dlg [name=pin]').pressSequentially('5927', { delay: 20 }); await p.waitForTimeout(400); ok(/4829/.test(await p.innerText('#dlg .usr-cred')), `${D}: con su PIN genera un PIN temporal para el cliente (sin Enter)`);
     // el cliente (administrador) usa ese PIN
     await p.evaluate(() => { S.me.plataforma = false; window.__MOCK.creador = false }); await p.evaluate(id => ACT.quitarHotel({ dataset: { hid: id } }), dos); await p.waitForTimeout(300);
-    await p.fill('#dlg [name=pin]', '000000'); await p.click('#dlg [type=submit]'); await p.waitForTimeout(300);
+    await p.fill('#dlg [name=pin]', '0000'); await p.waitForTimeout(300);
     ok(/PIN incorrecto · quedan 4 intentos/.test(await p.innerText('#hotErr')), `${D}: un PIN equivocado no quita el hotel y cuenta el intento`);
-    await p.fill('#dlg [name=pin]', '482913'); await p.click('#dlg [type=submit]'); await p.waitForTimeout(600);
+    await p.fill('#dlg [name=pin]', '4829'); await p.waitForTimeout(600);
     ok(await p.evaluate(() => !__db.hoteles.find(h => h.nombre === 'Hotel Real Dos').activo && !D().hoteles.some(h => h.nombre === 'Hotel Real Dos') && __db.hoteles.length === 2), `${D}: con el PIN del cliente el hotel se quita (queda inactivo, no se borra)`);
     // el creador quita con su PIN fijo
     await p.evaluate(() => { __db.hoteles.find(h => h.nombre === 'Hotel Real Dos').activo = true; S.me.plataforma = true; window.__MOCK.creador = true; return cargarHoteles() }); await p.waitForTimeout(200);
-    await p.evaluate(id => ACT.quitarHotel({ dataset: { hid: id } }), dos); await p.waitForTimeout(300); await p.fill('#dlg [name=pin]', '739251'); await p.click('#dlg [type=submit]'); await p.waitForTimeout(600);
+    await p.evaluate(id => ACT.quitarHotel({ dataset: { hid: id } }), dos); await p.waitForTimeout(300); await p.fill('#dlg [name=pin]', '5927'); await p.waitForTimeout(600);
     ok(await p.evaluate(() => !__db.hoteles.find(h => h.nombre === 'Hotel Real Dos').activo), `${D}: el creador quita un hotel con su PIN fijo`);
+    // PIN temporal desde la tarjeta del hotel (como la contraseña temporal)
+    await p.evaluate(() => { __db.hoteles.find(h => h.nombre === 'Hotel Real Dos').activo = true; S.me.plataforma = true; window.__MOCK.creador = true; return cargarHoteles().then(() => ir('gestion')) }); await p.waitForTimeout(300);
+    ok(await p.locator('[data-act=pinTemp]').count() === 2, `${D}: el creador ve «PIN temporal» en cada hotel`);
+    await p.evaluate(id => ACT.pinTemp({ dataset: { hid: id } }), dos); await p.waitForTimeout(300); await p.fill('#dlg [name=pin]', '5927'); await p.waitForTimeout(400);
+    ok(/4829/.test(await p.innerText('#dlg .usr-cred')) && await p.locator('#dlg [data-act=usrCopiar]').isVisible(), `${D}: genera el PIN temporal y lo muestra con «Copiar mensaje», igual que la contraseña temporal`);
+    await p.evaluate(() => { dlg.close(); S.me.plataforma = false; window.__MOCK.creador = false; ir('gestion') }); await p.waitForTimeout(200);
+    ok(await p.locator('[data-act=pinTemp]').count() === 0, `${D}: el cliente no ve «PIN temporal»`);
+    await p.evaluate(id => ACT.quitarHotel({ dataset: { hid: id } }), dos); await p.waitForTimeout(300); await p.locator('#dlg [name=pin]').pressSequentially('4829', { delay: 20 }); await p.waitForTimeout(600);
+    ok(await p.evaluate(() => !__db.hoteles.find(h => h.nombre === 'Hotel Real Dos').activo), `${D}: el cliente quita el hotel con ese PIN temporal al completar los 4 dígitos (sin Enter)`);
+    // H13: el creador escribe su PIN fijo en la sesión del cliente
+    await p.evaluate(() => { __db.hoteles.find(h => h.nombre === 'Hotel Real Dos').activo = true; S.me.plataforma = false; window.__MOCK.creador = false; return cargarHoteles() }); await p.waitForTimeout(200);
+    await p.evaluate(id => ACT.quitarHotel({ dataset: { hid: id } }), dos); await p.waitForTimeout(300);
+    ok((await p.getAttribute('#dlg [name=pin]', 'type')) === 'password' && (await p.getAttribute('#dlg [name=pin]', 'maxlength')) === '8', `${D}: en la sesión del cliente el campo acepta el PIN del creador (oculto, hasta 8 dígitos)`);
+    await p.fill('#dlg [name=pin]', '5927'); await p.waitForTimeout(600);
+    ok(await p.evaluate(() => !__db.hoteles.find(h => h.nombre === 'Hotel Real Dos').activo), `${D}: con el PIN del creador escrito en la sesión del cliente se quita el hotel`);
+    // v547: usuarios (creador): nombre arriba, usuario abajo, restablecer contraseña
+    await p.evaluate(() => { dlg.open && dlg.close(); ir('gestion', 'usuarios') }); await p.waitForTimeout(300);
+    ok(/administra el creador/.test(await p.innerText('main')), `${D}: el administrador del hotel no ve cuentas ajenas (solo el creador)`);
+    await p.evaluate(() => { S.me.plataforma = true; window.__MOCK.creador = true; ir('gestion', 'usuarios') }); await p.waitForTimeout(400);
+    const it = await p.innerText('#usrLista');
+    ok(/Juan Pérez/.test(it) && /Usuario: adminhoteldelrio/.test(it) && /Propietario · Administrador/.test(it) && !/planes\.sistegua/.test(it), `${D}: el creador ve nombre arriba, «Usuario: …» abajo y roles`);
+    await p.locator('[data-act=usrClave]').first().click(); await p.waitForTimeout(150); ok(/Restablecer la contraseña/.test(await p.innerText('#dlg')), `${D}: restablecer pide confirmación dentro de Nexa`);
+    await p.click('#dlg [data-act=usrClaveOk]'); await p.waitForTimeout(400);
+    ok(/Kp7xQm2vRt/.test(await p.innerText('#dlg')) && /adminhoteldelrio/.test(await p.innerText('#dlg .usr-cred')) && (await p.evaluate(() => window.__fn[1].accion + '|' + window.__fn[1].user)) === 'restablecer|u-a', `${D}: muestra usuario y contraseña temporal una vez (core-accesos «restablecer»)`);
+    await p.evaluate(() => { window.__MOCK.sinMfa = true; dlg.close(); ACT.usrClave({ dataset: { u: 'u-b' } }) }); await p.waitForTimeout(150); await p.click('#dlg [data-act=usrClaveOk]'); await p.waitForTimeout(400);
+    ok(/verificación en dos pasos/.test(await p.innerText('#hotErr')), `${D}: sin verificación en dos pasos explica qué hacer`);
+    await p.evaluate(() => { window.__MOCK.sinMfa = false; dlg.open && dlg.close() });
     await p.evaluate(() => { window.__pinC = null; S.me.plataforma = false; window.__MOCK.creador = false });
     ok(!errs.length, `${D}: sin errores de JavaScript ${errs.join(' | ')}`); await ctx.close();
   }
