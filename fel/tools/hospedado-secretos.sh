@@ -25,9 +25,11 @@ FEL_JWT_EMISOR=$PUB/auth/v1"
         printf "DIGIFACT_TEST_NIT='%s'\n" "$FEL_TEST_DIGIFACT_NIT"; printf "FEL_DIGIFACT_TEST_EMISOR='%s'\n" "$emisor"; printf "FEL_DIGIFACT_TEST_HUELLA='%s'\n" "$FEL_TEST_DIGIFACT_HUELLA"; printf "FEL_DIGIFACT_AUTORIZA_REFERENCIA='%s'\n" "$(digifact_referencia)"
         # Consultas REALES de NIT y de CUI por Digifact TEST (integración ya existente, independiente de la certificación): SOLO para la empresa de pruebas, con las mismas credenciales; sin ellas el receptor caía al simulador
         printf "FEL_DIGIFACT_NIT='habilitado'\n"; printf "FEL_DIGIFACT_NIT_EMPRESA='%s'\n" "$(digifact_empresa)"; printf "FEL_DIGIFACT_CUI='habilitado'\n"; printf "FEL_DIGIFACT_CUI_EMPRESA='%s'\n" "$(digifact_empresa)"
-        if correo_pedido; then printf "FEL_DIGIFACT_CORREO='habilitado'\n"; printf "FEL_DIGIFACT_CORREO_EMPRESA='%s'\n" "$(digifact_empresa)"; fi; } >> "$out"   # sin lista de destinatarios: rige el consentimiento TEST de la base (M-X2)
-      ok "Digifact TEST incluido en nexa-api (valores no impresos)$(correo_pedido && echo '; correo de la factura por Digifact con consentimiento TEST')"
-    elif correo_pedido; then fallo "digifact_correo=habilitado exige digifact=habilitado"; fi
+        if correo_pedido; then printf "FEL_DIGIFACT_CORREO='habilitado'\n"; printf "FEL_DIGIFACT_CORREO_EMPRESA='%s'\n" "$(digifact_empresa)"; fi
+        if anulacion_pedida; then printf "FEL_DIGIFACT_ANULACION='test'\n"; fi; } >> "$out"   # anulación SOLO en TEST y solo para FEL_DIGIFACT_TEST_EMPRESA (lo exige el servidor); sin la migración 32 sigue cerrada   # sin lista de destinatarios: rige el consentimiento TEST de la base (M-X2)
+      ok "Digifact TEST incluido en nexa-api (valores no impresos)$(correo_pedido && echo '; correo de la factura por Digifact con consentimiento TEST')$(anulacion_pedida && echo '; anulación en TEST encendida')"
+    elif correo_pedido; then fallo "digifact_correo=habilitado exige digifact=habilitado"
+    elif anulacion_pedida; then fallo "digifact_anulacion=test exige digifact=habilitado"; fi
     grep -q "FEL_SYS_" "$out" && fallo "el archivo de nexa-api contiene FEL_SYS_*: se niega"; grep -qE "DIGIFACT" "$out.sys" && fallo "el archivo de nexa-sys contiene secretos de Digifact: se niega"; ok "env-files generados (valores no impresos): $(wc -l < "$out") líneas nexa-api, $(wc -l < "$out.sys") nexa-sys";;
   *) fallo "uso: nombres | generar ARCHIVO";;
 esac

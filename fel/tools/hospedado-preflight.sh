@@ -18,10 +18,11 @@ if [ -n "${FEL_TEST_REF:-}" ] && [ -n "${FEL_TEST_URL_ADMIN:-}" ]; then
 fi
 # ---- Digifact TEST (apagado por defecto): con digifact=habilitado los cinco secretos son OBLIGATORIOS (todo o nada) y se comprueba su FORMA; apagado, los secretos ni llegan al paso y solo se informa PRESENCIA (booleano de GitHub: nunca el valor)
 presente() { local n=$1 p="PRESENTE_$1"; [ -n "${!n:-}" ] || [ "${!p:-}" = true ]; }
-if digifact_pedido || correo_pedido; then
+if digifact_pedido || correo_pedido || anulacion_pedida; then
   while IFS= read -r l; do [ -n "$l" ] || continue; case "$l" in "falta el secreto "*) FALTAN+=("${l#falta el secreto }");; *) MAL+=("$l");; esac; done < <(digifact_problemas)
   digifact_pedido && [ ${#FALTAN[@]} = 0 ] && ok "Digifact TEST: los cinco secretos están y tienen forma válida (empresa $(digifact_empresa | cut -c1-8)…, referencia $(digifact_referencia | cut -c1-9))"
   correo_pedido && ok "correo de la factura por Digifact pedido: sin lista de destinatarios; rige el consentimiento TEST (M-X2)"
+  anulacion_pedida && ok "anulación en Digifact TEST pedida (FEL_DIGIFACT_ANULACION=test; solo la empresa de pruebas; requiere la migración 32)"
 else
   faltan_dg=(); for v in "${DIGIFACT_SECRETOS[@]}"; do presente "$v" || faltan_dg+=("$v"); done
   [ ${#faltan_dg[@]} = 0 ] && aviso "Digifact TEST APAGADO (entrada digifact): los cinco secretos FEL_TEST_DIGIFACT_* existen pero no se cargan" || aviso "Digifact TEST APAGADO; para activarlo faltaría crear en el entorno fel-test: ${faltan_dg[*]}"

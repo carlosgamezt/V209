@@ -10,6 +10,7 @@
 # OPCIONAL y APAGADO por defecto (entradas explícitas de ESTA ejecución):
 #   digifact=habilitado        carga los cinco secretos FEL_TEST_DIGIFACT_* (USERNAME, PASSWORD, NIT, EMISOR, HUELLA; son los mismos valores que ya existen para Digifact TEST) y los fija SOLO como secretos de la función nexa-api; con «apagado» ni siquiera llegan al paso
 #                              y el despliegue los RETIRA de la función. Solo ambiente TEST (el cliente bloquea producción); sin valor fiscal.
+#   digifact_anulacion=test   enciende la ANULACIÓN contra Digifact TEST en nexa-api (solo la empresa de pruebas; exige digifact=habilitado y la migración 32). Apagado por defecto.
 #   digifact_correo=habilitado Digifact envía el PDF y el XML a la dirección escrita en la pantalla de facturación al certificar. Sin lista de destinatarios ni secreto por correo: rige el consentimiento TEST (M-X2). Sin Resend.
 #   con_pagina=si              publica la interfaz en Cloudflare Pages (proyecto propio «nexa-fel-test-web», jamás el de la DEMO) con intermediario hacia nexa-api; usa FEL_TEST_CF_API_TOKEN y FEL_TEST_CF_ACCOUNT_ID.
 #   cuenta_correo=<correo>     vincula la cuenta de Auth (creada por el propietario en Supabase → Authentication → Users) como propietaria de la empresa SIMULADA de pruebas.
@@ -41,6 +42,11 @@ on:
         type: choice
         default: apagado
         options: [apagado, habilitado]
+      digifact_anulacion:
+        description: "Anulación contra Digifact TEST en nexa-api (solo la empresa de pruebas; exige digifact=habilitado y la migración 32): apagado (por defecto) o test"
+        type: choice
+        default: apagado
+        options: [apagado, test]
       digifact_referencia:
         description: "Solo con digifact=habilitado: CICLO-TEST (autoriza el ciclo de pruebas en TEST) o el GUID de UNA referencia"
         type: string
@@ -114,6 +120,7 @@ jobs:
           # Digifact TEST: los valores SOLO llegan con digifact=habilitado y en las fases que los usan; apagado, solo se comunica PRESENCIA (booleano de GitHub, nunca el valor)
           FEL_TEST_DIGIFACT: ${{ inputs.digifact }}
           FEL_TEST_DIGIFACT_CORREO: ${{ inputs.digifact_correo }}
+          FEL_TEST_DIGIFACT_ANULACION: ${{ inputs.digifact_anulacion }}
           FEL_TEST_DIGIFACT_REFERENCIA: ${{ inputs.digifact == 'habilitado' && inputs.digifact_referencia || '' }}
           FEL_TEST_DIGIFACT_EMPRESA: ${{ vars.FEL_TEST_DIGIFACT_EMPRESA }}   # opcional (no secreta): por omisión la «Empresa A» de los datos simulados
           FEL_TEST_DIGIFACT_USERNAME: ${{ inputs.digifact == 'habilitado' && contains(fromJSON('["preflight","desplegar","digifact","pagina","todo","conciliar-dte"]'), inputs.fase) && secrets.FEL_TEST_DIGIFACT_USERNAME || '' }}

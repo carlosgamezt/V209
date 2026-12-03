@@ -27,6 +27,7 @@ FEL_DIGIFACT_TEST_HUELLA|nexa-api|no|si|Huella aprobada de los datos del emisor
 FEL_DIGIFACT_AUTORIZA_REFERENCIA|nexa-api|no|si|Autorización del ciclo de pruebas de certificación
 FEL_DIGIFACT_CORREO|nexa-api|no|si|Correo de la factura enviado por Digifact (único proveedor)
 FEL_DIGIFACT_CORREO_EMPRESA|nexa-api|no|si|Empresa que puede pedir el correo por Digifact
+FEL_DIGIFACT_ANULACION|nexa-api|no|no|Anulación contra Digifact TEST (solo «test», solo la empresa de pruebas; apagada por defecto con la entrada digifact_anulacion)
 FEL_DIGIFACT_NIT|nexa-api|no|si|Consulta REAL de NIT por Digifact TEST (sin ella, el receptor cae al simulador)
 FEL_DIGIFACT_NIT_EMPRESA|nexa-api|no|si|Empresa autorizada para la consulta real de NIT
 FEL_DIGIFACT_CUI|nexa-api|no|si|Consulta REAL de CUI por Digifact TEST (sin ella, el receptor cae al simulador)
