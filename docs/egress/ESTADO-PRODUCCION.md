@@ -134,7 +134,7 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - Pruebas (SIMULADO): test_core (15 comprobaciones roles:), test_auto_incremental, roles_permisos.cjs (celular y PC), test_panel_ui (falla previa de la línea de módulos, ya existía), suite_integral OK.
 - **Siguiente paso exacto:** autorización → publicar 1) `supabase/auto/core_roles_por_empresa.sql` y verificar; 2) `nexa/core.html`.
 
-## Accesos con usuario y contraseña temporal (rama, SIN publicar, 2026-12-03)
+## Accesos con usuario y contraseña temporal (PUBLICADO 2026-12-03: base + función run 47004614019 verificada; v524 run 47004764692)
 - Pedido de Carlos: dar accesos «como NEXA»: usuario + contraseña temporal + link; al entrar, cambiar la contraseña. Para todo NEXA (CORE/Hotel); Sistegua sigue igual.
 - `core/supabase/migraciones/C19_accesos_con_clave.sql` → `supabase/auto/core_accesos_con_clave.sql`: columna `core.perfiles.debe_cambiar` (falso por omisión), `api.pla_acceso_validar` (sesión de quien llama: maestro + aal2), `api.mi_debe_cambiar`, internas `core.usuario_por_correo`, `core.acceso_otorgar`, `core.acceso_restablecer`, `core.clave_cambiada` (sin permisos para nadie; las usa la función por conexión directa).
 - Edge Function NUEVA `supabase/functions/core-accesos` (verify_jwt = true): acciones `crear` (cuenta nueva con contraseña temporal o suma acceso a una existente), `restablecer` (Nueva contraseña; rechaza cuentas de Sistegua y de plataforma), `clave` (cambia la propia y quita la marca). Usa secretos automáticos de Supabase (SUPABASE_URL, ANON, SERVICE_ROLE, DB_URL). No crea pa_profiles.
