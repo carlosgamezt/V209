@@ -158,9 +158,9 @@ export function evaluarPlazoAnulacion(e: EntradaPlazo): PlazoAnulacion {
   const motivo = esCf
     ? `Un documento a Consumidor Final solo se puede anular el día de su emisión y el día siguiente (hasta el ${dmy(venceDia)}); este se emitió el ${dmy(emi)}.`
     : `El plazo venció el ${dmy(venceDia)}: es el límite para el período ${nombreMes(periodo)}, al que pertenece la fecha de emisión (${dmy(emi)}) del documento.`;
-  const puedeNota = !["NCRE", "NDEB"].includes(tipo) && ORIGEN_ADMITIDO_NOTA.includes(tipo);
+  const puedeNota = !esCf && !["NCRE", "NDEB"].includes(tipo) && ORIGEN_ADMITIDO_NOTA.includes(tipo);   // a CF la SAT no admite nota de crédito (regla 5004 de Digifact)
   const sugerencia: SugerenciaPlazo = puedeNota
     ? { notaCredito: true, texto: "Para corregir la operación sin anular el documento, emite una nota de crédito que lo referencie (devoluciones, anulaciones o descuentos: Ley del IVA, art. 29 literal d). Ojo: la SAT no reconoce como crédito fiscal una nota emitida más de dos meses después de la factura (art. 17). Una anulación fuera de plazo solo la autoriza la SAT (anulación extemporánea): consulta a tu contador." }
-    : { notaCredito: false, texto: `Una anulación fuera de plazo solo la autoriza la SAT (anulación extemporánea): consulta a tu contador. Las notas de crédito solo pueden referenciar una factura (FACT o FCAM)${["NCRE", "NDEB"].includes(tipo) ? "; este documento ya es una nota" : `; este documento es ${tipo}`}.` };
+    : { notaCredito: false, texto: `Una anulación fuera de plazo solo la autoriza la SAT (anulación extemporánea): consulta a tu contador. ${esCf ? "A Consumidor Final la SAT no admite nota de crédito." : `Las notas de crédito solo pueden referenciar una factura (FACT o FCAM)${["NCRE", "NDEB"].includes(tipo) ? "; este documento ya es una nota" : `; este documento es ${tipo}`}.`}` };
   return { ...comun, estado: "vencido", codigo: "ANULACION_FUERA_DE_PLAZO", mensaje: `Fuera de plazo para anular. ${motivo} No se envió nada.`, sugerencia };
 }

@@ -171,3 +171,8 @@ Deno.test("MONOTONÍA: con el reloj avanzando de hora en hora, cada documento pa
     assert.equal(cambios, 1, `${emi} (${rec}): exactamente un cambio`);
   }
 });
+
+Deno.test("VENCIDO a CF: no sugiere nota de crédito (la SAT no la admite a Consumidor Final, regla 5004 de Digifact)", () => {
+  const r = cf("2026-11-02", "2026-11-10T10:00:00");
+  assert.equal(r.estado, "vencido"); assert.equal(r.sugerencia?.notaCredito, false); assert.match(r.sugerencia!.texto, /Consumidor Final/); assert.match(r.sugerencia!.texto, /extemporánea/);
+});

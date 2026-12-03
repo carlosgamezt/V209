@@ -188,6 +188,7 @@ export function validarReglasTipo(d: DatosTipo): ErrorRegla[] {
       else if (fechaReal(fecha) && o.fechaEmision > fecha) e.push({ campo: "documento_origen.fechaEmision", mensaje: "la nota no puede ser anterior al documento al que hace referencia" });
       if (!o.serie || o.serie.length > 20) e.push({ campo: "documento_origen.serie", mensaje: "serie del origen: 1 a 20 caracteres" });
       if (!o.numero || o.numero.length > 20) e.push({ campo: "documento_origen.numero", mensaje: "número del origen: 1 a 20 caracteres" });
+      if (t.codigo === "NCRE" && (o.receptorId === "CF" || d.receptorId === "CF" || d.esConsumidorFinal)) e.push({ campo: "receptor", mensaje: "La SAT no admite notas de crédito a Consumidor Final (CF): Digifact las rechaza (regla 5004). Para corregir una factura a CF, anúlala dentro de su plazo." });   // regla 5004 de Digifact, vista en TEST el 3/12/2026
       if (d.receptorId !== undefined && d.receptorId !== o.receptorId) e.push({ campo: "receptor", mensaje: "la nota debe dirigirse al mismo receptor del documento de origen" });
     }
     const m = (d.motivoAjuste ?? "").trim();

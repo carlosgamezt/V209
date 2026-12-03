@@ -72,12 +72,12 @@ Deno.test({ name: "plazo de anulación SIMULADA: rechazo con código estable y s
 
     // ---- 2. CONSUMIDOR FINAL emitido hace 3 días (la fecha de emisión admite hasta 5): fuera de plazo (solo emisión y día siguiente)
     const cfViejo = await certificado(cfCli, sumarDias(hoy, -3)), p2 = await plazo(cfViejo);
-    assert.equal(p2?.estado, "vencido"); assert.equal(p2?.regla, "cf"); assert.equal(p2?.venceDia, sumarDias(hoy, -2)); assert.equal(p2?.sugerencia.notaCredito, true); assert.equal(p2?.codigo, "ANULACION_FUERA_DE_PLAZO");
+    assert.equal(p2?.estado, "vencido"); assert.equal(p2?.regla, "cf"); assert.equal(p2?.venceDia, sumarDias(hoy, -2)); assert.equal(p2?.sugerencia.notaCredito, false, "a CF la SAT no admite nota de crédito (regla 5004)"); assert.equal(p2?.codigo, "ANULACION_FUERA_DE_PLAZO");
     // la confirmación y el motivo se piden ANTES (400), como siempre; nada se crea
     assert.equal((await ana.llamar("POST", `/api/documentos/${cfViejo}/anular`, { clave: "clave-anula-plazo-sc-0001", motivo: A.motivo })).json.codigo, "confirmacion_requerida");
     assert.equal((await pedro.llamar("POST", `/api/documentos/${cfViejo}/anular`, { clave: "clave-anula-plazo-pe-0001", ...A })).status, 403, "sin permiso: 403, no 422");
     const r2 = await anular(cfViejo); assert.equal(r2.status, 422, r2.texto); assert.equal(r2.json.codigo, "anulacion_fuera_de_plazo"); assert.match(r2.json.mensaje, /Fuera de plazo para anular/); assert.match(r2.json.mensaje, /Consumidor Final/);
-    assert.equal(r2.json.detalle.plazo.estado, "vencido"); assert.equal(r2.json.detalle.plazo.sugerencia.notaCredito, true);
+    assert.equal(r2.json.detalle.plazo.estado, "vencido"); assert.equal(r2.json.detalle.plazo.sugerencia.notaCredito, false);
     assert.equal(await ops(cfViejo), 0, "ninguna operación de anulación"); assert.equal(await estado(cfViejo), "certificado");
     assert.equal(Number((await bd.filas<{ n: string }>("select count(*)::text as n from public.consumos where documento_id = $1 and evento_tipo = 'anulacion'", [cfViejo]))[0].n), 0, "ni se reservó consumo");
 
@@ -147,7 +147,7 @@ Deno.test({ name: "plazo de anulación en Digifact TEST por la API: rechazo ANTE
 
     // ---- 1. CF emitido hace 3 días y certificado en TEST: el panel recibe el plazo VENCIDO y anular se rechaza sin tocar a Digifact ni la base
     const viejo = await certificarNuevo(cf, sumarDias(hoy, -3)); const p1 = await plazo(viejo);
-    assert.equal(p1?.estado, "vencido"); assert.equal(p1?.regla, "cf"); assert.equal(p1?.venceDia, sumarDias(hoy, -2)); assert.equal(p1?.fechaEmision, sumarDias(hoy, -3)); assert.equal(p1?.sugerencia.notaCredito, true);
+    assert.equal(p1?.estado, "vencido"); assert.equal(p1?.regla, "cf"); assert.equal(p1?.venceDia, sumarDias(hoy, -2)); assert.equal(p1?.fechaEmision, sumarDias(hoy, -3)); assert.equal(p1?.sugerencia.notaCredito, false, "a CF la SAT no admite nota de crédito (regla 5004)");
     const antesC = cancelaciones.length, antesQ = consultas;
     const rech = await ana.llamar("POST", R(viejo, "/anular"), A); assert.equal(rech.status, 422, rech.texto); assert.equal(rech.json.codigo, "anulacion_fuera_de_plazo"); assert.match(rech.json.mensaje, /Fuera de plazo para anular/); assert.match(rech.json.mensaje, /No se envió nada/); assert.equal(rech.json.detalle.plazo.estado, "vencido");
     assert.equal(cancelaciones.length, antesC, "nada se envió a /CancelFelGT"); assert.equal(consultas, antesQ, "ni siquiera la consulta previa"); assert.equal(await filas(viejo), 0); assert.equal(await estado(viejo), "certificado");

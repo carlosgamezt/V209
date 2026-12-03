@@ -86,17 +86,18 @@ function origenCampos({ t, f, editable, cambio, aplicarOrigen, ctx }) {
     res.replaceChildren(h("div", { class: "origen-datos", "data-origen": "1" },
       h("span", {}, h("b", {}, "Serie "), o.serie), h("span", {}, h("b", {}, "Número "), o.numero), h("span", {}, h("b", {}, "Fecha "), o.fecha_emision ?? o.fechaEmision ?? "—"), h("span", {}, h("b", {}, "Total "), quetzales(String(o.total ?? "0"))),
       t.codigo === "NCRE" && o.acreditado !== undefined ? h("span", {}, h("b", {}, "Ya acreditado "), quetzales(String(o.acreditado))) : null),
-      h("small", { class: "mut" }, "Los datos fiscales vienen del documento certificado; la nota se dirige a su mismo receptor."));
+      t.codigo === "NCRE" && (o.receptor_id ?? o.receptorId) === "CF" ? h("small", { class: "mal", role: "alert" }, "La SAT no admite notas de crédito a Consumidor Final (CF). Para corregir esta factura, anúlala dentro de su plazo.") : h("small", { class: "mut" }, "Los datos fiscales vienen del documento certificado; la nota se dirige a su mismo receptor."));
   };
   const texto = (c) => `Serie ${c.serie} · No. ${c.numero_fiscal} · ${c.cliente_nombre ?? "—"} · ${quetzales(String(c.total ?? "0"))} · ${c.fecha_emision ?? ""}`;
   const pintarLista = () => {
-    const op = candidatos.map((c) => h("option", { value: c.id, selected: c.id === f.documento_origen_id }, texto(c)));
+    const sinNota = (c) => t.codigo === "NCRE" && c.receptor_id === "CF";   // la SAT no admite nota de crédito a Consumidor Final (regla 5004 de Digifact)
+    const op = candidatos.map((c) => h("option", { value: c.id, selected: c.id === f.documento_origen_id, disabled: sinNota(c) }, sinNota(c) ? `${texto(c)} · CF: no admite nota de crédito` : texto(c)));
     lista.replaceChildren(h("option", { value: "" }, candidatos.length ? "Elige el documento certificado…" : "No hay documentos certificados que coincidan"), ...op); lista.value = f.documento_origen_id || "";
   };
   const cargar = async () => {
     try { candidatos = await api.origenes(t.codigo, null, buscar.value.trim()); pintarLista(); } catch { lista.replaceChildren(h("option", { value: "" }, "No se pudo cargar la lista")); }
   };
-  lista.onchange = (e) => { const c = candidatos.find((x) => x.id === e.target.value); f.documento_origen_id = c ? c.id : ""; f.origen = c ? { serie: c.serie, numero: c.numero_fiscal, fecha_emision: c.fecha_emision, total: c.total, acreditado: c.acreditado, tipo: c.tipo_dte } : null; aplicarOrigen(c ?? null); resumen(); cambio(); };
+  lista.onchange = (e) => { const c = candidatos.find((x) => x.id === e.target.value); f.documento_origen_id = c ? c.id : ""; f.origen = c ? { serie: c.serie, numero: c.numero_fiscal, fecha_emision: c.fecha_emision, total: c.total, acreditado: c.acreditado, tipo: c.tipo_dte, receptor_id: c.receptor_id } : null; aplicarOrigen(c ?? null); resumen(); cambio(); };
   buscar.oninput = () => { clearTimeout(reloj); reloj = setTimeout(cargar, 250); };
   const motivo = h("input", { id: "motivo-ajuste", maxlength: 50, value: f.motivo_ajuste, placeholder: "Ej.: devolución de mercadería", "aria-label": "Motivo del ajuste", disabled: !editable, oninput: (e) => { f.motivo_ajuste = e.target.value; cambio(); } });
   resumen(); if (editable) cargar(); else pintarLista();

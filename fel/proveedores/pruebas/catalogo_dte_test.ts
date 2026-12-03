@@ -58,6 +58,8 @@ Deno.test("reglas por tipo: nota de crédito/débito — origen obligatorio, sol
   const ok = { tipo: "NCRE", fechaEmision: "2026-11-14T10:30:00-06:00", receptorId: "77454820", origen: ORIGEN, motivoAjuste: "Devolución de mercadería" };
   assert.deepEqual(validarReglasTipo(ok), []); assert.deepEqual(validarReglasTipo({ ...ok, tipo: "NDEB" }), []);
   assert.deepEqual(campos(validarReglasTipo({ ...ok, origen: null })), ["documento_origen"]);
+  const cfNota = validarReglasTipo({ ...ok, receptorId: "CF", esConsumidorFinal: true, origen: { ...ORIGEN, receptorId: "CF" } });   // regla 5004 de Digifact (TEST, 3/12/2026)
+  assert.deepEqual(campos(cfNota), ["receptor"]); assert.match(cfNota[0].mensaje, /Consumidor Final/);
   assert.ok(campos(validarReglasTipo({ ...ok, origen: { ...ORIGEN, tipo: "NCRE" } })).includes("documento_origen"), "una nota no puede referenciar otra nota");
   assert.ok(campos(validarReglasTipo({ ...ok, origen: { ...ORIGEN, tipo: "RECI" } })).includes("documento_origen"), "ni un recibo");
   assert.ok(campos(validarReglasTipo({ ...ok, origen: { ...ORIGEN, autorizacion: "no-certificado" } })).includes("documento_origen.autorizacion"));
