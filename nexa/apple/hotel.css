@@ -400,7 +400,7 @@ td .pill{display:inline-block;min-width:96px;text-align:center;box-sizing:border
 .o-libre{background:#bfe5c9}.o-bloq{background:#ff9f0a}.rp-mes button.a .rp-oc,.rp-mes button.b .rp-oc{box-shadow:0 0 0 1px #fff}
 .rp-mes button:disabled .rp-oc{opacity:.45}
 .rp-ley{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:#62626a;margin:0 2px 10px}.rp-ley span{display:flex;align-items:center;gap:4px}.rp-ley i{width:10px;height:4px;border-radius:2px;display:inline-block}
-.rp-noche{display:grid;gap:6px;margin:4px 0 8px}.rp-noche div{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e6e6eb;border-radius:12px;background:#fff}.rp-noche small{color:#62626a;font-size:12px}.rp-noche .rp-tag{margin-left:auto;margin-top:0}
+.rp-noche{display:grid;gap:6px;margin:4px 0 8px}.rp-noche button{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e6e6eb;border-radius:12px;background:#fff;text-align:left;width:100%;min-height:44px;color:var(--nexa-ink)}.rp-noche button:disabled{background:#fafafa;cursor:default;opacity:1}.rp-noche small{color:#62626a;font-size:12px}.rp-noche .rp-tag{margin-left:auto;margin-top:0}
 .rp-oc .r-confirmada,.rp-ley .r-confirmada{background:#7a5af8}.rp-oc .r-en_casa,.rp-ley .r-en_casa{background:#0071e3}.rp-oc .r-tentativa,.rp-ley .r-tentativa{background:#aeaeb2}
 .rp-oc{gap:0;height:5px}
 .rp-noche .rp-tag.r-confirmada{background:#efeafe;color:#5b3fd1}.rp-noche .rp-tag.r-en_casa{background:#e6effc;color:#0058b9}.rp-noche .rp-tag.r-tentativa{background:#f0f0f4;color:#55555e}

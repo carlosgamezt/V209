@@ -42,6 +42,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     // v550: personas en la reservación con tope y flechas; estado «Check-in»
     await p.evaluate(() => { dlg.open && dlg.close(); ACT.nuevaRes({ dataset: {} }) }); await p.waitForTimeout(300);
     ok(await p.evaluate(() => dlg.scrollTop) === 0 && await p.evaluate(() => document.querySelectorAll('.rp-mes .rp-oc').length > 20 && !!document.querySelector('.rp-mes .rp-oc .o-libre')), `${D}: «Nueva reservación» abre arriba y el calendario del mes muestra la ocupación de cada día`);
+    ok(await p.evaluate(() => { const f = $('#fRes'), d = [...document.querySelectorAll('.rp-mes [data-rpdia]:not([disabled])')][3].dataset.rpdia; document.querySelector(`.rp-mes [data-rpdia="${d}"]`).click(); const h = document.querySelector('.rp-noche [data-rphab]'); if (!h) return false; h.click(); return !!f.hab.value && f._rp.b === d }), `${D}: tras tocar la primera noche, se puede elegir una habitación libre de esa noche`);
     const tope = await p.evaluate(() => perTope($('#fRes')).n);
     await p.fill('#fRes [name=ad]', '50'); await p.waitForTimeout(100);
     ok(await p.inputValue('#fRes [name=ad]') === String(tope) && new RegExp(`Máximo ${tope}`).test(await p.innerText('#perTope')), `${D}: al escribir más personas de las que caben, se ajusta al máximo (${tope})`);
