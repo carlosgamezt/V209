@@ -21,6 +21,8 @@ export interface Deps {
   filas: Filas;
   /** Canal de Digifact TEST (secretos del servidor) o el motivo por el que está apagado. */
   canal(): Promise<Canal | { motivo: string }>;
+  /** Nombres de región de la función y de la base (para que la pantalla llame en la región de la base). Opcional. */
+  regiones?(): { funcion: string | null; base: string | null };
   ahora?: () => Date;
 }
 export interface Salida { status: number; json: Record<string, unknown> }
@@ -75,6 +77,7 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
   const porHotel = (accion === "nit" || accion === "cui") && b.reserva == null && b.hotel != null;
   if (porHotel ? !Number.isSafeInteger(hotel) || hotel <= 0 : !Number.isSafeInteger(reserva) || reserva <= 0) return { status: 400, json: { ok: false, error: porHotel ? "Falta el hotel." : "Falta la reserva." } };
   if (porHotel && !d.contextoHotel) return { status: 400, json: { ok: false, error: "Falta la reserva." } };
+  const t0 = performance.now();
   let ctx: CtxHotel;
   try { ctx = porHotel ? { ...(await d.contextoHotel!(jwt, hotel)), reserva_id: 0, codigo: "", estado: "", cargos: 0, saldo: 0, lineas: [] } : await d.contexto(jwt, reserva); }
   catch (e) {
@@ -86,6 +89,7 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
   }
   if (!ctx.actor) return { status: 401, json: { ok: false, error: "Inicia sesión de nuevo." } };
   if (!ctx.puede_ver) return { status: 403, json: { ok: false, error: "No tienes permiso para ver la facturación." } };
+  const contextoMs = Math.round(performance.now() - t0);
   const fel: ContextoFel = { empresaId: ctx.empresa_id, actorId: ctx.actor, permisos: permisos(ctx) };
   const leerDoc = async () => (await d.filas<DocFila>(`select ${DOC_COLS} from hot.fel_documentos where empresa_id = $1::uuid and reserva_id = $2::bigint`, [ctx.empresa_id, reserva]))[0] ?? null;
   const canal = await d.canal();
@@ -130,7 +134,7 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
     }
     if (accion === "conciliar") return { status: 200, json: { ok: true, ...(await s.conciliar(fel, b.operacionId)), documento: publicoDoc(await leerDoc()) } };
     // calentamiento (como NEXA FEL): token de Digifact y, si se pide, UNA consulta de solo lectura con referencia al azar mientras se llena el check-in o el cobro. No certifica ni toca documentos; nunca falla hacia afuera.
-    if (accion === "calentar") { if (ctx.puede_certificar) { try { await s.calentar(fel, { consulta: b.consulta === true }); } catch { /* solo es una optimización */ } } return { status: 200, json: { ok: true } }; }
+    if (accion === "calentar") { if (ctx.puede_certificar) { try { await s.calentar(fel, { consulta: b.consulta === true }); } catch { /* solo es una optimización */ } } return { status: 200, json: { ok: true, regiones: d.regiones?.() ?? null } }; }
     if (!ctx.puede_certificar) return { status: 403, json: { ok: false, error: "Tu rol no puede emitir facturas (requiere cobrar en caja)." } };
     if (!["en_casa", "salida"].includes(ctx.estado)) return { status: 409, json: { ok: false, error: "Solo se factura una reserva en casa o con salida." } };
     if (!(Number(ctx.cargos) > 0) || !ctx.lineas.length) return { status: 409, json: { ok: false, error: "La cuenta no tiene cargos para facturar." } };
@@ -150,9 +154,11 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
     if (accion === "preparar") { const { doc, r } = await prepararDoc(); return { status: 200, json: { ok: true, preparacion: r, lineas: doc.lineas } }; }
     if (accion === "emitir") {
       if (b.confirmacion !== CONFIRMACION_TEST) return { status: 400, json: { ok: false, codigo: "CONFIRMACION", error: `Falta la confirmación explícita: escribe ${CONFIRMACION_TEST}` } };
-      const { doc, r } = await prepararDoc();
+      const tp = performance.now(), { doc, r } = await prepararDoc(), prepararMs = Math.round(performance.now() - tp);
       const c = await s.certificar(fel, aDocumentoFel(doc), { operacionId: r.operacionId, confirmacion: CONFIRMACION_TEST, referencia: r.referencia, huellaEmisor: r.huellaEmisor, correo: b.correo });
-      return { status: 200, json: { ok: true, ...c, preparacion: r, documento: publicoDoc(await leerDoc()) } };
+      const documento = publicoDoc(await leerDoc()), cc = c as { tiempoDigifactMs?: number; prevueloMs?: number };
+      // medición (como NEXA FEL): cuánto es de la base/función y cuánto de Digifact; solo milisegundos
+      return { status: 200, json: { ok: true, ...c, preparacion: r, documento, tiempos: { contextoMs, prepararMs, digifactMs: cc.tiempoDigifactMs ?? null, prevueloMs: cc.prevueloMs ?? null, totalMs: Math.round(performance.now() - t0) } } };
     }
     // certificar: lo que se envía es EXACTAMENTE lo preparado, y la cuenta no debe haber cambiado desde entonces
     const doc = await leerDoc(); if (!doc) return { status: 404, json: { ok: false, error: "Primero revisa la factura." } };

@@ -49,6 +49,7 @@ function deps(empresa = e1): Deps {
     async contextoHotel(jwt, hotel) { return await sql.begin(async (tx) => { await tx`select t.como(${jwt})`; const r = await tx`select hot.fel_contexto_hotel(${hotel}) as c`; return r[0].c as CtxBusqueda; }) as unknown as CtxBusqueda; },
     filas: (q, p) => sql.unsafe(q, (p ?? []) as never[]) as never,
     canal: () => canal,
+    regiones: () => ({ funcion: "us-east-1", base: "us-west-2" }),
   };
 }
 const D = deps();
@@ -146,7 +147,7 @@ T("respuesta perdida (Digifact caído tras certificar): queda «desconocida», N
 T("calentar (como NEXA FEL): solo el token y UNA consulta de solo lectura; no envía ni crea documentos; sin caja.cobrar no hace nada", async () => {
   const antes = { nuc: sim.nuc, docs: Number((await sql`select count(*) from hot.fel_documentos`)[0].count) }, l0 = sim.login;
   const r = await llamar("caja@t.co", { accion: "calentar", reserva: R3, consulta: true });
-  assertEquals(r.status, 200, JSON.stringify(r.json)); assertEquals(r.json.ok, true);
+  assertEquals(r.status, 200, JSON.stringify(r.json)); assertEquals(r.json.ok, true); assertEquals(r.json.regiones?.base, "us-west-2", "devuelve la región de la base (solo el nombre)");
   const r2 = await llamar("recep@t.co", { accion: "calentar", reserva: R3, consulta: true });
   assertEquals(r2.status, 200); assertEquals(sim.nuc, antes.nuc, "no certifica"); assert(sim.login - l0 <= 1, "a lo más un inicio de sesión");
   assertEquals(Number((await sql`select count(*) from hot.fel_documentos`)[0].count), antes.docs, "no crea documentos");
@@ -158,7 +159,7 @@ T("emitir = preparar + certificar en UNA llamada: exige la confirmación, un sol
   const n0 = sim.nuc;
   const c = anota(await llamar("caja@t.co", { accion: "emitir", reserva: R3, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST" })) as { status: number; json: any };
   assertEquals(c.status, 200, JSON.stringify(c.json)); assertEquals(c.json.operacion.estado, "certificada"); assertEquals(sim.nuc, n0 + 1);
-  assertEquals(c.json.documento.estadoFiscal, "certificado"); assert(typeof c.json.tiempoDigifactMs === "number" && typeof c.json.prevueloMs === "number");
+  assertEquals(c.json.documento.estadoFiscal, "certificado"); assert(typeof c.json.tiempoDigifactMs === "number" && typeof c.json.prevueloMs === "number"); const t = c.json.tiempos; assert(t && [t.contextoMs, t.prepararMs, t.digifactMs, t.prevueloMs, t.totalMs].every((x) => typeof x === "number" && x >= 0) && t.totalMs >= t.digifactMs, "devuelve la medición por tramo");
   const otra = await llamar("caja@t.co", { accion: "emitir", reserva: R3, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST" });
   assertEquals(otra.status, 409); assertEquals(sim.nuc, n0 + 1, "una reserva certificada no se vuelve a enviar");
 });

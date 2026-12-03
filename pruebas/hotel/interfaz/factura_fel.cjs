@@ -7,7 +7,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
 const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
   const lineas = [{ tipo: 'Servicio', descripcion: 'Hospedaje habitación 101 · 1 noche', cantidad: '1', precioUnitario: '500.00', descuento: '0' }];
   const orig = S.sb.functions.invoke;
-  S.sb.functions.invoke = async (fn, o) => { if (fn !== 'hotel-fel') return orig(fn, o); const b = o.body; st.llamadas.push(b.accion);
+  S.sb.functions.invoke = async (fn, o) => { if (fn !== 'hotel-fel') return orig(fn, o); const b = o.body; st.llamadas.push(b.accion); st.regiones = st.regiones || []; st.regiones.push(o.region || null);
     const est = () => ({ ok: true, habilitado: true, puedeCertificar: true, ambiente: 'test', reserva: { codigo: 'R-00001', estado: 'en_casa', cargos: 500, saldo: 0, lineas }, documento: st.doc, operaciones: [] });
     if (b.accion === 'estado') return { data: est(), error: null };
     if (b.accion === 'cui') return { data: { ok: true, encontrado: true, nombre: 'JUAN PEREZ DE PRUEBA' }, error: null };
@@ -15,8 +15,8 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
     if (b.accion === 'preparar') { st.receptor = b.receptor; st.correo = b.correo; return { data: { ok: true, lineas, preparacion: { operacionId: 'op1', referencia: 'ref1', huellaEmisor: 'h1', total: '500.000000', receptor: { tipoId: b.receptor.tipoId, id: b.receptor.id || 'CF', nombre: b.receptor.nombre || 'Consumidor Final' } } }, error: null }; }
     if (b.accion === 'certificar') { st.cert = b; st.doc = { estadoFiscal: 'certificado', total: '500.00', receptor: st.receptor, serie: 'A1B2C3D4', numero: '1001', autorizacion: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE' }; return { data: { ok: true, operacion: { estado: 'certificada' }, documento: st.doc }, error: null }; }
     const DOC = () => ({ estadoFiscal: 'certificado', total: '500.00', receptor: st.receptor || { tipoId: 'CF' }, serie: 'A1B2C3D4', numero: '1001', autorizacion: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE' });
-    if (b.accion === 'calentar') return { data: { ok: true }, error: null };
-    if (b.accion === 'emitir') { st.cert = b; st.receptor = b.receptor; if (st.lento) return { data: { ok: true, operacion: { id: 'opX', estado: 'desconocida' }, documento: null }, error: null }; st.doc = DOC(); return { data: { ok: true, operacion: { id: 'op1', estado: 'certificada' }, documento: st.doc, tiempoDigifactMs: 2500 }, error: null }; }
+    if (b.accion === 'calentar') return { data: { ok: true, regiones: { funcion: 'us-east-1', base: 'us-west-2' } }, error: null };
+    if (b.accion === 'emitir') { st.cert = b; st.receptor = b.receptor; if (st.lento) return { data: { ok: true, operacion: { id: 'opX', estado: 'desconocida' }, documento: null }, error: null }; st.doc = DOC(); return { data: { ok: true, operacion: { id: 'op1', estado: 'certificada' }, documento: st.doc, tiempoDigifactMs: 2500, tiempos: { contextoMs: 120, prepararMs: 300, digifactMs: 2500, prevueloMs: 900, totalMs: 2950 } }, error: null }; }
     if (b.accion === 'conciliar') { st.conc = (st.conc || 0) + 1; if (st.conc >= 2) { st.doc = DOC(); return { data: { ok: true, resultado: 'certificada', operacion: { id: b.operacionId, estado: 'certificada' }, documento: st.doc }, error: null }; } return { data: { ok: true, resultado: 'no_encontrado', operacion: { id: b.operacionId, estado: 'desconocida' }, aviso: 'Digifact aún no muestra este documento.' }, error: null }; }
     if (b.accion === 'descargar' && b.tipo !== 'pdf' && b.tipo !== 'xml') { (st.tipos = st.tipos || []).push(b.tipo); return { data: { ok: true, nombre: 'FACTURA-PRUEBAS-A1B2C3D4-1001-' + String(b.tipo).toUpperCase() + '.pdf', mime: 'application/pdf', base64: btoa('%PDF-1.4\n%%EOF') }, error: null }; }
     if (b.accion === 'descargar') return { data: { ok: true, nombre: 'DTE-A1B2C3D4-1001.pdf', mime: 'application/pdf', base64: btoa('%PDF-1.4\n%%EOF') }, error: null };
@@ -65,9 +65,14 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
     ok(await p.locator('[data-act=felImp][data-k=ticket]').count() === 1, `${D}: al terminar el cobro con factura se abre la factura con Ticket, Carta y Enviar`);
     ok(await p.evaluate(() => { const l = window.__fel.llamadas; return l.includes('emitir') && l.lastIndexOf('certificar') < l.lastIndexOf('emitir') - 0 && !l.slice(l.lastIndexOf('emitir') - 1).includes('preparar') }), `${D}: el cobro certifica en UNA sola llamada («emitir», como NEXA FEL)`);
     ok(/Tiempo de certificación/.test(await p.innerText('#dlg')), `${D}: la factura certificada muestra cuánto tardó la certificación`);
+    ok(await p.evaluate(() => { const l = window.__fel.llamadas; return l[l.length - 1] === 'emitir' }), `${D}: la factura se abre con lo que devolvió la certificación, sin una segunda llamada`);
+    ok(/Digifact 2,5 s/.test(await p.innerText('#dlg')), `${D}: muestra cuánto fue de Digifact`);
     // abrir el check-in o el cobro calienta Digifact (token + una consulta de solo lectura), como NEXA FEL
     { const n0 = await p.evaluate(() => { dlg.close(); S.felCal = 0; const r = D().reservas.find(r => r.estado === 'en_casa'); window.__fel.llamadas.length = 0; PASO.cobrar(r.id); return window.__fel.llamadas.filter(x => x === 'calentar').length });
       ok(n0 === 1, `${D}: abrir el cobro calienta Digifact una vez`);
+      await p.waitForFunction(() => S.felRegion === 'us-west-2', null, { timeout: 3000 }).catch(() => {});
+      ok(await p.evaluate(async () => { await felApi({ accion: 'estado', reserva: D().reservas.find(r => r.estado === 'en_casa').id }); const g = window.__fel.regiones; return S.felRegion === 'us-west-2' && g[g.length - 1] === 'us-west-2' }), `${D}: después de calentar, la función se pide en la región de la base (x-region)`);
+      await p.evaluate(() => { S.felRegion = null; try { localStorage.removeItem('nexa_fel_region') } catch (_) {} });
       ok(await p.evaluate(() => { dlg.close(); const r = D().reservas.find(r => r.estado === 'en_casa'); PASO.cobrar(r.id); return window.__fel.llamadas.filter(x => x === 'calentar').length }) === 1, `${D}: no se vuelve a calentar antes de 2,5 minutos`); }
     // la factura a la mano en la estadía: serie-número, cliente, total e imprimir/enviar sin ir a Caja
     await p.evaluate(() => { dlg.close(); fichaEst(D().reservas.find(r => r.estado === 'en_casa').id) }); await p.waitForSelector('#estFel [data-act=efImp]', { timeout: 4000 }).catch(() => {});
