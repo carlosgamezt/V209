@@ -4,6 +4,7 @@
 import { AUTORIZACION_CICLO, CONFIRMACION_TEST, ErrorFelGt, ServicioFelGt, type ContextoFel, type DocumentoFel } from "./_fel/felgt_servicio.ts";
 import type { ReceptorGt } from "./_fel/nuc_gt.ts";
 import { ErrorDigifact } from "./_fel/digifact_gt.ts";
+import { ivaIncluidoPdf, pdfDemo, type FormatoPdf } from "./pdf_hotel.ts";
 import { AlmacenHotel, type Filas } from "./almacen.ts";
 import type { Canal } from "./entorno.ts";
 
@@ -24,6 +25,12 @@ export interface Deps {
 export interface Salida { status: number; json: Record<string, unknown> }
 interface DocFila { id: string; empresa_id: string; receptor: ReceptorGt; lineas: LineaHotel[]; total: string; estado_fiscal: string; autorizacion: string | null; serie: string | null; numero: string | null; fecha_certificacion: string | null }
 
+/** cantidad × precio − descuento, en texto decimal de 2 cifras (sin flotantes). */
+function centavos(cant: string, precio: string, desc: string): string {
+  const m = (t: string) => { const [e, dd = ""] = String(t ?? "0").split("."); return BigInt(e || "0") * 1_000_000n + BigInt(dd.padEnd(6, "0").slice(0, 6)); };
+  const v = (m(cant) * m(precio)) / 1_000_000n - m(desc), c = (v + 5_000n) / 10_000n;
+  return `${c / 100n}.${String(c % 100n).padStart(2, "0")}`;
+}
 const RE_NIT = /^\d{1,11}[0-9K]$/i, RE_CUI = /^\d{13}$/;
 const servicios = new WeakMap<Canal, ServicioFelGt>(), consultasCui = new Map<string, number[]>();
 function servicioDe(canal: Canal, d: Deps): ServicioFelGt {
@@ -103,6 +110,17 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
     }
     if (accion === "descargar") {
       const doc = await leerDoc(); if (!doc) return { status: 404, json: { ok: false, error: "Esta reserva aún no tiene factura." } };
+      if (["carta", "ticket", "ticket58"].includes(String(b.tipo))) {   // impresión en hoja carta o ticket térmico (80/58 mm), igual que NEXA FEL: la genera NEXA con los datos GUARDADOS de la factura certificada (rótulo «PRUEBAS»)
+        if (doc.estado_fiscal !== "certificado") return { status: 409, json: { ok: false, error: "La factura aún no está certificada." } };
+        const em = (canal as Canal).emisor.emisor, fmt = String(b.tipo) as FormatoPdf;
+        const netos = doc.lineas.map((l) => centavos(l.cantidad, l.precioUnitario, l.descuento));
+        const bytes = pdfDemo({ formato: fmt, modo: "prueba", empresa: em.establecimiento.nombre || em.nombre, nit: em.nit, receptor: doc.receptor.nombre, receptorId: doc.receptor.tipoId === "CF" ? "CF" : `${doc.receptor.tipoId} ${doc.receptor.id}`,
+          fecha: String(doc.fecha_certificacion ?? "").slice(0, 10).split("-").reverse().join("/") || "—", numeroBorrador: ctx.codigo || "—", estado: "Certificado en PRUEBAS (Digifact TEST)", serie: doc.serie, numero: doc.numero, autorizacion: doc.autorizacion,
+          lineas: doc.lineas.map((l, i) => ({ descripcion: l.descripcion, cantidad: l.cantidad, precio: l.precioUnitario, neto: netos[i] })), subtotal: doc.total, descuento: "0", base: doc.total, iva: ivaIncluidoPdf(netos), total: doc.total });
+        await d.filas("insert into hot.fel_bitacora (empresa_id, actor_id, evento, detalle) values ($1::uuid, $2::uuid, 'documento.impreso', $3::text::jsonb)", [ctx.empresa_id, ctx.actor, JSON.stringify({ documento: doc.id, formato: fmt })]);
+        let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        return { status: 200, json: { ok: true, nombre: `FACTURA-PRUEBAS-${doc.serie}-${doc.numero}-${fmt.toUpperCase()}.pdf`, mime: "application/pdf", base64: btoa(bin) } };
+      }
       const a = await s.descargar(fel, doc.id, b.tipo === "xml" ? "xml" : "pdf");
       let bin = ""; for (let i = 0; i < a.contenido.length; i += 0x8000) bin += String.fromCharCode(...a.contenido.subarray(i, i + 0x8000));
       return { status: 200, json: { ok: true, nombre: a.nombre, mime: a.mime, base64: btoa(bin) } };

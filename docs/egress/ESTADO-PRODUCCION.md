@@ -124,3 +124,9 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - `hot.fel_contexto_hotel(p_hotel)` SECURITY INVOKER (RLS de quien llama), mismos permisos que `hot.fel_contexto` (caja.cobrar para consultar); mismo tope 5/min por empresa y bitácora.
 - **SIMULADO:** hotel_fel_test.ts 10/10, test_hotel_auto.sh (H17 + reversión H17→H02), suite_hotel_fel.sh OK.
 - Publicar: 1) `supabase/auto/hotel_h17_fel_contexto_hotel.sql` + función `hotel-fel` (mismo push a main; «Publicar Supabase»). Reversión: `hotel/migraciones/H17_reversion.sql`.
+
+## NEXA Hotel — factura después del cobro: ticket, carta, enviar (3-dic-2026, LISTO EN RAMA, sin publicar) · v558
+- Pedido de Carlos (comparar con NEXA FEL). FEL ofrece PDF carta/A4/ticket 80/58 mm generado por NEXA, correo al certificar (Digifact) e historial; el envío POSTERIOR por Digifact en FEL sigue «pendiente de documentación del proveedor».
+- Hotel ahora: `hotel-fel` acción `descargar` con `tipo` carta|ticket|ticket58 (supabase/functions/hotel-fel/pdf_hotel.ts, adaptado de FEL pdf_demo.ts: «Reserva» y «NEXA Hotel»), con los datos guardados de la factura certificada y rótulo de PRUEBAS; cada impresión en `hot.fel_bitacora` (`documento.impreso`).
+- Pantalla v558: factura certificada con Ticket 80 mm / 58 mm / Carta, «Enviar al cliente» (compartir del teléfono: correo/WhatsApp; sin compartir descarga + abre el correo), PDF de Digifact y XML. Al terminar un cobro que certifica se abre la factura; el recibo muestra «Factura».
+- **SIMULADO:** hotel_fel_test.ts 10/10 (3 formatos + bitácora), factura_fel.cjs, suite_hotel_fel.sh y pruebas de interfaz OK. Sin migración.

@@ -113,6 +113,13 @@ T("preparar → certificar: UN envío; repetir no reenvía; serie y número qued
   assertEquals(p2.status, 409); assertEquals(sim.nuc, 1, "una reserva certificada no se vuelve a facturar");
   const pdf = await llamar("dueno@t.co", { accion: "descargar", reserva: R1, tipo: "pdf" });
   assertEquals(pdf.status, 200); assert(String(pdf.json.base64).startsWith("JVBER")); assertEquals(pdf.json.mime, "application/pdf");
+  for (const tipo of ["carta", "ticket", "ticket58"]) {   // impresión como NEXA FEL: hoja carta y ticket térmico 80/58 mm, con los datos guardados y rótulo de PRUEBAS
+    const t = await llamar("recep@t.co", { accion: "descargar", reserva: R1, tipo });
+    assertEquals(t.status, 200, JSON.stringify(t.json)); assertEquals(t.json.mime, "application/pdf"); assert(t.json.nombre.includes(c.json.documento.numero) && t.json.nombre.endsWith(`${tipo.toUpperCase()}.pdf`));
+    const txt = atob(t.json.base64); assert(txt.startsWith("%PDF") && txt.includes("PRUEBAS") && txt.includes(c.json.documento.serie), "PDF de " + tipo + " con serie y rótulo de pruebas");
+  }
+  assertEquals(Number((await sql`select count(*) from hot.fel_bitacora where evento = 'documento.impreso'`)[0].count), 3, "cada impresión queda en la bitácora");
+  assertEquals((await llamar("dueno@t.co", { accion: "descargar", reserva: R2, tipo: "ticket" })).status, 404, "sin factura no hay ticket");
   const e = await llamar("recep@t.co", { accion: "estado", reserva: R1 });
   assertEquals(e.json.documento.numero, c.json.documento.numero, "recepción ve la factura emitida");
 });
