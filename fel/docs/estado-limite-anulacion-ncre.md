@@ -4,7 +4,7 @@ Probado en LOCAL y, desde el 3/12/2026 21:20 UTC, **aplicado en `nexa-fel-test`*
 
 ## Decisiones de Carlos (3/12/2026)
 - El límite lo define NEXA CORE y FEL lo obedece. Solo cuentan los documentos **certificados**, por mes calendario en hora de Guatemala. Aviso al 80 % y bloqueo al 100 %, **antes** de enviar nada a Digifact.
-- Cuentan todos los tipos de documento de la SAT por igual: factura, factura cambiaria, pequeño contribuyente, recibo, notas. Rechazos y anulaciones no cuentan. Era la opción recomendada en la tarjeta de decisión; queda pendiente que Carlos la confirme.
+- Cuentan todos los tipos de documento de la SAT por igual: factura, factura cambiaria, pequeño contribuyente, recibo, notas. Rechazos y anulaciones no cuentan. Carlos lo confirmó el 3/12 («Todos cuentan igual»).
 - Encender la anulación y la NCRE en Digifact TEST para probarlas de verdad.
 - El contrato comercial con Digifact se pedirá al terminar las pruebas.
 
@@ -23,7 +23,7 @@ Probado en LOCAL y, desde el 3/12/2026 21:20 UTC, **aplicado en `nexa-fel-test`*
   1. Pasar esta rama a `fel-finalizacion-20261129`. El flujo hospedado solo corre desde esa rama.
   2. Correr la fase `migraciones` del flujo hospedado: aplica las pendientes de la cadena, incluidas 31, 32 y M-Z16.
   3. Correr la fase `desplegar` con `digifact=habilitado` y `digifact_anulacion=test`.
-  - Cada corrida necesita la aprobación de Carlos en el entorno protegido `fel-test`.
+  - El entorno `fel-test` hoy no pide aprobación manual: las corridas se lanzaron con la autorización escrita de Carlos en el hilo.
 
 ## Siguiente paso exacto
 Carlos prueba en la pantalla de TEST: certificar una factura, emitir su NCRE y anular otra con Digifact TEST. Después, con su autorización expresa, se publica C20 y el panel de CORE en producción (`main`).
