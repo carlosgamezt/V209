@@ -41,12 +41,16 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     await p.evaluate(async () => { const t = __db.tipos_habitacion.find(x => x.id === 900); Object.assign(t, { precio_base: 125, capacidad: 1 }); __db.habitaciones.filter(x => x.tipo_id === 900).forEach(x => x.capacidad = 1); await recargar() });
     // v550: personas en la reservación con tope y flechas; estado «Check-in»
     await p.evaluate(() => { dlg.open && dlg.close(); ACT.nuevaRes({ dataset: {} }) }); await p.waitForTimeout(300);
+    ok(await p.evaluate(() => dlg.scrollTop) === 0 && await p.evaluate(() => document.querySelectorAll('.rp-mes .rp-oc').length > 20 && !!document.querySelector('.rp-mes .rp-oc .o-libre')), `${D}: «Nueva reservación» abre arriba y el calendario del mes muestra la ocupación de cada día`);
     const tope = await p.evaluate(() => perTope($('#fRes')).n);
     await p.fill('#fRes [name=ad]', '50'); await p.waitForTimeout(100);
     ok(await p.inputValue('#fRes [name=ad]') === String(tope) && new RegExp(`Máximo ${tope}`).test(await p.innerText('#perTope')), `${D}: al escribir más personas de las que caben, se ajusta al máximo (${tope})`);
     ok(await p.locator('#fRes [data-per=ad][data-d="1"]').isDisabled() && await p.locator('#fRes [data-per=ni][data-d="1"]').isDisabled(), `${D}: en el máximo, las flechas de subir quedan bloqueadas`);
     await p.click('#fRes [data-per=ad][data-d="-1"]'); await p.click('#fRes [data-per=ni][data-d="1"]'); await p.waitForTimeout(100);
     ok(await p.inputValue('#fRes [name=ad]') === String(tope - 1) && await p.inputValue('#fRes [name=ni]') === '1', `${D}: las flechas bajan y suben adultos y niños`);
+    ok(await p.evaluate(() => barra().join() === SECC.filter(s => puedeAlguno(s[3]) && s[0] !== 'cuenta').map(s => s[0]).slice(0, 4).join() && $('#mobile').innerText.indexOf('Reservaciones') > 0), `${D}: la barra del celular sigue el orden del menú de la computadora`);
+    ok(await p.evaluate(() => { dlg.open && dlg.close(); hoteles(); return !!document.querySelector('#dlg [data-act=recargarPag]') && !!document.querySelector('#dlg [data-act=salir]') }), `${D}: el selector de hotel tiene «Actualizar página» y «Cerrar sesión»`);
+    await p.evaluate(() => dlg.close());
     ok(await p.evaluate(() => RESN.en_casa === 'Check-in'), `${D}: el estado «En casa» se llama «Check-in»`);
     // hoteles: alta, renombrar, quitar con PIN
     await p.evaluate(() => { dlg.open && dlg.close(); ir('gestion') }); await p.waitForTimeout(300);
