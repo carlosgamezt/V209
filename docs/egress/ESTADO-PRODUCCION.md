@@ -144,6 +144,9 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - hotel-fel: CORS acepta x-region; «calentar» devuelve los nombres de región (función y base, sin secretos); «emitir» devuelve tiempos por tramo (contexto, preparar, chequeo previo, Digifact, total). Deno 12/12; interfaz 13/13 (simulado).
 - v560 medición REAL 14:53 UTC: cobro→documento 1,6 s, chequeo previo 0,8 s, Digifact 2,7 s, guardado 0,9 s; Carlos ~10 s completos.
 
-## NEXA Hotel — v561: Digifact solo XML, tiempos en bitácora y nueva reservación (3-dic-2026, PREPARADO; pendiente de autorización)
+## NEXA Hotel — v561: Digifact solo XML, tiempos en bitácora y nueva reservación (3-dic-2026, PUBLICADO 15:09 UTC, PR #26)
 - hotel-fel `emitir`: pide a Digifact solo el XML (el PDF de Digifact se trae y guarda al pedirlo; Hotel imprime su ticket/carta) y guarda `hotel.tiempos` en hot.fel_bitacora (ms por tramo + nombres de región). Deno 12/12.
 - Pantalla: el tiempo se mide desde el toque de «Confirmar»; nueva reservación con solo la noche de hoy por omisión, lista con solo habitaciones disponibles (las demás a un toque) y la elegida resaltada (`hotel.css?v=28`). Interfaz 13/13.
+
+## NEXA Hotel — v562: sin etiqueta «Hasta N personas» en la lista de habitaciones (3-dic-2026, PREPARADO; pendiente de autorización)
+- Pedido de Carlos: el tipo (Individual/Doble/Triple) ya dice la capacidad. Se quitó «Hasta N personas» de la lista del teléfono y de las filas de la PC (se ve tipo y precio). Interfaz 13/13.
