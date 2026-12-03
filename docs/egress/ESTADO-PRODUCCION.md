@@ -141,3 +141,10 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - `nexa/core.html`: Dar acceso con usuario → mensaje con usuario, contraseña temporal y link (WhatsApp, Copiar, Compartir); «Nueva contraseña» en Personas de la ficha. `nexa/index.html` v524: cuenta sin perfil de Sistegua con rol de Hotel entra directo a `hotel.html`. `nexa/hotel.html`: pantalla «Crea tu contraseña» si debe cambiarla; «Salir».
 - Pruebas (SIMULADO): test_core (14 accesos:), accesos_test.ts (9, Deno), clave_primera.cjs, roles_permisos.cjs, nexa_boton_hotel, test_auto_incremental, suite_core (solo la falla previa de panel_ui), suite_integral OK.
 - **Siguiente paso exacto:** autorización → publicar 1) `supabase/auto/core_accesos_con_clave.sql` + `supabase/functions/core-accesos` + `supabase/config.toml` y verificar; 2) `nexa/index.html`, `sw.js`, `manifest.webmanifest`, `core.html`, `hotel.html` (v524).
+
+## NEXA v525 · primer ingreso con contraseña temporal (PUBLICADO 2026-12-02, commit c8a0795, «Publicar Nexa» en verde)
+- Causa real: Supabase (GoTrue) cierra TODAS las sesiones de la persona al cambiar su contraseña con la API de administración (`core-accesos` acción `clave`); Hotel recargaba con un token ya revocado → `CORE_SESION_NO_VIVA`.
+- `nexa/hotel.html`: tras guardar la contraseña vuelve a entrar con la nueva (`signInWithPassword`); si `mi_contexto` da sesión no viva, renueva una vez y si no, «Entra de nuevo» (sin código técnico).
+- `nexa/index.html`: cuentas solo de CORE reintentan `mi_contexto` tras `refreshSession`; si la sesión está cerrada lo dice en vez de culpar a Planes de Acción.
+- Diagnóstico de solo lectura: `supabase/consultas/diagnostico_sesion_core.sql` (no imprime correos).
+- Pruebas: `clave_primera.cjs` (reentrada y sesión muerta), `nexa_boton_hotel.cjs`, `roles_permisos.cjs`, `mfa_ui_test.cjs` en verde (SIMULADO). Pendiente REAL: que Carlos entre con la cuenta nueva.
