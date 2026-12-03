@@ -23,6 +23,8 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     ok(await p.locator('#fCan [name=mo]').isVisible() && await p.locator('#fCan [type=submit]').isVisible(), `${D}: la confirmación pide motivo y «Confirmar cancelación»`);
     await p.click('#fCan [type=submit]'); await p.waitForTimeout(200);
     ok(await p.evaluate(id => { const r = D().reservas.find(r => r.id === id); return r && r.estado === 'cancelada' }, rid), `${D}: al confirmar queda cancelada y sigue en el historial`);
+    // ficha de la reserva (desde el calendario): ofrece Check-in también fuera del modo demostración
+    { const r2 = await p.evaluate(() => { const r = resH().find(r => r.pn <= HOY && ['confirmada', 'tentativa'].includes(r.estado)); if (!r) return null; habDe(r.hab).estado = 'disponible'; const x = document.querySelector('dialog[open]'); if (x) x.close(); S.demo = false; fichaRes(r.id); const hay = !!document.querySelector('#dlg [data-paso=in]'); S.demo = true; return hay }); ok(r2 === true, `${D}: la ficha de una reserva que llega hoy ofrece «Check-in» (también con datos reales)`) }
     // sin permiso de reservas no aparece
     const otro = await p.evaluate(() => { const r = resH().find(r => r.pn === HOY && ['confirmada', 'tentativa'].includes(r.estado)); if (!r) return null; habDe(r.hab).estado = 'disponible'; return r.id });
     if (otro) { await p.evaluate(id => { const x = document.querySelector('dialog[open]'); if (x) x.close(); ROLES.__prueba = { n: 'Prueba', p: ROLES[S.rol].p.filter(k => k !== 'reservas') }; S.rol = '__prueba'; checkin(id) }, otro); ok(await p.locator('#dlg .dlg-pie [data-paso=cancelar]').count() === 0, `${D}: sin permiso de reservaciones no aparece el botón`) }
