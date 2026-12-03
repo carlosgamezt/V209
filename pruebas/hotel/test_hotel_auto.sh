@@ -90,8 +90,14 @@ V=$(S -d nexa -At -f supabase/consultas/hotel_verificar.sql); echo "$V" | python
 S -d nexa -At -f $A/hotel_h10_modulos_administrador.sql >$D/h10.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h10_modulos_administrador"; }
 grep -q '"hoteles_solo_creador": 1' $D/h10.txt && grep -q '"modulos_administrador": 1' $D/h10.txt && grep -q '"verificacion_ok": "true"' $D/h10.txt && ok "hotel_h10_modulos_administrador: instalado con verificación (hoteles siguen solo del creador)" || { cat $D/h10.txt; fallo "resultado de hotel_h10"; }
 S -d nexa -At -f $A/hotel_h10_modulos_administrador.sql >/dev/null 2>$D/err.txt && ok "hotel_h10_modulos_administrador: repetirlo es seguro (idempotente)" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h10"; }
+S -d nexa -At -f $A/hotel_h11_habitaciones_del_rio.sql >$D/h11.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h11_habitaciones_del_rio"; }
+grep -q '"verificacion_ok": "true"' $D/h11.txt && ok "hotel_h11_habitaciones_del_rio: instalado con verificación (sin la empresa Hotel Del Río PR no carga nada)" || { cat $D/h11.txt; fallo "verificación de hotel_h11"; }
+S -d nexa -At -f $A/hotel_h11_habitaciones_del_rio.sql >/dev/null 2>$D/err.txt && ok "hotel_h11_habitaciones_del_rio: repetirlo es seguro" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h11"; }
+S -d nexa -At -f $A/hotel_h12_hoteles_administrador.sql >$D/h12.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h12_hoteles_administrador"; }
+grep -q '"hoteles_administrador": 1' $D/h12.txt && grep -q '"funciones_pin": 5' $D/h12.txt && grep -q '"verificacion_ok": "true"' $D/h12.txt && ok "hotel_h12_hoteles_administrador: instalado con verificación (alta de hoteles para el administrador; quitar con PIN)" || { cat $D/h12.txt; fallo "verificación de hotel_h12"; }
+S -d nexa -At -f $A/hotel_h12_hoteles_administrador.sql >/dev/null 2>$D/err.txt && ok "hotel_h12_hoteles_administrador: repetirlo es seguro (idempotente)" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h12"; }
 # --- reversión (en orden inverso: H08 se aplica después de H09) ---
-for r in H10 H08 H09 H07 H06 H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
-ok "reversión H10→H02 sobre la réplica de producción (con respaldo)"
-S -d nexa -At -f $A/hotel_h00_h05.sql >/dev/null 2>$D/err.txt && ok "se vuelve a publicar después de revertir" || { head -4 $D/err.txt; fallo "reaplicar tras revertir"; }
+for r in H12 H11 H10 H08 H09 H07 H06 H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
+ok "reversión H12→H02 sobre la réplica de producción (con respaldo)"
+S -d nexa -At -f $A/hotel_h00_h05.sql >/dev/null 2>$D/err.txt && ok "se vuelve a publicar después de revertir" || { head -4 $D/err.txt; cat $D/err.txt | head -8; fallo "reaplicar tras revertir"; }
 echo "HOTEL AUTO OK"
