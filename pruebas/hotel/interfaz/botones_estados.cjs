@@ -42,7 +42,7 @@ const medir = () => {
           const m = await p.evaluate(medir); total++;
           if (st === 'disabled') await p.evaluate(() => { window.__b.disabled = window.__b.__d }); else await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] });
           const nom = st === 'disabled' ? 'deshabilitado' : st.length ? st.join('+') : 'normal';
-          const umbral = st === 'disabled' ? 2 : MIN; // deshabilitado puede ser tenue, pero legible
+          const umbral = st === 'disabled' || info.dis ? 2 : MIN; // deshabilitado puede ser tenue, pero legible
           if (DET) console.log(`${D} ${v}/${t || ''} «${info.t}» .${info.cls} ${nom}: ${m.c} ${m.color} sobre ${m.bg} ${m.outline}`);
           if (/\bprimary\b/.test(info.cls) && st !== 'disabled' && m.color !== 'rgb(255, 255, 255)') { const k = `${v}/${t || '-'} «${info.t}» [${nom}] acción principal sin texto blanco`; if (!malos.has(k)) malos.set(k, `${D}: ${m.color} sobre ${m.bg}`) }
           if (/\bprimary\b/.test(info.cls) && st === 'disabled' && m.bg === base[i]) { const k = `${v}/${t || '-'} «${info.t}» deshabilitado igual que normal`; if (!malos.has(k)) malos.set(k, `${D}: ${m.bg}`) }
