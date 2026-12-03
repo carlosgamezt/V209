@@ -195,9 +195,49 @@ select jsonb_build_object('paso', 'hotel_h09_fel_pruebas',
   'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h09_fel_pruebas;
 """
     return s
+SALIDA_H08 = R / "supabase/auto/hotel_h08_cobro_checkin.sql"
+def generar_h08():
+    s = f"""-- NEXA HOTEL · H08 (cobro en el check-in: Efectivo, Tarjeta, Transferencia, Depósito bancario y pago mixto; boleta, fecha del pago y verificación). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
+-- Agrega columnas a hot.movimientos (los recibos existentes no cambian), amplía los métodos y agrega hot.registrar_cobro y hot.checkin_con_cobro (SECURITY INVOKER). No crea ni cambia políticas RLS; no toca public ni FEL.
+-- Una transacción; si cualquier comprobación falla, todo se deshace. Reversión: hotel/migraciones/H08_reversion.sql (respalda y conserva los datos).
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '100s';
+create temp table _g (clave text primary key, valor text) on commit drop;
+insert into _g select 'huella', {core.HUELLA};
+insert into _g select 'politicas_hot', (select md5(string_agg(tablename || ':' || policyname || ':' || cmd || ':' || coalesce(qual, '') || ':' || coalesce(with_check, ''), '|' order by tablename, policyname)) from pg_policies where schemaname = 'hot');
+insert into _g select 'movimientos', (select count(*)::text || ':' || coalesce(sum(monto), 0)::text from hot.movimientos);
+do $g$ begin
+  if to_regclass('hot.movimientos') is null or to_regprocedure('hot.cuenta(bigint)') is null or to_regprocedure('hot.hacer_checkin(bigint,bigint)') is null then raise exception 'Detenido: falta Hotel H03/H04'; end if;
+end $g$;
+-- ====== H08_cobro_checkin ======
+{cuerpo('H08_cobro_checkin')}
+"""
+    s += core.verificacion("huella")
+    s += """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+end $h$;
+do $hv$ declare n int; begin
+  if (select valor from _g where clave = 'politicas_hot') is distinct from (select md5(string_agg(tablename || ':' || policyname || ':' || cmd || ':' || coalesce(qual, '') || ':' || coalesce(with_check, ''), '|' order by tablename, policyname)) from pg_policies where schemaname = 'hot') then raise exception 'DESHECHO: cambiaron políticas RLS de hot'; end if;
+  if (select valor from _g where clave = 'movimientos') is distinct from (select count(*)::text || ':' || coalesce(sum(monto), 0)::text from hot.movimientos) then raise exception 'DESHECHO: cambiaron los recibos existentes'; end if;
+  select count(*) into n from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'hot' and (has_function_privilege('anon', p.oid, 'execute'));
+  if n > 0 then raise exception 'DESHECHO: % funciones de hot ejecutables por anon', n; end if;
+  select count(*) into n from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'hot' and p.prosecdef and p.proname not in ('huespedes_nombres', 'importar_hotel', 'es_creador');
+  if n > 0 then raise exception 'DESHECHO: % funciones SECURITY DEFINER no previstas en hot', n; end if;
+  if not has_function_privilege('authenticated', 'hot.checkin_con_cobro(bigint,bigint,jsonb,jsonb)', 'execute') or not has_function_privilege('authenticated', 'hot.registrar_cobro(bigint,jsonb,jsonb)', 'execute') then raise exception 'DESHECHO: authenticated no puede ejecutar las funciones de cobro'; end if;
+  select count(*) into n from pg_class c join pg_namespace s on s.oid = c.relnamespace, lateral aclexplode(c.relacl) a where s.nspname = 'hot' and a.grantee in (0::oid, 'anon'::regrole::oid);
+  if n > 0 then raise exception 'DESHECHO: anon o público con permisos en tablas de hot (%)', n; end if;
+end $hv$;
+commit;
+select jsonb_build_object('paso', 'hotel_h08_cobro_checkin', 'funciones', (select count(*) from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'hot' and p.proname in ('registrar_cobro', 'checkin_con_cobro')),
+  'columnas', (select count(*) from information_schema.columns where table_schema = 'hot' and table_name = 'movimientos' and column_name in ('boleta', 'fecha_pago', 'verificado', 'verificado_por', 'verificado_en', 'cobro_grupo')),
+  'recibos', (select count(*) from hot.movimientos),
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h08_cobro_checkin;
+"""
+    return s
 if __name__ == "__main__":
     mal = 0
-    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H09, generar_h09())):
+    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H09, generar_h09()), (SALIDA_H08, generar_h08())):
         if len(sys.argv) > 1 and sys.argv[1] == "--verificar":
             if not (salida.exists() and salida.read_text() == sql): print("NO coincide:", salida.name); mal = 1
         else: salida.write_text(sql); print("generado", salida.relative_to(R), len(sql))
