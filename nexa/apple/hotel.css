@@ -429,3 +429,9 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:10
 .grp-fnom.yo span b{color:#0071e3}
 .grp-fila .num-step input{flex:none;width:52px}.grp-fila>.hot-ro{white-space:nowrap}
 .grp-fila b{white-space:nowrap}
+/* v556 · Selección visible en iPhone (el «hover» pegado tras tocar no tapa el azul). */
+.grp-hab:not(.on):hover{background:#f5f5f7}
+.grp-hab.on,.grp-hab.on:hover,.grp-hab.on:active,.grp-hab.on:focus{background:#0071e3;border-color:#0071e3;color:#fff}
+.rp-hab.on,.rp-hab.on:hover,.rp-hab.on:active,.rp-hab.on:focus{border-color:#0071e3;box-shadow:0 0 0 1px #0071e3;background:#e8f1fc}
+.rp-hab:not(.on):hover{background:#fff}
+.rp-tag.sel{background:#0071e3;color:#fff}

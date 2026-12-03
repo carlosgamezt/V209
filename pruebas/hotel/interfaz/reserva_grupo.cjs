@@ -19,6 +19,15 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
       await p.fill('#fRes [name=hun]', 'Carlos Encargado'); await p.click('#fRes [type=submit]'); await p.waitForTimeout(150); ok(/al menos 2 habitaciones/.test(await p.innerText('#hotErr')), `${D} demo: exige al menos 2 habitaciones`);
       for (let i = 0; i < 5; i++) { await p.locator('#grpBox [data-gh]:not(.on)').nth(1).click(); await p.waitForTimeout(60) }
       ok((await p.locator('#grpBox .grp-card').count()) === 5 && /5 habitaciones/.test(await p.innerText('#resResumen')), `${D} demo: elige 5 habitaciones y el resumen las suma`);
+      // v556: lo elegido se ve azul aunque el dedo/ratón siga encima, y la lista de arriba lo marca
+      { const on = p.locator('#grpBox .grp-hab.on').first(); await on.hover(); await p.waitForTimeout(80); ok((await on.evaluate(e => getComputedStyle(e).backgroundColor)) === 'rgb(0, 113, 227)', `${D} demo: la habitación elegida sigue azul tras tocarla`) }
+      if (movil) { const sel = await p.evaluate(() => [...document.querySelectorAll('.rp-mov .rp-hab.on')].map(b => b.dataset.rphab).sort().join(',') === $('#fRes')._grp.sel.map(x => String(x.h)).sort().join(',') && /En el grupo/.test(document.querySelector('.rp-mov .rp-hab.on').innerText));
+        ok(sel, `${D} demo: la lista con precios marca «✓ En el grupo» en todas las elegidas`);
+        const libre = p.locator('.rp-mov .rp-hab:not(.on):not([disabled])').first(); const id = await libre.getAttribute('data-rphab'); await libre.click(); await p.waitForTimeout(100);
+        ok(await p.evaluate(id => $('#fRes')._grp.sel.some(x => String(x.h) === id), id), `${D} demo: tocar una habitación de la lista la agrega al grupo`);
+        await p.locator(`.rp-mov .rp-hab[data-rphab="${id}"]`).click(); await p.waitForTimeout(100);
+        ok(await p.evaluate(id => !$('#fRes')._grp.sel.some(x => String(x.h) === id) && $('#fRes')._grp.sel.length === 5, id), `${D} demo: tocarla otra vez la quita del grupo`) }
+      else ok((await p.locator('.rp-pc .rp-sel').count()) >= 5, `${D} demo: el calendario marca todas las habitaciones del grupo`);
       await p.fill('#fRes [name=hun]', 'Carlos Encargado'); const L = p.locator('#grpBox [data-gnom]').nth(1); await L.click(); await p.keyboard.type('Ana López');
       ok((await L.inputValue()) === 'Ana López' && (await p.locator('#grpBox [data-gnom]').first().getAttribute('placeholder')) === 'A nombre de Carlos Encargado', `${D} demo: nombre propio en una habitación; las demás quedan a nombre del encargado`);
       const up = p.locator('#grpBox [data-gp][data-d="1"]:not([disabled])').first(); const antes = await p.innerText('#resResumen'); if (await up.count()) { await up.click(); await p.waitForTimeout(100) }
