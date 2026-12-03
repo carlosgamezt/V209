@@ -102,9 +102,64 @@ select jsonb_build_object('paso', 'hotel_h06_importacion', 'funcion', to_regproc
   'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h06_importacion;
 """
     return s
+SALIDA_H07 = R / "supabase/auto/hotel_h07_creador_hoteles.sql"
+def generar_h07():
+    s = f"""-- NEXA HOTEL · H07 (solo el creador da de alta hoteles y módulos físicos). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
+-- Cambia solo las políticas de alta (insert) de hot.hoteles y hot.modulos y agrega hot.es_creador() (SECURITY DEFINER justificado: lee core.plataforma_admins y devuelve un booleano de la propia sesión). No toca datos, public ni FEL.
+-- Una transacción; si cualquier comprobación falla, todo se deshace. Reversión: hotel/migraciones/H07_reversion.sql.
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '100s';
+create temp table _g (clave text primary key, valor text) on commit drop;
+insert into _g select 'huella', {core.HUELLA};
+do $g$ begin
+  if to_regclass('hot.hoteles') is null or to_regclass('hot.modulos') is null or to_regprocedure('core_rls.sesion_viva()') is null then raise exception 'Detenido: falta Hotel H01 o NEXA CORE'; end if;
+end $g$;
+-- ====== H07_creador_hoteles ======
+{cuerpo('H07_creador_hoteles')}
+"""
+    s += core.verificacion("huella")
+    s += """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+end $h$;
+do $hv$ declare n int; begin
+  select count(*) into n from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'hot' and (has_function_privilege('anon', p.oid, 'execute'));
+  if n > 0 then raise exception 'DESHECHO: % funciones de hot ejecutables por anon', n; end if;
+  select count(*) into n from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'hot' and p.prosecdef and p.proname not in ('huespedes_nombres', 'importar_hotel', 'es_creador');
+  if n > 0 then raise exception 'DESHECHO: % funciones SECURITY DEFINER no previstas en hot', n; end if;
+  if (select count(*) from pg_policies where schemaname = 'hot' and policyname in ('hoteles_ins', 'modulos_ins') and with_check like '%es_creador()%') <> 2 then raise exception 'DESHECHO: las políticas de alta no quedaron solo para el creador'; end if;
+end $hv$;
+-- ====== prueba con una persona REAL que no es creadora (se deshace siempre): no es creadora y no puede dar de alta un hotel ======
+""" + core.COMO + """do $s$
+declare u1 uuid; s1 uuid := gen_random_uuid(); e1 uuid;
+begin
+  select c.user_id into u1 from core.perfiles c where c.activo and not exists (select 1 from core.plataforma_admins a where a.user_id = c.user_id and a.activo) order by c.user_id limit 1;
+  select empresa_id into e1 from core.empresa_modulos where modulo = 'hotel' limit 1;
+  begin
+    execute format('insert into auth.sessions (id, user_id, aal) values (%L, %L, %L)', s1, u1, 'aal1');
+    perform pg_temp.g_como(u1, s1);
+    if hot.es_creador() then execute 'reset role'; raise exception 'CORE_HUMO_MAL: una persona normal figura como creadora'; end if;
+    if e1 is not null then
+      begin insert into hot.hoteles (empresa_id, nombre) values (e1, 'H07 prueba'); execute 'reset role'; raise exception 'CORE_HUMO_MAL: una persona normal dio de alta un hotel';
+      exception when others then execute 'reset role'; if sqlerrm like 'CORE_HUMO_MAL%' then raise; end if; if sqlstate <> '42501' then raise exception 'CORE_HUMO_MAL: %', sqlerrm; end if; end;
+    end if;
+    execute 'reset role';
+    raise exception 'CORE_HUMO_FIN';
+  exception when others then
+    if sqlerrm <> 'CORE_HUMO_FIN' then raise exception 'DESHECHO: la prueba con sesión real falló: %', sqlerrm; end if;
+  end;
+end $s$;
+drop function pg_temp.g_como(uuid, uuid, text);
+commit;
+select jsonb_build_object('paso', 'hotel_h07_creador_hoteles', 'funcion', to_regprocedure('hot.es_creador()') is not null,
+  'anon_ejecuta', has_function_privilege('anon', 'hot.es_creador()', 'execute'),
+  'politicas_creador', (select count(*) from pg_policies where schemaname = 'hot' and policyname in ('hoteles_ins', 'modulos_ins') and with_check like '%es_creador()%'),
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h07_creador_hoteles;
+"""
+    return s
 if __name__ == "__main__":
     mal = 0
-    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06())):
+    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07())):
         if len(sys.argv) > 1 and sys.argv[1] == "--verificar":
             if not (salida.exists() and salida.read_text() == sql): print("NO coincide:", salida.name); mal = 1
         else: salida.write_text(sql); print("generado", salida.relative_to(R), len(sql))
