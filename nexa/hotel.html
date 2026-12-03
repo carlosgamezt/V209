@@ -632,17 +632,17 @@ const FEL={};
 /* v560: como NEXA FEL, la función se pide en la región de la base (x-region) cuando se conoce (la dice «calentar»); si esa llamada falla por la región, se repite sin ella */
 const REGS=['ap-northeast-1','ap-northeast-2','ap-south-1','ap-southeast-1','ap-southeast-2','ca-central-1','eu-central-1','eu-west-1','eu-west-2','eu-west-3','sa-east-1','us-east-1','us-west-1','us-west-2'];
 /* v563: la base no dice su región, así que se MIDE: una vez por semana en cada equipo, «calentar» se pide a la vez en las regiones de América y se elige la que responde antes a la base y a Digifact
-   (unas 12 consultas a la base y 3 idas a Digifact por factura). Solo mide: no envía nada. Si la región elegida falla, se repite sin ella y se vuelve a medir. */
+   (unas 12 consultas a la base por factura). v564: se elige SOLO por la base: la medición de Digifact salió con ruido (la primera consulta despierta a Digifact y la última sale rápida) y eligió sa-east-1 (base a 175 ms) en vez de us-west-2 (3 ms). Solo mide: no envía nada. Si la región elegida falla, se repite sin ella y se vuelve a medir. */
 const SONDEO=['us-east-1','us-west-1','us-west-2','ca-central-1','sa-east-1'],SEMANA=7*864e5;
-try{localStorage.removeItem('nexa_fel_region');const g=JSON.parse(localStorage.getItem('nexa_fel_region2')||'null');if(g&&REGS.includes(g.r)&&Date.now()-g.t<SEMANA)S.felRegion=g.r,S.felSondeo=g.t}catch(_){}
+try{localStorage.removeItem('nexa_fel_region');localStorage.removeItem('nexa_fel_region2');const g=JSON.parse(localStorage.getItem('nexa_fel_region3')||'null');if(g&&REGS.includes(g.r)&&Date.now()-g.t<SEMANA)S.felRegion=g.r,S.felSondeo=g.t}catch(_){}
 function felRegionDe(x){const b=x&&x.regiones&&x.regiones.base;if(!REGS.includes(b)||S.felSondeo)return;S.felRegion=b===x.regiones.funcion?null:b}
 async function felSondear(id){if(S.felSondeando)return;S.felSondeando=1;S.felSondeo=Date.now();
   try{const rs=await Promise.all(SONDEO.map(r=>S.sb.functions.invoke('hotel-fel',{body:{accion:'calentar',reserva:id,sondeo:true},region:r}).then(({data})=>data&&data.ok&&data.sondeo&&data.sondeo.region===r?data.sondeo:null,()=>null)));
-    const ok=rs.filter(x=>x&&x.dbMs!=null),dmax=Math.max(0,...ok.map(x=>x.digifactMs||0))||800;if(!ok.length){S.felSondeo=0;return}
-    const pt=x=>12*x.dbMs+(x.contextoMs||0)+3*(x.digifactMs||dmax),m=ok.reduce((a,x)=>pt(x)<pt(a)?x:a);S.felRegion=m.region;
-    try{localStorage.setItem('nexa_fel_region2',JSON.stringify({r:m.region,t:S.felSondeo}))}catch(_){}}finally{S.felSondeando=0}}
+    const ok=rs.filter(x=>x&&x.dbMs!=null);if(!ok.length){S.felSondeo=0;return}
+    const pt=x=>12*x.dbMs+(x.contextoMs||0),m=ok.reduce((a,x)=>pt(x)<pt(a)?x:a);S.felRegion=m.region;
+    try{localStorage.setItem('nexa_fel_region3',JSON.stringify({r:m.region,t:S.felSondeo}))}catch(_){}}finally{S.felSondeando=0}}
 async function felApi(body){let{data,error}=await S.sb.functions.invoke('hotel-fel',S.felRegion?{body,region:S.felRegion}:{body});
-  if(error&&S.felRegion&&(!error.context||[400,0].includes(error.context.status)||error.name==='FunctionsFetchError')){/* repetir es seguro: preparar/certificar nunca reenvían (la operación se reutiliza) */S.felRegion=null;S.felSondeo=0;try{localStorage.removeItem('nexa_fel_region2')}catch(_){};({data,error}=await S.sb.functions.invoke('hotel-fel',{body}))}if(error){let m='';try{m=(await error.context.json()).error}catch(_){}throw new Error(m||'No se pudo conectar con la facturación. Intenta de nuevo.')}if(!data||!data.ok)throw new Error((data&&data.error)||'No se pudo completar.');return data}
+  if(error&&S.felRegion&&(!error.context||[400,0].includes(error.context.status)||error.name==='FunctionsFetchError')){/* repetir es seguro: preparar/certificar nunca reenvían (la operación se reutiliza) */S.felRegion=null;S.felSondeo=0;try{localStorage.removeItem('nexa_fel_region3')}catch(_){};({data,error}=await S.sb.functions.invoke('hotel-fel',{body}))}if(error){let m='';try{m=(await error.context.json()).error}catch(_){}throw new Error(m||'No se pudo conectar con la facturación. Intenta de nuevo.')}if(!data||!data.ok)throw new Error((data&&data.error)||'No se pudo completar.');return data}
 const felBanda='<p class="hot-ro" style="margin:0 0 12px"><span class="chip">PRUEBAS</span> Digifact TEST · sin valor fiscal</p>';
 const felLineas=ls=>(ls||[]).map(l=>`<div class="line"><span>${esc(l.descripcion)}</span><b>${Q(Number(l.precioUnitario))}</b></div>`).join('');
 // facturas guardadas (hot.fel_documentos, solo lectura por RLS): serie, número, cliente, total; tocar abre la factura con su PDF y XML
