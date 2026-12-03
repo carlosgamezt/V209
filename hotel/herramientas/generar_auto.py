@@ -298,6 +298,38 @@ select jsonb_build_object('paso', 'hotel_h11_habitaciones_del_rio',
   'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h11_habitaciones_del_rio;
 """
     return s
+
+def generar_h14():
+    s = f"""-- NEXA HOTEL · H14 (el hotel de «Hotel Del Río» que cargó H11 sube un nivel: habitaciones de los niveles 1–3 a 2–4; códigos, tipos y reservas igual). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
+-- Solo datos de esa empresa (con respaldo previo en hot.respaldo_h14, se aplica una sola vez). No toca public, FEL ni otras empresas. Pedido de Carlos 2026-12-03.
+-- Una transacción; si cualquier comprobación falla, todo se deshace. Reversión: hotel/migraciones/H14_reversion.sql.
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '100s';
+create temp table _g (clave text primary key, valor text) on commit drop;
+insert into _g select 'huella', {core.HUELLA};
+do $g$ begin
+  if to_regclass('hot.habitaciones') is null or to_regclass('hot.modulos') is null then raise exception 'Detenido: falta Hotel H01'; end if;
+end $g$;
+-- ====== H14_niveles_del_rio ======
+{cuerpo('H14_niveles_del_rio')}
+"""
+    s += core.verificacion("huella")
+    s += """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+end $h$;
+do $hv$ declare m bigint; begin
+  select (fila->>'modulo_id')::bigint into m from hot.respaldo_h14 where tabla = 'marca' limit 1;
+  if m is not null and (select min(nivel) from hot.habitaciones where modulo_id = m and activo) is distinct from 2 then raise exception 'DESHECHO: las habitaciones no quedaron desde el nivel 2'; end if;
+  if (select count(*) from pg_trigger where tgname = 'habitaciones_proteger' and tgenabled = 'O') <> 1 then raise exception 'DESHECHO: el disparador de protección de habitaciones no quedó activo'; end if;
+end $hv$;
+commit;
+select jsonb_build_object('paso', 'hotel_h14_niveles_del_rio',
+  'niveles', (select jsonb_object_agg(nivel, n) from (select x.nivel, count(*) n from hot.habitaciones x where x.activo and x.modulo_id = (select (fila->>'modulo_id')::bigint from hot.respaldo_h14 where tabla = 'marca' limit 1) group by 1) z),
+  'respaldo_filas', (select count(*) from hot.respaldo_h14),
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h14_niveles_del_rio;
+"""
+    return s
 SALIDA_H12 = R / "supabase/auto/hotel_h12_hoteles_administrador.sql"
 def generar_h12():
     s = f"""-- NEXA HOTEL · H12 (propietario/administrador dan de alta y renombran hoteles; quitar un hotel exige PIN fijo del creador o PIN de un solo uso que él genera). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
@@ -332,6 +364,7 @@ select jsonb_build_object('paso', 'hotel_h12_hoteles_administrador',
 """
     return s
 SALIDA_H13 = R / "supabase/auto/hotel_h13_pin_creador_presencial.sql"
+SALIDA_H14 = R / "supabase/auto/hotel_h14_niveles_del_rio.sql"
 def generar_h13():
     s = f"""-- NEXA HOTEL · H13 (el PIN fijo del creador también desbloquea «quitar hotel» escrito en la sesión del cliente). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
 -- Redefine hot.hotel_quitar y agrega hot.pin_creador_presencial (sin permiso para authenticated). No toca datos, tablas, políticas, public ni FEL. Decisión de Carlos 2026-12-03.
@@ -363,7 +396,7 @@ select jsonb_build_object('paso', 'hotel_h13_pin_creador_presencial',
     return s
 if __name__ == "__main__":
     mal = 0
-    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H09, generar_h09()), (SALIDA_H08, generar_h08()), (SALIDA_H10, generar_h10()), (SALIDA_H11, generar_h11()), (SALIDA_H12, generar_h12()), (SALIDA_H13, generar_h13())):
+    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H09, generar_h09()), (SALIDA_H08, generar_h08()), (SALIDA_H10, generar_h10()), (SALIDA_H11, generar_h11()), (SALIDA_H12, generar_h12()), (SALIDA_H13, generar_h13()), (SALIDA_H14, generar_h14())):
         if len(sys.argv) > 1 and sys.argv[1] == "--verificar":
             if not (salida.exists() and salida.read_text() == sql): print("NO coincide:", salida.name); mal = 1
         else: salida.write_text(sql); print("generado", salida.relative_to(R), len(sql))
