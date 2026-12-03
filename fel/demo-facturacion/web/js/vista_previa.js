@@ -41,7 +41,7 @@ export function papel({ ctx, doc, f, calc, det, formato = "carta" }) {
   const bloqueTipo = distinto ? h("div", { class: "pp-tipo-bloque", "data-tipo-doc": codTipo },
     ro ? h("div", { class: "pp-ref-origen" }, h("strong", {}, `${tit} · hace referencia a `), `${ro.tipo} serie ${ro.serie} · número ${ro.numero}${ro.fecha ? ` · ${ro.fecha}` : ""}`, motivoAj ? ` · Motivo: ${motivoAj}` : "") : null,
     codTipo === "RECI" ? h("div", { class: "pp-ref-origen" }, h("strong", {}, `Recibo${tipoRec ? " " + tipoRec : ""} · `), "este documento NO es una factura") : null,
-    tp?.disponibilidad === "en_pruebas" ? h("div", { class: "pp-en-pruebas" }, "EN PRUEBAS · no certificable todavía") : null) : null;
+    tp?.disponibilidad === "en_pruebas" ? h("div", { class: "pp-en-pruebas" }, tp.certificacion_test ? "EN PRUEBAS · certificable solo en Digifact TEST" : "EN PRUEBAS · no certificable todavía") : null) : null;
   const anu = doc.estado_fiscal === "anulado" ? "anulado" : doc.estado_fiscal === "anulacion_solicitada" ? "solicitada" : null;   // marca visible de anulación (hecho confirmado / pendiente de conciliar)
   const certificado = ["certificado", "anulacion_solicitada", "anulado"].includes(doc.estado_fiscal) && doc.autorizacion_sat;
   const textoAnu = anu === "anulado" ? "DOCUMENTO ANULADO" : "ANULACIÓN SOLICITADA · PENDIENTE";

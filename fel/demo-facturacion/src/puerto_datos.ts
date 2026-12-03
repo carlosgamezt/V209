@@ -43,7 +43,10 @@ export function crearRpcDataApi(o: OpcionesDataApi, jwt: () => string | null | u
 }
 
 /** Misma forma de resultado que la conexión directa: listas conocidas → lista; el resto → primera fila (o el valor). */
+/** Funciones que devuelven UN valor jsonb que es un arreglo (no un conjunto de filas): por la Data API el arreglo ES el resultado, como por el pooler (antes se tomaba su primer elemento y la lista de orígenes de las notas fallaba). */
+const VALOR_JSON: ReadonlySet<string> = new Set(["fel_op_documento_origenes"]);
 function comoPooler(nombrePooler: string, j: unknown): unknown {
+  if (VALOR_JSON.has(nombrePooler)) return j ?? null;
   if (LISTAS.has(nombrePooler)) return Array.isArray(j) ? j : j == null ? [] : [j];
   if (Array.isArray(j)) return j.length === 0 ? null : j[0];
   return j ?? null;

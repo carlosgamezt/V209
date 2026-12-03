@@ -64,7 +64,8 @@ export function selectorTipo({ tipos, f, editable, alCambiar }) {
 export function panelTipo({ tipos, f, editable, cambio, aplicarOrigen, ctx }) {
   const t = tipoPorCodigo(tipos, f.tipo_dte); if (!t || t.codigo === "FACT") return null;
   const hijos = [];
-  if (t.disponibilidad === "en_pruebas") hijos.push(h("p", { class: "aviso", role: "status", id: "aviso-en-pruebas" }, icono("info"), h("span", {}, `${t.nombre} está EN PRUEBAS: puedes elaborarlo, validarlo y verlo en vista previa, pero todavía no se puede certificar. ${t.motivo_pendiente ?? ""}`.trim())));
+  if (t.disponibilidad === "en_pruebas" && t.certificacion_test) hijos.push(h("p", { class: "aviso", role: "status", id: "aviso-en-pruebas", "data-cert-test": "1" }, icono("info"), h("span", {}, `${t.nombre}: se certifica en Digifact TEST (pruebas, sin valor fiscal). Las reglas de la SAT para notas (plazo, IVA e importes frente al documento de origen) aún están por confirmar antes de producción.`)));
+  else if (t.disponibilidad === "en_pruebas") hijos.push(h("p", { class: "aviso", role: "status", id: "aviso-en-pruebas" }, icono("info"), h("span", {}, `${t.nombre} está EN PRUEBAS: puedes elaborarlo, validarlo y verlo en vista previa, pero todavía no se puede certificar. ${t.motivo_pendiente ?? ""}`.trim())));
   if (t.requiere_origen) hijos.push(origenCampos({ t, f, editable, cambio, aplicarOrigen, ctx }));
   if (t.codigo === "RECI") {
     const sel = h("select", { id: "tipo-recibo", "aria-label": "Tipo de recibo", disabled: !editable, onchange: (e) => { f.tipo_recibo = e.target.value; cambio(); } },

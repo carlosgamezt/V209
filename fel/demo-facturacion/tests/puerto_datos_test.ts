@@ -180,6 +180,18 @@ Deno.test({ name: "W4 rutas: /api/estado, /api/clientes, /api/conceptos y /api/c
   const sd = await D.entrar("sofia"); const lista = (await sd.ll("GET", "/api/clientes")).json as { nombre: string }[]; assert.ok(!lista.some((c) => c.nombre === "CLIENTE W4"), "sofia no ve lo de ana");
 }});
 
+Deno.test({ name: "Notas: /api/documentos/origenes por la Data API devuelve la MISMA lista que por el pooler (una función que devuelve un arreglo JSON no se confunde con un conjunto de filas)", ...o, fn: async () => {
+  const P = await servidor("pooler"), D = await servidor("dataapi");
+  const ap = await P.entrar("ana"), ad = await D.entrar("ana");
+  for (const tipo of ["NCRE", "NDEB"]) {
+    const x = await ap.ll("GET", `/api/documentos/origenes?tipo=${tipo}`), y = await ad.ll("GET", `/api/documentos/origenes?tipo=${tipo}`);
+    assert.equal(x.status, 200, x.texto); assert.equal(y.status, 200, y.texto);
+    assert.ok(Array.isArray(x.json), `pooler: lista (${tipo})`); assert.ok(Array.isArray(y.json), `Data API: lista (${tipo}): ${y.texto.slice(0, 120)}`);
+    assert.deepEqual(y.json, x.json, `${tipo}: mismo contenido`);
+  }
+  assert.ok(D.emu.llamadas.some((l) => l.fn === "documento_origenes"), "salió por la Data API");
+}});
+
 // ---- Parámetros de plataforma por clase (M-R): el servidor solo entrega la clase «usuario», por el pooler y por la Data API ----
 import { PARAMETROS_USUARIO } from "../src/parametros.ts";
 Deno.test({ name: "Parámetros: la lista del servidor = la clase «usuario» de la base; /api/estado y /api/configuracion solo entregan esa clase (pooler y Data API); ningún umbral de defensa llega al cliente", ...o, fn: async () => {
