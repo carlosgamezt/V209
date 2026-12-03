@@ -18,7 +18,7 @@ Probado en LOCAL y, desde el 3/12/2026 21:20 UTC, **aplicado en `nexa-fel-test`*
 
 ## Anulación y NCRE en Digifact TEST
 - **Anulación:** hay una entrada nueva en `fel-hospedado.yml`, `digifact_anulacion` (`apagado` o `test`). Escribe `FEL_DIGIFACT_ANULACION='test'` solo en nexa-api, solo junto con `digifact=habilitado`, y solo para la empresa de pruebas. Además necesita la migración 32 (`mig32` en la cadena). Prueba: `tools/test-hospedado.sh`.
-- **NCRE:** se habilita cuando la migración 31 (`mig31` en la cadena) está aplicada, porque `fel_tipos_certificacion_test()` la incluye. No hace falta ningún interruptor más.
+- **NCRE:** se habilita cuando la migración 31 (`mig31` en la cadena) está aplicada, porque `fel_tipos_certificacion_test()` la incluye. En hospedado además hace falta **M-Z17** (paso 48): da a nexa_app permiso de LECTURA sobre esa función (antes solo service_role, y el servidor no mostraba el botón de certificar en las notas). Aplicada en nexa-fel-test el 3/12 (migraciones 47213170838; pagina 47213337511 desplegó la función, su comprobación final dio 503 por arranque en frío; arranque 47213796285 en verde). La lista de documentos de origen también se corrigió (`VALOR_JSON` en `puerto_datos.ts`).
 - **Para encenderlas en `nexa-fel-test`:**
   1. Pasar esta rama a `fel-finalizacion-20261129`. El flujo hospedado solo corre desde esa rama.
   2. Correr la fase `migraciones` del flujo hospedado: aplica las pendientes de la cadena, incluidas 31, 32 y M-Z16.
@@ -26,4 +26,4 @@ Probado en LOCAL y, desde el 3/12/2026 21:20 UTC, **aplicado en `nexa-fel-test`*
   - El entorno `fel-test` hoy no pide aprobación manual: las corridas se lanzaron con la autorización escrita de Carlos en el hilo.
 
 ## Siguiente paso exacto
-Carlos prueba en la pantalla de TEST: certificar una factura, emitir su NCRE y anular otra con Digifact TEST. Después, con su autorización expresa, se publica C20 y el panel de CORE en producción (`main`).
+La anulación ya la probó Carlos (la vio en Digifact TEST). Falta que certifique sus dos NCRE guardadas (BR-0100 y BR-0097) y confirme en Digifact TEST. Después, con su autorización expresa, se publica C20 y el panel de CORE en producción (`main`).
