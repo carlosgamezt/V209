@@ -43,7 +43,7 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
     if (movil) { const w = await p.evaluate(() => document.documentElement.scrollWidth); ok(w <= 390, `${D}: sin desplazamiento horizontal (${w}px)`); await p.screenshot({ path: '/tmp/factura_movil.png' }); }
     // check-in: el NIT del bloque «Factura» también busca el nombre solo
     { const hay = await p.evaluate(() => { dlg.close(); const r = D().reservas.find(r => r.estado === 'confirmada') || D().reservas[0]; window.__est = [r, r.estado]; r.estado = 'confirmada'; S.real.sinH08 = false; window.__caja = D().cajas[S.hotel].abierta; D().cajas[S.hotel].abierta = true; checkin(r.id); return !!document.querySelector('#fIn [data-act=cobNit]') });
-      if (hay) { await p.click('.cob-fac summary'); await p.click('.cob-fac .seg-op:has-text("NIT")'); await p.fill('#fIn [name=fno]', ''); await p.fill('#fIn [name=fid]', '80239439');
+      if (hay) { await p.click('.cob-fac summary'); await p.evaluate(() => { document.querySelector('#fIn [name=fno]').value = '' }); await p.fill('#fIn [name=fid]', '80239439');
         await p.waitForFunction(() => document.querySelector('#fIn [name=fno]').value === 'CLIENTE DE PRUEBA, S.A.', null, { timeout: 4000 }).catch(() => {});
         ok(await p.evaluate(() => document.querySelector('#fIn [name=fno]').value) === 'CLIENTE DE PRUEBA, S.A.', `${D}: en el check-in, al escribir el NIT se llena el nombre solo`); await p.evaluate(() => { dlg.close(); window.__est[0].estado = window.__est[1]; D().cajas[S.hotel].abierta = window.__caja }); }
       else ok(false, `${D}: no hay reserva confirmada con bloque de factura para probar el check-in`); }
