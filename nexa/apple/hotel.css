@@ -248,3 +248,35 @@ label>.nuevo{justify-self:start;margin:0}
 .cob-fac{background:#fff;margin-bottom:2px}
 .cob-fac .seg{margin:0 0 12px}
 @media (max-width:420px){.cob-fila{gap:8px}}
+/* v537 · Botones: estados legibles en celular y PC (revisión general de botones y gestos).
+   La acción principal siempre es azul con texto blanco, también dentro de .toolbar (V48 la dejaba como botón de contorno y,
+   al tocarla, quedaba azul con texto azul). Tocado = un poco más oscuro; deshabilitado = gris legible; foco solo con teclado. */
+button.primary,.toolbar button.primary{background:var(--nexa-action-blue);border-color:var(--nexa-action-blue);color:#fff;-webkit-text-fill-color:#fff}
+@media (hover:hover){button.primary:not(:disabled):hover,.toolbar button.primary:not(:disabled):hover{background:#0077ed;border-color:#0077ed;color:#fff}}
+@media (hover:none){button.primary:not(:disabled):hover,.toolbar button.primary:not(:disabled):hover{background:var(--nexa-action-blue);border-color:var(--nexa-action-blue);color:#fff}}
+button.primary:not(:disabled):active,.toolbar button.primary:not(:disabled):active{background:#0062c4;border-color:#0062c4;color:#fff;filter:none}
+button.primary:disabled,.toolbar button.primary:disabled,dialog .dlg-pie button.primary:disabled{background:#e8e8ed!important;border-color:#e8e8ed!important;color:#6e6e73!important;-webkit-text-fill-color:#6e6e73;opacity:1;cursor:not-allowed;filter:none}
+button:not(.primary):disabled{opacity:.55;cursor:not-allowed;filter:none}
+dialog .dlg-pie button.primary:not(:disabled):active{background:#0062c4!important;border-color:#0062c4!important}
+button:focus:not(:focus-visible){outline:none}
+/* v537 · Inicio en el celular: indicadores compactos (4 por fila) para ver enseguida quiénes llegan hoy. */
+@media (max-width:650px){
+  main .ini-metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px}
+  main .ini-metrics .metric{min-height:0;padding:8px 8px 9px;border-radius:14px}
+  main .ini-metrics .metric>span:first-child{font-size:11px;line-height:1.2;letter-spacing:-.01em;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  main .ini-metrics .metric strong{font-size:18px;line-height:1.15;margin:3px 0 0;display:block;white-space:nowrap}
+  main .ini-metrics .metric-sub{font-size:10px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  main .ini-metrics .metric:nth-child(7){grid-column:span 2}
+}
+/* v537 · Calendario «Mes»: el mes completo cabe en la pantalla, con el nombre del mes y el año. */
+.cal.cal-mes{min-width:0}
+.cal.cal-mes .cal-d{font-size:12px}
+.cal.cal-mes .cal-b{margin:0 1px;padding:3px 5px;font-size:11px}
+.cal-titulo{font-size:17px;font-weight:600;letter-spacing:-.02em;color:var(--nexa-ink);margin-left:6px;min-width:150px}
+/* v537 · Nueva reservación: en PC usa dos columnas para no desplazarse. */
+@media (min-width:900px){
+  dialog:has(#fRes){width:min(940px,calc(100vw - 48px))}
+  #fRes .res-cols{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;align-items:start}
+  #fRes textarea{min-height:52px}
+  #fRes .pol{margin:0}
+}
