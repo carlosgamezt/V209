@@ -29,7 +29,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     ok(/Usuario para entrar/.test(await p.innerText('#dlg')) && /persona@ejemplo\.test/.test(await p.innerText('#dlg')), `${D}: Datos personales muestra el usuario dentro de Hotel`); await p.click('#dlg [data-act=cerrar]');
     await p.locator('[data-act=micta][data-k="1"]').click(); await p.waitForSelector('#dlg[open]'); ok(/dos pasos/.test(await p.innerText('#dlg')), `${D}: Verificación en dos pasos explica el estado`); await p.click('#dlg [data-act=cerrar]');
     await p.locator('[data-act=micta][data-k="3"]').click(); await p.waitForSelector('#pw0');
-    await p.fill('#pw0', 'Actual2026'); await p.fill('#pw1', 'corta'); await p.fill('#pw2', 'corta'); await p.click('#pwok'); ok(/Mínimo 8/.test(await p.innerText('#pwe')) && !(await p.evaluate(() => window.__fn)), `${D}: contraseña corta no se envía`);
+    await p.evaluate(() => { window.__fn = null }); await p.fill('#pw0', 'Actual2026'); await p.fill('#pw1', 'corta'); await p.fill('#pw2', 'corta'); await p.click('#pwok'); ok(/Mínimo 8/.test(await p.innerText('#pwe')) && !(await p.evaluate(() => window.__fn)), `${D}: contraseña corta no se envía`);
     await p.fill('#pw1', 'NuevaClave26'); await p.fill('#pw2', 'NuevaClave26'); await p.click('#pwok'); await p.waitForFunction(() => !document.querySelector('#dlg').open, null, { timeout: 5000 }).catch(() => {});
     const fn = await p.evaluate(() => window.__fn), lg = await p.evaluate(() => sessionStorage.getItem('__login'));
     ok(fn && fn[0] === 'core-accesos' && fn[1].accion === 'clave' && fn[1].clave === 'NuevaClave26' && lg === 'persona@ejemplo.test|NuevaClave26', `${D}: verifica la actual, guarda la nueva y vuelve a entrar con ella sin salir de Hotel`);
