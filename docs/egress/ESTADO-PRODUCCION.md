@@ -154,3 +154,5 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - H07 (7966ba5, «Publicar Supabase» run 47009082253: politicas_creador 2, verificacion_ok true): `hot.hoteles`/`hot.modulos` solo los da de alta el creador (`hot.es_creador()` = plataforma maestro con sesión viva, además de `habitaciones.gestionar`). El administrador del hotel conserva habitaciones, tipos, tarifas, temporadas, política y renombrar. Reversión: `hotel/migraciones/H07_reversion.sql`.
 - v527 (7a7f9b4): «Descargar plantilla de Excel» e «Importar hotel (Excel)» en Dar acceso (core.html); botón grande en la importación; «＋ Hotel»/«＋ Módulo» solo visibles para el creador.
 - Pruebas (SIMULADO): test_hotel_auto.sh, test_hotel_importar.sh (26), mi_cuenta.cjs, roles_permisos.cjs (descarga real del .xlsx), clave_primera, nexa_boton_hotel, plantilla_importar, mfa_ui en verde.
+
+- v528 (ebd1a6d, PUBLICADO): «Salir» de Hotel cierra sesión local con tiempo límite y borra la sesión guardada (sb-*-auth-token) aunque el servidor no responda; antes NEXA podía regresar a Hotel.
