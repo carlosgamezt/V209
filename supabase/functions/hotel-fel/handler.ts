@@ -155,10 +155,14 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
     if (accion === "emitir") {
       if (b.confirmacion !== CONFIRMACION_TEST) return { status: 400, json: { ok: false, codigo: "CONFIRMACION", error: `Falta la confirmación explícita: escribe ${CONFIRMACION_TEST}` } };
       const tp = performance.now(), { doc, r } = await prepararDoc(), prepararMs = Math.round(performance.now() - tp);
-      const c = await s.certificar(fel, aDocumentoFel(doc), { operacionId: r.operacionId, confirmacion: CONFIRMACION_TEST, referencia: r.referencia, huellaEmisor: r.huellaEmisor, correo: b.correo });
+      // v561: solo el XML en la misma respuesta (el documento fiscal). El PDF de Digifact no se usa para imprimir (Hotel arma su ticket y carta) y se trae de Digifact al pedirlo («PDF de Digifact»):
+      // Digifact responde antes y no se guardan ~120 KB antes de contestar. Es un caso previsto y reparable del motor de FEL.
+      const c = await s.certificar(fel, aDocumentoFel(doc), { operacionId: r.operacionId, confirmacion: CONFIRMACION_TEST, referencia: r.referencia, huellaEmisor: r.huellaEmisor, correo: b.correo, formatos: ["XML"] });
       const documento = publicoDoc(await leerDoc()), cc = c as { tiempoDigifactMs?: number; prevueloMs?: number };
-      // medición (como NEXA FEL): cuánto es de la base/función y cuánto de Digifact; solo milisegundos
-      return { status: 200, json: { ok: true, ...c, preparacion: r, documento, tiempos: { contextoMs, prepararMs, digifactMs: cc.tiempoDigifactMs ?? null, prevueloMs: cc.prevueloMs ?? null, totalMs: Math.round(performance.now() - t0) } } };
+      // medición (como NEXA FEL): cuánto es de la base/función y cuánto de Digifact; solo milisegundos y nombres de región (sin datos personales). Queda en la bitácora para medir en producción.
+      const tiempos = { contextoMs, prepararMs, digifactMs: cc.tiempoDigifactMs ?? null, prevueloMs: cc.prevueloMs ?? null, totalMs: Math.round(performance.now() - t0), ...(d.regiones ? { region: d.regiones().funcion, regionBase: d.regiones().base } : {}) };
+      try { await d.filas("insert into hot.fel_bitacora (empresa_id, actor_id, evento, detalle) values ($1::uuid, $2::uuid, 'hotel.tiempos', $3::text::jsonb)", [ctx.empresa_id, ctx.actor, JSON.stringify(tiempos)]); } catch { /* la medición nunca bloquea la factura */ }
+      return { status: 200, json: { ok: true, ...c, preparacion: r, documento, tiempos } };
     }
     // certificar: lo que se envía es EXACTAMENTE lo preparado, y la cuenta no debe haber cambiado desde entonces
     const doc = await leerDoc(); if (!doc) return { status: 404, json: { ok: false, error: "Primero revisa la factura." } };
