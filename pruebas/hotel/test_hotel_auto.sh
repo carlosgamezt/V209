@@ -108,8 +108,11 @@ S -d nexa -At -f $A/hotel_h15_precio_una_persona.sql >/dev/null 2>$D/err.txt && 
 S -d nexa -At -f $A/hotel_h16_reserva_grupo.sql >$D/h16.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h16_reserva_grupo"; }
 grep -q '"columnas": 3' $D/h16.txt && grep -q '"funcion": 1' $D/h16.txt && grep -q '"verificacion_ok": "true"' $D/h16.txt && ok "hotel_h16_reserva_grupo: instalado con verificación" || { cat $D/h16.txt; fallo "verificación hotel_h16"; }
 S -d nexa -At -f $A/hotel_h16_reserva_grupo.sql >/dev/null 2>$D/err.txt && ok "hotel_h16_reserva_grupo: repetirlo es seguro" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h16"; }
+S -d nexa -At -f $A/hotel_h17_fel_contexto_hotel.sql >$D/h17.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h17_fel_contexto_hotel"; }
+grep -q '"funcion": true' $D/h17.txt && grep -q '"verificacion_ok": "true"' $D/h17.txt && ok "hotel_h17_fel_contexto_hotel: instalado con verificación (SECURITY INVOKER, sin anon)" || { cat $D/h17.txt; fallo "verificación hotel_h17"; }
+S -d nexa -At -f $A/hotel_h17_fel_contexto_hotel.sql >/dev/null 2>$D/err.txt && ok "hotel_h17_fel_contexto_hotel: repetirlo es seguro" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h17"; }
 # --- reversión (en orden inverso: H08 se aplica después de H09) ---
-for r in H16 H15 H14 H13 H12 H11 H10 H08 H09 H07 H06 H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
-ok "reversión H16→H02 sobre la réplica de producción (con respaldo)"
+for r in H17 H16 H15 H14 H13 H12 H11 H10 H08 H09 H07 H06 H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
+ok "reversión H17→H02 sobre la réplica de producción (con respaldo)"
 S -d nexa -At -f $A/hotel_h00_h05.sql >/dev/null 2>$D/err.txt && ok "se vuelve a publicar después de revertir" || { head -4 $D/err.txt; cat $D/err.txt | head -8; fallo "reaplicar tras revertir"; }
 echo "HOTEL AUTO OK"

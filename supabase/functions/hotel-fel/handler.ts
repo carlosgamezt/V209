@@ -9,9 +9,12 @@ import type { Canal } from "./entorno.ts";
 
 export interface LineaHotel { tipo: "Servicio" | "Bien"; descripcion: string; cantidad: string; precioUnitario: string; descuento: string }
 export interface CtxHotel { empresa_id: string; hotel_id: number; reserva_id: number; codigo: string; estado: string; actor: string | null; puede_certificar: boolean; puede_ver: boolean; cargos: number; saldo: number; lineas: LineaHotel[] }
+export interface CtxBusqueda { empresa_id: string; hotel_id: number; actor: string | null; puede_certificar: boolean; puede_ver: boolean }
 export interface Deps {
   /** hot.fel_contexto con el JWT de la persona (la base decide). Lanza Error con el mensaje de la base si no puede. */
   contexto(jwt: string, reserva: number): Promise<CtxHotel>;
+  /** hot.fel_contexto_hotel con el JWT de la persona: mismos permisos sobre la empresa del hotel, sin reserva (solo para nit/cui). */
+  contextoHotel?(jwt: string, hotel: number): Promise<CtxBusqueda>;
   /** Conexión del servidor a la base (solo tablas hot.fel_*). */
   filas: Filas;
   /** Canal de Digifact TEST (secretos del servidor) o el motivo por el que está apagado. */
@@ -58,14 +61,17 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
   const jwt = (auth ?? "").replace(/^Bearer\s+/i, "").trim();
   if (!jwt) return { status: 401, json: { ok: false, error: "Inicia sesión de nuevo." } };
   let b: Record<string, unknown>; try { b = JSON.parse(cuerpo || "{}"); } catch { return { status: 400, json: { ok: false, error: "Solicitud no válida." } }; }
-  const accion = String(b.accion ?? ""), reserva = Number(b.reserva);
+  const accion = String(b.accion ?? ""), reserva = Number(b.reserva), hotel = Number(b.hotel);
   if (!["estado", "nit", "cui", "preparar", "certificar", "conciliar", "descargar"].includes(accion)) return { status: 400, json: { ok: false, error: "Acción no válida." } };
-  if (!Number.isSafeInteger(reserva) || reserva <= 0) return { status: 400, json: { ok: false, error: "Falta la reserva." } };
+  // nit/cui también por HOTEL (alta de huésped sin reserva): mismos permisos por la empresa del hotel (hot.fel_contexto_hotel), mismo tope y bitácora
+  const porHotel = (accion === "nit" || accion === "cui") && b.reserva == null && b.hotel != null;
+  if (porHotel ? !Number.isSafeInteger(hotel) || hotel <= 0 : !Number.isSafeInteger(reserva) || reserva <= 0) return { status: 400, json: { ok: false, error: porHotel ? "Falta el hotel." : "Falta la reserva." } };
+  if (porHotel && !d.contextoHotel) return { status: 400, json: { ok: false, error: "Falta la reserva." } };
   let ctx: CtxHotel;
-  try { ctx = await d.contexto(jwt, reserva); }
+  try { ctx = porHotel ? { ...(await d.contextoHotel!(jwt, hotel)), reserva_id: 0, codigo: "", estado: "", cargos: 0, saldo: 0, lineas: [] } : await d.contexto(jwt, reserva); }
   catch (e) {
     const m = String((e as Error)?.message ?? "");
-    if (/HOTEL_NO_EXISTE|no encontrada/.test(m)) return { status: 404, json: { ok: false, error: "No encontramos esa reserva." } };
+    if (/HOTEL_NO_EXISTE|no encontrad/.test(m)) return { status: 404, json: { ok: false, error: porHotel ? "No encontramos ese hotel." : "No encontramos esa reserva." } };
     if (/HOTEL_FEL|HOTEL_SIN_PERMISO|permission denied|42501/.test(m)) return { status: 403, json: { ok: false, error: m.replace(/^.*?HOTEL_\w+:\s*/, "") || "No tienes permiso." } };
     if (/JWT|sesi[oó]n/i.test(m)) return { status: 401, json: { ok: false, error: "Inicia sesión de nuevo." } };
     throw e;

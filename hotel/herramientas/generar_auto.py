@@ -461,9 +461,39 @@ select jsonb_build_object('paso', 'hotel_h13_pin_creador_presencial',
   'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h13_pin_creador_presencial;
 """
     return s
+SALIDA_H17 = R / "supabase/auto/hotel_h17_fel_contexto_hotel.sql"
+def generar_h17():
+    s = f"""-- NEXA HOTEL · H17 (contexto de facturación por hotel para buscar el nombre por NIT/DPI sin reserva; mismos permisos que hot.fel_contexto). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
+-- Aditivo e idempotente; solo agrega una función SECURITY INVOKER. No cambia datos ni políticas. No toca public ni FEL.
+-- Una transacción; si cualquier comprobación falla, todo se deshace. Reversión: hotel/migraciones/H17_reversion.sql.
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '100s';
+create temp table _g (clave text primary key, valor text) on commit drop;
+insert into _g select 'huella', {core.HUELLA};
+do $g$ begin
+  if to_regclass('hot.hoteles') is null or to_regprocedure('hot.fel_contexto(bigint)') is null then raise exception 'Detenido: falta Hotel H09'; end if;
+end $g$;
+-- ====== H17_fel_contexto_hotel ======
+{cuerpo('H17_fel_contexto_hotel')}
+"""
+    s += core.verificacion("huella")
+    s += """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+end $h$;
+do $hv$ begin
+  if to_regprocedure('hot.fel_contexto_hotel(bigint)') is null or (select prosecdef from pg_proc where oid = to_regprocedure('hot.fel_contexto_hotel(bigint)')) then raise exception 'DESHECHO: hot.fel_contexto_hotel debe existir y ser SECURITY INVOKER'; end if;
+  if has_function_privilege('anon', 'hot.fel_contexto_hotel(bigint)', 'EXECUTE') or not has_function_privilege('authenticated', 'hot.fel_contexto_hotel(bigint)', 'EXECUTE') then raise exception 'DESHECHO: permisos de hot.fel_contexto_hotel'; end if;
+end $hv$;
+commit;
+select jsonb_build_object('paso', 'hotel_h17_fel_contexto_hotel',
+  'funcion', to_regprocedure('hot.fel_contexto_hotel(bigint)') is not null,
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h17_fel_contexto_hotel;
+"""
+    return s
 if __name__ == "__main__":
     mal = 0
-    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H09, generar_h09()), (SALIDA_H08, generar_h08()), (SALIDA_H10, generar_h10()), (SALIDA_H11, generar_h11()), (SALIDA_H12, generar_h12()), (SALIDA_H13, generar_h13()), (SALIDA_H14, generar_h14()), (SALIDA_H15, generar_h15()), (SALIDA_H16, generar_h16())):
+    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H09, generar_h09()), (SALIDA_H08, generar_h08()), (SALIDA_H10, generar_h10()), (SALIDA_H11, generar_h11()), (SALIDA_H12, generar_h12()), (SALIDA_H13, generar_h13()), (SALIDA_H14, generar_h14()), (SALIDA_H15, generar_h15()), (SALIDA_H16, generar_h16()), (SALIDA_H17, generar_h17())):
         if len(sys.argv) > 1 and sys.argv[1] == "--verificar":
             if not (salida.exists() and salida.read_text() == sql): print("NO coincide:", salida.name); mal = 1
         else: salida.write_text(sql); print("generado", salida.relative_to(R), len(sql))

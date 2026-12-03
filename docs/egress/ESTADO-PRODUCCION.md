@@ -118,3 +118,9 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - H11 (supabase/auto/hotel_h11_habitaciones_del_rio.sql): HOTEL 2 de «Hotel Del Río PR» con 12 habitaciones (101–104, 201–204 Individual Q125; 301–304 Doble Q250). Verificado: {"doble":4,"individual":8}. Reversión: hotel/migraciones/H11_reversion.sql.
 - H12 + v546: propietario/administrador crean y renombran hoteles; quitar hotel con PIN fijo del creador o PIN de un solo uso (hot.pin_creador, hot.pines_quitar, hot.hotel_quitar). Tipo de habitación editable. Pruebas: pruebas/hotel/test_hotel_h11_h12.sh, test_hotel_auto.sh, interfaz/hoteles_editar.cjs.
 - Siguiente: prototipo de usuarios (nombre + usuario editables, recuperar contraseña con código al correo) esperando aprobación de Carlos; requiere un servicio de correo (p. ej. Resend, plan gratuito).
+
+## NEXA Hotel — H17 NIT/DPI por hotel en hotel-fel (3-dic-2026, LISTO EN RAMA, sin publicar)
+- Pedido del hilo «HOTEL DEL RIO ESTRUCTURA»: `nit` y `cui` aceptan `hotel` (hot.hoteles.id) en lugar de `reserva` para el alta de huésped.
+- `hot.fel_contexto_hotel(p_hotel)` SECURITY INVOKER (RLS de quien llama), mismos permisos que `hot.fel_contexto` (caja.cobrar para consultar); mismo tope 5/min por empresa y bitácora.
+- **SIMULADO:** hotel_fel_test.ts 10/10, test_hotel_auto.sh (H17 + reversión H17→H02), suite_hotel_fel.sh OK.
+- Publicar: 1) `supabase/auto/hotel_h17_fel_contexto_hotel.sql` + función `hotel-fel` (mismo push a main; «Publicar Supabase»). Reversión: `hotel/migraciones/H17_reversion.sql`.

@@ -2,7 +2,7 @@
 // Secretos automáticos de Supabase: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_DB_URL. Secretos propios (Carlos los pone en Supabase; NUNCA se imprimen): ver entorno.ts.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import postgres from "npm:postgres@3.4.5";
-import { manejar, type CtxHotel, type Deps } from "./handler.ts";
+import { manejar, type CtxHotel, type CtxBusqueda, type Deps } from "./handler.ts";
 import { canalDesdeEntorno, type Canal } from "./entorno.ts";
 
 const env = (n: string) => Deno.env.get(n) ?? undefined;
@@ -14,6 +14,7 @@ let canal: Promise<Canal | { motivo: string }> | null = null;
 
 const deps: Deps = {
   async contexto(jwt, reserva) { const { data, error } = await comoQuien(jwt).schema("hot").rpc("fel_contexto", { p_reserva: reserva }); if (error) throw new Error(error.message); return data as CtxHotel; },
+  async contextoHotel(jwt, hotel) { const { data, error } = await comoQuien(jwt).schema("hot").rpc("fel_contexto_hotel", { p_hotel: hotel }); if (error) throw new Error(error.message); return data as CtxBusqueda; },
   filas: (q, p) => sql.unsafe(q, (p ?? []) as postgres.ParameterOrJSON<never>[]) as never,
   canal: () => (canal ??= canalDesdeEntorno(env)),
 };
