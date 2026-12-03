@@ -7,7 +7,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
 const SIM = ({ man }) => {
   const roles = man.roles.map(r => ({ codigo: r.codigo, nombre: r.nombre, personalizado: false, fabrica: [...r.permisos].sort(), permisos: [...r.permisos].sort(), personas: r.codigo === 'recepcion_caja' ? 2 : 0 }));
   window.__L = []; S.me = { nombre: 'Carlos', plataforma: true };
-  S.sb = { schema: () => ({ rpc: async (fn, a) => { window.__L.push([fn, a]); const R = d => ({ data: d, error: null });
+  S.sb = { functions: { invoke: async (fn, o) => { window.__L.push([fn, o.body]); return { data: o.body.usuario === 'ya.existe' ? { ok: true, existente: true, usuario: 'ya.existe' } : { ok: true, existente: false, usuario: 'dueno.rio', clave: 'Abc23xyzQ9' }, error: null } } }, schema: () => ({ rpc: async (fn, a) => { window.__L.push([fn, a]); const R = d => ({ data: d, error: null });
     if (fn === 'pla_roles_empresa') return R({ modulo: 'hotel', vigente: true, permisos: man.permisos.map(p => ({ codigo: p.codigo, descripcion: p.descripcion, sensible: false })), roles });
     if (fn === 'pla_rol_personalizar') { const r = roles.find(x => x.codigo === a.p_codigo); r.permisos = [...a.p_permisos].sort(); r.personalizado = true; return R({ personalizado: true }) }
     if (fn === 'pla_rol_restaurar') { const r = roles.find(x => x.codigo === a.p_codigo); r.permisos = [...r.fabrica]; r.personalizado = false; return R({ personalizado: false }) }
@@ -42,9 +42,13 @@ const SIM = ({ man }) => {
     ok(await p.locator('a[href="#/permisos/E1/hotel"]').count() === 1, `${D}: desde Dar acceso hay un enlace a editar los permisos de Hotel`);
     if (movil && CAP) await p.screenshot({ path: CAP + '/dar_acceso_hotel.png', fullPage: true });
     await p.click('[data-act=damas]'); await p.waitForTimeout(200); ok(await p.locator('[data-act=darol]').count() === 5 + 3 + MAN.roles.length, `${D}: «Más roles» muestra también todos los roles sueltos`);
-    await p.fill('#iem', 'dueno@gmail.com'); await p.locator('[data-act=darol]', { hasText: 'Dueño' }).click(); await p.click('[data-act=dacrear]'); await p.waitForSelector('#invurl');
-    const inv = await p.evaluate(() => window.__L.filter(x => x[0] === 'pla_invitar_enlace').pop()[1]);
-    ok(JSON.stringify(inv.p_roles) === JSON.stringify([{ modulo: 'core', codigo: 'propietario' }, { modulo: 'hotel', codigo: 'administrador' }]) && inv.p_email === 'dueno@gmail.com', `${D}: Propietario invita con NEXA Propietario + Hotel Administrador`);
+    await p.fill('#iem', 'Dueno.Rio'); await p.locator('[data-act=darol]', { hasText: 'Dueño' }).click(); await p.click('[data-act=dacrear]'); await p.waitForSelector('.cred');
+    const inv = await p.evaluate(() => window.__L.filter(x => x[0] === 'core-accesos').pop()[1]);
+    ok(inv.accion === 'crear' && inv.usuario === 'dueno.rio' && JSON.stringify(inv.roles) === JSON.stringify([{ modulo: 'core', codigo: 'propietario' }, { modulo: 'hotel', codigo: 'administrador' }]), `${D}: Propietario crea la cuenta con NEXA Propietario + Hotel Administrador`);
+    const tx = await p.inputValue('#invurl'); ok(/Usuario: dueno\.rio/.test(tx) && /Contraseña temporal: Abc23xyzQ9/.test(tx) && /Al entrar te pedirá cambiarla/.test(tx) && /Entra aquí: http/.test(tx) && await p.locator('a[href^="https://wa.me/"]').count() === 1, `${D}: el mensaje para compartir trae usuario, contraseña temporal y el link de NEXA`);
+    if (movil && CAP) await p.screenshot({ path: CAP + '/acceso_creado.png', fullPage: true });
+    await p.click('[data-act=daotro]'); await p.waitForSelector('[data-act=darol]'); await p.fill('#iem', 'ya.existe'); await p.locator('[data-act=darol]').nth(2).click(); await p.click('[data-act=dacrear]'); await p.waitForSelector('.cred');
+    ok(/ya tenía cuenta/.test(await p.innerText('#vista')) && !/Contraseña temporal/.test(await p.inputValue('#invurl')), `${D}: si ya tenía cuenta solo se le suma el acceso, sin contraseña nueva`);
     ok(errs.length === 0, `${D}: sin errores de JavaScript` + (errs[0] ? ' ' + errs[0] : '')); await ctx.close();
   }
   await b.close(); srv.close(); console.log(fallos ? 'ROLES PERMISOS FALLO ' + fallos : 'ROLES PERMISOS OK'); process.exit(fallos ? 1 : 0);

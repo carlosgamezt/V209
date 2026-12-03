@@ -12,6 +12,8 @@ run hotel_auto_generado python3 hotel/herramientas/generar_auto.py --verificar
 run hotel_auto pruebas/hotel/test_hotel_auto.sh
 run hotel_importar pruebas/hotel/test_hotel_importar.sh
 run roles_permisos node pruebas/hotel/interfaz/roles_permisos.cjs
+run accesos deno test -A pruebas/core/accesos_test.ts
+run clave_primera node pruebas/hotel/interfaz/clave_primera.cjs
 run auto_generado python3 core/herramientas/generar_auto.py --verificar
 run auto_incremental pruebas/core/test_auto_incremental.sh
 run endurecimiento pruebas/core/test_endurecimiento.sh

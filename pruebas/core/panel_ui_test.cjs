@@ -51,14 +51,15 @@ async function abrir(browser, port, sesion, { movil = false } = {}) {
   // Dar acceso (pensado para el teléfono): empresa, persona, rol y enlace; en celular y en PC
   for (const movil of [true, false]) {
     const q = movil ? await abrir(browser, port, sesion, { movil: true }) : p, D = movil ? 'celular' : 'PC';
+    await q.route('**/functions/v1/core-accesos', r => { const b = JSON.parse(r.request().postData() || '{}'); r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, existente: false, usuario: b.usuario, clave: 'Temporal123' }) }) });
     await q.goto(`http://127.0.0.1:${port}/core.html#/acceso`); await q.waitForSelector('[data-act=daemp]', { timeout: 15000 });
     ok(await q.locator('[data-act=dacrear]').count() === 0, `Dar acceso (${D}): primero pide la empresa`);
     await q.locator('[data-act=daemp]', { hasText: 'UI Prueba SA' }).click(); await q.waitForSelector('[data-act=darol]');
     ok(await q.locator('[data-act=dacrear]').isDisabled(), `Dar acceso (${D}): el botón Crear espera a que elijas un rol`);
-    await q.fill('#iem', movil ? 'persona.movil@ejemplo.com' : 'persona.pc@ejemplo.com'); await q.locator('[data-act=darol]').first().click(); if (movil && process.env.CAPTURAS) await q.screenshot({ path: process.env.CAPTURAS + '/dar_acceso_1.png', fullPage: true });
+    await q.fill('#iem', movil ? 'persona.movil' : 'persona.pc'); await q.locator('[data-act=darol]').first().click(); if (movil && process.env.CAPTURAS) await q.screenshot({ path: process.env.CAPTURAS + '/dar_acceso_1.png', fullPage: true });
     ok(await q.locator('[data-act=darol].on').count() === 1 && !(await q.locator('[data-act=dacrear]').isDisabled()), `Dar acceso (${D}): tocar un rol lo marca y habilita Crear`);
-    await q.click('[data-act=dacrear]'); await q.waitForSelector('#invurl'); if (movil && process.env.CAPTURAS) await q.screenshot({ path: process.env.CAPTURAS + '/dar_acceso_2.png', fullPage: true });
-    ok(/\?invitacion=[0-9a-f]{64}$/.test(await q.inputValue('#invurl')) && (await q.innerText('#vista')).includes('UI Prueba SA') && await q.locator('a[href^="https://wa.me/"]').count() === 1, `Dar acceso (${D}): crea el enlace único y ofrece WhatsApp, correo y copiar`);
+    await q.click('[data-act=dacrear]'); await q.waitForSelector('.cred'); if (movil && process.env.CAPTURAS) await q.screenshot({ path: process.env.CAPTURAS + '/dar_acceso_2.png', fullPage: true });
+    ok(/Contraseña temporal: Temporal123/.test(await q.inputValue('#invurl')) && (await q.innerText('#vista')).includes('UI Prueba SA') && await q.locator('a[href^="https://wa.me/"]').count() === 1, `Dar acceso (${D}): crea la cuenta y da usuario y contraseña temporal para WhatsApp o copiar`);
     if (movil) ok(await q.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Dar acceso (celular): nada se sale del ancho');
     await q.click('[data-act=daotro]'); await q.waitForSelector('[data-act=darol]'); ok(await q.locator('[data-act=darol].on').count() === 0, `Dar acceso (${D}): «Dar otro acceso» vuelve con la misma empresa`);
     ok(q.__errs.length === 0, `Dar acceso (${D}): sin errores de JavaScript` + (q.__errs[0] ? ' ' + q.__errs[0] : '')); if (movil) await q.context().close();
