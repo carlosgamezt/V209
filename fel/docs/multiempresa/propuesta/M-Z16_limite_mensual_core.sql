@@ -56,25 +56,25 @@ begin
   end if;
   return u;
 end $$;
--- p_valor: número (tope) o null (sin límite). La fila desaparece con null: sin límite = sin fila (la ausencia nunca bloquea).
-create or replace function public.fel_sys_limites_aplicar(p_empresa uuid, p_valor jsonb, p_origen text default 'core') returns jsonb language plpgsql security definer set search_path = '' as $$
+-- p_core_empresa (no «p_empresa»): así M-K nunca le genera un envoltorio de sesión; solo lo ejecuta el trabajador de CORE (nexa_sys). p_valor: número (tope) o null (sin límite). La fila desaparece con null: sin límite = sin fila (la ausencia nunca bloquea).
+create or replace function public.fel_sys_limites_aplicar(p_core_empresa uuid, p_valor jsonb, p_origen text default 'core') returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_antes integer; v_existia boolean; v_nuevo integer; n numeric;
 begin
   if p_origen is distinct from 'core' then raise exception 'FEL_REGLA: origen no válido'; end if;
-  if not exists (select 1 from public.empresas where id = p_empresa) then return jsonb_build_object('existe', false); end if;
+  if not exists (select 1 from public.empresas where id = p_core_empresa) then return jsonb_build_object('existe', false); end if;
   if p_valor is null or jsonb_typeof(p_valor) = 'null' then v_nuevo := null;
   elsif jsonb_typeof(p_valor) = 'number' then
     n := (p_valor #>> '{}')::numeric;
     if n <> trunc(n) or n < 0 or n > 100000000 then raise exception 'FEL_REGLA: límite no válido'; end if;
     v_nuevo := n::integer;
   else raise exception 'FEL_REGLA: límite no válido'; end if;
-  select certificaciones_mes, true into v_antes, v_existia from public.empresa_limites where empresa_id = p_empresa for update;
+  select certificaciones_mes, true into v_antes, v_existia from public.empresa_limites where empresa_id = p_core_empresa for update;
   if coalesce(v_existia, false) and v_antes is not distinct from v_nuevo then return jsonb_build_object('existe', true, 'cambio', false, 'limite', v_nuevo); end if;
   if not coalesce(v_existia, false) and v_nuevo is null then return jsonb_build_object('existe', true, 'cambio', false, 'limite', null); end if;
-  if v_nuevo is null then delete from public.empresa_limites where empresa_id = p_empresa;
-  else insert into public.empresa_limites (empresa_id, certificaciones_mes, origen, actualizado_en) values (p_empresa, v_nuevo, 'core', now())
+  if v_nuevo is null then delete from public.empresa_limites where empresa_id = p_core_empresa;
+  else insert into public.empresa_limites (empresa_id, certificaciones_mes, origen, actualizado_en) values (p_core_empresa, v_nuevo, 'core', now())
        on conflict (empresa_id) do update set certificaciones_mes = excluded.certificaciones_mes, origen = 'core', actualizado_en = now(); end if;
-  perform public.fel_auditar(p_empresa, null, 'limite.aplicado', 'empresa_limites', p_empresa::text, jsonb_build_object('antes', v_antes, 'despues', v_nuevo), 'core');
+  perform public.fel_auditar(p_core_empresa, null, 'limite.aplicado', 'empresa_limites', p_core_empresa::text, jsonb_build_object('antes', v_antes, 'despues', v_nuevo), 'core');
   return jsonb_build_object('existe', true, 'cambio', true, 'limite', v_nuevo);
 end $$;
 

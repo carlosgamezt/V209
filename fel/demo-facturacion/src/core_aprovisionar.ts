@@ -31,7 +31,7 @@ export function limiteDeCore(limites: unknown): number | null {
 }
 /** Copia en FEL el límite vigente de CORE para la empresa. Devuelve true si la empresa existe en FEL y quedó aplicado. Una base sin M-Z16 no hace nada (no falla). */
 async function aplicarLimite(o: OpcionesTickCore, empresa: string, limites: unknown): Promise<boolean> {
-  try { const r = await o.rpc("fel_sys_limites_aplicar", { p_empresa: empresa, p_valor: limiteDeCore(limites), p_origen: "core" }) as { existe?: boolean } | null; return r?.existe === true; }
+  try { const r = await o.rpc("fel_sys_limites_aplicar", { p_core_empresa: empresa, p_valor: limiteDeCore(limites), p_origen: "core" }) as { existe?: boolean } | null; return r?.existe === true; }
   catch (e) { if (funcionAusente(e)) return false; throw e; }
 }
 /** Pide a CORE el contexto de la empresa y aplica su límite. Si CORE no responde, NO cambia nada (se conserva el último valor recibido). */
