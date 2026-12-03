@@ -235,9 +235,40 @@ select jsonb_build_object('paso', 'hotel_h08_cobro_checkin', 'funciones', (selec
   'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h08_cobro_checkin;
 """
     return s
+SALIDA_H10 = R / "supabase/auto/hotel_h10_modulos_administrador.sql"
+def generar_h10():
+    s = f"""-- NEXA HOTEL · H10 (el propietario y el administrador del hotel dan de alta módulos de sus hoteles; hoteles siguen solo para el creador). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
+-- Cambia solo la política de alta (insert) de hot.modulos. No toca datos, public ni FEL. Decisión de Carlos 2026-12-03.
+-- Una transacción; si cualquier comprobación falla, todo se deshace. Reversión: hotel/migraciones/H10_reversion.sql.
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '100s';
+create temp table _g (clave text primary key, valor text) on commit drop;
+insert into _g select 'huella', {core.HUELLA};
+do $g$ begin
+  if to_regclass('hot.modulos') is null or to_regprocedure('hot.es_creador()') is null then raise exception 'Detenido: falta Hotel H07'; end if;
+end $g$;
+-- ====== H10_modulos_administrador ======
+{cuerpo('H10_modulos_administrador')}
+"""
+    s += core.verificacion("huella")
+    s += """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+end $h$;
+do $hv$ begin
+  if (select count(*) from pg_policies where schemaname = 'hot' and policyname = 'hoteles_ins' and with_check like '%es_creador()%') <> 1 then raise exception 'DESHECHO: el alta de hoteles dejó de ser solo del creador'; end if;
+  if (select count(*) from pg_policies where schemaname = 'hot' and policyname = 'modulos_ins' and with_check like '%habitaciones.gestionar%' and with_check not like '%es_creador()%') <> 1 then raise exception 'DESHECHO: la política de alta de módulos no quedó como se esperaba'; end if;
+end $hv$;
+commit;
+select jsonb_build_object('paso', 'hotel_h10_modulos_administrador',
+  'hoteles_solo_creador', (select count(*) from pg_policies where schemaname = 'hot' and policyname = 'hoteles_ins' and with_check like '%es_creador()%'),
+  'modulos_administrador', (select count(*) from pg_policies where schemaname = 'hot' and policyname = 'modulos_ins' and with_check not like '%es_creador()%'),
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h10_modulos_administrador;
+"""
+    return s
 if __name__ == "__main__":
     mal = 0
-    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H09, generar_h09()), (SALIDA_H08, generar_h08())):
+    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H09, generar_h09()), (SALIDA_H08, generar_h08()), (SALIDA_H10, generar_h10())):
         if len(sys.argv) > 1 and sys.argv[1] == "--verificar":
             if not (salida.exists() and salida.read_text() == sql): print("NO coincide:", salida.name); mal = 1
         else: salida.write_text(sql); print("generado", salida.relative_to(R), len(sql))

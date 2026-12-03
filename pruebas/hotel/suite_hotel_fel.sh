@@ -6,6 +6,7 @@ run motor_fel_sin_cambios bash -c 'cd supabase/functions/hotel-fel/_fel && sha25
 run auto_generado python3 hotel/herramientas/generar_auto.py --verificar
 run hotel_h01_h05 pruebas/hotel/test_hotel_h01_h05.sh
 run hotel_h09_fel pruebas/hotel/test_hotel_h09_fel.sh
+run hotel_h10 pruebas/hotel/test_hotel_h10.sh
 run hotel_auto pruebas/hotel/test_hotel_auto.sh
 run funcion_hotel_fel pruebas/hotel/test_hotel_fel_funcion.sh
 run interfaz_factura node pruebas/hotel/interfaz/factura_fel.cjs
