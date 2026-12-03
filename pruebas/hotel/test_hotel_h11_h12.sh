@@ -104,7 +104,45 @@ SQL
 Q -At -f $D/t2.sql 2>$D/e.txt >/dev/null || { grep -E -A3 "ERROR|FALLO" $D/e.txt | head -6; fallo "pruebas H12"; }
 grep "NOTICE:  OK" $D/e.txt | sed 's/.*NOTICE:  //'
 Q -f hotel/migraciones/H12_hoteles_administrador.sql >/dev/null 2>$D/err.txt || fallo "H12 no es idempotente"; ok "H12 es idempotente"
-Q -f hotel/migraciones/H12_reversion.sql >/dev/null 2>$D/err.txt || fallo "reversión H12"
+# ---- H13: el PIN fijo del creador también sirve escrito en la sesión del cliente ----
+Q -f hotel/migraciones/H13_pin_creador_presencial.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no carga H13"; }
+cat > $D/t3.sql <<'SQL'
+\set ON_ERROR_STOP 1
+do $$ declare e1 uuid; h0 bigint; hn bigint; j jsonb; pin text; begin
+  update hot.pin_creador set intentos = 0, bloqueado_hasta = null; update hot.hoteles set activo = true where nombre in ('HOTEL PRUEBA','Hotel Del Río Centro');
+  select id into h0 from hot.hoteles where nombre='HOTEL PRUEBA'; select id into hn from hot.hoteles where nombre='Hotel Del Río Centro';
+  perform t.como('dueno@t.co');
+  j := hot.hotel_quitar(h0, '111222'); perform t.ok((j ->> 'ok')::boolean is false, 'H13: un PIN cualquiera no quita el hotel');
+  perform t.ok(t.falla('select hot.pin_creador_presencial(''846302'')', 'permission denied'), 'H13: el cliente no puede probar el PIN del creador directamente');
+  j := hot.hotel_quitar(h0, '846302'); reset role;
+  perform t.ok((j ->> 'ok')::boolean and (j ->> 'con') = 'pin_creador_presencial' and not (select activo from hot.hoteles where id=h0), 'H13: el PIN fijo del creador escrito en la sesión del cliente quita el hotel (sin PIN de un solo uso)');
+  perform t.ok((select intentos from hot.pin_creador limit 1) = 0, 'H13: al acertar se reinician los intentos del PIN del creador');
+  perform t.como('recep@t.co'); perform t.ok(t.falla(format('select hot.hotel_quitar(%s, ''846302'')', hn), 'no administras'), 'H13: recepción no quita hoteles ni con el PIN del creador');
+  perform t.como('dueno@t.co'); for i in 1..5 loop perform hot.hotel_quitar(hn, '000000'); end loop;
+  j := hot.hotel_quitar(hn, '846302'); reset role;
+  perform t.ok((j ->> 'ok')::boolean is false and (select activo from hot.hoteles where id=hn), 'H13: 5 fallos desde la sesión del cliente bloquean el PIN del creador 15 minutos');
+  perform t.como('plat@t.co','aal2'); perform t.ok(t.falla(format('select hot.pin_quitar_generar(%s, ''846302'')', hn), 'bloqueado'), 'H13: el bloqueo también aplica al creador (no genera PIN mientras dura)'); reset role;
+  -- PIN de 4 dígitos
+  update hot.pin_creador set intentos = 0, bloqueado_hasta = null;
+  perform t.como('plat@t.co','aal2');
+  perform t.ok(t.falla('select hot.pin_creador_fijar(''739251'', ''846302'')', '4 dígitos') and t.falla('select hot.pin_creador_fijar(''1234'', ''846302'')', 'menos obvio') and t.falla('select hot.pin_creador_fijar(''7777'', ''846302'')', 'menos obvio'), 'H13: el PIN del creador es de 4 dígitos y no obvio');
+  perform t.ok((hot.pin_creador_fijar('5927', '846302') ->> 'ok')::boolean, 'H13: el creador cambia su PIN a 4 dígitos');
+  j := hot.pin_quitar_generar(hn, '5927'); pin := j ->> 'pin'; perform t.ok(pin ~ '^[0-9]{4}$', 'H13: el PIN temporal es de 4 dígitos');
+  perform t.como('dueno@t.co'); j := hot.hotel_quitar(hn, pin); reset role; perform t.ok((j ->> 'ok')::boolean and not (select activo from hot.hoteles where id=hn), 'H13: el cliente quita con el PIN temporal de 4 dígitos');
+  update hot.hoteles set activo = true where id = hn;
+  perform t.como('dueno@t.co'); j := hot.hotel_quitar(hn, '5927'); reset role; perform t.ok((j ->> 'ok')::boolean, 'H13: el PIN de 4 dígitos del creador también sirve en la sesión del cliente');
+  update hot.hoteles set activo = true where id = hn; update hot.pin_creador set intentos = 14, bloqueado_hasta = null;
+  perform t.como('dueno@t.co'); perform hot.hotel_quitar(hn, '0000'); reset role;
+  perform t.ok((select bloqueado_hasta > now() + interval '23 hours' from hot.pin_creador limit 1), 'H13: 15 fallos sin acertar bloquean el PIN del creador 24 horas');
+end $$;
+SQL
+Q -At -f $D/t3.sql 2>$D/e.txt >/dev/null || { grep -E -A3 "ERROR|FALLO" $D/e.txt | head -6; fallo "pruebas H13"; }
+grep "NOTICE:  OK" $D/e.txt | sed 's/.*NOTICE:  //'
+Q -f hotel/migraciones/H13_pin_creador_presencial.sql >/dev/null && ok "H13 es idempotente"
+Q -f hotel/migraciones/H13_reversion.sql >/dev/null 2>$D/err.txt || fallo "reversión H13"
+[ "$(Q -At -c "select count(*) from pg_proc where proname='pin_creador_presencial'")" = 0 ] && ok "reversión H13: vuelve el hotel_quitar de H12"
+Q -f hotel/migraciones/H13_pin_creador_presencial.sql >/dev/null && ok "H13 se vuelve a aplicar"
+Q -f hotel/migraciones/H13_reversion.sql >/dev/null; Q -f hotel/migraciones/H12_reversion.sql >/dev/null 2>$D/err.txt || fallo "reversión H12"
 [ "$(Q -At -c "select count(*) from pg_policies where schemaname='hot' and policyname='hoteles_ins' and with_check like '%es_creador()%'")" = 1 ] && [ "$(Q -At -c "select count(*) from pg_proc where proname in ('hotel_quitar','pin_quitar_generar','pin_creador_fijar')")" = 0 ] && ok "reversión H12: el alta de hoteles vuelve a ser solo del creador; hoteles y huellas se conservan ($(Q -At -c 'select count(*) from hot.hoteles') hoteles)"
 Q -f hotel/migraciones/H12_hoteles_administrador.sql >/dev/null && ok "H12 se vuelve a aplicar"
 echo "HOTEL H11 H12 OK"

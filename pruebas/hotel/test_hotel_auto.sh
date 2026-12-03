@@ -96,8 +96,11 @@ S -d nexa -At -f $A/hotel_h11_habitaciones_del_rio.sql >/dev/null 2>$D/err.txt &
 S -d nexa -At -f $A/hotel_h12_hoteles_administrador.sql >$D/h12.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h12_hoteles_administrador"; }
 grep -q '"hoteles_administrador": 1' $D/h12.txt && grep -q '"funciones_pin": 5' $D/h12.txt && grep -q '"verificacion_ok": "true"' $D/h12.txt && ok "hotel_h12_hoteles_administrador: instalado con verificación (alta de hoteles para el administrador; quitar con PIN)" || { cat $D/h12.txt; fallo "verificación de hotel_h12"; }
 S -d nexa -At -f $A/hotel_h12_hoteles_administrador.sql >/dev/null 2>$D/err.txt && ok "hotel_h12_hoteles_administrador: repetirlo es seguro (idempotente)" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h12"; }
+S -d nexa -At -f $A/hotel_h13_pin_creador_presencial.sql >$D/h13.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h13_pin_creador_presencial"; }
+grep -q '"pin_presencial": true' $D/h13.txt && grep -q '"verificacion_ok": "true"' $D/h13.txt && ok "hotel_h13_pin_creador_presencial: instalado con verificación" || { cat $D/h13.txt; fallo "verificación de hotel_h13"; }
+S -d nexa -At -f $A/hotel_h13_pin_creador_presencial.sql >/dev/null 2>$D/err.txt && ok "hotel_h13_pin_creador_presencial: repetirlo es seguro" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h13"; }
 # --- reversión (en orden inverso: H08 se aplica después de H09) ---
-for r in H12 H11 H10 H08 H09 H07 H06 H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
-ok "reversión H12→H02 sobre la réplica de producción (con respaldo)"
+for r in H13 H12 H11 H10 H08 H09 H07 H06 H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
+ok "reversión H13→H02 sobre la réplica de producción (con respaldo)"
 S -d nexa -At -f $A/hotel_h00_h05.sql >/dev/null 2>$D/err.txt && ok "se vuelve a publicar después de revertir" || { head -4 $D/err.txt; cat $D/err.txt | head -8; fallo "reaplicar tras revertir"; }
 echo "HOTEL AUTO OK"
