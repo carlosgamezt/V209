@@ -16,19 +16,20 @@ const H1 = Number((await sql`select id from hot.hoteles order by id limit 1`)[0]
 const reservas = (await sql`select id::int from hot.reservas order by id`).map((r) => Number(r.id));
 
 // ---------- Digifact TEST simulado (mismas rutas y formas que usa el cliente de FEL)
-const sim = { nuc: 0, login: 0, caido: false, certificados: new Map<string, { aut: string; serie: string; numero: string }>(), pendientes: new Map<string, { aut: string; serie: string; numero: string }>() };
+const sim = { nuc: 0, formato: "", getdoc: 0, login: 0, caido: false, certificados: new Map<string, { aut: string; serie: string; numero: string }>(), pendientes: new Map<string, { aut: string; serie: string; numero: string }>() };
 const b64 = (s: string) => btoa(s);
 const fetchFalso: typeof fetch = async (input, init) => {
   const u = new URL(String(input)); const body = init?.body ? String(init.body) : "";
   const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
   if (u.pathname.endsWith("/login/get_token")) { sim.login++; const j = JSON.parse(body); if (j.Password !== CLAVE) return json({ message: "no" }, 401); return json({ token: "eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4In0.firma" }); }
   if (u.pathname.endsWith("/v2/transform/nuc_json")) {
-    sim.nuc++; const nuc = JSON.parse(body); const ref = String(JSON.stringify(nuc).match(/[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0] ?? "");
+    sim.nuc++; sim.formato = u.searchParams.get("FORMAT") ?? ""; const nuc = JSON.parse(body); const ref = String(JSON.stringify(nuc).match(/[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0] ?? "");
     const aut = crypto.randomUUID().toUpperCase(), serie = "A1B2C3D4", numero = String(1000 + sim.nuc);
     if (sim.caido) { sim.pendientes.set(ref.toUpperCase(), { aut, serie, numero }); return new Response("caído", { status: 503 }); }   // Digifact SÍ lo certificó, pero la respuesta se perdió
     sim.certificados.set(ref.toUpperCase(), { aut, serie, numero });
-    return json({ code: 1, message: "OK", authNumber: aut, batch: serie, serial: numero, enrolledTimeStamp: "2026-12-03T10:00:00", responseData1: b64(`<?xml version="1.0"?><dte numero="${aut}"/>`), responseData3: b64("%PDF-1.4\nprueba\n%%EOF") });
+    return json({ code: 1, message: "OK", authNumber: aut, batch: serie, serial: numero, enrolledTimeStamp: "2026-12-03T10:00:00", responseData1: b64(`<?xml version="1.0"?><dte numero="${aut}"/>`), ...(sim.formato.includes("PDF") ? { responseData3: b64("%PDF-1.4\nprueba\n%%EOF") } : {}) });
   }
+  if (u.pathname.endsWith("/GetDocument")) { sim.getdoc++; return json({ RESPONSE: [{ responseData1: u.searchParams.get("FORMAT")!.includes("XML") ? b64('<?xml version="1.0"?><dte/>') : "", responseData3: u.searchParams.get("FORMAT")!.includes("PDF") ? b64("%PDF-1.4\nprueba\n%%EOF") : "" }] }); }
   if (u.pathname.endsWith("/Shared")) {
     const d1 = u.searchParams.get("DATA1"), d2 = u.searchParams.get("DATA2") ?? "";
     if (d1 === "SHARED_GETINFOCUI") return json({ RESPONSE: [{ CUI: d2.split("|")[1], NOMBRE: "JUAN PEREZ DE PRUEBA" }] });
@@ -160,6 +161,11 @@ T("emitir = preparar + certificar en UNA llamada: exige la confirmación, un sol
   const c = anota(await llamar("caja@t.co", { accion: "emitir", reserva: R3, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST" })) as { status: number; json: any };
   assertEquals(c.status, 200, JSON.stringify(c.json)); assertEquals(c.json.operacion.estado, "certificada"); assertEquals(sim.nuc, n0 + 1);
   assertEquals(c.json.documento.estadoFiscal, "certificado"); assert(typeof c.json.tiempoDigifactMs === "number" && typeof c.json.prevueloMs === "number"); const t = c.json.tiempos; assert(t && [t.contextoMs, t.prepararMs, t.digifactMs, t.prevueloMs, t.totalMs].every((x) => typeof x === "number" && x >= 0) && t.totalMs >= t.digifactMs, "devuelve la medición por tramo");
+  assertEquals(sim.formato, "XML", "emitir pide a Digifact solo el XML (el PDF de Digifact se trae al pedirlo)");
+  assertEquals(Number((await sql`select count(*) from hot.fel_bitacora where evento = 'hotel.tiempos'`)[0].count), 1, "la medición queda en la bitácora");
+  const g0 = sim.getdoc, pdf = await llamar("caja@t.co", { accion: "descargar", reserva: R3, tipo: "pdf" });
+  assertEquals(pdf.status, 200, JSON.stringify(pdf.json)); assert(atob(pdf.json.base64).startsWith("%PDF")); assertEquals(sim.getdoc, g0 + 1, "el PDF de Digifact se pide una vez");
+  assertEquals((await llamar("caja@t.co", { accion: "descargar", reserva: R3, tipo: "pdf" })).status, 200); assertEquals(sim.getdoc, g0 + 1, "y queda guardado");
   const otra = await llamar("caja@t.co", { accion: "emitir", reserva: R3, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST" });
   assertEquals(otra.status, 409); assertEquals(sim.nuc, n0 + 1, "una reserva certificada no se vuelve a enviar");
 });

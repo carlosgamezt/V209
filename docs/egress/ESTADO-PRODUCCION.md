@@ -142,3 +142,8 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 ## NEXA Hotel — v560: certificación completa en 4–5 s (3-dic-2026, PREPARADO; pendiente de autorización)
 - Pantalla: la factura se abre con lo que devolvió «emitir» (sin la llamada «estado» ni la espera de 0,4 s); la función se pide en la región de la base (x-region, como NEXA FEL; la región la dice «calentar» y se repite sin ella si falla); el NIT/correo del huésped se guarda en paralelo con el check-in; la factura muestra el tiempo total y el de Digifact.
 - hotel-fel: CORS acepta x-region; «calentar» devuelve los nombres de región (función y base, sin secretos); «emitir» devuelve tiempos por tramo (contexto, preparar, chequeo previo, Digifact, total). Deno 12/12; interfaz 13/13 (simulado).
+- v560 medición REAL 14:53 UTC: cobro→documento 1,6 s, chequeo previo 0,8 s, Digifact 2,7 s, guardado 0,9 s; Carlos ~10 s completos.
+
+## NEXA Hotel — v561: Digifact solo XML, tiempos en bitácora y nueva reservación (3-dic-2026, PREPARADO; pendiente de autorización)
+- hotel-fel `emitir`: pide a Digifact solo el XML (el PDF de Digifact se trae y guarda al pedirlo; Hotel imprime su ticket/carta) y guarda `hotel.tiempos` en hot.fel_bitacora (ms por tramo + nombres de región). Deno 12/12.
+- Pantalla: el tiempo se mide desde el toque de «Confirmar»; nueva reservación con solo la noche de hoy por omisión, lista con solo habitaciones disponibles (las demás a un toque) y la elegida resaltada (`hotel.css?v=28`). Interfaz 13/13.

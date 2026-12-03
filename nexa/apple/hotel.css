@@ -449,3 +449,7 @@ textarea.auto-alto{resize:none;overflow:hidden;min-height:44px;line-height:1.35;
 .fel-mini button{min-height:34px;font-size:14px;padding:0 12px}
 .fel-mini button.primary{background:#0071e3;color:#fff}
 .fel-espera{margin:4px 0;color:#86868b;font-size:14px}
+/* v561: habitación elegida resaltada en la lista de una noche y botón para ver las no disponibles */
+.rp-noche button.on,.rp-noche button.on:hover,.rp-noche button.on:active,.rp-noche button.on:focus{border-color:#0071e3;box-shadow:0 0 0 1px #0071e3;background:#e8f1fc}
+.rp-todas{display:block;margin:8px auto 4px;background:none;border:0;color:#0071e3;font-size:14px;min-height:36px}
+.rp-todas:hover,.rp-todas:active{background:none;text-decoration:underline}
