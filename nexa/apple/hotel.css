@@ -268,3 +268,15 @@ button:focus:not(:focus-visible){outline:none}
   main .ini-metrics .metric-sub{font-size:10px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   main .ini-metrics .metric:nth-child(7){grid-column:span 2}
 }
+/* v537 · Calendario «Mes»: el mes completo cabe en la pantalla, con el nombre del mes y el año. */
+.cal.cal-mes{min-width:0}
+.cal.cal-mes .cal-d{font-size:12px}
+.cal.cal-mes .cal-b{margin:0 1px;padding:3px 5px;font-size:11px}
+.cal-titulo{font-size:17px;font-weight:600;letter-spacing:-.02em;color:var(--nexa-ink);margin-left:6px;min-width:150px}
+/* v537 · Nueva reservación: en PC usa dos columnas para no desplazarse. */
+@media (min-width:900px){
+  dialog:has(#fRes){width:min(940px,calc(100vw - 48px))}
+  #fRes .res-cols{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;align-items:start}
+  #fRes textarea{min-height:52px}
+  #fRes .pol{margin:0}
+}
