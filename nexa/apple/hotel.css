@@ -435,3 +435,10 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:10
 .rp-hab.on,.rp-hab.on:hover,.rp-hab.on:active,.rp-hab.on:focus{border-color:#0071e3;box-shadow:0 0 0 1px #0071e3;background:#e8f1fc}
 .rp-hab:not(.on):hover{background:#fff}
 .rp-tag.sel{background:#0071e3;color:#fff}
+/* v557 · editar huésped dentro de la reservación */
+.hu-acc{display:flex;gap:6px;flex:none}
+.hu-edit{width:100%}.hu-edit>b{display:block;margin:0 0 6px}.hu-edit label{margin-top:6px}
+.hu-edit-acc{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.nit-nom input[readonly]{background:#f5f5f7;color:#1d1d1f;cursor:pointer}
+.nit-est{margin:2px 0 6px;font-size:12px}.nit-est:empty{display:none}
+textarea.auto-alto{resize:none;overflow:hidden;min-height:44px;line-height:1.35;white-space:pre-wrap;word-break:break-word}
