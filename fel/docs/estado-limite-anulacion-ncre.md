@@ -25,5 +25,12 @@ Probado en LOCAL y, desde el 3/12/2026 21:20 UTC, **aplicado en `nexa-fel-test`*
   3. Correr la fase `desplegar` con `digifact=habilitado` y `digifact_anulacion=test`.
   - El entorno `fel-test` hoy no pide aprobación manual: las corridas se lanzaron con la autorización escrita de Carlos en el hilo.
 
+## Resultado de las pruebas de Carlos (3/12/2026)
+- **Anulación:** REAL, verificada por Carlos en el portal de Digifact TEST.
+- **NCRE a NIT (BR-0097):** CERTIFICADA en Digifact TEST.
+- **NCRE a CF (BR-0100):** Digifact la rechaza con el código 5004: «El ID del Receptor no puede ser CF para este tipo de DTE». Ahora NEXA FEL lo bloquea antes de enviar (`catalogo_dte.ts`). En la lista de origen, las facturas a CF salen deshabilitadas (`tipos.js`), y al vencer el plazo de una factura a CF ya no se sugiere nota de crédito (`plazo_anulacion.ts`). Desplegado en TEST.
+- El rechazo ahora guarda también la `description` de Digifact (antes solo el `message` genérico). Hay una fase hospedada nueva, `notas`, de solo lectura, para diagnosticar las NCRE.
+- Pendiente: impedir una NCRE sobre una factura anulada, y anular una factura que tiene una NCRE vigente. BR-0097 apunta a BR-0096, que después se anuló.
+
 ## Siguiente paso exacto
 La anulación ya la probó Carlos (la vio en Digifact TEST). Falta que certifique sus dos NCRE guardadas (BR-0100 y BR-0097) y confirme en Digifact TEST. Después, con su autorización expresa, se publica C20 y el panel de CORE en producción (`main`).
