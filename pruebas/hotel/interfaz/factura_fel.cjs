@@ -31,8 +31,8 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
     await p.locator('#dlg [data-paso=factura]').click(); await p.waitForSelector('#fFel');
     ok(await p.locator('#dlg').getByText('PRUEBAS').count() > 0 && await p.locator('#dlg').getByText('sin valor fiscal').count() > 0, `${D}: se indica claramente que es Digifact TEST, sin valor fiscal`);
     ok((await p.locator('#dlg').innerText()).includes('Hospedaje habitación 101'), `${D}: muestra las líneas de la cuenta y el total`);
-    await p.fill('#fFel [name=rid]', '1234567'); await p.locator('[data-act=felNit]').click(); await p.waitForFunction(() => document.querySelector('#fFel [name=nombre]') && document.querySelector('#fFel [name=nombre]').value === 'CLIENTE DE PRUEBA, S.A.');
-    ok(true, `${D}: «Buscar nombre en SAT» llena el nombre del NIT`);
+    await p.fill('#fFel [name=rid]', '1234567'); await p.waitForFunction(() => document.querySelector('#fFel [name=nombre]') && document.querySelector('#fFel [name=nombre]').value === 'CLIENTE DE PRUEBA, S.A.', null, { timeout: 4000 });
+    ok(await p.evaluate(() => window.__fel.llamadas.filter(x => x === 'nit').length === 1), `${D}: al terminar de escribir el NIT busca el nombre solo (sin tocar el botón) y una sola vez`);
     await p.fill('#fFel [name=correo]', 'cliente@example.test'); await p.locator('#fFel [type=submit]').click(); await p.waitForSelector('[data-act=felCert]');
     ok(await p.evaluate(() => window.__fel.llamadas.join(',')) === 'estado,nit,preparar' && await p.evaluate(() => window.__fel.receptor.id) === '1234567', `${D}: «Revisar factura» prepara con el NIT y el nombre (todavía no certifica)`);
     await p.locator('[data-act=felCert]').click(); await p.waitForSelector('[data-act=felPdf]');
@@ -41,6 +41,12 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
     const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('[data-act=felPdf]').click()]);
     ok(dl.suggestedFilename() === 'DTE-A1B2C3D4-1001.pdf', `${D}: «Ver PDF» descarga el PDF certificado`);
     if (movil) { const w = await p.evaluate(() => document.documentElement.scrollWidth); ok(w <= 390, `${D}: sin desplazamiento horizontal (${w}px)`); await p.screenshot({ path: '/tmp/factura_movil.png' }); }
+    // check-in: el NIT del bloque «Factura» también busca el nombre solo
+    { const hay = await p.evaluate(() => { dlg.close(); const r = D().reservas.find(r => r.estado === 'confirmada') || D().reservas[0]; window.__est = [r, r.estado]; r.estado = 'confirmada'; S.real.sinH08 = false; window.__caja = D().cajas[S.hotel].abierta; D().cajas[S.hotel].abierta = true; checkin(r.id); return !!document.querySelector('#fIn [data-act=cobNit]') });
+      if (hay) { await p.click('.cob-fac summary'); await p.click('.cob-fac .seg-op:has-text("NIT")'); await p.fill('#fIn [name=fno]', ''); await p.fill('#fIn [name=fid]', '80239439');
+        await p.waitForFunction(() => document.querySelector('#fIn [name=fno]').value === 'CLIENTE DE PRUEBA, S.A.', null, { timeout: 4000 }).catch(() => {});
+        ok(await p.evaluate(() => document.querySelector('#fIn [name=fno]').value) === 'CLIENTE DE PRUEBA, S.A.', `${D}: en el check-in, al escribir el NIT se llena el nombre solo`); await p.evaluate(() => { dlg.close(); window.__est[0].estado = window.__est[1]; D().cajas[S.hotel].abierta = window.__caja }); }
+      else ok(false, `${D}: no hay reserva confirmada con bloque de factura para probar el check-in`); }
     // DPI (CUI): nombre real por Digifact
     await p.evaluate(() => { window.__fel.doc = null }); await p.evaluate(() => { dlg.close(); hotFel(D().reservas.find(r => r.estado === 'en_casa').id) }); await p.waitForSelector('#fFel');
     await p.locator('#fFel [data-act=felTipo][data-k=CUI]').click(); await p.fill('#fFel [name=rid]', '1234567890101'); await p.locator('[data-act=felNit]').click();
