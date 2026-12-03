@@ -1,0 +1,118 @@
+// NEXA Hotel · factura FEL de PRUEBAS (Digifact TEST) desde la cuenta de una reserva. Lógica pura con dependencias inyectables (pruebas: hotel_fel_test.ts).
+// Quién puede y qué se factura lo decide PostgreSQL con la sesión de la persona (hot.fel_contexto, SECURITY INVOKER + RLS + core_rls.puede); el envío lo hace el MOTOR DE FEL
+// (copia literal en ./_fel) con todas sus garantías: preparación previa, huella del emisor, chequeo previo en Digifact, un solo envío, resultado incierto ⇒ conciliar, nunca reenviar.
+import { AUTORIZACION_CICLO, CONFIRMACION_TEST, ErrorFelGt, ServicioFelGt, type ContextoFel, type DocumentoFel } from "./_fel/felgt_servicio.ts";
+import type { ReceptorGt } from "./_fel/nuc_gt.ts";
+import { AlmacenHotel, type Filas } from "./almacen.ts";
+import type { Canal } from "./entorno.ts";
+
+export interface LineaHotel { tipo: "Servicio" | "Bien"; descripcion: string; cantidad: string; precioUnitario: string; descuento: string }
+export interface CtxHotel { empresa_id: string; hotel_id: number; reserva_id: number; codigo: string; estado: string; actor: string | null; puede_certificar: boolean; puede_ver: boolean; cargos: number; saldo: number; lineas: LineaHotel[] }
+export interface Deps {
+  /** hot.fel_contexto con el JWT de la persona (la base decide). Lanza Error con el mensaje de la base si no puede. */
+  contexto(jwt: string, reserva: number): Promise<CtxHotel>;
+  /** Conexión del servidor a la base (solo tablas hot.fel_*). */
+  filas: Filas;
+  /** Canal de Digifact TEST (secretos del servidor) o el motivo por el que está apagado. */
+  canal(): Promise<Canal | { motivo: string }>;
+  ahora?: () => Date;
+}
+export interface Salida { status: number; json: Record<string, unknown> }
+interface DocFila { id: string; empresa_id: string; receptor: ReceptorGt; lineas: LineaHotel[]; total: string; estado_fiscal: string; autorizacion: string | null; serie: string | null; numero: string | null; fecha_certificacion: string | null }
+
+const RE_NIT = /^\d{1,11}[0-9K]$/i, RE_CUI = /^\d{13}$/;
+const servicios = new WeakMap<Canal, ServicioFelGt>();
+function servicioDe(canal: Canal, d: Deps): ServicioFelGt {
+  let s = servicios.get(canal);
+  if (!s) {
+    s = new ServicioFelGt({
+      clienteDe: (e) => (e === canal.empresa ? canal.cliente : null), emisorDe: (e) => (e === canal.empresa ? canal.emisor : null),
+      almacen: new AlmacenHotel(d.filas),
+      // HOTEL_FEL_TEST=habilitado ES la publicación del ciclo de pruebas autorizado por Carlos (como «CICLO-TEST» en FEL); apagarlo retira la autorización
+      autorizaPrueba: () => AUTORIZACION_CICLO,
+      ...(d.ahora ? { ahora: d.ahora } : {}),
+      auditar: async (evento, ctx, det) => { await d.filas("insert into hot.fel_bitacora (empresa_id, actor_id, evento, detalle) values ($1::uuid, $2::uuid, $3::text, $4::text::jsonb)", [ctx.empresaId, ctx.actorId, evento.slice(0, 80), JSON.stringify(det)]); },
+    });
+    servicios.set(canal, s);
+  }
+  return s;
+}
+const permisos = (c: CtxHotel): string[] => c.puede_certificar ? ["fiscal.certificar", "fiscal.ver", "borradores.ver", "clientes.ver"] : c.puede_ver ? ["fiscal.ver"] : [];
+const DOC_COLS = "id, empresa_id, receptor, lineas, total::text as total, estado_fiscal, autorizacion, serie, numero, fecha_certificacion";
+const aDocumentoFel = (f: DocFila): DocumentoFel => ({ id: f.id, empresaId: f.empresa_id, estadoPreparacion: "revisado", estadoFiscal: f.estado_fiscal, receptor: f.receptor, tipoDte: "FACT", lineas: f.lineas });
+const publicoDoc = (f: DocFila | null) => f ? { estadoFiscal: f.estado_fiscal, total: f.total, receptor: f.receptor, serie: f.serie, numero: f.numero, autorizacion: f.autorizacion, fechaCertificacion: f.fecha_certificacion } : null;
+
+function receptorDe(r: unknown): ReceptorGt {
+  const o = (r && typeof r === "object" ? r : {}) as Record<string, unknown>;
+  const tipo = String(o.tipoId ?? "").toUpperCase(), id = String(o.id ?? "").trim().toUpperCase().replace(/-/g, ""), nombre = String(o.nombre ?? "").trim().replace(/\s+/g, " ");
+  if (tipo === "CF") return { tipoId: "CF", id: "CF", nombre: "Consumidor Final" };
+  if (tipo === "NIT" && !RE_NIT.test(id)) throw new ErrorFelGt("ENTRADA", "NIT no válido (sin guiones)");
+  if (tipo === "CUI" && !RE_CUI.test(id)) throw new ErrorFelGt("ENTRADA", "El CUI (DPI) debe tener 13 dígitos");
+  if (tipo !== "NIT" && tipo !== "CUI") throw new ErrorFelGt("ENTRADA", "Elige NIT, CUI o Consumidor Final");
+  if (nombre.length < 2 || nombre.length > 120) throw new ErrorFelGt("ENTRADA", "Escribe el nombre del cliente (como aparece en SAT)");
+  return { tipoId: tipo, id, nombre };
+}
+
+export async function manejar(auth: string | null, cuerpo: string, d: Deps): Promise<Salida> {
+  const jwt = (auth ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (!jwt) return { status: 401, json: { ok: false, error: "Inicia sesión de nuevo." } };
+  let b: Record<string, unknown>; try { b = JSON.parse(cuerpo || "{}"); } catch { return { status: 400, json: { ok: false, error: "Solicitud no válida." } }; }
+  const accion = String(b.accion ?? ""), reserva = Number(b.reserva);
+  if (!["estado", "nit", "preparar", "certificar", "conciliar", "descargar"].includes(accion)) return { status: 400, json: { ok: false, error: "Acción no válida." } };
+  if (!Number.isSafeInteger(reserva) || reserva <= 0) return { status: 400, json: { ok: false, error: "Falta la reserva." } };
+  let ctx: CtxHotel;
+  try { ctx = await d.contexto(jwt, reserva); }
+  catch (e) {
+    const m = String((e as Error)?.message ?? "");
+    if (/HOTEL_NO_EXISTE|no encontrada/.test(m)) return { status: 404, json: { ok: false, error: "No encontramos esa reserva." } };
+    if (/HOTEL_FEL|HOTEL_SIN_PERMISO|permission denied|42501/.test(m)) return { status: 403, json: { ok: false, error: m.replace(/^.*?HOTEL_\w+:\s*/, "") || "No tienes permiso." } };
+    if (/JWT|sesi[oó]n/i.test(m)) return { status: 401, json: { ok: false, error: "Inicia sesión de nuevo." } };
+    throw e;
+  }
+  if (!ctx.actor) return { status: 401, json: { ok: false, error: "Inicia sesión de nuevo." } };
+  if (!ctx.puede_ver) return { status: 403, json: { ok: false, error: "No tienes permiso para ver la facturación." } };
+  const fel: ContextoFel = { empresaId: ctx.empresa_id, actorId: ctx.actor, permisos: permisos(ctx) };
+  const leerDoc = async () => (await d.filas<DocFila>(`select ${DOC_COLS} from hot.fel_documentos where empresa_id = $1::uuid and reserva_id = $2::bigint`, [ctx.empresa_id, reserva]))[0] ?? null;
+  const canal = await d.canal();
+  const habilitado = "cliente" in canal && canal.empresa === ctx.empresa_id;
+  try {
+    if (accion === "estado") {
+      const doc = await leerDoc();
+      const ops = habilitado && doc ? await servicioDe(canal as Canal, d).estadoDocumento(fel, doc.id) : [];
+      return { status: 200, json: { ok: true, habilitado, ...(habilitado ? {} : { motivo: "cliente" in canal ? "La factura de pruebas no está habilitada para esta empresa." : canal.motivo }), puedeCertificar: ctx.puede_certificar,
+        ambiente: "test", reserva: { codigo: ctx.codigo, estado: ctx.estado, cargos: ctx.cargos, saldo: ctx.saldo, lineas: ctx.lineas }, documento: publicoDoc(doc), operaciones: ops } };
+    }
+    if (!habilitado) return { status: 409, json: { ok: false, error: "cliente" in canal ? "La factura de pruebas no está habilitada para esta empresa." : canal.motivo } };
+    const s = servicioDe(canal as Canal, d);
+    if (accion === "nit") return { status: 200, json: { ok: true, ...(await s.consultarNit(fel, b.nit)) } };
+    if (accion === "descargar") {
+      const doc = await leerDoc(); if (!doc) return { status: 404, json: { ok: false, error: "Esta reserva aún no tiene factura." } };
+      const a = await s.descargar(fel, doc.id, b.tipo === "xml" ? "xml" : "pdf");
+      let bin = ""; for (let i = 0; i < a.contenido.length; i += 0x8000) bin += String.fromCharCode(...a.contenido.subarray(i, i + 0x8000));
+      return { status: 200, json: { ok: true, nombre: a.nombre, mime: a.mime, base64: btoa(bin) } };
+    }
+    if (accion === "conciliar") return { status: 200, json: { ok: true, ...(await s.conciliar(fel, b.operacionId)), documento: publicoDoc(await leerDoc()) } };
+    if (!ctx.puede_certificar) return { status: 403, json: { ok: false, error: "Tu rol no puede emitir facturas (requiere cobrar en caja)." } };
+    if (!["en_casa", "salida"].includes(ctx.estado)) return { status: 409, json: { ok: false, error: "Solo se factura una reserva en casa o con salida." } };
+    if (!(Number(ctx.cargos) > 0) || !ctx.lineas.length) return { status: 409, json: { ok: false, error: "La cuenta no tiene cargos para facturar." } };
+    if (accion === "preparar") {
+      const receptor = receptorDe(b.receptor);
+      // documento de la reserva: se crea o se actualiza con la cuenta de HOY mientras no se haya enviado (la base lo impide si ya salió hacia Digifact)
+      const up = await d.filas<DocFila>(`insert into hot.fel_documentos (empresa_id, hotel_id, reserva_id, receptor, lineas, total, creado_por) values ($1::uuid, $2::bigint, $3::bigint, $4::text::jsonb, $5::text::jsonb, $6::numeric, $7::uuid)
+          on conflict (reserva_id) do update set receptor = excluded.receptor, lineas = excluded.lineas, total = excluded.total
+          where hot.fel_documentos.estado_fiscal = 'ninguno' and not exists (select 1 from hot.fel_operaciones o where o.documento_id = hot.fel_documentos.id and o.estado in ('enviando','certificada','desconocida'))
+          returning ${DOC_COLS}`, [ctx.empresa_id, ctx.hotel_id, reserva, JSON.stringify(receptor), JSON.stringify(ctx.lineas), ctx.cargos, ctx.actor]);
+      const doc = up[0] ?? await leerDoc(); if (!doc) throw new ErrorFelGt("ESTADO", "No se pudo preparar el documento");
+      const r = await s.preparar(fel, aDocumentoFel(doc), { correo: b.correo });
+      return { status: 200, json: { ok: true, preparacion: r, lineas: doc.lineas } };
+    }
+    // certificar: lo que se envía es EXACTAMENTE lo preparado, y la cuenta no debe haber cambiado desde entonces
+    const doc = await leerDoc(); if (!doc) return { status: 404, json: { ok: false, error: "Primero revisa la factura." } };
+    if (doc.estado_fiscal === "ninguno" && JSON.stringify(doc.lineas) !== JSON.stringify(ctx.lineas)) return { status: 409, json: { ok: false, codigo: "DOCUMENTO_CAMBIO", error: "La cuenta cambió desde que revisaste la factura: vuelve a revisarla." } };
+    const r = await s.certificar(fel, aDocumentoFel(doc), { operacionId: b.operacionId, confirmacion: b.confirmacion === CONFIRMACION_TEST ? CONFIRMACION_TEST : b.confirmacion, referencia: b.referencia, huellaEmisor: b.huellaEmisor, correo: b.correo });
+    return { status: 200, json: { ok: true, ...r, documento: publicoDoc(await leerDoc()) } };
+  } catch (e) {
+    if (e instanceof ErrorFelGt) return { status: e.status, json: { ok: false, codigo: e.codigo, error: e.message, ...(e.errores ? { errores: e.errores } : {}) } };
+    throw e;
+  }
+}

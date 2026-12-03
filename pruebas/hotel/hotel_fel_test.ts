@@ -1,0 +1,121 @@
+// deno-lint-ignore-file no-explicit-any
+// Pruebas de la función hotel-fel (supabase/functions/hotel-fel) contra PostgreSQL REAL y un Digifact TEST SIMULADO. Lo arranca test_hotel_fel_funcion.sh.
+import postgres from "npm:postgres@3.4.5";
+import { assert, assertEquals } from "jsr:@std/assert@1";
+import { manejar, type CtxHotel, type Deps } from "../../supabase/functions/hotel-fel/handler.ts";
+import { canalDesdeEntorno } from "../../supabase/functions/hotel-fel/entorno.ts";
+import { huellaEmisor, type DatosEmisor } from "../../supabase/functions/hotel-fel/_fel/datos_emisor.ts";
+
+const sql = postgres(Deno.env.get("HOTEL_FEL_PG")!, { max: 4, prepare: false, onnotice: () => {} });
+const CLAVE = "clave-secreta-de-prueba-123";
+const EMISOR: DatosEmisor = { nit: "5888492", nombre: "EMISOR DE PRUEBA", nombreComercial: "HOTEL DEL RIO PR", afiliacionIva: "GEN", codigoEstablecimiento: "2", correo: "",
+  direccion: { direccion: "4 AVENIDA 15-70 ZONA 10", codigoPostal: "01010", municipio: "Guatemala", departamento: "Guatemala", pais: "GT" }, frases: [{ tipo: 1, escenario: 2 }] };
+const HUELLA = await huellaEmisor(EMISOR);
+const e1 = (await sql`select id::text from t.ids where clave = 'e1'`)[0].id as string;
+const reservas = (await sql`select id::int from hot.reservas order by id`).map((r) => Number(r.id));
+
+// ---------- Digifact TEST simulado (mismas rutas y formas que usa el cliente de FEL)
+const sim = { nuc: 0, login: 0, caido: false, certificados: new Map<string, { aut: string; serie: string; numero: string }>(), pendientes: new Map<string, { aut: string; serie: string; numero: string }>() };
+const b64 = (s: string) => btoa(s);
+const fetchFalso: typeof fetch = async (input, init) => {
+  const u = new URL(String(input)); const body = init?.body ? String(init.body) : "";
+  const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
+  if (u.pathname.endsWith("/login/get_token")) { sim.login++; const j = JSON.parse(body); if (j.Password !== CLAVE) return json({ message: "no" }, 401); return json({ token: "eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4In0.firma" }); }
+  if (u.pathname.endsWith("/v2/transform/nuc_json")) {
+    sim.nuc++; const nuc = JSON.parse(body); const ref = String(JSON.stringify(nuc).match(/[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0] ?? "");
+    const aut = crypto.randomUUID().toUpperCase(), serie = "A1B2C3D4", numero = String(1000 + sim.nuc);
+    if (sim.caido) { sim.pendientes.set(ref.toUpperCase(), { aut, serie, numero }); return new Response("caído", { status: 503 }); }   // Digifact SÍ lo certificó, pero la respuesta se perdió
+    sim.certificados.set(ref.toUpperCase(), { aut, serie, numero });
+    return json({ code: 1, message: "OK", authNumber: aut, batch: serie, serial: numero, enrolledTimeStamp: "2026-12-03T10:00:00", responseData1: b64(`<?xml version="1.0"?><dte numero="${aut}"/>`), responseData3: b64("%PDF-1.4\nprueba\n%%EOF") });
+  }
+  if (u.pathname.endsWith("/Shared")) {
+    const d1 = u.searchParams.get("DATA1"), d2 = u.searchParams.get("DATA2") ?? "";
+    if (d1 === "SHARED_GETINFONITcom") return json({ RESPONSE: [{ NIT: d2.split("|")[1], NOMBRE: "CLIENTE DE PRUEBA, S.A." }] });
+    if (d1 === "SHARED_GETREPORTDAILYACUSES") {
+      const filas = [...sim.certificados].map(([ref, c]) => ({ GUID: c.aut, SERIE: c.serie, NUMERO: c.numero, TIPO_DTE: "FACT", FECHA_DE_CERTIFICACION: "2026-12-03", REFERENCIA_INTERNA: ref, ACUSE_RECEPCION_ESTADO: "ACEPTADO_SAT", ESTATUS: "", TOTAL: "1" }));
+      return json({ REQUEST_DATA: [{ Respuesta: "0" }], RESPONSE: filas });
+    }
+  }
+  return json({ message: "ruta no simulada" }, 404);
+};
+const entorno = (empresa: string) => ({ HOTEL_FEL_TEST: "habilitado", HOTEL_FEL_EMPRESA: empresa, DIGIFACT_TEST_USERNAME: "USUARIO", DIGIFACT_TEST_PASSWORD: CLAVE, DIGIFACT_TEST_NIT: "000005888492", FEL_DIGIFACT_TEST_EMISOR: JSON.stringify(EMISOR), FEL_DIGIFACT_TEST_HUELLA: HUELLA } as Record<string, string>);
+function deps(empresa = e1): Deps {
+  const canal = canalDesdeEntorno((k) => entorno(empresa)[k], fetchFalso);
+  return {
+    // en producción es hot.fel_contexto por la Data API con el JWT de la persona; aquí, la misma función con la sesión simulada de esa persona
+    async contexto(jwt, reserva) { return await sql.begin(async (tx) => { await tx`select t.como(${jwt})`; const r = await tx`select hot.fel_contexto(${reserva}) as c`; return r[0].c as CtxHotel; }) as unknown as CtxHotel; },
+    filas: (q, p) => sql.unsafe(q, (p ?? []) as never[]) as never,
+    canal: () => canal,
+  };
+}
+const D = deps();
+// deno-lint-ignore no-explicit-any
+const llamar = (quien: string, cuerpo: Record<string, unknown>, d = D) => manejar("Bearer " + quien, JSON.stringify(cuerpo), d) as Promise<{ status: number; json: any }>;
+const [R1, R2] = reservas;
+let todas = "";
+const T = (name: string, fn: () => Promise<void>) => Deno.test({ name, fn, sanitizeOps: false, sanitizeResources: false });
+const anota = (x: unknown) => { todas += JSON.stringify(x); return x; };
+
+T("estado: habilitado para la empresa de pruebas, con la cuenta de la reserva", async () => {
+  const r = anota(await llamar("dueno@t.co", { accion: "estado", reserva: R1 })) as { status: number; json: any };
+  assertEquals(r.status, 200); assert(r.json.habilitado); assertEquals(r.json.documento, null); assertEquals(r.json.reserva.lineas.length, 2); assertEquals(Number(r.json.reserva.cargos), 1525);
+});
+T("otra empresa: no habilitado (las credenciales de TEST son de UNA empresa)", async () => {
+  const r = await llamar("dueno@t.co", { accion: "estado", reserva: R1 }, deps(crypto.randomUUID()));
+  assertEquals(r.status, 200); assertEquals(r.json.habilitado, false);
+  assertEquals((await llamar("dueno@t.co", { accion: "preparar", reserva: R1, receptor: { tipoId: "CF" } }, deps(crypto.randomUUID()))).status, 409);
+});
+T("sin sesión, reserva ajena o rol sin caja.cobrar: rechazado", async () => {
+  assertEquals((await manejar(null, "{}", D)).status, 401);
+  assertEquals((await llamar("recep@t.co", { accion: "preparar", reserva: R1, receptor: { tipoId: "CF" } })).status, 403);
+  assertEquals((await llamar("dueno@t.co", { accion: "estado", reserva: 999999 })).status, 404);
+});
+T("consulta de NIT en Digifact (solo lectura)", async () => {
+  const r = await llamar("caja@t.co", { accion: "nit", reserva: R1, nit: "1234567" });
+  assertEquals(r.status, 200); assertEquals(r.json.nombre, "CLIENTE DE PRUEBA, S.A.");
+});
+T("preparar → certificar: UN envío; repetir no reenvía; serie y número quedan en la reserva; PDF descargable", async () => {
+  const p = anota(await llamar("caja@t.co", { accion: "preparar", reserva: R1, receptor: { tipoId: "NIT", id: "1234567", nombre: "Cliente de Prueba, S.A." } })) as { status: number; json: any };
+  assertEquals(p.status, 200, JSON.stringify(p.json)); assertEquals(sim.nuc, 0, "preparar no envía nada");
+  const pr = p.json.preparacion; assertEquals(pr.total, "1525.000000");
+  const mala = await llamar("caja@t.co", { accion: "certificar", reserva: R1, operacionId: pr.operacionId, referencia: pr.referencia, huellaEmisor: pr.huellaEmisor, confirmacion: "si" });
+  assertEquals(mala.status, 400); assertEquals(sim.nuc, 0);
+  const c = anota(await llamar("caja@t.co", { accion: "certificar", reserva: R1, operacionId: pr.operacionId, referencia: pr.referencia, huellaEmisor: pr.huellaEmisor, confirmacion: "CERTIFICAR-TEST" })) as { status: number; json: any };
+  assertEquals(c.status, 200, JSON.stringify(c.json)); assertEquals(c.json.operacion.estado, "certificada"); assertEquals(sim.nuc, 1);
+  assertEquals(c.json.documento.estadoFiscal, "certificado"); assertEquals(c.json.documento.serie, "A1B2C3D4"); assert(c.json.documento.autorizacion);
+  const otra = await llamar("caja@t.co", { accion: "certificar", reserva: R1, operacionId: pr.operacionId, referencia: pr.referencia, huellaEmisor: pr.huellaEmisor, confirmacion: "CERTIFICAR-TEST" });
+  assertEquals(otra.json.reutilizada, true); assertEquals(sim.nuc, 1, "repetir NO reenvía");
+  const p2 = await llamar("dueno@t.co", { accion: "preparar", reserva: R1, receptor: { tipoId: "CF" } });
+  assertEquals(p2.status, 409); assertEquals(sim.nuc, 1, "una reserva certificada no se vuelve a facturar");
+  const pdf = await llamar("dueno@t.co", { accion: "descargar", reserva: R1, tipo: "pdf" });
+  assertEquals(pdf.status, 200); assert(String(pdf.json.base64).startsWith("JVBER")); assertEquals(pdf.json.mime, "application/pdf");
+  const e = await llamar("recep@t.co", { accion: "estado", reserva: R1 });
+  assertEquals(e.json.documento.numero, c.json.documento.numero, "recepción ve la factura emitida");
+});
+T("la cuenta cambia después de revisar: no se certifica lo que ya no corresponde", async () => {
+  const p = await llamar("dueno@t.co", { accion: "preparar", reserva: R2, receptor: { tipoId: "CF" } }); assertEquals(p.status, 200, JSON.stringify(p.json));
+  await sql.begin(async (tx) => { await tx`select t.como('dueno@t.co')`; await tx`insert into hot.consumos (empresa_id, reserva_id, concepto, monto) values (${e1}, ${R2}, 'Minibar', 30)`; });
+  const pr = p.json.preparacion;
+  const c = await llamar("dueno@t.co", { accion: "certificar", reserva: R2, operacionId: pr.operacionId, referencia: pr.referencia, huellaEmisor: pr.huellaEmisor, confirmacion: "CERTIFICAR-TEST" });
+  assertEquals(c.status, 409); assertEquals(c.json.codigo, "DOCUMENTO_CAMBIO"); assertEquals(sim.nuc, 1);
+});
+T("respuesta perdida (Digifact caído tras certificar): queda «desconocida», NO se reenvía y se concilia por la referencia", async () => {
+  const p = await llamar("dueno@t.co", { accion: "preparar", reserva: R2, receptor: { tipoId: "CF" } }); const pr = p.json.preparacion;
+  assertEquals(pr.total, "510.000000");
+  sim.caido = true;
+  const c = await llamar("dueno@t.co", { accion: "certificar", reserva: R2, operacionId: pr.operacionId, referencia: pr.referencia, huellaEmisor: pr.huellaEmisor, confirmacion: "CERTIFICAR-TEST" });
+  sim.caido = false; assertEquals(c.json.operacion.estado, "desconocida"); assertEquals(sim.nuc, 2);
+  const p2 = await llamar("dueno@t.co", { accion: "preparar", reserva: R2, receptor: { tipoId: "CF" } });
+  assertEquals(p2.status, 409, "con un resultado incierto no se prepara otro envío");
+  // Digifact termina de registrarlo y aparece en su reporte: la conciliación adopta ESE resultado (sin reenviar)
+  for (const [k, v] of sim.pendientes) sim.certificados.set(k, v);
+  const k = await llamar("caja@t.co", { accion: "conciliar", reserva: R2, operacionId: pr.operacionId });
+  assertEquals(k.status, 200, JSON.stringify(k.json)); assertEquals(k.json.resultado, "certificada"); assertEquals(k.json.documento.estadoFiscal, "certificado"); assertEquals(sim.nuc, 2);
+});
+T("la bitácora queda escrita y ninguna respuesta ni registro contiene la contraseña", async () => {
+  const n = await sql`select count(*)::int as n, bool_or(detalle::text like ${"%" + CLAVE + "%"}) as fuga from hot.fel_bitacora`;
+  assert(n[0].n >= 6); assertEquals(n[0].fuga, false); assert(!todas.includes(CLAVE));
+  const ops = await sql`select estado, count(*)::int n from hot.fel_operaciones group by 1 order by 1`;
+  assertEquals(ops.filter((o) => o.estado === "certificada").reduce((a, o) => a + o.n, 0), 2);
+  await sql.end();
+});

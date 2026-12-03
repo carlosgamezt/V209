@@ -1,0 +1,26 @@
+// NEXA Hotel · Edge Function «hotel-fel» (verify_jwt = true): factura FEL de PRUEBAS con Digifact TEST. Ver handler.ts y entorno.ts.
+// Secretos automáticos de Supabase: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_DB_URL. Secretos propios (Carlos los pone en Supabase; NUNCA se imprimen): ver entorno.ts.
+import { createClient } from "npm:@supabase/supabase-js@2";
+import postgres from "npm:postgres@3.4.5";
+import { manejar, type CtxHotel, type Deps } from "./handler.ts";
+import { canalDesdeEntorno, type Canal } from "./entorno.ts";
+
+const env = (n: string) => Deno.env.get(n) ?? undefined;
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const sql = postgres(env("SUPABASE_DB_URL") ?? "", { max: 2, idle_timeout: 20, prepare: false });
+const comoQuien = (jwt: string) => createClient(env("SUPABASE_URL") ?? "", env("SUPABASE_ANON_KEY") ?? "", { auth: { persistSession: false }, global: { headers: { Authorization: "Bearer " + jwt } } });
+// el canal (cliente de Digifact con su token en memoria) se arma una vez por instancia
+let canal: Promise<Canal | { motivo: string }> | null = null;
+
+const deps: Deps = {
+  async contexto(jwt, reserva) { const { data, error } = await comoQuien(jwt).schema("hot").rpc("fel_contexto", { p_reserva: reserva }); if (error) throw new Error(error.message); return data as CtxHotel; },
+  filas: (q, p) => sql.unsafe(q, (p ?? []) as postgres.ParameterOrJSON<never>[]) as never,
+  canal: () => (canal ??= canalDesdeEntorno(env)),
+};
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return new Response(JSON.stringify({ ok: false, error: "Método no permitido." }), { status: 405, headers: { ...CORS, "Content-Type": "application/json" } });
+  let s; try { s = await manejar(req.headers.get("Authorization"), await req.text(), deps); } catch (_) { s = { status: 500, json: { ok: false, error: "No se pudo completar. Intenta de nuevo." } }; }
+  return new Response(JSON.stringify(s.json), { status: s.status, headers: { ...CORS, "Content-Type": "application/json" } });
+});

@@ -157,6 +157,44 @@ select jsonb_build_object('paso', 'hotel_h07_creador_hoteles', 'funcion', to_reg
   'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h07_creador_hoteles;
 """
     return s
+SALIDA_H09 = R / "supabase/auto/hotel_h09_fel_pruebas.sql"
+def generar_h09():
+    s = f"""-- NEXA HOTEL · H09 (factura FEL de PRUEBAS con Digifact TEST: almacén del motor de FEL y hot.fel_contexto). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
+-- Crea solo tablas hot.fel_* (RLS, authenticated solo lee; escribe la función hotel-fel) y una función SECURITY INVOKER. No toca datos existentes, public ni FEL. Solo ambiente test.
+-- Una transacción; si cualquier comprobación falla, todo se deshace. Reversión: hotel/migraciones/H09_reversion.sql (conserva el historial fiscal).
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '100s';
+create temp table _g (clave text primary key, valor text) on commit drop;
+insert into _g select 'huella', {core.HUELLA};
+do $g$ begin
+  if to_regclass('hot.reservas') is null or to_regprocedure('hot.cuenta(bigint)') is null or to_regprocedure('core_rls.puede(uuid,text,text)') is null then raise exception 'Detenido: falta Hotel H00–H05 o NEXA CORE'; end if;
+end $g$;
+-- ====== H09_fel_pruebas ======
+{cuerpo('H09_fel_pruebas')}
+"""
+    s += core.verificacion("huella")
+    s += """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+end $h$;
+do $hv$ declare n int; begin
+  select count(*) into n from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname = 'hot' and c.relkind = 'r' and not c.relrowsecurity and c.relname not like 'respaldo\\_%';
+  if n > 0 then raise exception 'DESHECHO: % tablas de hot sin RLS', n; end if;
+  select count(*) into n from pg_class c join pg_namespace s on s.oid = c.relnamespace, lateral aclexplode(c.relacl) a where s.nspname = 'hot' and a.grantee in (0::oid, 'anon'::regrole::oid);
+  if n > 0 then raise exception 'DESHECHO: anon o público con permisos en tablas de hot (%)', n; end if;
+  select count(*) into n from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'hot' and (has_function_privilege('anon', p.oid, 'execute'));
+  if n > 0 then raise exception 'DESHECHO: % funciones de hot ejecutables por anon', n; end if;
+  select count(*) into n from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'hot' and p.prosecdef and p.proname not in ('huespedes_nombres', 'importar_hotel', 'es_creador');
+  if n > 0 then raise exception 'DESHECHO: % funciones SECURITY DEFINER no previstas en hot', n; end if;
+  if has_table_privilege('authenticated', 'hot.fel_documentos', 'insert') or has_table_privilege('authenticated', 'hot.fel_operaciones', 'update') or has_table_privilege('authenticated', 'hot.fel_artefactos', 'select') then raise exception 'DESHECHO: authenticated puede escribir o leer archivos fiscales directamente'; end if;
+end $hv$;
+commit;
+select jsonb_build_object('paso', 'hotel_h09_fel_pruebas',
+  'tablas_fel', (select count(*) from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname = 'hot' and c.relkind = 'r' and c.relname like 'fel\\_%'),
+  'funcion', to_regprocedure('hot.fel_contexto(bigint)') is not null,
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h09_fel_pruebas;
+"""
+    return s
 SALIDA_H08 = R / "supabase/auto/hotel_h08_cobro_checkin.sql"
 def generar_h08():
     s = f"""-- NEXA HOTEL · H08 (cobro en el check-in: Efectivo, Tarjeta, Transferencia, Depósito bancario y pago mixto; boleta, fecha del pago y verificación). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
@@ -199,7 +237,7 @@ select jsonb_build_object('paso', 'hotel_h08_cobro_checkin', 'funciones', (selec
     return s
 if __name__ == "__main__":
     mal = 0
-    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H08, generar_h08())):
+    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H09, generar_h09()), (SALIDA_H08, generar_h08())):
         if len(sys.argv) > 1 and sys.argv[1] == "--verificar":
             if not (salida.exists() and salida.read_text() == sql): print("NO coincide:", salida.name); mal = 1
         else: salida.write_text(sql); print("generado", salida.relative_to(R), len(sql))
