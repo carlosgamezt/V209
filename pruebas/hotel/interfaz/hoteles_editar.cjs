@@ -78,6 +78,11 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     await p.evaluate(() => ACT.editarHotel({ dataset: { hid: D().hoteles.find(h => h.empresa === 'E9').id } })); await p.waitForTimeout(200);
     ok(await p.locator('#dlg [data-act=quitarHotel]').isVisible() && /único hotel de su empresa/.test(await p.innerText('#dlg')), `${D}: el único hotel de una empresa también se puede quitar, con aviso`);
     await p.evaluate(() => { dlg.close(); D().hoteles = D().hoteles.filter(h => h.id !== 'h999') });
+    // v549: la empresa sin hotel se muestra al creador como «Hoteles · acceso admin» (sin el nombre de la empresa)
+    await p.evaluate(async () => { S.me.plataforma = true; S.real.emps = [...S.real.emps, { id: 'E8', nombre: 'Nexa Sistegua PA', roles: ['hotel.administrador'], modulos: [{ modulo: 'hotel' }] }]; await cargarHoteles(); ir('gestion', 'hoteles') }); await p.waitForTimeout(300);
+    const ga = await p.innerText('main'); ok(/Hoteles · acceso admin/.test(ga) && !/Nexa Sistegua PA/.test(ga), `${D}: el creador ve «Hoteles · acceso admin» en lugar de la empresa vacía`);
+    await p.evaluate(async () => { S.me.plataforma = false; await cargarHoteles() }); ok(await p.evaluate(() => D().hoteles.some(h => h.virtual && h.nombre === 'Nexa Sistegua PA')), `${D}: a quien no es creador se le sigue mostrando el nombre de la empresa`);
+    await p.evaluate(async () => { S.real.emps = S.real.emps.filter(e => e.id !== 'E8'); await cargarHoteles() });
     ok(!errs.length, `${D}: sin errores de JavaScript ${errs.join(' | ')}`); await ctx.close();
   }
   await b.close(); srv.close(); console.log(fallos ? `${fallos} FALLOS` : 'HOTELES Y TIPOS OK'); process.exit(fallos ? 1 : 0);
