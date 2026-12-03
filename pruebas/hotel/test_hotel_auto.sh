@@ -73,8 +73,12 @@ S -d nexa -At -f $A/hotel_h06_importacion.sql >$D/h6.txt 2>$D/err.txt || { head 
 grep -q '"funcion": true' $D/h6.txt && grep -q '"anon_ejecuta": false' $D/h6.txt && grep -q '"verificacion_ok": "true"' $D/h6.txt && ok "hotel_h06_importacion: instalado con verificación y prueba con persona real (rechazada)" || { cat $D/h6.txt; fallo "resultado de hotel_h06_importacion"; }
 S -d nexa -At -f $A/hotel_h06_importacion.sql >/dev/null 2>$D/err.txt && ok "hotel_h06_importacion: repetirlo es seguro (idempotente)" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h06_importacion"; }
 V=$(S -d nexa -At -f supabase/consultas/hotel_verificar.sql); echo "$V" | python3 -c "import json,sys; d=json.load(sys.stdin); assert sorted(d['funciones_definer'])==['huespedes_nombres','importar_hotel'] and d['anon_ejecuta_funciones']==0, d" && ok "consulta de verificación tras H06: solo huespedes_nombres e importar_hotel son SECURITY DEFINER; anon 0"
+# --- H07: solo el creador da de alta hoteles y módulos ---
+S -d nexa -At -f $A/hotel_h07_creador_hoteles.sql >$D/h7.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h07_creador_hoteles"; }
+grep -q '"funcion": true' $D/h7.txt && grep -q '"anon_ejecuta": false' $D/h7.txt && grep -q '"politicas_creador": 2' $D/h7.txt && grep -q '"verificacion_ok": "true"' $D/h7.txt && ok "hotel_h07_creador_hoteles: instalado con verificación y prueba con persona real (no puede dar de alta hoteles)" || { cat $D/h7.txt; fallo "resultado de hotel_h07_creador_hoteles"; }
+S -d nexa -At -f $A/hotel_h07_creador_hoteles.sql >/dev/null 2>$D/err.txt && ok "hotel_h07_creador_hoteles: repetirlo es seguro (idempotente)" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h07"; }
 # --- reversión ---
-for r in H06 H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
-ok "reversión H06→H02 sobre la réplica de producción (con respaldo)"
+for r in H07 H06 H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
+ok "reversión H07→H02 sobre la réplica de producción (con respaldo)"
 S -d nexa -At -f $A/hotel_h00_h05.sql >/dev/null 2>$D/err.txt && ok "se vuelve a publicar después de revertir" || { head -4 $D/err.txt; fallo "reaplicar tras revertir"; }
 echo "HOTEL AUTO OK"

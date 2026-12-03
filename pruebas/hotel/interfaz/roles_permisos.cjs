@@ -40,6 +40,9 @@ const SIM = ({ man }) => {
     const ops = await p.$$eval('[data-act=darol]', x => x.map(e => e.querySelector('span').firstChild.textContent.trim()));
     ok(JSON.stringify(ops) === JSON.stringify(['Propietario', 'Administrador del hotel', 'Recepcionista', 'Cajero', 'Limpieza']), `${D}: Dar acceso muestra los 5 roles principales del hotel (${ops.join(', ')})`);
     ok(await p.locator('a[href="#/permisos/E1/hotel"]').count() === 1, `${D}: desde Dar acceso hay un enlace a editar los permisos de Hotel`);
+    ok(await p.locator('a.plant-dl').count() === 1 && await p.locator('[data-act=himp][data-id=E1]').count() === 1, `${D}: Dar acceso trae «Descargar plantilla de Excel» e «Importar hotel (Excel)»`);
+    if (!movil) { const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 8000 }).catch(() => null), p.click('a.plant-dl')]); const pth = dl && await dl.path(); ok(dl && dl.suggestedFilename() === 'plantilla_hotel_nexa.xlsx' && pth && fs.statSync(pth).size > 10000, 'PC: la plantilla se descarga como archivo de Excel'); }
+    await p.click('[data-act=himp][data-id=E1]'); await p.waitForTimeout(300); ok(/Importar hotel desde Excel/.test(await p.innerText('body')) && await p.locator('#himpf').count() === 1, `${D}: «Importar hotel (Excel)» abre la importación de esa empresa`); await p.click('[data-act=cerrar]'); await p.waitForTimeout(200);
     if (movil && CAP) await p.screenshot({ path: CAP + '/dar_acceso_hotel.png', fullPage: true });
     await p.click('[data-act=damas]'); await p.waitForTimeout(200); ok(await p.locator('[data-act=darol]').count() === 5 + 3 + MAN.roles.length, `${D}: «Más roles» muestra también todos los roles sueltos`);
     await p.fill('#iem', 'Dueno.Rio'); await p.locator('[data-act=darol]', { hasText: 'Dueño' }).click(); await p.click('[data-act=dacrear]'); await p.waitForSelector('.cred');

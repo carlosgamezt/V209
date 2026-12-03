@@ -9,6 +9,8 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     const D = movil ? 'celular' : 'PC', ctx = await b.newContext(movil ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 900 } }), p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e)));
     await p.addInitScript(m => { window.__MOCK = m }, {}); await p.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: MOCK })); await p.route('**/supabase.js', r => r.fulfill({ contentType: 'text/javascript', body: '' })); await p.route(/fonts\.|jsdelivr/, r => r.abort());
     await p.goto(`http://127.0.0.1:${port}/hotel.html`); await p.waitForFunction(() => typeof ir === 'function' && typeof S !== 'undefined' && S.me && S.me.empresas && S.hotel); await p.waitForTimeout(500);
+    await p.evaluate(() => ir('gestion')); await p.waitForTimeout(400); ok(await p.locator('[data-act=nuevoHotel]').count() === 0 && await p.locator('[data-act=nuevoModulo]').count() === 0, `${D}: el administrador del hotel no ve «＋ Hotel» ni «＋ Módulo» (solo el creador)`);
+    await p.evaluate(() => { S.me.plataforma = true; ir('gestion') }); await p.waitForTimeout(400); ok(await p.locator('[data-act=nuevoHotel]').count() === 1, `${D}: el creador sí ve «＋ Hotel»`); await p.evaluate(() => { S.me.plataforma = false });
     await p.evaluate(() => ir('cuenta')); await p.waitForSelector('[data-act=micta]');
     ok(await p.locator('[data-act=micta]').count() === 4 && await p.locator('[data-act=nexa]').count() === 0, `${D}: Mi cuenta tiene sus 4 opciones y ninguna saca de Hotel`);
     await p.locator('[data-act=micta][data-k="0"]').click(); await p.waitForSelector('#dlg[open]');

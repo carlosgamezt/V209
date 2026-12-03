@@ -77,4 +77,24 @@ J=$(cat $D/datos.json); E1=$(Q -At -c "select id from core.empresas where nombre
 echo "$R" | grep -q '"habitaciones": 16' && [ "$(Q -At -c "select count(*) from hot.habitaciones h join hot.hoteles o on o.id=h.hotel_id where o.nombre='Hotel Ejemplo'")" = 16 ] && ok "la plantilla de ejemplo, leída por el panel, se importa completa (16 habitaciones, tarifas y temporadas)" || { echo "$R"; fallo "resultado de importar la plantilla"; }
 Q -f hotel/migraciones/H06_reversion.sql >/dev/null && [ "$(Q -At -c "select count(*) from hot.hoteles")" = 3 ] && ok "reversión H06: retira la función y conserva los hoteles importados" || fallo "reversión H06"
 Q -f hotel/migraciones/H06_importacion.sql >/dev/null && ok "H06 se vuelve a aplicar después de la reversión"
+# --- H07: solo el creador da de alta hoteles y módulos; el administrador del hotel sigue con habitaciones y puede renombrar ---
+Q -f hotel/migraciones/H07_creador_hoteles.sql >/dev/null && Q -f hotel/migraciones/H07_creador_hoteles.sql >/dev/null && ok "H07 carga y es idempotente" || fallo "H07 no carga"
+cat > $D/h7.sql <<'SQL'
+\set ON_ERROR_STOP 1
+do $$ declare e1 uuid; h bigint; m bigint; t bigint;
+begin
+  select id into e1 from core.empresas where nombre_comercial='Cliente Uno'; select id into h from hot.hoteles where empresa_id=e1 order by nombre limit 1;
+  select id into m from hot.modulos where hotel_id=h limit 1; select id into t from hot.tipos_habitacion where empresa_id=e1 limit 1;
+  perform t.como('dueno@t.co'); perform t.ok(not hot.es_creador(), 'el administrador del hotel no es creador');
+  perform t.ok(t.esperar(format('insert into hot.hoteles (empresa_id, nombre) values (%L, %L)', e1, 'Hotel Nuevo'), 'row-level security'), 'el administrador del hotel ya no da de alta hoteles');
+  perform t.ok(t.esperar(format('insert into hot.modulos (empresa_id, hotel_id, nombre, niveles) values (%L, %L, %L, 2)', e1, h, 'Torre Z'), 'row-level security'), 'el administrador del hotel ya no da de alta módulos');
+  update hot.hoteles set nombre = nombre || ' ' where id = h; perform t.ok(found, 'el administrador del hotel sí puede renombrar su hotel');
+  insert into hot.habitaciones (empresa_id, hotel_id, modulo_id, nivel, codigo, tipo_id, tipo, capacidad) values (e1, h, m, 1, 'H07X', t, 'doble', 2); perform t.ok(true, 'el administrador del hotel sigue dando de alta habitaciones');
+  perform t.como('plat@t.co','aal1'); perform t.ok(hot.es_creador(), 'el creador sí es creador');
+  reset role;
+end $$;
+SQL
+Q -At -f $D/h7.sql 2>$D/e7.txt >/dev/null || { grep -E -A3 "ERROR|FALLO" $D/e7.txt | head -8; fallo "pruebas de H07"; }
+grep -E "NOTICE:  OK" $D/e7.txt | sed 's/^.*NOTICE:  //'
+Q -f hotel/migraciones/H07_reversion.sql >/dev/null && Q -f hotel/migraciones/H07_creador_hoteles.sql >/dev/null && ok "reversión H07 y se vuelve a aplicar" || fallo "reversión H07"
 echo "HOTEL IMPORTAR OK ($(grep -c "NOTICE:  OK" $D/e.txt) comprobaciones)"
