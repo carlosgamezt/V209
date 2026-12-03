@@ -148,7 +148,7 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - hotel-fel `emitir`: pide a Digifact solo el XML (el PDF de Digifact se trae y guarda al pedirlo; Hotel imprime su ticket/carta) y guarda `hotel.tiempos` en hot.fel_bitacora (ms por tramo + nombres de región). Deno 12/12.
 - Pantalla: el tiempo se mide desde el toque de «Confirmar»; nueva reservación con solo la noche de hoy por omisión, lista con solo habitaciones disponibles (las demás a un toque) y la elegida resaltada (`hotel.css?v=28`). Interfaz 13/13.
 
-## NEXA Hotel — v566 + H19: DPI en el check-in con interruptor por hotel; calentar abre la base (3-dic-2026)
+## NEXA Hotel — v566 + H19: DPI en el check-in con interruptor por hotel; calentar abre la base (3-dic-2026, PUBLICADO 17:23 UTC, PR #31; H19 verificada: columna 1, hoteles_con_dpi 0)
 - Medición real v565 (16:57 y 17:09): red teléfono↔función ~0,65 s; servidor 3,1–4,0 s cuando la conexión a la base estaba cerrada (preparar 0,26–0,81 s vs 0,03 s).
 - H19 (`supabase/auto/hotel_h19_dpi_checkin.sql`, aditiva): `hot.politicas.pedir_dpi_checkin boolean default false` + permiso de editarla. Reversión: `H19_reversion.sql` (conserva la columna). test_hotel_auto OK (instala, repite, revierte H19→H02).
 - Pantalla: el check-in solo pide DPI/pasaporte si el hotel lo activa en Gestión → Configuración («Pedir DPI o pasaporte del huésped en el check-in»); sin H19 sigue pidiéndolo como antes.
