@@ -62,7 +62,15 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
       await p.fill(`#fGrpNom [name=o${id}]`, 'Pedro Dos'); await p.click('#fGrpNom [type=submit]'); await p.waitForTimeout(400);
       ok((await p.evaluate(id => window.__db.reservas.find(r => r.id === id).ocupante, id)) === 'Pedro Dos', `${D} real: cambiar el nombre actualiza solo «ocupante» de esa reserva`);
       // check-in de una habitación con nombre propio: el documento queda en esa reserva, no en el encargado
-      const im = await p.evaluate(() => D().reservas.find(r => r.ocu === 'María Uno').id); await p.evaluate(id => { dlg.close(); checkin(id) }, im); await p.waitForTimeout(200);
+      const im = await p.evaluate(() => D().reservas.find(r => r.ocu === 'María Uno').id);
+      // v566: el DPI está APAGADO por omisión (interruptor por hotel): el check-in no lo pide
+      await p.evaluate(id => { dlg.close(); D().config.dpi = false; checkin(id) }, im); await p.waitForTimeout(200);
+      ok(!(await p.isVisible('#fIn [name=num]')) && !(await p.evaluate(() => $('#fIn [name=num]').required)), `${D} real: con el interruptor apagado, el check-in no pide DPI`);
+      // Gestión → Configuración: el interruptor se guarda en hot.politicas (pedir_dpi_checkin)
+      await p.evaluate(() => { dlg.close(); ir('gestion', 'config') }); await p.waitForSelector('#fCfg [name=dpi]', { timeout: 3000 }).catch(() => {});
+      if (await p.$('#fCfg [name=dpi]')) { await p.check('#fCfg [name=dpi]'); await p.click('#fCfg [type=submit]'); await p.waitForTimeout(500); ok(await p.evaluate(() => D().config.dpi === true && window.__db.politicas.some(x => x.pedir_dpi_checkin === true)), `${D} real: Configuración activa «Pedir DPI o pasaporte» y queda guardado`); }
+      else ok(false, `${D} real: Configuración muestra el interruptor del DPI`);
+      await p.evaluate(id => { dlg.close(); D().config.dpi = true; checkin(id) }, im); await p.waitForTimeout(200);
       ok(/Check-in · María Uno/.test(await p.innerText('#dlg h2')), `${D} real: el check-in muestra a quien ocupa la habitación`);
       await p.fill('#fIn [name=num]', '2999888770101'); await p.click('#fIn [type=submit]'); await p.waitForTimeout(500);
       const ck = await p.evaluate(id => { const r = window.__db.reservas.find(x => x.id === id); return { doc: r.ocupante_doc, est: r.estado, enc: window.__db.huespedes.find(h => h.id === r.huesped_id).doc_num || null } }, im);

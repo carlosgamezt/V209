@@ -147,7 +147,9 @@ T("respuesta perdida (Digifact caído tras certificar): queda «desconocida», N
 });
 T("calentar (como NEXA FEL): solo el token y UNA consulta de solo lectura; no envía ni crea documentos; sin caja.cobrar no hace nada", async () => {
   const antes = { nuc: sim.nuc, docs: Number((await sql`select count(*) from hot.fel_documentos`)[0].count) }, l0 = sim.login;
-  const r = await llamar("caja@t.co", { accion: "calentar", reserva: R3, consulta: true });
+  let pings = 0; const dC: Deps = { ...D, ping: async () => { pings++; return 3; } };
+  const r = await llamar("caja@t.co", { accion: "calentar", reserva: R3, consulta: true }, dC);
+  assertEquals(pings, 1, "calentar también abre la conexión a la base (select 1)");
   assertEquals(r.status, 200, JSON.stringify(r.json)); assertEquals(r.json.ok, true); assertEquals(r.json.regiones?.base, "us-west-2", "devuelve la región de la base (solo el nombre)");
   const r2 = await llamar("recep@t.co", { accion: "calentar", reserva: R3, consulta: true });
   assertEquals(r2.status, 200); assertEquals(sim.nuc, antes.nuc, "no certifica"); assert(sim.login - l0 <= 1, "a lo más un inicio de sesión");

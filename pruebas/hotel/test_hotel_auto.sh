@@ -114,8 +114,11 @@ S -d nexa -At -f $A/hotel_h17_fel_contexto_hotel.sql >/dev/null 2>$D/err.txt && 
 S -d nexa -At -f $A/hotel_h18_nit_nombre.sql >$D/h18.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h18_nit_nombre"; }
 grep -q '"columna": 1' $D/h18.txt && grep -q '"verificacion_ok": "true"' $D/h18.txt && ok "hotel_h18_nit_nombre: instalado con verificación" || { cat $D/h18.txt; fallo "verificación hotel_h18"; }
 S -d nexa -At -f $A/hotel_h18_nit_nombre.sql >/dev/null 2>$D/err.txt && ok "hotel_h18_nit_nombre: repetirlo es seguro" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h18"; }
+S -d nexa -At -f $A/hotel_h19_dpi_checkin.sql >$D/h19.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h19_dpi_checkin"; }
+grep -q '"columna": 1' $D/h19.txt && grep -q '"hoteles_con_dpi": 0' $D/h19.txt && grep -q '"verificacion_ok": "true"' $D/h19.txt && ok "hotel_h19_dpi_checkin: instalado con verificación (apagado en todos los hoteles)" || { cat $D/h19.txt; fallo "verificación hotel_h19"; }
+S -d nexa -At -f $A/hotel_h19_dpi_checkin.sql >/dev/null 2>$D/err.txt && ok "hotel_h19_dpi_checkin: repetirlo es seguro" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h19"; }
 # --- reversión (en orden inverso: H08 se aplica después de H09) ---
-for r in H18 H17 H16 H15 H14 H13 H12 H11 H10 H08 H09 H07 H06 H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
-ok "reversión H18→H02 sobre la réplica de producción (con respaldo)"
+for r in H19 H18 H17 H16 H15 H14 H13 H12 H11 H10 H08 H09 H07 H06 H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
+ok "reversión H19→H02 sobre la réplica de producción (con respaldo)"
 S -d nexa -At -f $A/hotel_h00_h05.sql >/dev/null 2>$D/err.txt && ok "se vuelve a publicar después de revertir" || { head -4 $D/err.txt; cat $D/err.txt | head -8; fallo "reaplicar tras revertir"; }
 echo "HOTEL AUTO OK"
