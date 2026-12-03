@@ -151,7 +151,8 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
         await segundoPlano(d.filas("insert into hot.fel_bitacora (empresa_id, actor_id, evento, detalle) values ($1::uuid, $2::uuid, 'hotel.sondeo', $3::text::jsonb)", [ctx.empresa_id, ctx.actor, JSON.stringify(sondeo)]));
         return { status: 200, json: { ok: true, regiones, sondeo } };
       }
-      if (ctx.puede_certificar) { try { await s.calentar(fel, { consulta: b.consulta === true }); } catch { /* solo es una optimización */ } }
+      // v566: también abre la conexión a la base (select 1) a la vez que Digifact: tras unos minutos sin uso la primera factura pagaba la reconexión (preparar 0,8 s en vez de 0,03 s)
+      if (ctx.puede_certificar) { await Promise.all([s.calentar(fel, { consulta: b.consulta === true }).catch(() => {}), d.ping ? d.ping().catch(() => 0) : null]); }
       return { status: 200, json: { ok: true, regiones } };
     }
     if (!ctx.puede_certificar) return { status: 403, json: { ok: false, error: "Tu rol no puede emitir facturas (requiere cobrar en caja)." } };

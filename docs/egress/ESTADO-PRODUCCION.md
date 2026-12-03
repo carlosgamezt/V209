@@ -148,7 +148,13 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - hotel-fel `emitir`: pide a Digifact solo el XML (el PDF de Digifact se trae y guarda al pedirlo; Hotel imprime su ticket/carta) y guarda `hotel.tiempos` en hot.fel_bitacora (ms por tramo + nombres de región). Deno 12/12.
 - Pantalla: el tiempo se mide desde el toque de «Confirmar»; nueva reservación con solo la noche de hoy por omisión, lista con solo habitaciones disponibles (las demás a un toque) y la elegida resaltada (`hotel.css?v=28`). Interfaz 13/13.
 
-## NEXA Hotel — v565: permiso CORS guardado 2 h y medición de la red (3-dic-2026)
+## NEXA Hotel — v566 + H19: DPI en el check-in con interruptor por hotel; calentar abre la base (3-dic-2026)
+- Medición real v565 (16:57 y 17:09): red teléfono↔función ~0,65 s; servidor 3,1–4,0 s cuando la conexión a la base estaba cerrada (preparar 0,26–0,81 s vs 0,03 s).
+- H19 (`supabase/auto/hotel_h19_dpi_checkin.sql`, aditiva): `hot.politicas.pedir_dpi_checkin boolean default false` + permiso de editarla. Reversión: `H19_reversion.sql` (conserva la columna). test_hotel_auto OK (instala, repite, revierte H19→H02).
+- Pantalla: el check-in solo pide DPI/pasaporte si el hotel lo activa en Gestión → Configuración («Pedir DPI o pasaporte del huésped en el check-in»); sin H19 sigue pidiéndolo como antes.
+- hotel-fel: «calentar» también hace `select 1` (deja abierta la conexión a la base). Deno 13/13; interfaz 13/13 (simulado).
+
+## NEXA Hotel — v565: permiso CORS guardado 2 h y medición de la red (3-dic-2026, PUBLICADO 16:56 UTC, PR #30)
 - Medición real v564 (16:47–16:49): servidor 2,4–2,7 s (Digifact 2,3 s con chequeo 0,45–0,75; Nexa ~0,2 s), teléfono antes 0,4–0,9 s; Carlos ve 5–6 s ⇒ ~2 s entre el teléfono y la función.
 - hotel-fel: `Access-Control-Max-Age: 7200` (sin él el navegador repetía la consulta previa CORS cada 5 s: una ida y vuelta extra antes de cada factura); guarda en `hotel.tiempos` lo que midió el teléfono en la factura anterior (`ultimoFnMs`, `ultimoTotalMs`, `ultimoAntesMs`).
 - Pantalla: el desglose separa «cobro» y «red». Deno 13/13; interfaz OK (simulado).
