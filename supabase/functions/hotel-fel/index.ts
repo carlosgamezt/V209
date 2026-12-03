@@ -6,7 +6,7 @@ import { manejar, type CtxHotel, type CtxBusqueda, type Deps } from "./handler.t
 import { canalDesdeEntorno, type Canal } from "./entorno.ts";
 
 const env = (n: string) => Deno.env.get(n) ?? undefined;
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const sql = postgres(env("SUPABASE_DB_URL") ?? "", { max: 2, idle_timeout: 20, prepare: false });
 const comoQuien = (jwt: string) => createClient(env("SUPABASE_URL") ?? "", env("SUPABASE_ANON_KEY") ?? "", { auth: { persistSession: false }, global: { headers: { Authorization: "Bearer " + jwt } } });
 // el canal (cliente de Digifact con su token en memoria) se arma una vez por instancia
@@ -17,6 +17,8 @@ const deps: Deps = {
   async contextoHotel(jwt, hotel) { const { data, error } = await comoQuien(jwt).schema("hot").rpc("fel_contexto_hotel", { p_hotel: hotel }); if (error) throw new Error(error.message); return data as CtxBusqueda; },
   filas: (q, p) => sql.unsafe(q, (p ?? []) as postgres.ParameterOrJSON<never>[]) as never,
   canal: () => (canal ??= canalDesdeEntorno(env)),
+  // solo NOMBRES de región (no son secretos): dónde corre esta función y dónde está la base (del host del pooler). Con eso la pantalla pide la función en la región de la base (x-region), como NEXA FEL.
+  regiones: () => ({ funcion: env("SB_REGION") ?? null, base: /aws-\d+-([a-z]{2}-[a-z]+-\d)\.pooler\./.exec(env("SUPABASE_DB_URL") ?? "")?.[1] ?? null }),
 };
 
 Deno.serve(async (req) => {
