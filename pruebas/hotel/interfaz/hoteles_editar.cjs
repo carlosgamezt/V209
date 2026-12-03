@@ -15,6 +15,39 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     ok(await p.locator('#dlg [data-tipohab]').isVisible(), `${D}: la ficha de la habitación deja cambiar el tipo (administrador)`);
     await p.selectOption('#dlg [data-tipohab]', 't900'); await p.waitForTimeout(500);
     ok(await p.evaluate(() => { const h = __db.habitaciones.find(x => x.codigo === '102'); return h.tipo_id === 900 && h.tipo === 'individual' && h.capacidad === 1 }), `${D}: 102 pasa a Individual (tipo, código y capacidad en el servidor)`);
+    // v550: habitaciones y módulos editables (número, módulo, nivel, tipo; nombre y niveles del módulo)
+    await p.evaluate(() => { dlg.open && dlg.close(); fichaHab(D().habs.find(h => h.codigo === '102').id) }); await p.waitForTimeout(200);
+    ok(await p.locator('#dlg [data-act=editarHab]').isVisible(), `${D}: la ficha tiene «Editar habitación» (administrador)`);
+    await p.click('#dlg [data-act=editarHab]'); await p.waitForTimeout(150); await p.fill('#dlg [name=v]', '3'); await p.click('#dlg [type=submit]'); await p.waitForTimeout(300);
+    ok(/tiene 2 niveles/.test(await p.innerText('#hotErr')) && await p.evaluate(() => __db.habitaciones.find(x => x.codigo === '102').nivel) !== 3, `${D}: no deja poner un nivel que el módulo no tiene`);
+    await p.evaluate(() => { dlg.close(); ir('gestion', 'hoteles') }); await p.waitForTimeout(300);
+    await p.locator('[data-act=editarModulo]').first().click(); await p.waitForTimeout(150); await p.fill('#dlg [name=v]', '0'); await p.click('#dlg [type=submit]'); await p.waitForTimeout(200);
+    ok(await p.locator('#fEditMod').isVisible(), `${D}: el módulo no puede quedar con menos niveles de los que usan sus habitaciones`);
+    await p.fill('#dlg [name=n]', 'Edificio principal'); await p.fill('#dlg [name=v]', '4'); await p.click('#dlg [type=submit]'); await p.waitForTimeout(500);
+    ok(await p.evaluate(() => __db.modulos.some(m => m.nombre === 'Edificio principal' && m.niveles === 4)), `${D}: se cambian el nombre y los niveles del módulo`);
+    await p.evaluate(() => fichaHab(D().habs.find(h => h.codigo === '102').id)); await p.waitForTimeout(200); await p.click('#dlg [data-act=editarHab]'); await p.waitForTimeout(150);
+    await p.fill('#dlg [name=c]', '302'); await p.fill('#dlg [name=v]', '3'); await p.click('#dlg [type=submit]'); await p.waitForTimeout(500);
+    ok(await p.evaluate(() => { const h = __db.habitaciones.find(x => x.codigo === '302'); return !!h && h.nivel === 3 && h.tipo_id === 900 }), `${D}: la habitación cambia de número y de nivel (conserva su tipo)`);
+    await p.evaluate(() => { fichaHab(D().habs.find(h => h.codigo === '302').id) }); await p.waitForTimeout(150); await p.click('#dlg [data-act=editarHab]'); await p.waitForTimeout(150); await p.fill('#dlg [name=c]', '101'); await p.click('#dlg [type=submit]'); await p.waitForTimeout(300);
+    ok(/Ya existe la habitación 101/.test(await p.innerText('#hotErr')), `${D}: no deja repetir un número de habitación`);
+    await p.evaluate(() => { dlg.close(); const h = __db.habitaciones.find(x => x.codigo === '302'); Object.assign(h, { codigo: '102', nivel: 1 }); return recargar() }); await p.waitForTimeout(400);
+    // v550: todo desde la tarjeta del hotel: habitaciones por nivel y tipos con precio
+    await p.evaluate(() => { dlg.open && dlg.close(); ir('gestion', 'hoteles') }); await p.waitForTimeout(300);
+    ok(await p.locator('.hab-ed').count() === await p.evaluate(() => habsH().length) && await p.locator('[data-act=editarTipo]').count() >= 1, `${D}: la tarjeta del hotel muestra cada habitación por nivel y los tipos con su precio`);
+    await p.locator('.hab-ed').first().click(); await p.waitForTimeout(150); ok(await p.locator('#fEditHab').isVisible(), `${D}: tocar una habitación en la tarjeta abre su edición`);
+    await p.evaluate(() => { dlg.close(); ACT.editarTipo({ dataset: { tid: 't900' } }) }); await p.waitForTimeout(150);
+    await p.fill('#dlg [name=p]', '150'); await p.fill('#dlg [name=c]', '2'); await p.click('#dlg [type=submit]'); await p.waitForTimeout(600);
+    ok(await p.evaluate(() => { const t = __db.tipos_habitacion.find(x => x.id === 900); return t.precio_base === 150 && t.capacidad === 2 && __db.habitaciones.filter(x => x.tipo_id === 900).every(x => x.capacidad === 2) }), `${D}: se cambian precio y capacidad del tipo (y la capacidad de sus habitaciones)`);
+    await p.evaluate(async () => { const t = __db.tipos_habitacion.find(x => x.id === 900); Object.assign(t, { precio_base: 125, capacidad: 1 }); __db.habitaciones.filter(x => x.tipo_id === 900).forEach(x => x.capacidad = 1); await recargar() });
+    // v550: personas en la reservación con tope y flechas; estado «Check-in»
+    await p.evaluate(() => { dlg.open && dlg.close(); ACT.nuevaRes({ dataset: {} }) }); await p.waitForTimeout(300);
+    const tope = await p.evaluate(() => perTope($('#fRes')).n);
+    await p.fill('#fRes [name=ad]', '50'); await p.waitForTimeout(100);
+    ok(await p.inputValue('#fRes [name=ad]') === String(tope) && new RegExp(`Máximo ${tope}`).test(await p.innerText('#perTope')), `${D}: al escribir más personas de las que caben, se ajusta al máximo (${tope})`);
+    ok(await p.locator('#fRes [data-per=ad][data-d="1"]').isDisabled() && await p.locator('#fRes [data-per=ni][data-d="1"]').isDisabled(), `${D}: en el máximo, las flechas de subir quedan bloqueadas`);
+    await p.click('#fRes [data-per=ad][data-d="-1"]'); await p.click('#fRes [data-per=ni][data-d="1"]'); await p.waitForTimeout(100);
+    ok(await p.inputValue('#fRes [name=ad]') === String(tope - 1) && await p.inputValue('#fRes [name=ni]') === '1', `${D}: las flechas bajan y suben adultos y niños`);
+    ok(await p.evaluate(() => RESN.en_casa === 'Check-in'), `${D}: el estado «En casa» se llama «Check-in»`);
     // hoteles: alta, renombrar, quitar con PIN
     await p.evaluate(() => { dlg.open && dlg.close(); ir('gestion') }); await p.waitForTimeout(300);
     ok(await p.locator('[data-act=nuevoHotel]').count() === 1 && await p.locator('[data-act=editarHotel]').count() === 2, `${D}: el administrador ve «＋ Hotel» y «Editar» en cada hotel`);
