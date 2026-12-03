@@ -253,8 +253,9 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--pri);box-sh
   .pf .totales .btn{min-height:44px}
   .pf .totales .acciones-sec .btn{min-height:40px;font-size:13.5px}
   /* con el teclado abierto no se muestran la navegación ni la barra fijas (evita que se monten sobre el teclado) */
-  body:has(.pf input:focus,.pf textarea:focus,.pf select:focus) .nav-movil{display:none}
-  body:has(.pf input:focus,.pf textarea:focus,.pf select:focus) .pf .doc-grid>.totales{position:static;box-shadow:var(--sombra)}
+  /* la clase la pone factura.js al enfocar y la quita con un breve retraso al salir del campo: así un toque fuera del campo no cae sobre la barra que reaparece a mitad del toque */
+  body.pf-teclado:has(.pf) .nav-movil{display:none}
+  body.pf-teclado .pf .doc-grid>.totales{position:static;box-shadow:var(--sombra)}
 }
 /* barra de totales fija solo si la pantalla es lo bastante alta (en pantallas bajas taparía el contenido y queda en el flujo) */
 @media(max-width:900px) and (min-height:720px){

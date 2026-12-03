@@ -13,6 +13,13 @@ import { ivaIncluido } from "./iva.js";
 import { panelProceso } from "./proceso.js";
 import { instalarLector, buscarPorCodigo } from "./lector_barras.js";
 import { instalarMayusculas, mayus } from "./mayusculas.js";
+
+// Teclado abierto en Nueva factura (teléfono): se ocultan la navegación y la barra fija de totales (apple.css, body.pf-teclado). Al salir del campo se espera un momento antes de volver
+// a mostrarlas: si reaparecieran en el mismo instante, el toque que quitó el foco (p. ej. sobre una fila de ítem) terminaría sobre la barra y no abriría nada.
+const CAMPO_PF = ".pf input, .pf textarea, .pf select";
+let temporizadorTeclado = 0;
+document.addEventListener("focusin", (e) => { if (e.target instanceof Element && e.target.matches(CAMPO_PF)) { clearTimeout(temporizadorTeclado); document.body.classList.add("pf-teclado"); } });
+document.addEventListener("focusout", () => { clearTimeout(temporizadorTeclado); temporizadorTeclado = setTimeout(() => { if (!document.activeElement?.matches?.(CAMPO_PF)) document.body.classList.remove("pf-teclado"); }, 350); });
 // Teclado en el teléfono: NIT y CUI usan el MISMO teclado numérico («calculadora»); el NIT puede terminar en K (dígito verificador), que se agrega con el botón «K». Nunca type="number": conserva ceros iniciales y la K.
 // Con «Otro» (identificación extranjera: letras y números) el teclado es alfanumérico por omisión; el botón de teclado alterna (estado POR FACTURA, no persistente).
 const teclado = (t, alfa) => (t === "NIT" || t === "CUI" ? "numeric" : t === "EXT" ? (alfa ? "text" : "numeric") : "text");
