@@ -49,6 +49,8 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     await p.click('#fRes [data-per=ad][data-d="-1"]'); await p.click('#fRes [data-per=ni][data-d="1"]'); await p.waitForTimeout(100);
     ok(await p.inputValue('#fRes [name=ad]') === String(tope - 1) && await p.inputValue('#fRes [name=ni]') === '1', `${D}: las flechas bajan y suben adultos y niños`);
     ok(await p.evaluate(() => barra().join() === SECC.filter(s => puedeAlguno(s[3]) && s[0] !== 'cuenta').map(s => s[0]).slice(0, 4).join() && $('#mobile').innerText.indexOf('Reservaciones') > 0), `${D}: la barra del celular sigue el orden del menú de la computadora`);
+    ok(await p.evaluate(() => { dlg.open && dlg.close(); hoteles(); return !!document.querySelector('#dlg [data-act=recargarPag]') && !!document.querySelector('#dlg [data-act=salir]') }), `${D}: el selector de hotel tiene «Actualizar página» y «Cerrar sesión»`);
+    await p.evaluate(() => dlg.close());
     ok(await p.evaluate(() => RESN.en_casa === 'Check-in'), `${D}: el estado «En casa» se llama «Check-in»`);
     // hoteles: alta, renombrar, quitar con PIN
     await p.evaluate(() => { dlg.open && dlg.close(); ir('gestion') }); await p.waitForTimeout(300);

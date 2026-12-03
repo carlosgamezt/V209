@@ -405,3 +405,5 @@ td .pill{display:inline-block;min-width:96px;text-align:center;box-sizing:border
 .rp-oc{gap:0;height:5px}
 .rp-noche .rp-tag.r-confirmada{background:#efeafe;color:#5b3fd1}.rp-noche .rp-tag.r-en_casa{background:#e6effc;color:#0058b9}.rp-noche .rp-tag.r-tentativa{background:#f0f0f4;color:#55555e}
 html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.hot-sesion{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.hot-sesion button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px}.hot-sesion svg{width:18px;height:18px}
+.hot-salir{color:var(--nexa-exit-text,#b42318);background:var(--nexa-exit-bg,#fdecea);border-color:transparent}
