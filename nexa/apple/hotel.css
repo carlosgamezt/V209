@@ -367,7 +367,7 @@ button:focus:not(:focus-visible){outline:none}
 .rp-head{position:sticky;top:0;z-index:3}
 .rp-h{background:#fff}
 /* v546: editar/quitar hotel y tipo de habitación editable */
-.hot-quitar{margin-top:14px;padding-top:12px;border-top:1px solid var(--nexa-line,#e5e5ea);display:flex;justify-content:flex-start}
+.hot-quitar{margin-top:14px;padding-top:12px;border-top:1px solid var(--nexa-line,#e5e5ea);display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start}
 .hot-quitar .action-danger{background:var(--nexa-exit-bg);border:1px solid var(--nexa-exit-border);color:var(--nexa-exit-text);min-height:40px;padding:8px 14px;border-radius:10px}
 .hab-tipo-ed{align-items:center;gap:12px}
 .hab-tipo-ed select{max-width:60%;font-size:16px;min-height:40px}
