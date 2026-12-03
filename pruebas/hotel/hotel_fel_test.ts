@@ -153,12 +153,27 @@ T("calentar (como NEXA FEL): solo el token y UNA consulta de solo lectura; no en
   assertEquals(r2.status, 200); assertEquals(sim.nuc, antes.nuc, "no certifica"); assert(sim.login - l0 <= 1, "a lo más un inicio de sesión");
   assertEquals(Number((await sql`select count(*) from hot.fel_documentos`)[0].count), antes.docs, "no crea documentos");
 });
+T("sondeo de región (v563): solo mide (token, select 1 y una consulta de solo lectura), no envía ni crea documentos; sin caja.cobrar no mide", async () => {
+  const antes = { nuc: sim.nuc, docs: Number((await sql`select count(*) from hot.fel_documentos`)[0].count) }, dP: Deps = { ...D, ping: async () => 7 };
+  const r = await llamar("caja@t.co", { accion: "calentar", reserva: R3, sondeo: true }, dP);
+  assertEquals(r.status, 200, JSON.stringify(r.json)); assertEquals(r.json.sondeo.region, "us-east-1"); assertEquals(r.json.sondeo.dbMs, 7); assert(typeof r.json.sondeo.contextoMs === "number");
+  assert(r.json.sondeo.digifactMs === null || typeof r.json.sondeo.digifactMs === "number");
+  const r2 = await llamar("recep@t.co", { accion: "calentar", reserva: R3, sondeo: true }, dP);
+  assertEquals(r2.status, 200); assertEquals(r2.json.sondeo, undefined, "recepción no mide");
+  assertEquals(sim.nuc, antes.nuc, "no certifica"); assertEquals(Number((await sql`select count(*) from hot.fel_documentos`)[0].count), antes.docs, "no crea documentos");
+  const b = await sql`select detalle from hot.fel_bitacora where evento = 'hotel.sondeo'`; assertEquals(b.length, 1); assertEquals(Object.keys(b[0].detalle).sort(), ["contextoMs", "dbMs", "digifactMs", "region"], "en la bitácora solo milisegundos y la región");
+});
 T("emitir = preparar + certificar en UNA llamada: exige la confirmación, un solo envío, repetir no reenvía y devuelve los tiempos", async () => {
   const sin = await llamar("caja@t.co", { accion: "emitir", reserva: R3, receptor: { tipoId: "CF" } });
   assertEquals(sin.status, 400); assertEquals(Number((await sql`select count(*) from hot.fel_documentos where reserva_id = ${R3}`)[0].count), 0, "sin confirmación no prepara nada");
   assertEquals((await llamar("recep@t.co", { accion: "emitir", reserva: R3, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST" })).status, 403, "recepción no emite");
   const n0 = sim.nuc;
-  const c = anota(await llamar("caja@t.co", { accion: "emitir", reserva: R3, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST" })) as { status: number; json: any };
+  const tareas: Promise<unknown>[] = [], dSP: Deps = { ...D, enSegundoPlano: (p) => { tareas.push(p); } };
+  const c = anota(await llamar("caja@t.co", { accion: "emitir", reserva: R3, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST", cliente: { antesMs: 1234.4, region: "us-west-2" } }, dSP)) as { status: number; json: any };
+  assertEquals(tareas.length, 1, "la medición se guarda después de responder (segundo plano)"); await Promise.all(tareas);
+  { const f = (await sql`select serie, numero, autorizacion, fecha_certificacion, estado_fiscal from hot.fel_documentos where reserva_id = ${R3}`)[0]; const dd = c.json.documento;
+    assertEquals([dd.estadoFiscal, dd.serie, dd.numero, dd.autorizacion, dd.fechaCertificacion], [f.estado_fiscal, f.serie, f.numero, f.autorizacion, f.fecha_certificacion], "el documento devuelto (sin releerlo) es idéntico al guardado"); }
+  { const m = (await sql`select detalle from hot.fel_bitacora where evento = 'hotel.tiempos'`)[0].detalle; assertEquals([m.clienteAntesMs, m.regionPedida], [1234, "us-west-2"], "guarda lo que tardó el teléfono antes de pedirla (solo ms y región)"); }
   assertEquals(c.status, 200, JSON.stringify(c.json)); assertEquals(c.json.operacion.estado, "certificada"); assertEquals(sim.nuc, n0 + 1);
   assertEquals(c.json.documento.estadoFiscal, "certificado"); assert(typeof c.json.tiempoDigifactMs === "number" && typeof c.json.prevueloMs === "number"); const t = c.json.tiempos; assert(t && [t.contextoMs, t.prepararMs, t.digifactMs, t.prevueloMs, t.totalMs].every((x) => typeof x === "number" && x >= 0) && t.totalMs >= t.digifactMs, "devuelve la medición por tramo");
   assertEquals(sim.formato, "XML", "emitir pide a Digifact solo el XML (el PDF de Digifact se trae al pedirlo)");

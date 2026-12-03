@@ -23,6 +23,10 @@ export interface Deps {
   canal(): Promise<Canal | { motivo: string }>;
   /** Nombres de región de la función y de la base (para que la pantalla llame en la región de la base). Opcional. */
   regiones?(): { funcion: string | null; base: string | null };
+  /** Ida y vuelta de la función a la base («select 1» con la conexión ya abierta), en ms. Opcional: lo usa el sondeo de región. */
+  ping?(): Promise<number>;
+  /** Trabajo que no debe retrasar la respuesta (p. ej. la medición): en producción EdgeRuntime.waitUntil. Sin él, se espera. */
+  enSegundoPlano?(p: Promise<unknown>): void;
   ahora?: () => Date;
 }
 export interface Salida { status: number; json: Record<string, unknown> }
@@ -78,6 +82,8 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
   if (porHotel ? !Number.isSafeInteger(hotel) || hotel <= 0 : !Number.isSafeInteger(reserva) || reserva <= 0) return { status: 400, json: { ok: false, error: porHotel ? "Falta el hotel." : "Falta la reserva." } };
   if (porHotel && !d.contextoHotel) return { status: 400, json: { ok: false, error: "Falta la reserva." } };
   const t0 = performance.now();
+  // con EdgeRuntime.waitUntil la medición se termina después de responder; sin él (pruebas) se espera aquí. Nunca falla hacia afuera.
+  const segundoPlano = (p: Promise<unknown>): Promise<unknown> => { const q = p.catch(() => {}); if (d.enSegundoPlano) { d.enSegundoPlano(q); return Promise.resolve(); } return q; };
   let ctx: CtxHotel;
   try { ctx = porHotel ? { ...(await d.contextoHotel!(jwt, hotel)), reserva_id: 0, codigo: "", estado: "", cargos: 0, saldo: 0, lineas: [] } : await d.contexto(jwt, reserva); }
   catch (e) {
@@ -134,7 +140,20 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
     }
     if (accion === "conciliar") return { status: 200, json: { ok: true, ...(await s.conciliar(fel, b.operacionId)), documento: publicoDoc(await leerDoc()) } };
     // calentamiento (como NEXA FEL): token de Digifact y, si se pide, UNA consulta de solo lectura con referencia al azar mientras se llena el check-in o el cobro. No certifica ni toca documentos; nunca falla hacia afuera.
-    if (accion === "calentar") { if (ctx.puede_certificar) { try { await s.calentar(fel, { consulta: b.consulta === true }); } catch { /* solo es una optimización */ } } return { status: 200, json: { ok: true, regiones: d.regiones?.() ?? null } }; }
+    if (accion === "calentar") {
+      const regiones = d.regiones?.() ?? null;
+      // v563 · sondeo de región: la pantalla llama a «calentar» en varias regiones UNA vez por semana y se queda con la más rápida (la base y Digifact). Solo mide: token de Digifact, «select 1» y la misma
+      // consulta de solo lectura del calentamiento (referencia al azar que no existe). No envía ni toca documentos; queda en la bitácora solo con milisegundos y el nombre de la región.
+      if (b.sondeo === true && ctx.puede_certificar) {
+        let dbMs: number | null = null, digifactMs: number | null = null;
+        try { await s.precalentarSesion(fel); dbMs = d.ping ? await d.ping() : null; const t = performance.now(); await s.calentar(fel, { consulta: true }); const m = Math.round(performance.now() - t); digifactMs = m >= 20 ? m : null; } catch { /* solo mide */ }
+        const sondeo = { region: regiones?.funcion ?? null, contextoMs, dbMs, digifactMs };
+        await segundoPlano(d.filas("insert into hot.fel_bitacora (empresa_id, actor_id, evento, detalle) values ($1::uuid, $2::uuid, 'hotel.sondeo', $3::text::jsonb)", [ctx.empresa_id, ctx.actor, JSON.stringify(sondeo)]));
+        return { status: 200, json: { ok: true, regiones, sondeo } };
+      }
+      if (ctx.puede_certificar) { try { await s.calentar(fel, { consulta: b.consulta === true }); } catch { /* solo es una optimización */ } }
+      return { status: 200, json: { ok: true, regiones } };
+    }
     if (!ctx.puede_certificar) return { status: 403, json: { ok: false, error: "Tu rol no puede emitir facturas (requiere cobrar en caja)." } };
     if (!["en_casa", "salida"].includes(ctx.estado)) return { status: 409, json: { ok: false, error: "Solo se factura una reserva en casa o con salida." } };
     if (!(Number(ctx.cargos) > 0) || !ctx.lineas.length) return { status: 409, json: { ok: false, error: "La cuenta no tiene cargos para facturar." } };
@@ -158,10 +177,17 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
       // v561: solo el XML en la misma respuesta (el documento fiscal). El PDF de Digifact no se usa para imprimir (Hotel arma su ticket y carta) y se trae de Digifact al pedirlo («PDF de Digifact»):
       // Digifact responde antes y no se guardan ~120 KB antes de contestar. Es un caso previsto y reparable del motor de FEL.
       const c = await s.certificar(fel, aDocumentoFel(doc), { operacionId: r.operacionId, confirmacion: CONFIRMACION_TEST, referencia: r.referencia, huellaEmisor: r.huellaEmisor, correo: b.correo, formatos: ["XML"] });
-      const documento = publicoDoc(await leerDoc()), cc = c as { tiempoDigifactMs?: number; prevueloMs?: number };
+      // v563: el documento certificado se arma con lo que ya se sabe (la fila preparada + el resultado que se acaba de aplicar), sin volver a leerlo; si no se aplicó, se lee como antes
+      const cc = c as { tiempoDigifactMs?: number; prevueloMs?: number; aplicacion?: string; operacion?: { estado?: string; resultado?: Record<string, string> } }, rs = cc.operacion?.resultado;
+      const documento = cc.operacion?.estado === "certificada" && (cc.aplicacion === "aplicada" || cc.aplicacion === "ya_aplicada") && rs?.autorizacion
+        ? { ...publicoDoc(doc)!, estadoFiscal: "certificado", serie: rs.serie ?? null, numero: rs.numero ?? null, autorizacion: rs.autorizacion, fechaCertificacion: rs.fechaCertificacion ?? null }
+        : publicoDoc(await leerDoc());
       // medición (como NEXA FEL): cuánto es de la base/función y cuánto de Digifact; solo milisegundos y nombres de región (sin datos personales). Queda en la bitácora para medir en producción.
-      const tiempos = { contextoMs, prepararMs, digifactMs: cc.tiempoDigifactMs ?? null, prevueloMs: cc.prevueloMs ?? null, totalMs: Math.round(performance.now() - t0), ...(d.regiones ? { region: d.regiones().funcion, regionBase: d.regiones().base } : {}) };
-      try { await d.filas("insert into hot.fel_bitacora (empresa_id, actor_id, evento, detalle) values ($1::uuid, $2::uuid, 'hotel.tiempos', $3::text::jsonb)", [ctx.empresa_id, ctx.actor, JSON.stringify(tiempos)]); } catch { /* la medición nunca bloquea la factura */ }
+      const ms = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 600_000 ? Math.round(v) : null, cli = (b.cliente && typeof b.cliente === "object" ? b.cliente : {}) as Record<string, unknown>;
+      const tiempos = { contextoMs, prepararMs, digifactMs: cc.tiempoDigifactMs ?? null, prevueloMs: cc.prevueloMs ?? null, totalMs: Math.round(performance.now() - t0), ...(d.regiones ? { region: d.regiones().funcion, regionBase: d.regiones().base } : {}),
+        ...(ms(cli.antesMs) !== null ? { clienteAntesMs: ms(cli.antesMs) } : {}), ...(typeof cli.region === "string" ? { regionPedida: cli.region.slice(0, 20) } : {}) };
+      // v563: la medición se guarda DESPUÉS de responder (no retrasa la factura); nunca la bloquea
+      await segundoPlano(d.filas("insert into hot.fel_bitacora (empresa_id, actor_id, evento, detalle) values ($1::uuid, $2::uuid, 'hotel.tiempos', $3::text::jsonb)", [ctx.empresa_id, ctx.actor, JSON.stringify(tiempos)]));
       return { status: 200, json: { ok: true, ...c, preparacion: r, documento, tiempos } };
     }
     // certificar: lo que se envía es EXACTAMENTE lo preparado, y la cuenta no debe haber cambiado desde entonces
