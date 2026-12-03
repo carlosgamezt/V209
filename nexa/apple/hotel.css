@@ -410,3 +410,22 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:10
 .p1-chk{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:13px;color:var(--nexa-ink)}.p1-chk input{width:20px;height:20px;min-height:0;flex:none}
 /* v554 · Versión de Nexa visible arriba (PC y teléfono). */
 .cab-ver{flex:none;font-size:11px;font-weight:600;line-height:1;color:#515154;background:#f0f0f3;border-radius:999px;padding:4px 7px;letter-spacing:0}
+/* v555 · Reservación de grupo: modo, habitaciones elegidas y nombres por habitación. */
+.grp-modo{display:flex;gap:4px;background:#f0f0f3;border-radius:12px;padding:3px;margin:0 0 12px}
+.grp-modo button{flex:1;border:0;background:transparent;border-radius:9px;padding:8px 10px;font:inherit;font-size:14px;font-weight:600;color:#424245;min-height:36px}
+.grp-modo button.on{background:#fff;color:#1d1d1f;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.grp-tit{font-size:13px;font-weight:600;margin:10px 0 6px}.grp-tit small{font-weight:400;margin-left:4px}
+.grp-habs{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;margin:0 0 10px}
+.grp-hab{border:1px solid #d2d2d7;background:#fff;border-radius:10px;padding:7px 4px;font:inherit;text-align:center;color:#1d1d1f;min-height:44px}
+.grp-hab b{display:block;font-size:15px}.grp-hab small{display:block;font-size:11px;color:#515154}
+.grp-hab.on{background:#0071e3;border-color:#0071e3;color:#fff}.grp-hab.on small{color:#fff}
+.grp-card{border:1px solid #e5e5ea;border-radius:12px;padding:10px 12px;margin:0 0 8px;background:#fff}
+.grp-cab{display:flex;align-items:baseline;gap:8px;margin:0 0 6px}.grp-cab small{color:#515154;font-size:12px;flex:1}
+.grp-q{border:0;background:#f0f0f3;color:#424245;border-radius:999px;width:28px;height:28px;font-size:13px;line-height:1}
+.grp-fila{display:flex;align-items:center;gap:10px;margin-top:6px}.grp-fila b{margin-left:auto}
+.grp-ficha{border:1px solid #e3ecf8;background:#f5f8fd;border-radius:12px;padding:10px 12px;margin:0 0 12px}
+.grp-ftit{display:flex;flex-direction:column;gap:2px;margin:0 0 8px}.grp-ftit small{color:#515154;font-size:12px}
+.grp-fnom{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:8px;margin:0 0 6px}.grp-fnom span small{color:#515154;font-size:11px;display:block}
+.grp-fnom.yo span b{color:#0071e3}
+.grp-fila .num-step input{flex:none;width:52px}.grp-fila>.hot-ro{white-space:nowrap}
+.grp-fila b{white-space:nowrap}

@@ -361,6 +361,40 @@ select jsonb_build_object('paso', 'hotel_h15_precio_una_persona',
   'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h15_precio_una_persona;
 """
     return s
+def generar_h16():
+    s = f"""-- NEXA HOTEL · H16 (reservación de grupo: columnas opcionales grupo/ocupante/ocupante_doc, secuencia y función del código G-0001, permiso de editar el ocupante). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
+-- Aditivo e idempotente; no cambia datos ni políticas. No toca public ni FEL. Pedido de Carlos 2026-12-03 (prototipo aprobado).
+-- Una transacción; si cualquier comprobación falla, todo se deshace. Reversión: hotel/migraciones/H16_reversion.sql.
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '100s';
+create temp table _g (clave text primary key, valor text) on commit drop;
+insert into _g select 'huella', {core.HUELLA};
+do $g$ begin
+  if to_regclass('hot.habitaciones') is null or to_regclass('hot.modulos') is null then raise exception 'Detenido: falta Hotel H01'; end if;
+end $g$;
+-- ====== H16_reserva_grupo ======
+{cuerpo('H16_reserva_grupo')}
+"""
+    s += core.verificacion("huella")
+    s += """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+end $h$;
+do $hv$ begin
+  if (select count(*) from information_schema.columns where table_schema = 'hot' and table_name = 'reservas' and column_name in ('grupo', 'ocupante', 'ocupante_doc')) <> 3 then raise exception 'DESHECHO: faltan columnas de grupo'; end if;
+  if not has_column_privilege('authenticated', 'hot.reservas', 'ocupante', 'UPDATE') or not has_column_privilege('authenticated', 'hot.reservas', 'ocupante_doc', 'UPDATE') then raise exception 'DESHECHO: falta el permiso de editar el ocupante'; end if;
+  if has_column_privilege('authenticated', 'hot.reservas', 'grupo', 'UPDATE') or has_column_privilege('authenticated', 'hot.reservas', 'huesped_id', 'UPDATE') then raise exception 'DESHECHO: permiso de más en reservas'; end if;
+  if to_regprocedure('hot.nuevo_grupo()') is null or (select prosecdef from pg_proc where oid = to_regprocedure('hot.nuevo_grupo()')) then raise exception 'DESHECHO: hot.nuevo_grupo debe existir y ser SECURITY INVOKER'; end if;
+  if has_function_privilege('anon', 'hot.nuevo_grupo()', 'EXECUTE') then raise exception 'DESHECHO: anon no debe ejecutar hot.nuevo_grupo'; end if;
+end $hv$;
+commit;
+select jsonb_build_object('paso', 'hotel_h16_reserva_grupo',
+  'columnas', (select count(*) from information_schema.columns where table_schema = 'hot' and table_name = 'reservas' and column_name in ('grupo', 'ocupante', 'ocupante_doc')),
+  'funcion', (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'hot' and p.proname = 'nuevo_grupo'),
+  'reservas_en_grupo', (select count(*) from hot.reservas where grupo is not null),
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h16_reserva_grupo;
+"""
+    return s
 SALIDA_H12 = R / "supabase/auto/hotel_h12_hoteles_administrador.sql"
 def generar_h12():
     s = f"""-- NEXA HOTEL · H12 (propietario/administrador dan de alta y renombran hoteles; quitar un hotel exige PIN fijo del creador o PIN de un solo uso que él genera). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
@@ -397,6 +431,7 @@ select jsonb_build_object('paso', 'hotel_h12_hoteles_administrador',
 SALIDA_H13 = R / "supabase/auto/hotel_h13_pin_creador_presencial.sql"
 SALIDA_H14 = R / "supabase/auto/hotel_h14_niveles_del_rio.sql"
 SALIDA_H15 = R / "supabase/auto/hotel_h15_precio_una_persona.sql"
+SALIDA_H16 = R / "supabase/auto/hotel_h16_reserva_grupo.sql"
 def generar_h13():
     s = f"""-- NEXA HOTEL · H13 (el PIN fijo del creador también desbloquea «quitar hotel» escrito en la sesión del cliente). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
 -- Redefine hot.hotel_quitar y agrega hot.pin_creador_presencial (sin permiso para authenticated). No toca datos, tablas, políticas, public ni FEL. Decisión de Carlos 2026-12-03.
@@ -428,7 +463,7 @@ select jsonb_build_object('paso', 'hotel_h13_pin_creador_presencial',
     return s
 if __name__ == "__main__":
     mal = 0
-    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H09, generar_h09()), (SALIDA_H08, generar_h08()), (SALIDA_H10, generar_h10()), (SALIDA_H11, generar_h11()), (SALIDA_H12, generar_h12()), (SALIDA_H13, generar_h13()), (SALIDA_H14, generar_h14()), (SALIDA_H15, generar_h15())):
+    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H09, generar_h09()), (SALIDA_H08, generar_h08()), (SALIDA_H10, generar_h10()), (SALIDA_H11, generar_h11()), (SALIDA_H12, generar_h12()), (SALIDA_H13, generar_h13()), (SALIDA_H14, generar_h14()), (SALIDA_H15, generar_h15()), (SALIDA_H16, generar_h16())):
         if len(sys.argv) > 1 and sys.argv[1] == "--verificar":
             if not (salida.exists() and salida.read_text() == sql): print("NO coincide:", salida.name); mal = 1
         else: salida.write_text(sql); print("generado", salida.relative_to(R), len(sql))
