@@ -5,6 +5,7 @@ import { AUTORIZACION_CICLO, CONFIRMACION_TEST, ErrorFelGt, ServicioFelGt, type 
 import type { ReceptorGt } from "./_fel/nuc_gt.ts";
 import { ErrorDigifact } from "./_fel/digifact_gt.ts";
 import { ivaIncluidoPdf, pdfDemo, type FormatoPdf } from "./pdf_hotel.ts";
+import { logoDe } from "./marcas.ts";
 import { AlmacenHotel, type Filas } from "./almacen.ts";
 import type { Canal } from "./entorno.ts";
 
@@ -114,7 +115,9 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
         if (doc.estado_fiscal !== "certificado") return { status: 409, json: { ok: false, error: "La factura aún no está certificada." } };
         const em = (canal as Canal).emisor.emisor, fmt = String(b.tipo) as FormatoPdf;
         const netos = doc.lineas.map((l) => centavos(l.cantidad, l.precioUnitario, l.descuento));
-        const bytes = pdfDemo({ formato: fmt, modo: "prueba", empresa: em.establecimiento.nombre || em.nombre, nit: em.nit, receptor: doc.receptor.nombre, receptorId: doc.receptor.tipoId === "CF" ? "CF" : `${doc.receptor.tipoId} ${doc.receptor.id}`,
+        const nombres = (await d.filas<{ hotel: string; empresa: string }>("select h.nombre as hotel, coalesce(e.nombre_comercial, '') || ' ' || coalesce(e.razon_social, '') as empresa from hot.hoteles h left join core.empresas e on e.id = h.empresa_id where h.id = $1::bigint", [ctx.hotel_id]))[0];
+        const logo = logoDe(nombres?.hotel ?? "", nombres?.empresa ?? "", em.establecimiento.nombre ?? "");
+        const bytes = pdfDemo({ ...(logo ? { logo } : {}), formato: fmt, modo: "prueba", empresa: em.establecimiento.nombre || em.nombre, nit: em.nit, receptor: doc.receptor.nombre, receptorId: doc.receptor.tipoId === "CF" ? "CF" : `${doc.receptor.tipoId} ${doc.receptor.id}`,
           fecha: String(doc.fecha_certificacion ?? "").slice(0, 10).split("-").reverse().join("/") || "—", numeroBorrador: ctx.codigo || "—", estado: "Certificado en PRUEBAS (Digifact TEST)", serie: doc.serie, numero: doc.numero, autorizacion: doc.autorizacion,
           lineas: doc.lineas.map((l, i) => ({ descripcion: l.descripcion, cantidad: l.cantidad, precio: l.precioUnitario, neto: netos[i] })), subtotal: doc.total, descuento: "0", base: doc.total, iva: ivaIncluidoPdf(netos), total: doc.total });
         await d.filas("insert into hot.fel_bitacora (empresa_id, actor_id, evento, detalle) values ($1::uuid, $2::uuid, 'documento.impreso', $3::text::jsonb)", [ctx.empresa_id, ctx.actor, JSON.stringify({ documento: doc.id, formato: fmt })]);

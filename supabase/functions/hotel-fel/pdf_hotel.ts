@@ -1,4 +1,4 @@
-// Adaptado de NEXA FEL fel/demo-facturacion/src/pdf_demo.ts (commit 3c37db4, mismo diseño de carta y ticket 80/58 mm). Cambios para Hotel: «Reserva» en lugar de «Borrador» y «NEXA Hotel» en lugar de «NEXA FEL».
+// Adaptado de NEXA FEL fel/demo-facturacion/src/pdf_demo.ts (commit 3c37db4, mismo diseño de carta y ticket 80/58 mm). Cambios para Hotel: «Reserva» en lugar de «Borrador», «NEXA Hotel» en lugar de «NEXA FEL» y logo del hotel (JPEG) en el encabezado.
 // PDF de un documento en cuatro formatos: HOJA CARTA (612×792 pt), HOJA A4 (595×842 pt; ambas con varias páginas si hace falta, sin cortar líneas) y TICKET TÉRMICO de 80 mm (226 pt) o de 58 mm (164,4 pt), de ancho fijo y alto variable según el contenido. Escritor de PDF mínimo (Helvetica), sin dependencias.
 // Modos (rotulado fiscal, nunca ambiguo):
 //  · «simulado» (por defecto): SIEMPRE lleva «DOCUMENTO NO FISCAL · DEMOSTRACIÓN · SIN VALOR FISCAL». No es un DTE, no tiene firma ni autorización de SAT. Serie, número y autorización, si existen, son SIMULADOS (SIM-…).
@@ -11,6 +11,7 @@ export type ModoPdf = "simulado" | "prueba" | "oficial";
 export interface DatosPdf { empresa: string; nit: string; receptor: string; receptorId: string; fecha: string; numeroBorrador: string; estado: string; serie?: string | null; numero?: string | null; autorizacion?: string | null;
   lineas: { descripcion: string; cantidad: string; precio: string; neto: string }[]; subtotal: string; descuento: string; base: string;
   formato?: FormatoPdf; modo?: ModoPdf; impuestos?: string; total?: string;
+  /** Hotel: logo en el encabezado (JPEG, tamaño en píxeles para la proporción). */ logo?: { jpeg: Uint8Array; w: number; h: number };
   /** Solo vista de demostración o prueba: IVA 12 % INCLUIDO en el precio (estimado, misma política que el documento enviado a Digifact). Si falta, se indica que los impuestos están pendientes. */ iva?: { gravable: string; iva: string; total: string };
   /** Marca de anulación: «anulado» (hecho confirmado, definitivo) o «solicitada» (pendiente de conciliar). `fechaAnulacion` ya viene formateada dd/mm/aaaa. */
   anulacion?: "anulado" | "solicitada"; fechaAnulacion?: string;
@@ -49,13 +50,18 @@ const TC = (x: number, top: number, t: string, tam: number, rgb: string, rot = 0
 const ROJO = "0.85 0.12 0.18", ROJO_CLARO = "0.97 0.72 0.74", AMBAR = "0.7 0.33 0.04", AMBAR_CLARO = "0.98 0.84 0.6";
 const R = (x: number, top: number, w: number, h: number, rgb: string): Cmd => (H) => `q ${rgb} rg ${x} ${(H - top - h).toFixed(2)} ${w} ${h} re f Q`;
 
+let LOGO: DatosPdf["logo"];   // logo del documento en curso (lo fija pdfDemo)
+/** Dibuja el logo: x y top en puntos, ancho w; la altura sale de la proporción. */
+const IMG = (x: number, top: number, w: number, h: number): Cmd => (H) => `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${(H - top - h).toFixed(2)} cm /Im1 Do Q`;
 function ensamblar(W: number, H: number, cmds: Cmd[], pie: Cmd[] = []): Uint8Array { return ensamblarN(W, H, [[...cmds, ...pie]]); }
 /** PDF de una o varias páginas del mismo tamaño (objetos: 1 catálogo, 2 páginas, 3 y 4 fuentes; luego, por página, su objeto y su contenido). */
 function ensamblarN(W: number, H: number, paginas: Cmd[][]): Uint8Array {
   const n = paginas.length, objs: string[] = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${paginas.map((_, k) => `${5 + 2 * k} 0 R`).join(" ")}] /Count ${n} >>`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"];
   paginas.forEach((cmds, k) => { const cont = cmds.map((c) => c(H)).join("\n");
-    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + 2 * k} 0 R >>`, `<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`); });
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${LOGO ? ` /XObject << /Im1 ${5 + 2 * n} 0 R >>` : ""} >> /Contents ${6 + 2 * k} 0 R >>`, `<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`); });
+  if (LOGO) { let bin = ""; for (let i = 0; i < LOGO.jpeg.length; i += 0x8000) bin += String.fromCharCode(...LOGO.jpeg.subarray(i, i + 0x8000));
+    objs.push(`<< /Type /XObject /Subtype /Image /Width ${LOGO.w} /Height ${LOGO.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${LOGO.jpeg.length} >>\nstream\n${bin}\nendstream`); }
   let out = "%PDF-1.4\n"; const pos: number[] = [];
   objs.forEach((o, i) => { pos.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
   const xref = out.length; out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${pos.map((p) => String(p).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
@@ -75,7 +81,8 @@ export function pdfDemo(d: DatosPdf): Uint8Array {
   const { modo, sim } = rotulos(d);
   const f = d.formato ?? "carta";
   if (!FORMATOS_PDF.includes(f)) throw new Error(`Formato de PDF no válido: ${f}`);
-  return f === "ticket" ? ticket(d, modo, sim, ANCHO_TICKET) : f === "ticket58" ? ticket(d, modo, sim, ANCHO_TICKET58) : carta(d, modo, sim, f === "a4" ? A4 : CARTA);
+  LOGO = d.logo;
+  try { return f === "ticket" ? ticket(d, modo, sim, ANCHO_TICKET) : f === "ticket58" ? ticket(d, modo, sim, ANCHO_TICKET58) : carta(d, modo, sim, f === "a4" ? A4 : CARTA); } finally { LOGO = undefined; }
 }
 
 const BANDA: Record<ModoPdf, string> = { simulado: "DOCUMENTO NO FISCAL · DEMOSTRACIÓN · SIN VALOR FISCAL", prueba: "DOCUMENTO DE PRUEBAS (TEST) · SIN VALOR FISCAL", oficial: "" };
@@ -92,7 +99,9 @@ function carta(d: DatosPdf, modo: ModoPdf, sim: boolean, dim: { w: number; h: nu
     c.push(TC(d.anulacion === "anulado" ? 70 : 60, d.anulacion === "anulado" ? 560 : 540, d.anulacion === "anulado" ? "ANULADO" : "ANULACION PENDIENTE", d.anulacion === "anulado" ? 96 : 44, d.anulacion === "anulado" ? ROJO_CLARO : AMBAR_CLARO, 28));
     c.push(TC(48, 168, d.anulacion === "anulado" ? `DOCUMENTO ANULADO${d.fechaAnulacion ? ` el ${d.fechaAnulacion}` : ""} (${modo === "prueba" ? "prueba TEST" : "simulación"})` : "ANULACIÓN SOLICITADA · pendiente de conciliar", 10, d.anulacion === "anulado" ? ROJO : AMBAR));
   }
-  c.push(T(48, 77, d.empresa, 14, true), T(48, 92, `NIT ${d.nit}`, 10), T(380, 77, oficial ? "Documento tributario electrónico" : `Reserva ${d.numeroBorrador}`, 10, true), T(380, 92, `Fecha: ${d.fecha}`, 10));
+  const xe = LOGO ? 48 + Math.min(150, (44 * LOGO.w) / LOGO.h) + 12 : 48;   // con logo: logo a la izquierda (44 pt de alto) y el emisor a su lado
+  if (LOGO) c.push(IMG(48, 58, Math.min(150, (44 * LOGO.w) / LOGO.h), Math.min(150, (44 * LOGO.w) / LOGO.h) * LOGO.h / LOGO.w));
+  c.push(T(xe, 77, d.empresa, 14, true), T(xe, 92, `NIT ${d.nit}`, 10), T(380, 77, oficial ? "Documento tributario electrónico" : `Reserva ${d.numeroBorrador}`, 10, true), T(380, 92, `Fecha: ${d.fecha}`, 10));
   c.push(T(48, 120, "Receptor", 9, true, 0.4), T(48, 134, d.receptor, 11, true), T(48, 148, d.receptorId, 10), T(380, 120, "Estado", 9, true, 0.4), T(380, 134, d.estado, 11, true));
   if (d.tipo && d.tipo.codigo !== "FACT") {   // tipo distinto de Factura: se rotula con claridad (nota, recibo) y, en una nota, la referencia al documento de origen
     c.push(T(380, 106, d.tipo.titulo.toUpperCase(), 10, true));
@@ -139,6 +148,7 @@ function ticket(d: DatosPdf, modo: ModoPdf, sim: boolean, W: number): Uint8Array
   }
   if (d.anulacion) { c.push(R(M, t, W - 2 * M, 22, d.anulacion === "anulado" ? "1 0.88 0.9" : "0.99 0.93 0.8"), TC(M + 6, t + 15, d.anulacion === "anulado" ? "DOCUMENTO ANULADO" : "ANULACION PENDIENTE", 10, d.anulacion === "anulado" ? ROJO : AMBAR)); t += 30;
     if (d.fechaAnulacion && d.anulacion === "anulado") { c.push(T(M, t + 4, `Anulado el ${d.fechaAnulacion} (${modo === "prueba" ? "prueba TEST" : "simulación"})`, 8, true, 0.3)); t += 14; } }
+  if (LOGO) { const lw = Math.min(W - 2 * M, chico ? 130 : 170), lh = (lw * LOGO.h) / LOGO.w; c.push(IMG((W - lw) / 2, t, lw, lh)); t += lh + 8; }
   lineas(d.empresa, S(34), 10, true, 0, 13); lineas(`NIT ${d.nit}`, N); lineas(oficial ? "Documento tributario electrónico" : `Reserva ${d.numeroBorrador}`, N, 8, true); lineas(`Fecha: ${d.fecha}`, N);
   lineas(`Estado: ${d.estado}`, N);
   if (d.tipo && d.tipo.codigo !== "FACT") {
