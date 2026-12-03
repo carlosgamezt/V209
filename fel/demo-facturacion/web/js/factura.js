@@ -16,6 +16,9 @@ import { instalarMayusculas, mayus } from "./mayusculas.js";
 
 // Teclado abierto en Nueva factura (teléfono): se ocultan la navegación y la barra fija de totales (apple.css, body.pf-teclado). Al salir del campo se espera un momento antes de volver
 // a mostrarlas: si reaparecieran en el mismo instante, el toque que quitó el foco (p. ej. sobre una fila de ítem) terminaría sobre la barra y no abriría nada.
+// Al certificar se pide a Digifact SOLO el XML (el documento fiscal), como NEXA Hotel desde la v561: Digifact responde antes y no viajan ~120 KB de PDF que la pantalla no usa
+// (NEXA arma su propio PDF, ticket y carta). El PDF de Digifact se trae al pedirlo («PDF de Digifact»): caso previsto y reparable del motor.
+const FORMATOS_CERT = ["XML"];
 const CAMPO_PF = ".pf input, .pf textarea, .pf select";
 let temporizadorTeclado = 0;
 document.addEventListener("focusin", (e) => { if (e.target instanceof Element && e.target.matches(CAMPO_PF)) { clearTimeout(temporizadorTeclado); document.body.classList.add("pf-teclado"); } });
@@ -507,9 +510,9 @@ export function pantallaFactura(ctx, id) {
         let r;
         if (unico) {   // UNA sola solicitud: guardar + revisar + preparar + certificar (el servidor reutiliza «guardar» y «certificar-todo»); el documento guardado vuelve en la respuesta
           const cu = cuerpoGuardar(), sol = await solicitudPara(cu, extra);   // el identificador sobrevive a una recarga de la página si se repite EXACTAMENTE la misma factura
-          r = await api.digifactGuardarCertificar({ ...cu, solicitud: sol, certificacion: { confirmacion: CONFIRMACION_TEST, ...extra } }); limpiarSolicitud(); M.idem = r.idempotencia;
+          r = await api.digifactGuardarCertificar({ ...cu, solicitud: sol, certificacion: { confirmacion: CONFIRMACION_TEST, formatos: FORMATOS_CERT, ...extra } }); limpiarSolicitud(); M.idem = r.idempotencia;
           const det = r.documento_actualizado ?? r.documento_guardado; if (det) { adoptarGuardado(det); r.documento_actualizado = det; }
-        } else r = await api.digifactCertificarTodo(doc.id, { version: doc.version, confirmacion: CONFIRMACION_TEST, ...extra });
+        } else r = await api.digifactCertificarTodo(doc.id, { version: doc.version, confirmacion: CONFIRMACION_TEST, formatos: FORMATOS_CERT, ...extra });
         const petMs = performance.now() - tPet, totalCert = performance.now() - tC, dfx = Number(r.tiempoDigifactMs ?? 0);
         const tR = performance.now(); globalThis.__felPostCert = r.documento_actualizado?.documento?.id ?? doc.id; try { await recargar(r.documento_actualizado, { sinEstado: true }); } finally { globalThis.__felPostCert = null; }   // el servidor ya devolvió el documento: sin otra lectura
         const total = performance.now() - t0, nexa = Math.max(0, total - dfx);
