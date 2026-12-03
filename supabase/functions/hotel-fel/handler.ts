@@ -3,6 +3,7 @@
 // (copia literal en ./_fel) con todas sus garantías: preparación previa, huella del emisor, chequeo previo en Digifact, un solo envío, resultado incierto ⇒ conciliar, nunca reenviar.
 import { AUTORIZACION_CICLO, CONFIRMACION_TEST, ErrorFelGt, ServicioFelGt, type ContextoFel, type DocumentoFel } from "./_fel/felgt_servicio.ts";
 import type { ReceptorGt } from "./_fel/nuc_gt.ts";
+import { ErrorDigifact } from "./_fel/digifact_gt.ts";
 import { AlmacenHotel, type Filas } from "./almacen.ts";
 import type { Canal } from "./entorno.ts";
 
@@ -21,7 +22,7 @@ export interface Salida { status: number; json: Record<string, unknown> }
 interface DocFila { id: string; empresa_id: string; receptor: ReceptorGt; lineas: LineaHotel[]; total: string; estado_fiscal: string; autorizacion: string | null; serie: string | null; numero: string | null; fecha_certificacion: string | null }
 
 const RE_NIT = /^\d{1,11}[0-9K]$/i, RE_CUI = /^\d{13}$/;
-const servicios = new WeakMap<Canal, ServicioFelGt>();
+const servicios = new WeakMap<Canal, ServicioFelGt>(), consultasCui = new Map<string, number[]>();
 function servicioDe(canal: Canal, d: Deps): ServicioFelGt {
   let s = servicios.get(canal);
   if (!s) {
@@ -58,7 +59,7 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
   if (!jwt) return { status: 401, json: { ok: false, error: "Inicia sesión de nuevo." } };
   let b: Record<string, unknown>; try { b = JSON.parse(cuerpo || "{}"); } catch { return { status: 400, json: { ok: false, error: "Solicitud no válida." } }; }
   const accion = String(b.accion ?? ""), reserva = Number(b.reserva);
-  if (!["estado", "nit", "preparar", "certificar", "conciliar", "descargar"].includes(accion)) return { status: 400, json: { ok: false, error: "Acción no válida." } };
+  if (!["estado", "nit", "cui", "preparar", "certificar", "conciliar", "descargar"].includes(accion)) return { status: 400, json: { ok: false, error: "Acción no válida." } };
   if (!Number.isSafeInteger(reserva) || reserva <= 0) return { status: 400, json: { ok: false, error: "Falta la reserva." } };
   let ctx: CtxHotel;
   try { ctx = await d.contexto(jwt, reserva); }
@@ -85,6 +86,15 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
     if (!habilitado) return { status: 409, json: { ok: false, error: "cliente" in canal ? "La factura de pruebas no está habilitada para esta empresa." : canal.motivo } };
     const s = servicioDe(canal as Canal, d);
     if (accion === "nit") return { status: 200, json: { ok: true, ...(await s.consultarNit(fel, b.nit)) } };
+    if (accion === "cui") {   // nombre REAL por DPI en Digifact (SHARED_GETINFOCUI, mismo cliente de FEL). Dato personal: el CUI no se registra ni se devuelve; tope por empresa y minuto
+      if (!ctx.puede_certificar) return { status: 403, json: { ok: false, error: "Tu rol no puede consultar clientes para facturar." } };
+      const cui = String(b.cui ?? "").replace(/[\s-]+/g, ""); if (!RE_CUI.test(cui)) return { status: 400, json: { ok: false, error: "El DPI debe tener 13 dígitos." } };
+      const t = Date.now(), v = (consultasCui.get(ctx.empresa_id) ?? []).filter((x) => t - x < 60_000); if (v.length >= 5) return { status: 429, json: { ok: false, error: "Demasiadas consultas de DPI; espera un minuto." } };
+      v.push(t); consultasCui.set(ctx.empresa_id, v);
+      let r; try { r = await (canal as Canal).cliente.consultarCui(cui); } catch (e) { return { status: 502, json: { ok: false, error: e instanceof ErrorDigifact ? e.message : "No se pudo consultar el DPI en Digifact." } }; }
+      await d.filas("insert into hot.fel_bitacora (empresa_id, actor_id, evento, detalle) values ($1::uuid, $2::uuid, 'digifact_test.cui_consultado', $3::text::jsonb)", [ctx.empresa_id, ctx.actor, JSON.stringify({ encontrado: r.encontrado })]);
+      return { status: 200, json: { ok: true, encontrado: r.encontrado, ...(r.encontrado ? { nombre: r.nombre } : {}) } };
+    }
     if (accion === "descargar") {
       const doc = await leerDoc(); if (!doc) return { status: 404, json: { ok: false, error: "Esta reserva aún no tiene factura." } };
       const a = await s.descargar(fel, doc.id, b.tipo === "xml" ? "xml" : "pdf");
