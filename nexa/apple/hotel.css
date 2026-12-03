@@ -290,3 +290,14 @@ button:focus:not(:focus-visible){outline:none}
 .hu-ficha{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#f5f8fd;border:1px solid #e3ecf8;border-radius:12px;padding:10px 12px;margin:0 0 12px}
 .hu-ficha small{display:block;color:var(--nexa-muted);font-size:12px;margin-top:2px}
 .hu-nota{margin:0 0 8px;font-size:12px}
+/* v541 · Marca del hotel (p. ej. Hotel Del Río): logo arriba, isotipo de Nexa abajo. */
+.cab-izq{display:flex;align-items:center;gap:8px;min-width:0}
+.cab-logo{height:34px;width:auto;display:block;flex:none}
+.con-marca #cabNexa{display:none}
+.con-marca #brandNexa{display:none}
+.brand-hotel{display:block;width:100%;max-width:210px;height:auto;margin:2px 6px 22px}
+.nexa-firma{display:flex;align-items:center;gap:8px;margin:auto 10px 10px;font-size:15px;font-weight:600;letter-spacing:-.02em;color:var(--nexa-muted)}
+.nexa-firma .logo{width:24px;height:24px;border-radius:7px;font-size:13px}
+.logo-mini{display:inline-grid;width:18px;height:18px;border-radius:5px;font-size:10px;vertical-align:-3px;margin-right:6px;border:0}
+@media (min-width:651px){.con-marca .cab-logo{display:none}}
+@media (max-width:650px){.cab-logo{height:30px}.con-marca #cabHotel{display:none}footer{padding-bottom:calc(100px + env(safe-area-inset-bottom))}}
