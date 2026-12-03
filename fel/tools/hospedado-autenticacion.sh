@@ -475,6 +475,36 @@ SQL
   ok "CONCILIACIÓN leída (solo lectura; transacción deshecha)"
 }
 
+# ---- notas (SOLO LECTURA, transacción de solo lectura): diagnóstico de las notas de crédito/débito de los últimos 3 días: referencia al origen (formato), receptor, líneas y respuesta de Digifact. Sin NIT, nombres, correos ni XML.
+notas() {
+  guardas_destino; esperar_base
+  echo "== NOTAS (solo lectura): NCRE/NDEB de los últimos 3 días"
+  psql_admin -v e="$EMPRESA_FIXTURE_A" <<'SQL' || fallo "no se pudo leer las notas"
+begin read only;
+\echo '-- 1) cada nota y su documento de origen:'
+select d.numero_borrador br, d.tipo_dte, d.estado_preparacion prep, d.estado_fiscal fiscal, c.tipo_identificacion receptor,
+       o.numero_borrador br_origen, o.tipo_dte origen_tipo, o.estado_fiscal origen_fiscal, o.fecha_emision_prevista::text origen_fecha_elegida,
+       d.referencia_origen ->> 'fecha_emision' ref_fecha, d.fecha_emision_prevista::text nota_fecha,
+       (d.referencia_origen ->> 'autorizacion') ~ '^[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}$' aut_formato_ok, d.referencia_origen ->> 'serie' ref_serie, d.referencia_origen ->> 'numero' ref_numero,
+       d.referencia_origen ->> 'receptor_id' = 'CF' ref_receptor_cf, d.referencia_origen ->> 'total' ref_total, d.total::text nota_total, d.base_imponible::text nota_base,
+       length(d.motivo_ajuste) motivo_len, d.motivo_ajuste ~ '[^ -~]' motivo_no_ascii, d.motivo_ajuste ~ '[&<>"'']' motivo_especial,
+       d.actualizado_en at time zone 'America/Guatemala' actualizado_gt
+  from public.documentos d left join public.clientes c on c.id = d.cliente_id and c.empresa_id = d.empresa_id
+  left join public.documentos o on o.id = d.documento_origen_id and o.empresa_id = d.empresa_id
+ where d.empresa_id = :'e'::uuid and d.tipo_dte in ('NCRE', 'NDEB') and d.actualizado_en > now() - interval '3 days' order by d.numero_borrador;
+\echo '-- 2) líneas de cada nota (sin descripciones; solo su longitud y si traen caracteres especiales):'
+select d.numero_borrador br, l.orden, length(l.descripcion) desc_len, l.descripcion ~ '[^ -~áéíóúÁÉÍÓÚñÑüÜ]' desc_raro, l.descripcion ~ '[&<>"'']' desc_especial, l.cantidad::text, l.precio_unitario::text precio, l.descuento_tipo, l.descuento_valor::text, l.importes::text importes
+  from public.documento_lineas l join public.documentos d on d.id = l.documento_id and d.empresa_id = l.empresa_id
+ where d.empresa_id = :'e'::uuid and d.tipo_dte in ('NCRE', 'NDEB') and d.actualizado_en > now() - interval '3 days' order by d.numero_borrador, l.orden;
+\echo '-- 3) operaciones de Digifact de cada nota (código y mensaje de la respuesta; sin XML):'
+select d.numero_borrador br, op.estado, op.fecha_emision, op.total, op.intento_del_documento intento, op.resultado ->> 'codigo' codigo, op.resultado ->> 'mensaje' mensaje, to_timestamp(op.creada_ms / 1000.0) at time zone 'America/Guatemala' creada_gt
+  from public.digifact_operaciones op join public.documentos d on d.id = op.documento_id and d.empresa_id = op.empresa_id
+ where op.empresa_id = :'e'::uuid and d.tipo_dte in ('NCRE', 'NDEB') and d.actualizado_en > now() - interval '3 days' order by d.numero_borrador, op.creada_ms;
+rollback;
+SQL
+  ok "NOTAS leídas (solo lectura; transacción deshecha)"
+}
+
 # ---- conciliar-dte (SOLO LECTURA): consulta a Digifact TEST (SHARED_GETDTEINFO) los documentos indicados en FEL_CONC_BR (por omisión 85,86,90) y los compara con NEXA. Sin credenciales, XML ni NIT en el registro.
 conciliar_dte() {
   guardas_destino; digifact_pedido || fallo "conciliar-dte exige digifact=habilitado"; esperar_base
@@ -555,6 +585,6 @@ SQL
 }
 
 case "${1:-}" in
-  politica) politica;; medir) medir;; receptor-comparar) receptor_comparar;; tiempos-reales) tiempos_reales;; conciliacion) conciliacion;; conciliar-dte) conciliar_dte;; seguridad-canal) seguridad_canal;; idempotencia) idempotencia;; arranque) arranque;; catalogo-verificar) catalogo_verificar;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
+  politica) politica;; medir) medir;; receptor-comparar) receptor_comparar;; tiempos-reales) tiempos_reales;; conciliacion) conciliacion;; notas) notas;; conciliar-dte) conciliar_dte;; seguridad-canal) seguridad_canal;; idempotencia) idempotencia;; arranque) arranque;; catalogo-verificar) catalogo_verificar;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
   *) echo "uso: hospedado-autenticacion.sh politica|emisor-aal1|medir|amr|smtp|limites|tiempos-reales|catalogo-verificar"; exit 2;;
 esac

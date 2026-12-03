@@ -170,6 +170,8 @@ Deno.test("Digifact: rechazos confirmados (código distinto de 1, 400/406/415) y
   const caso = async (resp: RespuestaHttp) => { const m = mundo((p) => (esLogin(p) ? loginOk() : resp)); return await m.c.certificar(nuc(), { referencia: REF_PRUEBA }); };
   const a = await caso(ok({ code: "0", message: "Error al transformar: falta el elemento X" })); assert.equal(a.tipo, "rechazado_confirmado");
   if (a.tipo === "rechazado_confirmado") { assert.equal(a.codigo, "0"); assert.match(a.mensaje, /falta el elemento X/); }
+  const x = await caso(ok({ code: "0", message: "La transformación XSLT falló", description: "El valor de MotivoAjuste no es válido" }));   // el motivo concreto viene en «description»: se conserva junto al genérico
+  if (x.tipo === "rechazado_confirmado") { assert.match(x.mensaje, /XSLT/); assert.match(x.mensaje, /MotivoAjuste/); } else assert.fail("debía ser rechazo confirmado");
   assert.equal((await caso(ok("NUC inválido", 406))).tipo, "rechazado_confirmado");
   assert.equal((await caso(ok("", 415))).tipo, "rechazado_confirmado");
   const s = await caso(ok({ code: "9", message: `eco de la clave ${CLAVE} en el mensaje` }));

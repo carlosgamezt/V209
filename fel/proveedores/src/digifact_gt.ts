@@ -221,7 +221,8 @@ export class DigifactGt {
     if (codigo === "" ) return { tipo: "desconocido", motivo: "codigo_no_mapeado" };
     if (codigo === "401") throw new ErrorDigifact("no_autorizado", "Certificación: Digifact respondió código 401", 401);
     if (codigo === "500") return { tipo: "desconocido", motivo: "limite_o_caida" };
-    return { tipo: "rechazado_confirmado", codigo, mensaje: this.#limpio(num(j.message) || num(j.description)) || "Digifact rechazó el documento", crudoSaneado: crudo };
+    const msj = this.#limpio(num(j.message)), det = this.#limpio(num(j.description));   // «message» suele ser genérico («La transformación XSLT falló»); el motivo concreto viene en «description»
+    return { tipo: "rechazado_confirmado", codigo, mensaje: (msj && det && det !== msj ? `${msj} · ${det}` : msj || det).slice(0, 300) || "Digifact rechazó el documento", crudoSaneado: crudo };
   }
   #saneado(j: Record<string, unknown>): Record<string, unknown> {
     const o: Record<string, unknown> = {};
