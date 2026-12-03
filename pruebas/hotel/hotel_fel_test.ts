@@ -169,11 +169,11 @@ T("emitir = preparar + certificar en UNA llamada: exige la confirmación, un sol
   assertEquals((await llamar("recep@t.co", { accion: "emitir", reserva: R3, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST" })).status, 403, "recepción no emite");
   const n0 = sim.nuc;
   const tareas: Promise<unknown>[] = [], dSP: Deps = { ...D, enSegundoPlano: (p) => { tareas.push(p); } };
-  const c = anota(await llamar("caja@t.co", { accion: "emitir", reserva: R3, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST", cliente: { antesMs: 1234.4, region: "us-west-2" } }, dSP)) as { status: number; json: any };
+  const c = anota(await llamar("caja@t.co", { accion: "emitir", reserva: R3, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST", cliente: { antesMs: 1234.4, region: "us-west-2", ultimo: { fnMs: 3100, totalMs: 2600, antesMs: 500 } } }, dSP)) as { status: number; json: any };
   assertEquals(tareas.length, 1, "la medición se guarda después de responder (segundo plano)"); await Promise.all(tareas);
   { const f = (await sql`select serie, numero, autorizacion, fecha_certificacion, estado_fiscal from hot.fel_documentos where reserva_id = ${R3}`)[0]; const dd = c.json.documento;
     assertEquals([dd.estadoFiscal, dd.serie, dd.numero, dd.autorizacion, dd.fechaCertificacion], [f.estado_fiscal, f.serie, f.numero, f.autorizacion, f.fecha_certificacion], "el documento devuelto (sin releerlo) es idéntico al guardado"); }
-  { const m = (await sql`select detalle from hot.fel_bitacora where evento = 'hotel.tiempos'`)[0].detalle; assertEquals([m.clienteAntesMs, m.regionPedida], [1234, "us-west-2"], "guarda lo que tardó el teléfono antes de pedirla (solo ms y región)"); }
+  { const m = (await sql`select detalle from hot.fel_bitacora where evento = 'hotel.tiempos'`)[0].detalle; assertEquals([m.clienteAntesMs, m.regionPedida, m.ultimoFnMs, m.ultimoTotalMs, m.ultimoAntesMs], [1234, "us-west-2", 3100, 2600, 500], "guarda lo que tardó el teléfono antes de pedirla (solo ms y región)"); }
   assertEquals(c.status, 200, JSON.stringify(c.json)); assertEquals(c.json.operacion.estado, "certificada"); assertEquals(sim.nuc, n0 + 1);
   assertEquals(c.json.documento.estadoFiscal, "certificado"); assert(typeof c.json.tiempoDigifactMs === "number" && typeof c.json.prevueloMs === "number"); const t = c.json.tiempos; assert(t && [t.contextoMs, t.prepararMs, t.digifactMs, t.prevueloMs, t.totalMs].every((x) => typeof x === "number" && x >= 0) && t.totalMs >= t.digifactMs, "devuelve la medición por tramo");
   assertEquals(sim.formato, "XML", "emitir pide a Digifact solo el XML (el PDF de Digifact se trae al pedirlo)");

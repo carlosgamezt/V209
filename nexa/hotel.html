@@ -687,9 +687,9 @@ Object.assign(SUB,{fFel:f=>felOcupado($('#fFel [type=submit]'),async()=>{felForm
    v559, como NEXA FEL (3–5 s): «emitir» = preparar + certificar en UNA llamada; Digifact se calienta al abrir el check-in o el cobro; si Digifact no responde a tiempo
    (resultado «desconocida») NO se reenvía: se consulta solo por la misma referencia (0, 5, 10 y 15 s, como NEXA FEL) y, al confirmarse, se abre la factura sin ir a Caja. */
 window.hotFacturar=async(reserva,o={})=>{if(S.demo)return null;const t0=performance.now(),tT=S.tToque&&t0-S.tToque<60000?S.tToque:t0;let r;
-  try{r=await felApi({accion:'emitir',reserva,receptor:o.receptor,correo:o.correo||undefined,confirmacion:'CERTIFICAR-TEST',cliente:{antesMs:Math.round(t0-tT),region:S.felRegion||''}})}
+  try{r=await felApi({accion:'emitir',reserva,receptor:o.receptor,correo:o.correo||undefined,confirmacion:'CERTIFICAR-TEST',cliente:{antesMs:Math.round(t0-tT),region:S.felRegion||'',ultimo:(()=>{try{return JSON.parse(localStorage.getItem('nexa_fel_ult')||'null')}catch(_){return null}})()}})}
   catch(x){if(!/Acción no válida/.test(x.message))throw x;/* función anterior (sin «emitir»): dos pasos */const p=await felApi({accion:'preparar',reserva,receptor:o.receptor,correo:o.correo||undefined}),pr=p.preparacion;r=await felApi({accion:'certificar',reserva,operacionId:pr.operacionId,referencia:pr.referencia,huellaEmisor:pr.huellaEmisor,correo:o.correo||undefined,confirmacion:'CERTIFICAR-TEST'})}
-  const est=r&&r.operacion&&r.operacion.estado;S.felT={reserva,seg:(performance.now()-tT)/1000,t:r&&r.tiempos};if(est==='certificada'&&r.documento)FEL.pre={id:reserva,e:{habilitado:true,puedeCertificar:true,documento:r.documento,operaciones:[r.operacion],reserva:{}}};
+  const est=r&&r.operacion&&r.operacion.estado;const t1=performance.now();S.felT={reserva,seg:(t1-tT)/1000,antes:(t0-tT)/1000,fn:(t1-t0)/1000,t:r&&r.tiempos};if(r&&r.tiempos&&r.tiempos.totalMs!=null)try{localStorage.setItem('nexa_fel_ult',JSON.stringify({fnMs:Math.round(t1-t0),totalMs:r.tiempos.totalMs,antesMs:Math.round(t0-tT)}))}catch(_){};if(est==='certificada'&&r.documento)FEL.pre={id:reserva,e:{habilitado:true,puedeCertificar:true,documento:r.documento,operaciones:[r.operacion],reserva:{}}};
   /* certificada: al cerrar el cobro se abre la factura con imprimir (ticket/carta), enviar y descargar; si se abrió el recibo, este muestra la factura */
   if(est==='certificada')felLista0(reserva,false);
   else if(est==='desconocida'||est==='enviando')felConciliarFondo(reserva,r.operacion.id);
@@ -697,8 +697,8 @@ window.hotFacturar=async(reserva,o={})=>{if(S.demo)return null;const t0=performa
   else if(r&&r.error)aviso('El cobro quedó registrado; la factura no se envió: '+r.error.mensaje,'mal');
   return r};
 const segTxt=t=>t?String(Math.round(t*10)/10).replace('.',',')+' s':'';
-/* v563: de qué se compone el tiempo (para medir con Carlos): Digifact (chequeo previo + certificación), el servidor de Nexa y lo demás (guardar el cobro y la red del teléfono) */
-function felDesglose(f){const t=f&&f.t;if(!t||t.digifactMs==null||t.totalMs==null)return'';const s0=x=>segTxt(Math.max(x,0.05));return' (Digifact '+s0(t.digifactMs/1000)+' · Nexa '+s0((t.totalMs-t.digifactMs)/1000)+' · cobro y red '+s0(f.seg-t.totalMs/1000)+')'}
+/* v565: «cobro» = del toque a pedir la factura; «red» = ida y vuelta del teléfono a la función menos lo que trabajó el servidor. v563: de qué se compone el tiempo (para medir con Carlos): Digifact (chequeo previo + certificación), el servidor de Nexa y lo demás (guardar el cobro y la red del teléfono) */
+function felDesglose(f){const t=f&&f.t;if(!t||t.digifactMs==null||t.totalMs==null)return'';const s0=x=>segTxt(Math.max(x,0.05));return' (Digifact '+s0(t.digifactMs/1000)+' · Nexa '+s0((t.totalMs-t.digifactMs)/1000)+(f.fn!=null?' · cobro '+s0(f.antes)+' · red '+s0(f.fn-t.totalMs/1000):' · cobro y red '+s0(f.seg-t.totalMs/1000))+')'}
 function felLista0(reserva,fondo){S.felHecha=reserva;if(!fondo)return dlg.addEventListener('close',()=>setTimeout(()=>{if(!dlg.open)hotFel(reserva)},30),{once:true});
   const f=dlg.open&&$('#estFel');if(f&&Number(f.dataset.id)===reserva)return felFicha(reserva);if(!dlg.open)return hotFel(reserva);aviso('Factura certificada: ábrela desde la estadía o el recibo.')}
 /* consulta a Digifact por la MISMA referencia (solo lectura, nunca reenvía): hasta 4 veces, a los 0, 5, 10 y 15 s (como NEXA FEL) */
