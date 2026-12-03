@@ -158,3 +158,4 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - v528 (ebd1a6d, PUBLICADO): «Salir» de Hotel cierra sesión local con tiempo límite y borra la sesión guardada (sb-*-auth-token) aunque el servidor no responda; antes NEXA podía regresar a Hotel.
 - v529 (1357022, PUBLICADO): «Salir» de NEXA (index) también borra sb-*-auth-token; supabase-js no la borra si el servidor responde session_not_found (p. ej. tras cambiar la contraseña).
 - v530 (3ca0177, PUBLICADO): «Salir» de Hotel avisa al servidor con fetch keepalive, borra sb-*-auth-token y deja la marca nx_salio; index.html la lee antes de crear el cliente y descarta cualquier sesión (5 min). Probado con supabase-js real y logout sin respuesta (SIMULADO). Pendiente: confirmación de Carlos.
+- v531 (59d041c, PUBLICADO): causa real de «Salir» en Hotel: una segunda clave `salir` en ACT solo navegaba a NEXA sin cerrar sesión y anulaba la buena. Corregida; la prueba toca el botón real.
