@@ -102,8 +102,11 @@ S -d nexa -At -f $A/hotel_h13_pin_creador_presencial.sql >/dev/null 2>$D/err.txt
 S -d nexa -At -f $A/hotel_h14_niveles_del_rio.sql >$D/h14.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h14_niveles_del_rio"; }
 grep -q '"verificacion_ok": "true"' $D/h14.txt && ok "hotel_h14_niveles_del_rio: instalado con verificación" || { cat $D/h14.txt; fallo "verificación hotel_h14"; }
 S -d nexa -At -f $A/hotel_h14_niveles_del_rio.sql >/dev/null 2>$D/err.txt && ok "hotel_h14_niveles_del_rio: repetirlo es seguro" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h14"; }
+S -d nexa -At -f $A/hotel_h15_precio_una_persona.sql >$D/h15.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h15_precio_una_persona"; }
+grep -q '"columna": 1' $D/h15.txt && grep -q '"verificacion_ok": "true"' $D/h15.txt && ok "hotel_h15_precio_una_persona: instalado con verificación" || { cat $D/h15.txt; fallo "verificación hotel_h15"; }
+S -d nexa -At -f $A/hotel_h15_precio_una_persona.sql >/dev/null 2>$D/err.txt && ok "hotel_h15_precio_una_persona: repetirlo es seguro" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h15"; }
 # --- reversión (en orden inverso: H08 se aplica después de H09) ---
-for r in H14 H13 H12 H11 H10 H08 H09 H07 H06 H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
-ok "reversión H14→H02 sobre la réplica de producción (con respaldo)"
+for r in H15 H14 H13 H12 H11 H10 H08 H09 H07 H06 H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
+ok "reversión H15→H02 sobre la réplica de producción (con respaldo)"
 S -d nexa -At -f $A/hotel_h00_h05.sql >/dev/null 2>$D/err.txt && ok "se vuelve a publicar después de revertir" || { head -4 $D/err.txt; cat $D/err.txt | head -8; fallo "reaplicar tras revertir"; }
 echo "HOTEL AUTO OK"
