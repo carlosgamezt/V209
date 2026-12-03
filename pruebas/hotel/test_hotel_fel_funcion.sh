@@ -20,7 +20,7 @@ MP=$(tr -d '\n' < hotel/manifiesto.json)
 Q -c "begin; select t.como('plat@t.co','aal2'); select api.pla_modulo_registrar(\$j\$$MP\$j\$::jsonb); commit;" >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "no registra el manifiesto"; }
 cat > $D/s.sql <<'SQL'
 \set ON_ERROR_STOP 1
-do $$ declare e1 uuid; inv uuid; c text; h1 bigint; m1 bigint; td bigint; r1 bigint; r2 bigint; hu bigint; v1 bigint; v2 bigint; d date := current_date; begin
+do $$ declare e1 uuid; inv uuid; c text; h1 bigint; m1 bigint; td bigint; r1 bigint; r2 bigint; r3 bigint; hu bigint; v1 bigint; v2 bigint; v3 bigint; d date := current_date; begin
   perform t.como('plat@t.co','aal2'); e1 := api.pla_empresa_crear('Hotel Del Río PR','Del Río SA','1000001-1','dueno@t.co');
   reset role; select id into inv from core.invitaciones where email='dueno@t.co'; perform t.como('dueno@t.co'); perform api.invitacion_aceptar(inv);
   perform t.como('plat@t.co','aal2'); perform api.pla_modulo_activar_manual(e1,'hotel');
@@ -32,14 +32,16 @@ do $$ declare e1 uuid; inv uuid; c text; h1 bigint; m1 bigint; td bigint; r1 big
   insert into hot.tipos_habitacion (empresa_id, hotel_id, codigo, nombre, capacidad, precio_base) values (e1,h1,'doble','Doble',2,480) returning id into td;
   insert into hot.habitaciones (empresa_id, codigo, hotel_id, modulo_id, nivel, tipo_id) values (e1,'101',h1,m1,1,td) returning id into r1;
   insert into hot.habitaciones (empresa_id, codigo, hotel_id, modulo_id, nivel, tipo_id) values (e1,'102',h1,m1,1,td) returning id into r2;
+  insert into hot.habitaciones (empresa_id, codigo, hotel_id, modulo_id, nivel, tipo_id) values (e1,'103',h1,m1,1,td) returning id into r3;
   insert into hot.huespedes (empresa_id, nombre) values (e1,'Ana Prueba') returning id into hu;
   insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche, adultos, total_hospedaje) values (e1,h1,hu,r1,d,d+2,2,1440) returning id into v1;
   insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche, adultos, total_hospedaje) values (e1,h1,hu,r2,d,d,1,480) returning id into v2;
-  perform hot.hacer_checkin(v1); perform hot.hacer_checkin(v2);
+  insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche, adultos, total_hospedaje) values (e1,h1,hu,r3,d,d,1,480) returning id into v3;
+  perform hot.hacer_checkin(v1); perform hot.hacer_checkin(v2); perform hot.hacer_checkin(v3);
   insert into hot.consumos (empresa_id, reserva_id, concepto, monto) values (e1, v1, 'Desayuno', 85);
   reset role; insert into t.ids values ('e1', e1);
 end $$;
 SQL
 Q -f $D/s.sql >/dev/null 2>$D/err.txt || { grep ERROR -A3 $D/err.txt | head -5; fallo "datos de prueba"; }
-echo "OK    base local lista (CORE + Hotel H00–H07 + H09, empresa de pruebas, 2 reservas en casa)"
+echo "OK    base local lista (CORE + Hotel H00–H07 + H09, empresa de pruebas, 3 reservas en casa)"
 cd pruebas/hotel && HOTEL_FEL_PG="postgres://postgres@127.0.0.1:$PORT/h" "$DENO" test -A hotel_fel_test.ts

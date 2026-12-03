@@ -54,7 +54,7 @@ function deps(empresa = e1): Deps {
 const D = deps();
 // deno-lint-ignore no-explicit-any
 const llamar = (quien: string, cuerpo: Record<string, unknown>, d = D) => manejar("Bearer " + quien, JSON.stringify(cuerpo), d) as Promise<{ status: number; json: any }>;
-const [R1, R2] = reservas;
+const [R1, R2, R3] = reservas;
 let todas = "";
 const T = (name: string, fn: () => Promise<void>) => Deno.test({ name, fn, sanitizeOps: false, sanitizeResources: false });
 const anota = (x: unknown) => { todas += JSON.stringify(x); return x; };
@@ -143,10 +143,29 @@ T("respuesta perdida (Digifact caído tras certificar): queda «desconocida», N
   const k = await llamar("caja@t.co", { accion: "conciliar", reserva: R2, operacionId: pr.operacionId });
   assertEquals(k.status, 200, JSON.stringify(k.json)); assertEquals(k.json.resultado, "certificada"); assertEquals(k.json.documento.estadoFiscal, "certificado"); assertEquals(sim.nuc, 2);
 });
+T("calentar (como NEXA FEL): solo el token y UNA consulta de solo lectura; no envía ni crea documentos; sin caja.cobrar no hace nada", async () => {
+  const antes = { nuc: sim.nuc, docs: Number((await sql`select count(*) from hot.fel_documentos`)[0].count) }, l0 = sim.login;
+  const r = await llamar("caja@t.co", { accion: "calentar", reserva: R3, consulta: true });
+  assertEquals(r.status, 200, JSON.stringify(r.json)); assertEquals(r.json.ok, true);
+  const r2 = await llamar("recep@t.co", { accion: "calentar", reserva: R3, consulta: true });
+  assertEquals(r2.status, 200); assertEquals(sim.nuc, antes.nuc, "no certifica"); assert(sim.login - l0 <= 1, "a lo más un inicio de sesión");
+  assertEquals(Number((await sql`select count(*) from hot.fel_documentos`)[0].count), antes.docs, "no crea documentos");
+});
+T("emitir = preparar + certificar en UNA llamada: exige la confirmación, un solo envío, repetir no reenvía y devuelve los tiempos", async () => {
+  const sin = await llamar("caja@t.co", { accion: "emitir", reserva: R3, receptor: { tipoId: "CF" } });
+  assertEquals(sin.status, 400); assertEquals(Number((await sql`select count(*) from hot.fel_documentos where reserva_id = ${R3}`)[0].count), 0, "sin confirmación no prepara nada");
+  assertEquals((await llamar("recep@t.co", { accion: "emitir", reserva: R3, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST" })).status, 403, "recepción no emite");
+  const n0 = sim.nuc;
+  const c = anota(await llamar("caja@t.co", { accion: "emitir", reserva: R3, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST" })) as { status: number; json: any };
+  assertEquals(c.status, 200, JSON.stringify(c.json)); assertEquals(c.json.operacion.estado, "certificada"); assertEquals(sim.nuc, n0 + 1);
+  assertEquals(c.json.documento.estadoFiscal, "certificado"); assert(typeof c.json.tiempoDigifactMs === "number" && typeof c.json.prevueloMs === "number");
+  const otra = await llamar("caja@t.co", { accion: "emitir", reserva: R3, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST" });
+  assertEquals(otra.status, 409); assertEquals(sim.nuc, n0 + 1, "una reserva certificada no se vuelve a enviar");
+});
 T("la bitácora queda escrita y ninguna respuesta ni registro contiene la contraseña", async () => {
   const n = await sql`select count(*)::int as n, bool_or(detalle::text like ${"%" + CLAVE + "%"}) as fuga from hot.fel_bitacora`;
   assert(n[0].n >= 6); assertEquals(n[0].fuga, false); assert(!todas.includes(CLAVE));
   const ops = await sql`select estado, count(*)::int n from hot.fel_operaciones group by 1 order by 1`;
-  assertEquals(ops.filter((o) => o.estado === "certificada").reduce((a, o) => a + o.n, 0), 2);
+  assertEquals(ops.filter((o) => o.estado === "certificada").reduce((a, o) => a + o.n, 0), 3);
   await sql.end();
 });

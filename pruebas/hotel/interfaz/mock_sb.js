@@ -1,6 +1,6 @@
 // Supabase simulado para el modo real de NEXA Hotel (solo pruebas locales; reglas mínimas del servidor H00–H05)
 window.PA_CONFIG={url:'https://simulado.invalid',key:'simulada'};
-(function(){const M=window.__MOCK||{};const db=window.__db={hoteles:[],modulos:[],tipos_habitacion:[],habitaciones:[],reservas:[],huespedes:[],consumos:[],cajas:[],movimientos:[],politicas:[],temporadas:[],tarifas:[]};let seq=100;const hoy=new Date().toISOString().slice(0,10);
+(function(){const M=window.__MOCK||{};const db=window.__db={hoteles:[],modulos:[],tipos_habitacion:[],habitaciones:[],reservas:[],huespedes:[],consumos:[],cajas:[],movimientos:[],politicas:[],temporadas:[],tarifas:[],fel_documentos:[],fel_operaciones:[]};let seq=100;const hoy=new Date().toISOString().slice(0,10);
   const add=(t,r)=>{r.id=++seq;db[t].push(r);return r};
   if(!M.vacio){const h=add('hoteles',{empresa_id:'E1',nombre:'Hotel Real Uno',direccion:'Zona 1',activo:true});add('hoteles',{empresa_id:'E1',nombre:'Hotel Real Dos',direccion:null,activo:true});
     const m=add('modulos',{empresa_id:'E1',hotel_id:h.id,nombre:'Torre Norte',niveles:2,orden:0,activo:true});
