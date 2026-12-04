@@ -478,7 +478,9 @@ const dErr=e=>{const x=$('#dErr');if(x)x.textContent=msgErr(e)};
 let PAY=[];
 function lineasPago(){return PAY.map((l,i)=>`<div class="pl"><select data-pm="${i}" aria-label="Método">${MET.map(m=>`<option${l.m===m?' selected':''}>${m}</option>`).join('')}</select><input inputmode="decimal" data-pv="${i}" placeholder="Monto" value="${esc(l.v)}" aria-label="Monto">${PAY.length>1?`<button type="button" class="x" data-px="${i}" aria-label="Quitar">×</button>`:'<span></span>'}</div>${l.m!=='Efectivo'?`<div class="pl"><input data-pb="${i}" placeholder="${l.m==='Tarjeta'?'No. de autorización (opcional)':'No. de boleta'}" value="${esc(l.b||'')}" style="grid-column:1/3"><span></span></div>`:''}${l.m==='Transferencia'||l.m==='Depósito'?`<div class="pl"><input type="date" data-pf="${i}" max="${HOY}" value="${l.f||HOY}" aria-label="Fecha del pago"><label class="gl" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-pk="${i}"${l.k?' checked':''} style="width:18px;height:18px"> Verificado</label><span></span></div>`:''}`).join('')}
 const pagosJSON=()=>PAY.map(l=>({metodo:l.m,monto:r2(String(l.v).replace(',','.')),boleta:(l.b||'').trim()||null,fecha_pago:l.m==='Transferencia'||l.m==='Depósito'?(l.f||HOY):null,verificado:!!l.k})).filter(x=>x.monto>0);
-function cobrar(){PAY=[{m:'Efectivo',v:''}];S.plazo=null;pintaCobro()}
+/* el cobro abre con el total ya puesto; en pago mixto, la primera línea se ajusta sola al escribir las demás (hasta que la persona la edite) */
+function cobrar(){PAY=[{m:'Efectivo',v:total().toFixed(2),auto:true}];S.plazo=null;pintaCobro()}
+function ajustarPrimera(){if(!PAY[0]||!PAY[0].auto)return;const otros=PAY.slice(1).reduce((s,l)=>s+(r2(String(l.v).replace(',','.'))||0),0);PAY[0].v=Math.max(0,r2(total()-otros)).toFixed(2)}
 function pintaCobro(){const t=total(),c=S.cli?D().clientes.find(x=>x.id===S.cli):null,pag=pagosJSON().reduce((s,l)=>s+l.monto,0),resto=r2(t-pag),ef=pagosJSON().filter(l=>l.metodo==='Efectivo').reduce((s,l)=>s+l.monto,0),cambio=resto<0?Math.min(-resto,ef):0;
   const pl=S.plazo||(c&&cfg().plazos.includes(c.plazo_dias)?c.plazo_dias:cfg().plazos[0]),aCred=resto>0&&c&&c.limite_credito>0,disp=c?Math.max(c.limite_credito-usado(c.id),0):0;
   const foco=document.activeElement&&document.activeElement.dataset?Object.entries(document.activeElement.dataset)[0]:null,pos=document.activeElement&&document.activeElement.selectionStart;
@@ -543,7 +545,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tab
   if(d.quitar){S.cart=S.cart.filter(x=>x.id!==Number(d.quitar));render();return}
   if(d.invf){S.invF=d.invf;render();return}
   if(d.cob){$('#pCob').value=d.cob;document.querySelectorAll('[data-cob]').forEach(b=>b.classList.toggle('on',b===el));return}
-  if(d.px){PAY.splice(Number(d.px),1);return dlg.querySelector('#fAbono')?pintaAbono():pintaCobro()}
+  if(d.px){PAY.splice(Number(d.px),1);return dlg.querySelector('#fAbono')?pintaAbono():(ajustarPrimera(),pintaCobro())}
   if(d.abono)return abonar(Number(d.abono));
   if(d.vercr)return verCredito(Number(d.vercr));
   if(d.venta)return verVenta(Number(d.venta));
@@ -561,7 +563,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tab
     case'parametros':{const cob=Math.round(Number($('#pCob').value)),seg=Math.round(Number($('#pSeg').value));if(!(cob>=1&&cob<=120)||!(seg>=0&&seg<=60))return toast('Los días a cubrir van de 1 a 120 y los de seguridad de 0 a 60.');
       const dd=Object.assign({},cfg(),{cobertura_dias:cob,seguridad_dias:seg});el.disabled=true;try{await API().config(dd);D().cfg=dd;olvidar('av');await traer('inv',true);render();toast(`Listo: cubrir ${cob} días con ${seg} de seguridad. Mínimos y máximos recalculados.`)}catch(x){el.disabled=false;toast(msgErr(x))}return}
     case'invAsc':S.invAsc=!S.invAsc;el.textContent=S.invAsc?'Ascendente ↑':'Descendente ↓';$('#invTabla').innerHTML=tablaInv();return;
-    case'addpay':PAY.push({m:'Tarjeta',v:''});return dlg.querySelector('#fAbono')?pintaAbono():pintaCobro();
+    case'addpay':PAY.push({m:'Tarjeta',v:''});return dlg.querySelector('#fAbono')?pintaAbono():(ajustarPrimera(),pintaCobro());
     case'exacto':{const pag=pagosJSON().slice(0,-1).reduce((s,l)=>s+l.monto,0);PAY[PAY.length-1].v=Math.max(0,r2(total()-pag)).toFixed(2);return pintaCobro()}
     case'producto':return formProducto(null);
     case'movimiento':return formMovimiento();
@@ -574,7 +576,7 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(t.id==='q'){S.q=t.value;S.sel=0;$('#avScan').innerHTML='';return pintaResultados()}
   if(t.id==='iq'){S.iq=t.value;$('#invTabla').innerHTML=tablaInv();return}
   if(t.id==='q2'){S.q=t.value;const p=t.selectionStart;render();const n=$('#q2');n.focus();try{n.setSelectionRange(p,p)}catch(_){}return}
-  if(d.pv!==undefined){PAY[Number(d.pv)].v=t.value;return dlg.querySelector('#fCobro')?pintaCobro():null}
+  if(d.pv!==undefined){const i=Number(d.pv);PAY[i].v=t.value;if(i===0)PAY[0].auto=false;if(dlg.querySelector('#fCobro')){if(i>0)ajustarPrimera();return pintaCobro()}return null}
   if(d.pb!==undefined){PAY[Number(d.pb)].b=t.value;return}});
 document.addEventListener('change',async e=>{const t=e.target,d=t.dataset;
   if(t.id==='cli'){S.cli=Number(t.value)||null;render();return}

@@ -25,7 +25,9 @@ const srv=iniciar();const BD=(t,u='dueno@t.co')=>{const r=srv.consulta(u,t);if(r
   await p.fill('#q','gase');await p.waitForTimeout(100);ok((await p.textContent('#res')).includes('Gaseosa'),'búsqueda manual por nombre muestra el producto');await p.fill('#q','');
   await esc_(p,'7409999999999');ok((await p.textContent('#avScan')).includes('no está en el catálogo'),'código desconocido: aviso claro sin agregar nada');
   ok((await p.textContent('#ticket .tot.big')).includes('Q32.50'),'ticket: 2 × Q6.50 + Q19.50 = Q32.50');
-  await cobrar(p);await p.fill('[data-pv="0"]','50');await p.waitForTimeout(100);
+  await cobrar(p);ok(await p.inputValue('[data-pv="0"]')==='32.50'&&!(await p.isDisabled('#fCobro [type=submit]')),'el cobro abre con el total Q32.50 ya puesto (sin escribirlo)');
+  await p.click('[data-act=addpay]');await p.fill('[data-pv="1"]','12.50');await p.waitForTimeout(80);ok(await p.inputValue('[data-pv="0"]')==='20.00','pago mixto: al poner Q12.50 en tarjeta, el efectivo se ajusta solo a Q20.00');await p.click('[data-px="1"]');
+  await p.fill('[data-pv="0"]','50');await p.waitForTimeout(100);
   ok((await p.textContent('#fCobro .rest')).includes('Q17.50'),'el cobro muestra el cambio Q17.50 al recibir Q50');
   await p.click('#fCobro [type=submit]');await p.waitForSelector('dialog h2:has-text("registrada")');
   let v=BD("select json_agg(x) from (select numero,total,pagado,cambio,estado from pos.ventas) x")[0];
@@ -46,7 +48,7 @@ const srv=iniciar();const BD=(t,u='dueno@t.co')=>{const r=srv.consulta(u,t);if(r
   await p.click('dialog [data-act=cerrar]');
   // límite: el cajero no lo supera
   await p.selectOption('#cli',{label:'Tienda Doña Marta · 4589632-1'});await esc_(p,'3*750200002');await esc_(p,'5*750100004');
-  await cobrar(p);await p.click('#fCobro [type=submit]');await p.waitForTimeout(400);
+  await cobrar(p);await p.fill('[data-pv="0"]','');await p.waitForTimeout(80);await p.click('#fCobro [type=submit]');await p.waitForTimeout(400);
   ok((await p.textContent('#dErr')).includes('supera su límite'),'el servidor rechaza superar el límite y la pantalla lo explica: «'+(await p.textContent('#dErr'))+'»');
   await p.click('dialog [data-act=cerrar]');await p.evaluate(()=>{});
   // abono desde Créditos
