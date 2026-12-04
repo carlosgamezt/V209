@@ -96,3 +96,10 @@ Deno.test("NUC por tipo: la frase tipo 1 sigue siendo obligatoria en FACT; los t
   assert.ok(campos(sinFrase(facturaPrueba())).includes("emisor.frases"));
   assert.ok(!campos(sinFrase(nota("NCRE"))).includes("emisor.frases")); assert.ok(!campos(sinFrase(recibo())).includes("emisor.frases"));
 });
+
+Deno.test("NUC por tipo: una nota emitida más de dos meses después del origen lleva la frase 9/22 de la SAT (y una a tiempo no)", () => {
+  const frases9 = (n: any) => { const f = n.Seller.AdditionlInfo as Array<{ Name: string; Data: string; Value: string }>; const g = f.filter((x) => x.Name === "TipoFrase" && x.Value === "9").map((x) => x.Data); return f.filter((x) => g.includes(x.Data) && x.Name === "Escenario").map((x) => x.Value); };
+  const tarde = construirNuc(nota("NCRE", { origen: { ...ORIGEN, fechaEmision: "2026-09-01" } })) as any;
+  assert.deepEqual(frases9(tarde), ["22"]); assert.deepEqual(contraEsquema(tarde), []);
+  assert.deepEqual(frases9(construirNuc(nota("NCRE")) as any), [], "a tiempo: sin la frase");
+});

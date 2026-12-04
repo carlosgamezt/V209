@@ -8,7 +8,7 @@
 //  · Los nombres de campo son EXACTOS y distinguen mayúsculas (la API es case-sensitive); «AdditionlInfo» y «AditionalData/AditionalInfo» llevan la errata del esquema oficial a propósito.
 //  · No decide si el documento «es válido» para la SAT: la API valida además reglas de negocio (identificaciones, catálogos, totales). Esto evita enviar lo que ya se sabe incorrecto.
 
-import { tipoDte, validarReglasTipo, type ReferenciaOrigen } from "./catalogo_dte.ts";
+import { FRASE_NOTA_DOS_MESES, notaPosteriorDosMeses, tipoDte, validarReglasTipo, type ReferenciaOrigen } from "./catalogo_dte.ts";
 export type TipoDocGt = "FACT" | "NCRE" | "NDEB" | "RECI";
 export type AfiliacionIva = "GEN" | "PEQ" | "PEE" | "EXE" | "PRI" | "PEC";
 const AFILIACIONES: AfiliacionIva[] = ["GEN", "PEQ", "PEE", "EXE", "PRI", "PEC"];
@@ -34,7 +34,7 @@ export interface FacturaGt {
   referenciaInterna: string;
   validarReferenciaInterna?: boolean;            // VALIDAR | NO_VALIDAR (su efecto exacto está pendiente de confirmar con Digifact)
   /** Solo NCRE/NDEB: referencia al DTE certificado de origen (copiada del documento certificado, nunca escrita a mano) y motivo del ajuste. */
-  origen?: Pick<ReferenciaOrigen, "tipo" | "autorizacion" | "fechaEmision" | "serie" | "numero" | "receptorId">; motivoAjuste?: string;
+  origen?: Pick<ReferenciaOrigen, "tipo" | "autorizacion" | "fechaEmision" | "serie" | "numero" | "receptorId" | "vigente">; motivoAjuste?: string;
   /** Solo RECI: Universidad | Colegio | Inmobiliaria (Adenda «Tipo», campo FA13 del NUC). */
   tipoRecibo?: string;
 }
@@ -154,7 +154,9 @@ export function construirNuc(f: FacturaGt): Record<string, unknown> {
   const errores = validarFactura(f); if (errores.length) throw new NucInvalido(errores);
   const s = f.emisor, r = f.receptor, b = s.establecimiento;
   const frases: Array<{ Name: string; Data: string; Value: string }> = [];
-  s.frases.forEach((fr, i) => {
+  // NCRE/NDEB emitida más de dos meses después de la factura de origen: la SAT exige la frase tipo 9, escenario 22 (no se reconoce como crédito fiscal, art. 17 Ley del IVA)
+  const tardia = (f.tipoDoc === "NCRE" || f.tipoDoc === "NDEB") && !!f.origen && notaPosteriorDosMeses(f.origen.fechaEmision, f.fechaEmision) && !s.frases.some((x) => x.tipo === 9 && x.escenario === 22);
+  [...s.frases, ...(tardia ? [{ tipo: FRASE_NOTA_DOS_MESES.tipo, escenario: FRASE_NOTA_DOS_MESES.escenario } as FraseGt] : [])].forEach((fr, i) => {
     const g = String(i + 1);   // «Data» agrupa los Info de una misma frase
     frases.push({ Name: "TipoFrase", Data: g, Value: String(fr.tipo) }, { Name: "Escenario", Data: g, Value: String(fr.escenario) });
     if (fr.numeroResolucion) frases.push({ Name: "NumeroResolucion", Data: g, Value: fr.numeroResolucion });

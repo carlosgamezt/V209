@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { CATALOGO_DTE, esCodigoDte, habilitadoParaEmpresa, puedeCertificar, tipoDte, tiposDeEmpresa, tiposElegibles, validarReglasTipo, type ReferenciaOrigen } from "../src/catalogo_dte.ts";
+import { CATALOGO_DTE, esCodigoDte, notaPosteriorDosMeses, habilitadoParaEmpresa, puedeCertificar, tipoDte, tiposDeEmpresa, tiposElegibles, validarReglasTipo, type ReferenciaOrigen } from "../src/catalogo_dte.ts";
 
 const ORIGEN: ReferenciaOrigen = { documentoId: "d1", tipo: "FACT", autorizacion: "62496FB5-75B4-4C75-83FA-DFBEF92DE92D", fechaEmision: "2026-11-01", serie: "62496FB5", numero: "1974750325", total: "100.000000", receptorId: "77454820" };
 const campos = (r: { campo: string }[]) => r.map((x) => x.campo);
@@ -79,4 +79,16 @@ Deno.test("reglas por tipo: recibo — exige su tipo, no admite origen ni consum
   for (const t of [null, "", "Banco", "colegio"]) assert.deepEqual(campos(validarReglasTipo({ ...ok, tipoRecibo: t })), ["tipo_recibo"], String(t));
   assert.ok(campos(validarReglasTipo({ ...ok, origen: ORIGEN })).includes("documento_origen"), "un recibo no sustituye ni referencia una factura");
   assert.ok(campos(validarReglasTipo({ ...ok, esConsumidorFinal: true })).includes("receptor"));
+});
+
+Deno.test("SAT: nota posterior a los dos meses (frase 9/22) y origen que ya no está vigente", () => {
+  assert.equal(notaPosteriorDosMeses("2026-09-15", "2026-11-15"), false, "el mismo día dos meses después aún no es «posterior»");
+  assert.equal(notaPosteriorDosMeses("2026-09-15", "2026-11-16T09:00:00-06:00"), true);
+  assert.equal(notaPosteriorDosMeses("2026-12-31", "2027-02-28"), false, "31 de diciembre + 2 meses = último día de febrero");
+  assert.equal(notaPosteriorDosMeses("2026-12-31", "2027-03-01"), true);
+  assert.equal(notaPosteriorDosMeses("2026-11-30", "2027-01-30"), false); assert.equal(notaPosteriorDosMeses("", "2027-01-30"), false);
+  const ok = { tipo: "NCRE", fechaEmision: "2026-11-14", receptorId: "77454820", origen: ORIGEN, motivoAjuste: "Devolución" };
+  const anulado = validarReglasTipo({ ...ok, origen: { ...ORIGEN, vigente: false } });
+  assert.deepEqual(campos(anulado), ["documento_origen"]); assert.match(anulado[0].mensaje, /anulado/);
+  assert.deepEqual(validarReglasTipo({ ...ok, origen: { ...ORIGEN, vigente: true } }), []);
 });

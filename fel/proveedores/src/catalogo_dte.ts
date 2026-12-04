@@ -159,7 +159,19 @@ export function tiposDeEmpresa(cfg: ConfigTiposEmpresa): { tipos: TipoDte[]; pre
 }
 
 /** Referencia fiscal del documento de origen de una nota, copiada del documento CERTIFICADO (nunca escrita a mano). */
-export interface ReferenciaOrigen { documentoId: string; tipo: string; autorizacion: string; fechaEmision: string; serie: string; numero: string; total: string; receptorId: string }
+export interface ReferenciaOrigen { documentoId: string; tipo: string; autorizacion: string; fechaEmision: string; serie: string; numero: string; total: string; receptorId: string;
+  /** false si el origen ya NO está vigente (anulado o en anulación). Ausente = no se sabe (no bloquea aquí; la base lo vuelve a comprobar antes de enviar). */
+  vigente?: boolean }
+
+/** SAT, catálogo de frases 0.6.0, tipo 9 escenario 22: nota emitida «posterior a los dos meses» de la factura de origen (meses calendario, día por día; el día 31 se ajusta al último del mes). */
+export function notaPosteriorDosMeses(fechaOrigen: string, fechaNota: string): boolean {
+  const o = fechaOrigen.slice(0, 10), n = fechaNota.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(o) || !/^\d{4}-\d{2}-\d{2}$/.test(n)) return false;
+  const [y, m, d] = o.split("-").map(Number); const mm = m - 1 + 2, yy = y + Math.floor(mm / 12), mes = (mm % 12) + 1;
+  const ultimo = new Date(Date.UTC(yy, mes, 0)).getUTCDate(); const limite = `${yy}-${String(mes).padStart(2, "0")}-${String(Math.min(d, ultimo)).padStart(2, "0")}`;
+  return n > limite;
+}
+export const FRASE_NOTA_DOS_MESES = { tipo: 9, escenario: 22, texto: "Documento emitido posterior a los dos meses de la factura, no se reconoce como crédito fiscal, según Art. 17 Ley del IVA" } as const;
 
 export interface ErrorRegla { campo: string; mensaje: string }
 const UUID = /^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/;
@@ -188,6 +200,7 @@ export function validarReglasTipo(d: DatosTipo): ErrorRegla[] {
       else if (fechaReal(fecha) && o.fechaEmision > fecha) e.push({ campo: "documento_origen.fechaEmision", mensaje: "la nota no puede ser anterior al documento al que hace referencia" });
       if (!o.serie || o.serie.length > 20) e.push({ campo: "documento_origen.serie", mensaje: "serie del origen: 1 a 20 caracteres" });
       if (!o.numero || o.numero.length > 20) e.push({ campo: "documento_origen.numero", mensaje: "número del origen: 1 a 20 caracteres" });
+      if (o.vigente === false) e.push({ campo: "documento_origen", mensaje: "El documento de origen ya no está vigente (anulado o en anulación): la SAT no admite una nota sobre un documento anulado." });
       if (t.codigo === "NCRE" && (o.receptorId === "CF" || d.receptorId === "CF" || d.esConsumidorFinal)) e.push({ campo: "receptor", mensaje: "La SAT no admite notas de crédito a Consumidor Final (CF): Digifact las rechaza (regla 5004). Para corregir una factura a CF, anúlala dentro de su plazo." });   // regla 5004 de Digifact, vista en TEST el 3/12/2026
       if (d.receptorId !== undefined && d.receptorId !== o.receptorId) e.push({ campo: "receptor", mensaje: "la nota debe dirigirse al mismo receptor del documento de origen" });
     }

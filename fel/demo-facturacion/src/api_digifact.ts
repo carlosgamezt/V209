@@ -47,12 +47,16 @@ export async function leerDocumentoFel(bd: BdDemo, empresa: string, docId: strin
   const tipo = String(d.c_tipo ?? "CF");
   // la referencia fiscal de una nota la COPIÓ la base del documento certificado de origen: aquí solo se lee (nunca llega desde el navegador)
   const ro = typeof d.referencia_origen === "string" ? (() => { try { return JSON.parse(d.referencia_origen as string) as Obj; } catch { return null; } })() : (d.referencia_origen as Obj | null);
+  // Del documento de origen (misma empresa) se leen su FECHA DE EMISIÓN real (la que viajó en Header.IssuedDateTime: la SAT la exige igual, mensaje FEL_RCP358) y si sigue vigente (la SAT no admite notas sobre un documento anulado)
+  const xo = ro?.documento_id ? await bd.rpc("fel_sys_doc_fel", { p_empresa: empresa, p_doc: String(ro.documento_id) }).catch(() => null) as { documento: Obj } | null : null;
+  const fechaOrigen = xo?.documento?.fecha_emision_prevista ? String(xo.documento.fecha_emision_prevista).slice(0, 10) : String(ro?.fecha_emision ?? "");
+  const vigenteOrigen = xo?.documento ? String(xo.documento.estado_fiscal) === "certificado" : undefined;
   return {
     id: String(d.id), empresaId: String(d.empresa_id), estadoPreparacion: String(d.estado_preparacion), estadoFiscal: String(d.estado_fiscal),
     tipoDte: String(d.tipo_dte ?? "FACT"),
     ...(d.establecimiento_id ? { establecimientoId: String(d.establecimiento_id), ...(/^[0-9]{1,4}$/.test(String(d.est_codigo ?? "")) ? { establecimientoCodigo: Number(d.est_codigo) } : {}) } : {}),   // leído de la base, nunca del navegador
     ...(d.fecha_emision_prevista ? { fechaEmisionPrevista: String(d.fecha_emision_prevista).slice(0, 10) } : {}),   // la fecha ELEGIDA: es la que viaja en Header.IssuedDateTime
-    ...(ro ? { origen: { tipo: String(ro.tipo), autorizacion: String(ro.autorizacion), fechaEmision: String(ro.fecha_emision), serie: String(ro.serie), numero: String(ro.numero), receptorId: String(ro.receptor_id) } } : {}),
+    ...(ro ? { origen: { tipo: String(ro.tipo), autorizacion: String(ro.autorizacion), fechaEmision: fechaOrigen, serie: String(ro.serie), numero: String(ro.numero), receptorId: String(ro.receptor_id), ...(vigenteOrigen === undefined ? {} : { vigente: vigenteOrigen }) } } : {}),
     ...(d.motivo_ajuste ? { motivoAjuste: String(d.motivo_ajuste) } : {}), ...(d.tipo_recibo ? { tipoRecibo: String(d.tipo_recibo) } : {}),
     receptor: { tipoId: (["NIT", "CUI", "CF"].includes(tipo) ? tipo : "EXT") as "NIT", id: tipo === "CF" ? "CF" : String(d.c_num ?? "").replace(/-/g, ""), nombre: String(d.c_nombre ?? "").trim() || (tipo === "CF" ? "CONSUMIDOR FINAL" : "") },
     lineas: ls.map((l) => ({ tipo: String(l.concepto_tipo ?? "servicio").toLowerCase() === "bien" ? "Bien" as const : "Servicio" as const, descripcion: String(l.descripcion), cantidad: String(l.cantidad), precioUnitario: String(l.precio_unitario),
