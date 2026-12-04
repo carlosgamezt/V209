@@ -79,6 +79,9 @@ Deno.test("NUC por tipo: una nota NO es una factura con otro nombre — sin orig
 });
 Deno.test("NUC por tipo: RECI lleva su tipo en la adenda, no tiene complemento fiscal y no se confunde con FACT", () => {
   const n = construirNuc(recibo()) as any; assert.equal(n.Header.DocType, "RECI"); assert.deepEqual(contraEsquema(n), []);
+  assert.ok(!(n.Seller.AdditionlInfo ?? []).some((x: any) => x.Name === "TipoFrase" && ["1", "2", "3", "5", "6", "7"].includes(x.Value)), "el recibo no lleva frases 1, 2, 3, 5, 6 ni 7 (SAT sección 2.6; rechazo 5004 de Digifact TEST)");
+  { const conCuatro = recibo(); conCuatro.emisor = { ...conCuatro.emisor, frases: [...conCuatro.emisor.frases, { tipo: 4, escenario: 5 }] }; const m = construirNuc(conCuatro) as any; assert.ok(m.Seller.AdditionlInfo.some((x: any) => x.Name === "TipoFrase" && x.Value === "4"), "otras frases (p. ej. exención, tipo 4) sí viajan"); }
+  { const fa = construirNuc(facturaPrueba()) as any; assert.ok(fa.Seller.AdditionlInfo.some((x: any) => x.Name === "TipoFrase" && x.Value === "1"), "la factura conserva su frase 1"); }
   const ad = n.AdditionalDocumentInfo.AdditionalInfo; assert.equal(ad.length, 1); assert.equal(ad[0].Type, "ADENDA");
   assert.deepEqual(ad[0].AditionalInfo, [{ Name: "VALIDAR_REFERENCIA_INTERNA", Data: null, Value: "NO_VALIDAR" }, { Name: "Tipo", Data: null, Value: "Colegio" }]);
   for (const t of ["Universidad", "Inmobiliaria"]) assert.deepEqual(campos(recibo({ tipoRecibo: t })), []);
