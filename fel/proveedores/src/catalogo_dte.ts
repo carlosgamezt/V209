@@ -48,6 +48,8 @@ export interface TipoDte {
   frasesPropias?: Array<{ tipo: number; escenario: number }>;
   /** Ítems exentos del IVA (unidad gravable 2, IVA 0): el precio es el total. */
   itemsExentos?: boolean;
+  /** Leyendas de las exenciones para la representación de NEXA (textos de las frases de la SAT, en el orden del documento). */
+  leyendasExencion?: string[];
   /** ¿Admite consumidor final (CF)? Las notas heredan el receptor del documento de origen. */
   admiteConsumidorFinal: boolean;
   /** Título del documento en pantalla, vista previa y PDF (distinto del nombre del tipo: «Nueva…» / «Nuevo documento»). */
@@ -98,7 +100,9 @@ export const CATALOGO_DTE: readonly TipoDte[] = Object.freeze([
     frasesExcluidas: [1, 2, 3, 5, 6, 7],
     // SAT «Sección 2.6»: el RECI DEBE llevar la frase 4 (rechazo 5004 de Digifact TEST, 4/12/2026). Catálogo de frases 0.6.0, tipo 4 escenario 8: «Cuotas centros educativos.
     // Exenta del IVA (art. 8 núm. 1 Ley del IVA)» (matrícula, colegiaturas y derechos de examen), incluyeIVA = false → ítems exentos. Primer uso: Colegios.
-    frasesPropias: [{ tipo: 4, escenario: 8 }], itemsExentos: true,   // SAT «Validación de FRASES Sección 2.6»: rechazo 5004 de Digifact TEST con la frase 1 (4/12/2026)
+    // Como el recibo real de un colegio que mostró Carlos (4/12/2026): también la frase 8, escenario 2 «Exenciones generales centros educativos privados. Exenta del ISR (art. 8 núm. 3 Ley de Actualización Tributaria)».
+    frasesPropias: [{ tipo: 8, escenario: 2 }, { tipo: 4, escenario: 8 }], itemsExentos: true,
+    leyendasExencion: ["Exenciones generales centros educativos privados. Exenta del ISR (art. 8 núm. 3 Ley de Actualización Tributaria)", "Cuotas centros educativos. Exenta del IVA (art. 8 núm. 1 Ley del IVA)"],   // SAT «Validación de FRASES Sección 2.6»: rechazo 5004 de Digifact TEST con la frase 1 (4/12/2026)
     habilitacionExplicita: true, camposObligatorios: [], complementos: [],   // 4/12/2026 (Carlos): el «Tipo» de Digifact (adenda) es opcional; NEXA lleva sus propios campos
     motivoPendiente: "Certificación bloqueada: se desconoce qué emisores pueden emitir RECI (V3), si lleva IVA (V6) y las frases que exige (V4). Solo borrador, validación local y vista previa.",
     pendientesVerificar: ["Quién puede emitir RECI (matriz tipo × afiliación × personería, V3)", "Tratamiento del IVA del recibo (V6)", "Frases obligatorias (V4)", "Ejemplos oficiales de RECI (Digifact: «NUC 7 - RECI.xml» y variantes; no leídos)"],

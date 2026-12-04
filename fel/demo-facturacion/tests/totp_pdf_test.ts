@@ -34,7 +34,7 @@ Deno.test("PDF carta: 612×792, marcado SIN VALOR FISCAL; ticket de 80 mm: ancho
 });
 Deno.test("PDF: simulado y de pruebas se rotulan; el oficial exige datos del certificador y rechaza autorizaciones simuladas", () => {
   for (const formato of ["carta", "ticket"] as const) {
-    const s = caja(pdfDemo({ ...base, lineas: una, formato, serie: "SIM", numero: "7", autorizacion: "SIM-ABC-123", estado: "Certificado en SIMULACIÓN" })).t; assert.match(s, /SIN VALOR FISCAL/); assert.match(s, /Autorizaci\\363n simulada: SIM-ABC-123/);
+    const s = caja(pdfDemo({ ...base, lineas: una, formato, serie: "SIM", numero: "7", autorizacion: "SIM-ABC-123", estado: "Certificado en SIMULACIÓN" })).t; assert.match(s, /SIN VALOR FISCAL/); assert.match(s, /Autorizaci\\363n simulada:[\s\S]{0,80}SIM-ABC-123/);   // en carta, rótulo y UUID en dos renglones
     const p = caja(pdfDemo({ ...base, lineas: una, formato, modo: "prueba", serie: "A", numero: "9", autorizacion: "AAAA-BBBB" })).t; assert.match(p, /PRUEBAS/); assert.match(p, /SIN VALOR FISCAL/); assert.doesNotMatch(p, /simulada/);
     const sinDatos = { ...base, lineas: una, formato, modo: "oficial" as const };
     assert.throws(() => pdfDemo(sinDatos), /necesita serie, número, autorización e importes/); assert.throws(() => pdfDemo({ ...sinDatos, serie: "S", numero: "1", autorizacion: "SIM-X", total: "10" }), /simulada \(SIM-\) nunca/);

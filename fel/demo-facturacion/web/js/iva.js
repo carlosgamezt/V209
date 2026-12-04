@@ -11,3 +11,10 @@ export function ivaIncluido(netos) {
   for (const n of netos) { const m = aMicro(n); total += m; iva += (m * 12n + 56n) / 112n; }
   return { total: aCentavos(total), iva: aCentavos(iva), gravable: aCentavos(total - iva), ivaMicro: iva, totalMicro: total };
 }
+/** Tipos que van EXENTOS del IVA (mismo criterio que el servidor: catálogo, itemsExentos): el recibo de colegio (frase 4, escenario 8). */
+export const LEYENDA_EXENTO = { RECI: "Exenta del ISR (art. 8 núm. 3 Ley de Actualización Tributaria) · Cuotas centros educativos. Exenta del IVA (art. 8 núm. 1 Ley del IVA)" };
+/** Como ivaIncluido, pero un tipo exento lleva IVA 0 y todo el importe como monto exento. */
+export function ivaDeTipo(netos, tipo) {
+  const x = ivaIncluido(netos);
+  return LEYENDA_EXENTO[tipo] ? { ...x, iva: "0.00", gravable: x.total, ivaMicro: 0n, exento: LEYENDA_EXENTO[tipo] } : x;
+}
