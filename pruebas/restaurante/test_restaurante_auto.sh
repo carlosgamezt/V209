@@ -36,6 +36,7 @@ Q -c "alter table public.pa_profiles add column login text; update public.pa_pro
 sed "s/4049acab-9e63-4b37-8fa7-ae40d26fbdc3/$AID/g" $A/core_admin_maestro.sql | S -d nexa -At >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "admin maestro"; }
 for f in core_panel_maestro core_privilegios_minimos core_sin_exposicion_automatica; do S -d nexa -At -f $A/$f.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no se instala $f"; }; done
 Q -c "begin; select public.zz_matriz('pre'); commit;" >/dev/null
+S -d nexa -c "create publication supabase_realtime" >/dev/null   # como en Supabase: la publicación existe y la administra postgres
 F=$A/restaurante_r00_base.sql
 # --- mutación: si una tabla de res queda sin RLS, todo se deshace ---
 python3 - $F $D/mut.sql <<'PY'
@@ -55,6 +56,8 @@ Q -c "update core.roles set nombre = 'Mesero (editado)' where modulo = 'restaura
 S -d nexa -At -f $F >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | head -4; fallo "repetir el archivo"; }
 [ "$(Q -At -c "select nombre from core.roles where modulo = 'restaurante' and codigo = 'mesero' and empresa_id is null")" = "Mesero (editado)" ] || fallo "repetir el archivo pisó el catálogo"
 ok "repetir el archivo no falla ni pisa cambios hechos después en el catálogo"
+[ "$(Q -At -c "select string_agg(tablename, ',' order by tablename) from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'res'")" = "comandas,cuentas,lineas,mesas,productos" ] || fallo "Realtime: tablas publicadas"
+ok "Realtime: se publican solo comandas, cuentas, líneas, mesas y productos (no pagos, turnos ni config), sin duplicar al repetir"
 Q -c "begin; select public.zz_matriz('post'); commit;" >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "las políticas reales de Planes de Acción cambiaron"; }
 ok "Planes de Acción: la matriz de acceso con las políticas reales no cambia"
 # --- datos, reversión y reinstalación ---
@@ -62,7 +65,8 @@ Q -c "insert into res.config (empresa_id) values ('11111111-1111-1111-1111-11111
 S -d nexa -f restaurante/migraciones/R00_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión"; }
 [ "$(Q -At -c "select count(*) from pg_namespace where nspname = 'res'")" = 0 ] && [ "$(Q -At -c "select nombre from res_respaldo_r00.productos")" = "Pepián" ] || fallo "la reversión debía conservar los datos en res_respaldo_r00"
 [ "$(Q -At -c "select has_schema_privilege('authenticated','res_respaldo_r00','usage')")" = f ] || fallo "el respaldo no debe ser visible para la app"
-ok "reversión: retira res y conserva los datos en res_respaldo_r00, invisible para la app"
+[ "$(Q -At -c "select count(*) from pg_publication_tables where pubname = 'supabase_realtime'")" = 0 ] || fallo "la reversión debía quitar las tablas de Realtime"
+ok "reversión: retira res (y sus tablas de Realtime) y conserva los datos en res_respaldo_r00, invisible para la app"
 S -d nexa -At -f $F >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | head -4; fallo "reinstalar tras revertir"; }
 ok "se puede volver a instalar después de revertir"
 echo "NEXA MESA AUTO OK"

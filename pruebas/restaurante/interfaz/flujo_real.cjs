@@ -1,0 +1,67 @@
+/* NEXA Mesa · prueba de interfaz contra el servidor LOCAL (mini PostgREST + PostgreSQL con CORE y R00 reales).
+   Cuatro personas en cuatro pestañas: administrador (carga la carta), cajero, mesero y cocina/barra. Todo pasa por la RLS real.
+   config.js se sustituye por uno que apunta al servidor local y cualquier petición a *.supabase.co se bloquea. */
+const { chromium } = require('playwright');
+const [WEB, API] = process.argv.slice(2);
+const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+const jwt = email => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: email, email, role: 'authenticated', exp: 4102444800, aud: 'authenticated' }) + '.x';
+let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m); if (!c) fallos++ };
+(async () => {
+  const br = await chromium.launch();
+  async function persona(email, w, h) {
+    const ctx = await br.newContext({ viewport: { width: w, height: h } });
+    await ctx.route(/supabase\.co/, r => r.abort());
+    await ctx.route(/\/config\.js(\?|$)/, r => r.fulfill({ contentType: 'application/javascript', body: `window.PA_CONFIG={url:'${API}',key:'clave-local-de-prueba'};` }));
+    const s = { access_token: jwt(email), token_type: 'bearer', expires_in: 3600 * 24 * 365 * 50, expires_at: 4102444800, refresh_token: 'r', user: { id: email, email, aud: 'authenticated', role: 'authenticated' } };
+    await ctx.addInitScript(([k, v]) => { localStorage.setItem(k, v); window.__MESA_RESPALDO_MS = 3000 /* aquí no hay Realtime: se prueba el respaldo */ }, ['sb-localhost-auth-token', JSON.stringify(s)]);
+    const p = await ctx.newPage(); (global.__P = global.__P || []).push(p); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => { if (/NEXA Mesa/.test(m.text())) p.errs.push(m.text()) });
+    await p.goto(WEB + '/restaurante.html'); await p.waitForSelector('#main .top, .gate', { timeout: 15000 });
+    if (await p.locator('.gate').count()) console.log('PANTALLA DE ACCESO para', email, ':', (await p.locator('.gate').innerText()).replace(/\n+/g,' / '));
+    return p;
+  }
+  const vis = (p, s) => p.locator(s).locator('visible=true').first();
+  const admin = await persona('dueno@t.co', 1400, 900);
+  ok(await admin.locator('#nav .nav').count() === 6, 'administrador: ve las 6 secciones');
+  await vis(admin, '[data-go="gestion"]').click(); await admin.click('[data-act="ejemplo"]');
+  await admin.waitForSelector('text=Carta y mesas de ejemplo cargadas', { timeout: 30000 });
+  ok(await admin.locator('tr[data-pid]').count() === 22, 'administrador: carga la carta de ejemplo (21 productos + fila nueva)');
+  const caja = await persona('caja@t.co', 1400, 900);
+  ok((await caja.locator('#nav .nav').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Salón,Caja', 'cajero: solo Salón y Caja');
+  await vis(caja, '[data-go="caja"]').click(); await caja.fill('#fondo', '500'); await caja.click('[data-act="turno"]'); await caja.waitForSelector('text=Turno abierto');
+  const mesero = await persona('mesero@t.co', 390, 844);
+  ok((await mesero.locator('#tabbar button').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Salón,Comanda', 'mesero (celular): solo Salón y Comanda');
+  await mesero.click('[data-mesa]:has-text("M1")'); await mesero.click('[data-ok]'); await mesero.waitForSelector('text=Comanda · M1');
+  await mesero.click('[data-cat="Platos fuertes"]'); await mesero.click('[data-add]:has-text("Churrasco")'); await mesero.click('[data-seat="2"]'); await mesero.fill('#note', 'Sin chirmol'); await mesero.click('[data-confirm]');
+  await mesero.waitForSelector('.line:has-text("Churrasco")');
+  await mesero.click('[data-cat="Bebidas"]'); await mesero.click('[data-add]:has-text("Limonada")'); await mesero.click('[data-confirm]'); await mesero.waitForSelector('.line:has-text("Limonada")');
+  await vis(mesero, '#sendbar [data-act="send"]').click(); await mesero.waitForSelector('text=Comanda enviada a Cocina y Barra');
+  const cocina = await persona('cocina@t.co', 1400, 900);
+  ok((await cocina.locator('#nav .nav').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Cocina', 'cocina: solo su pantalla');
+  await cocina.waitForSelector('.tk:has(b:text-is("M1"))');
+  ok(await cocina.locator('.tk:has-text("Limonada")').count() === 0, 'cocina no ve las bebidas');
+  ok(await cocina.locator('.tk:has-text("Sin chirmol")').count() === 1, 'la nota llega a cocina');
+  await cocina.click('.tk:has(b:text-is("M1")) [data-bump]'); await cocina.waitForSelector('.tk:has(b:text-is("M1")) .tag:text("Preparando")');
+  await cocina.click('.tk:has(b:text-is("M1")) [data-bump]'); await cocina.waitForSelector('.tk:has(b:text-is("M1")) .tag:text("Lista")');
+  await cocina.click('.chip[data-agot]:has-text("Pepián")'); await cocina.waitForSelector('text=Pepián de pollo marcado agotado');
+  // el mesero recibe «listo» por la sincronización incremental (≤ 4 s)
+  await mesero.waitForSelector('.line:has-text("Churrasco") .tag:text("Listo para servir")', { timeout: 12000 });
+  ok(true, 'el mesero ve el churrasco listo sin recargar');
+  await mesero.click('[data-cat="Platos fuertes"]'); await mesero.waitForSelector('.prod.off:has-text("Pepián")', { timeout: 12000 }); ok(true, 'el mesero ve el pepián agotado');
+  await mesero.click('[data-serve]'); await mesero.waitForSelector('.line:has-text("Churrasco") .tag:text("Servido")');
+  await vis(mesero, '[data-void]').click(); await mesero.waitForSelector('text=Anularlo requiere al encargado'); await mesero.click('[data-x]');
+  await vis(mesero, '#sendbar [data-act="cuenta"]').click(); await mesero.waitForSelector('text=La caja ya tiene la cuenta lista');
+  // caja: cobra la limonada pendiente (aún en barra) por producto y luego el resto
+  await caja.waitForSelector('[data-caja]:has-text("M1") .tag:text("Pidió la cuenta")', { timeout: 15000 }); await caja.click('[data-caja]:has-text("M1")');
+  await caja.click('[data-split="producto"]'); await caja.locator('.cl:has-text("Limonada") [data-sel]').check(); await caja.click('[data-tip="0"]'); await caja.click('[data-pay="tarjeta"]');
+  await caja.click('[data-act="cobrar"]'); await caja.waitForSelector('text=Saldo Q95.00');
+  ok(true, 'caja cobra por producto y queda el saldo correcto');
+  await caja.click('[data-split="una"]'); await caja.click('[data-tip="10"]'); await caja.click('[data-pay="efectivo"]'); await caja.fill('#recv', '200');
+  ok((await caja.locator('#chg').innerText()) === 'Q95.50', 'el cambio se calcula (200 − 104.50)');
+  await caja.click('[data-act="cobrar"]'); await caja.waitForSelector('text=Cuenta cerrada');
+  await vis(caja, '[data-go="salon"]').click(); ok(/limpiar/.test(await caja.locator('[data-mesa]:has-text("M1")').getAttribute('class')), 'la mesa M1 queda por limpiar');
+  await caja.click('[data-mesa]:has-text("M1")'); await caja.waitForSelector('text=M1 lista para nuevos clientes');
+  await vis(caja, '[data-go="caja"]').click(); await caja.click('[data-act="cierre"]'); await caja.fill('#cnt', '604.50'); await caja.click('[data-cok]');
+  await caja.waitForSelector('text=Turno cerrado'); ok((await caja.locator('.sheet .tot.big .money').innerText()) === 'Q0.00', 'cierre de turno cuadra (fondo 500 + efectivo 104.50)');
+  for (const [n, p] of [['admin', admin], ['caja', caja], ['mesero', mesero], ['cocina', cocina]]) ok(!p.errs.length, n + ': sin errores de JavaScript ' + p.errs.join(' | '));
+  await br.close(); process.exit(fallos ? 1 : 0);
+})().catch(async e => { console.log('FALLO', e.message.split('\n')[0]); try{for(const p of (global.__P||[])){console.log('TOAST:', await p.locator('.toast').allInnerTexts(), 'ERR:', p.errs);await p.screenshot({path:'/tmp/claude-0/-home-user/4830596a-3f77-583a-b29a-1bd17fb8bf24/scratchpad/ui/falla-'+(global.__P.indexOf(p))+'.png'})}}catch(_){} process.exit(1) });

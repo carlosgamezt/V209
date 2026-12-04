@@ -6,6 +6,11 @@ do $$ begin
   if to_regnamespace('res') is null then raise notice 'R00_REVERSION: no hay esquema res; nada que hacer'; return; end if;
   if to_regnamespace('res_respaldo_r00') is not null then raise exception 'R00_REVERSION: ya existe res_respaldo_r00; renómbralo antes de revertir'; end if;
 end $$;
+do $$ declare t text; begin
+  if to_regnamespace('res') is not null and exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    for t in select tablename from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'res' loop execute format('alter publication supabase_realtime drop table res.%I', t); end loop;
+  end if;
+end $$;
 create schema if not exists res_respaldo_r00;
 revoke all on schema res_respaldo_r00 from public, anon, authenticated;
 do $$ declare r record; begin

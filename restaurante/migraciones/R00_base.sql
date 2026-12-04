@@ -343,6 +343,16 @@ begin
   return r;
 end $$;
 
+-- Realtime: cocina, barra, salón y caja reciben los cambios al instante sin sondeo (estándar §6). Solo si existe la publicación de Supabase; idempotente.
+-- La RLS de cada tabla decide qué filas recibe cada persona (Realtime evalúa las políticas con el token de quien escucha). pagos, turnos y config NO se publican.
+do $rt$ declare t text; begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach t in array array['lineas', 'comandas', 'productos', 'mesas', 'cuentas'] loop
+      if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'res' and tablename = t) then execute format('alter publication supabase_realtime add table res.%I', t); end if;
+    end loop;
+  end if;
+end $rt$;
+
 -- Aprovisionamiento por empresa: lo llama CORE al activar el módulo; idempotente; no toca datos existentes.
 create or replace function res.provisionar_empresa(p_empresa uuid) returns void language sql as $$ insert into res.config (empresa_id) values (p_empresa) on conflict (empresa_id) do nothing $$;
 
