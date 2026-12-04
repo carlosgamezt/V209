@@ -2,7 +2,7 @@
 # Prueba LOCAL de NEXA CORE (PostgreSQL efímero + simulación mínima de Supabase). Nunca toca un proyecto real.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-PGBIN=${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)}; D=/tmp/core-pg-$$; PORT=$((58100 + RANDOM % 300)); M=${MIGDIR:-core/supabase/migraciones}; MIGS="C00_roles C01_base_empresas_identidad C02_catalogos_roles_permisos C03_planes_suscripciones_modulos C04_eventos_aprovisionamiento_auditoria C05_funciones_internas C06_api C07_semillas C08_acceso_local_rls C09_pase_de_modulo C10_integracion_operaciones C11_privilegios C12_integracion_exclusiones C13_panel_maestro C14_privilegios_minimos C15_panel_acciones"
+PGBIN=${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)}; D=/tmp/core-pg-$$; PORT=$((58100 + RANDOM % 300)); M=${MIGDIR:-core/supabase/migraciones}; MIGS="C00_roles C01_base_empresas_identidad C02_catalogos_roles_permisos C03_planes_suscripciones_modulos C04_eventos_aprovisionamiento_auditoria C05_funciones_internas C06_api C07_semillas C08_acceso_local_rls C09_pase_de_modulo C10_integracion_operaciones C11_privilegios C12_integracion_exclusiones C13_panel_maestro C14_privilegios_minimos C15_panel_acciones C20_limites_modulos"
 id pgtest >/dev/null 2>&1 || useradd -m pgtest
 su pgtest -s /bin/bash -c "mkdir -p '$D' && '$PGBIN/initdb' -D '$D' -A trust -U postgres >/dev/null && '$PGBIN/pg_ctl' -D '$D' -o '-p $PORT -k /tmp -c listen_addresses=' -w -l '$D/log' start >/dev/null"
 trap 'su pgtest -s /bin/bash -c "'"$PGBIN"'/pg_ctl -D '"$D"' -m immediate stop >/dev/null" || true; rm -rf "$D"' EXIT
@@ -24,6 +24,8 @@ Q -At -f pruebas/core/prueba_operaciones.sql 2>$D/e4.txt >$D/o4.txt || { grep -E
 { grep -E "NOTICE:  (OK|FALLO)" $D/e4.txt || true; } | sed "s/^.*NOTICE:  //"; ok "pruebas de integración de Operaciones: $(grep -c "NOTICE:  OK" $D/e4.txt) comprobaciones"
 Q -At -f pruebas/core/prueba_panel.sql 2>$D/e7.txt >$D/o7.txt || { grep -E -A4 "ERROR" $D/e7.txt | head -8; fallo "pruebas del panel maestro"; }
 { grep -E "NOTICE:  (OK|FALLO)" $D/e7.txt || true; } | sed "s/^.*NOTICE:  //"; ok "API del panel maestro: $(grep -c "NOTICE:  OK" $D/e7.txt) comprobaciones"
+Q -At -f pruebas/core/prueba_limites.sql 2>$D/e8.txt >$D/o8.txt || { grep -E -A4 "ERROR" $D/e8.txt | head -8; fallo "pruebas de límites de uso (C20)"; }
+{ grep -E "NOTICE:  (OK|FALLO)" $D/e8.txt || true; } | sed "s/^.*NOTICE:  //"; ok "límites de uso por plan y excepción (C20): $(grep -c "NOTICE:  OK" $D/e8.txt) comprobaciones"
 sed 's/__MOD__/demo/g; s/__ESQ__/dem/g' core/plantilla-modulo/modulo.sql | Q >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no carga la plantilla de módulo"; }
 sed 's/__MOD__/demo/g; s/__ESQ__/dem/g' core/plantilla-modulo/modulo.sql | Q >/dev/null 2>$D/err.txt || fallo "la plantilla de módulo no es idempotente"
 MP=$(sed 's/__MOD__/demo/g; s/__ESQ__/dem/g' core/plantilla-modulo/manifiesto.json | tr -d '\n')
@@ -34,6 +36,12 @@ PGSOCK=/tmp PGPORT=$PORT deno run -A pruebas/core/gateway_e2e_test.ts >$D/e5.txt
 ok "pasarela de módulos extremo a extremo: $(grep -c "^OK" $D/e5.txt) comprobaciones (HTTP + firma Ed25519 + PostgreSQL reales, módulo simulado)"
 V=$(Q -At -f supabase/consultas/core_verificar_fase0.sql); echo "$V" | grep -q '"ok": true' && ok "verificación de superficie de la fase 0 (privilegios, RLS, funciones, esquemas): ok" || { echo "$V" | head -30; fallo "verificación de superficie"; }
 Q -c "grant select on core.empresas to anon" >/dev/null; V=$(Q -At -f supabase/consultas/core_verificar_fase0.sql); echo "$V" | grep -q '"ok": false' && ok "la verificación detecta un permiso indebido (anon con acceso a una tabla interna)" || fallo "la verificación no detectó el permiso indebido"; Q -c "revoke all on core.empresas from anon" >/dev/null
+Q -c "insert into core.empresa_limites (empresa_id, modulo, limites, motivo) select id, 'fel', '{\"certificaciones_mes\": 7}', 'prueba de reversión' from core.empresas limit 1" >/dev/null
+Q -c "update core.plan_modulos set limites = '{\"certificaciones_mes\": 9}' where plan_codigo = 'completo' and modulo = 'fel'" >/dev/null
+Q -f $M/reversion_C20.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión de C20"; }
+[ "$(Q -At -c "select (to_regclass('core.empresa_limites') is null)::text || (select count(*) from core.respaldo_empresa_limites where limites->>'certificaciones_mes' = '7') || (select limites->>'certificaciones_mes' from core.plan_modulos where plan_codigo = 'completo' and modulo = 'fel') || (to_regprocedure('api.pla_limites_resumen()') is null)::text")" = "true19true" ] && ok "la reversión de C20 respalda las excepciones, conserva los límites de los planes y retira la API" || fallo "reversión de C20"
+Q -f $M/C20_limites_modulos.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "C20 no se reaplica tras su reversión"; }
+Q -At -c "select 1" >/dev/null; ok "C20 se reaplica tras su reversión"
 Q -f $M/reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión"; }
 [ "$(Q -At -c "select count(*) from pg_namespace where nspname in ('core','api','core_sys','core_rls')")" = 0 ] && ok "la reversión elimina por completo los esquemas de CORE (sin tocar auth)"
 [ "$(Q -At -c "select count(*) from auth.users")" -ge 5 ] && ok "y no borra a las personas de Auth"

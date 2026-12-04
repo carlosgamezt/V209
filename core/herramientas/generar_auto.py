@@ -173,7 +173,49 @@ select jsonb_build_object('paso', 'core_invitaciones_propias', 'funcion', to_reg
 """
     return s
 
-ARCHIVOS = {"core_panel_maestro.sql": panel, "core_privilegios_minimos.sql": minimos, "core_sin_exposicion_automatica.sql": sin_exposicion, "core_invitaciones_propias.sql": invitaciones}
+def limites():
+    s = cabecera("LÍMITES DE USO POR PLAN Y EXCEPCIÓN POR EMPRESA (C20): primer caso NEXA FEL, documentos certificados al mes", "Agrega core.limites_catalogo y core.empresa_limites (RLS, sin permisos para authenticated/anon), funciones del panel api.pla_* y redefine con la MISMA firma core_sys.empresa_contexto y api.pla_plan_definir; no toca el esquema public, pa_profiles ni políticas. Reversión: core/supabase/migraciones/reversion_C20.sql.", HUELLA)
+    s += """do $g2$ begin if to_regprocedure('core_sys.empresa_contexto(text,uuid)') is null or to_regprocedure('api.pla_plan_definir(jsonb)') is null or to_regclass('core.evento_tipos') is null then raise exception 'Detenido: falta la API de CORE (C06/C13)'; end if; end $g2$;
+""" + f"""-- ====== C20 ======
+{cuerpo('C20_limites_modulos')}
+""" + verificacion("huella") + """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+  if has_function_privilege('anon', 'api.pla_limites_resumen()', 'execute') or has_function_privilege('anon', 'api.pla_plan_limites_definir(text,text,jsonb)', 'execute') or has_function_privilege('anon', 'api.pla_empresa_limites_definir(uuid,text,jsonb,text)', 'execute') then raise exception 'DESHECHO: anon puede ejecutar una función de C20'; end if;
+  if has_function_privilege('authenticated', 'core.limites_vigentes(uuid,text)', 'execute') or has_function_privilege('authenticated', 'core.limites_validar(text,jsonb,boolean)', 'execute') then raise exception 'DESHECHO: authenticated ejecuta funciones internas de C20'; end if;
+  if not exists (select 1 from core.limites_catalogo where modulo = 'fel') then raise exception 'DESHECHO: falta el límite de FEL en el catálogo'; end if;
+  if exists (select 1 from core.empresa_limites) then raise exception 'DESHECHO: aparecieron excepciones que nadie definió'; end if;
+end $h$;
+-- ====== prueba con una sesión REAL (se deshace siempre): una persona sin plataforma no lee ni cambia límites ======
+""" + COMO + """do $s$
+declare u1 uuid; s1 uuid := gen_random_uuid(); e uuid;
+begin
+  select p.auth_id into u1 from public.pa_profiles p join core.perfiles c on c.user_id = p.auth_id and c.activo
+    where not exists (select 1 from core.plataforma_admins a where a.user_id = p.auth_id) order by p.auth_id limit 1;
+  select id into e from core.empresas order by creado_en limit 1;
+  begin
+    execute format('insert into auth.sessions (id, user_id, aal) values (%L, %L, %L)', s1, u1, 'aal1');
+    perform pg_temp.g_como(u1, s1);
+    begin perform api.pla_limites_resumen(); raise exception 'CORE_HUMO_MAL: leyó los límites sin ser plataforma';
+    exception when others then if sqlerrm !~ 'CORE_PLATAFORMA_REQUERIDA' then raise; end if; end;
+    if e is not null then
+      begin perform api.pla_empresa_limites_definir(e, 'fel', '{}'::jsonb, null); raise exception 'CORE_HUMO_MAL: cambió límites sin ser plataforma';
+      exception when others then if sqlerrm !~ 'CORE_PLATAFORMA_REQUERIDA|CORE_MAESTRO' then raise; end if; end;
+    end if;
+    execute 'reset role';
+    raise exception 'CORE_HUMO_FIN';
+  exception when others then
+    if sqlerrm <> 'CORE_HUMO_FIN' then raise exception 'DESHECHO: la prueba con sesión real falló: %', sqlerrm; end if;
+  end;
+end $s$;
+drop function pg_temp.g_como(uuid, uuid, text);
+commit;
+select jsonb_build_object('paso', 'core_limites_modulos', 'catalogo', (select count(*) from core.limites_catalogo), 'excepciones', (select count(*) from core.empresa_limites),
+  'anon_ejecuta', has_function_privilege('anon', 'api.pla_limites_resumen()', 'execute'),
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + CONSULTA + """) z)) as core_limites_modulos;
+"""
+    return s
+
+ARCHIVOS = {"core_panel_maestro.sql": panel, "core_privilegios_minimos.sql": minimos, "core_sin_exposicion_automatica.sql": sin_exposicion, "core_invitaciones_propias.sql": invitaciones, "core_limites_modulos.sql": limites}
 if __name__ == "__main__":
     mal = 0
     for n, f in ARCHIVOS.items():

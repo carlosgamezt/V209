@@ -36,3 +36,13 @@ export class ClienteCore {
   eventosLeer(desde = 0, limite = 100) { return this.#enviar({ accion: "eventos_leer", desde, limite }); }
   eventosConfirmar(hasta: number) { return this.#enviar({ accion: "eventos_confirmar", hasta }); }
 }
+
+/** C20 · límite vigente de una clave en el contexto de empresa que devuelve CORE (`empresaContexto(...).json.limites`, ya resuelto: excepción de la empresa sobre el plan):
+ *  número = tope; null = sin límite (clave ausente o null); undefined = CORE anterior a C20 (sin «limites») o valor no válido → el módulo NO cambia lo que ya tiene. */
+export function limiteVigente(ctx: { limites?: Record<string, number | null> } | null | undefined, clave: string): number | null | undefined {
+  const l = ctx?.limites;
+  if (!l || typeof l !== "object" || Array.isArray(l)) return undefined;
+  const v = l[clave];
+  if (v === undefined || v === null) return null;
+  return Number.isSafeInteger(v) && (v as number) >= 0 ? v as number : undefined;
+}

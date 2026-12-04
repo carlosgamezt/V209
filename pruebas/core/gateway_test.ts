@@ -1,6 +1,6 @@
 // Pruebas del manejador de la pasarela core-modulos con una base FALSA (sin red): firma, fecha, nonce, lista cerrada de acciones, límites y ausencia de detalles internos.
 import { cadenaAFirmar, type Db, estadoNuevo, manejar, MAX_CUERPO, MAX_FALLOS, type Tx } from "../../supabase/functions/core-modulos/handler.ts";
-import { b64u, ClienteCore, crearDesafio, generarClavesModulo } from "../../core/sdk/core-modulo-sdk.ts";
+import { b64u, ClienteCore, crearDesafio, generarClavesModulo, limiteVigente } from "../../core/sdk/core-modulo-sdk.ts";
 let fallos = 0; const ok = (c: unknown, m: string) => { if (!c) { fallos++; console.log("FALLO " + m); } else console.log("OK    " + m); };
 const k = await generarClavesModulo(), otra = await generarClavesModulo();
 const claves: Record<string, string> = { "fel:clave-1": k.publica, "fel:revocada": "" };
@@ -63,4 +63,7 @@ explota = true; r = await cliente().eventosLeer(); ok(r.status === 500 && !JSON.
   const h4 = await hdr("kid-otro2"); const r4 = await manejar({ headers: (n) => h4[n] ?? null, cuerpo: "{}" }, dbc, () => ahora + 61_000, est);
   ok(r4.status === 401, "pasada la ventana de un minuto vuelve a atender (no bloquea a los módulos legítimos de forma permanente)"); }
 const d = await crearDesafio(); ok(d.desafio.length === 64 && /^[0-9a-f]+$/.test(d.desafio) && d.verificador.length >= 40, "SDK: verificador y desafío PKCE (SHA-256 hex)");
+ok(limiteVigente({ limites: { certificaciones_mes: 100 } }, "certificaciones_mes") === 100 && limiteVigente({ limites: { certificaciones_mes: 0 } }, "certificaciones_mes") === 0, "SDK: límite vigente = número (0 incluido)");
+ok(limiteVigente({ limites: { certificaciones_mes: null } }, "certificaciones_mes") === null && limiteVigente({ limites: {} }, "certificaciones_mes") === null, "SDK: null o clave ausente = sin límite");
+ok(limiteVigente({}, "certificaciones_mes") === undefined && limiteVigente(null, "certificaciones_mes") === undefined && limiteVigente({ limites: { certificaciones_mes: 1.5 as number } }, "certificaciones_mes") === undefined && limiteVigente({ limites: { certificaciones_mes: -1 } }, "certificaciones_mes") === undefined, "SDK: CORE sin C20 o valor no válido = no cambiar nada");
 console.log(fallos ? "GATEWAY (unidad) FALLO " + fallos : "GATEWAY (unidad) OK"); Deno.exit(fallos ? 1 : 0);
