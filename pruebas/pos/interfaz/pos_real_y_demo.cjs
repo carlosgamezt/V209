@@ -77,7 +77,7 @@ const srv=iniciar();const BD=(t,u='dueno@t.co')=>{const r=srv.consulta(u,t);if(r
   const cf=BD("select json_build_array((select datos from pos.config limit 1))")[0];ok(cf.cobertura_dias===30&&cf.recordatorios.a2===false&&cf.recordatorios.a3===true,'ajustes guardados en la base: cubrir un mes y sin aviso de 2 días antes');
   await p.click('#side [data-tab=ventas]');await p.click('tr[data-venta]:has-text("Consumidor final")');await p.fill('#fAnular [name=m]','Prueba de anulación');await p.click('#fAnular [type=submit]');await p.waitForTimeout(500);
   ok(BD("select json_build_array((select count(*) from pos.ventas where estado='anulada'))")[0]===1,'venta anulada con motivo desde la pantalla');
-  await p.click('#bell');ok(await p.locator('.notif .ni').count()>=1,'la campana muestra avisos (inventario bajo el mínimo)');await p.click('.notif [data-leido] >> nth=0');await p.waitForTimeout(300);
+  await p.click('#bell');await p.waitForTimeout(300);ok(await p.locator('.notif .ni').count()>=1,'la campana muestra avisos (inventario bajo el mínimo)');await p.click('.notif [data-leido] >> nth=0');await p.waitForTimeout(300);
   ok(BD("select json_build_array((select count(*) from pos.avisos_leidos))")[0]===1,'marcar un aviso como leído queda guardado por persona');
   ok(p.errs.length===0,'sin errores de JavaScript (administrador): '+p.errs.join(' | '));await p.context().close();
 
