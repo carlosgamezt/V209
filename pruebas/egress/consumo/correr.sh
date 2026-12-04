@@ -8,6 +8,7 @@ RAMA=${1:-claude/project-thread-125byg}
 OUT=${2:-$(mktemp -d)}
 WF=consulta-supabase.yml
 mkdir -p "$OUT"
+if [ -z "${SOLO_INFORME:-}" ]; then
 antes=$(gh api "repos/$REPO/actions/workflows/$WF/runs?branch=$RAMA&per_page=1" --jq '.workflow_runs[0].id // 0')
 gh api -X POST "repos/$REPO/actions/workflows/$WF/dispatches" -f ref="$RAMA" -f 'inputs[archivo]=consumo_diario.sql'
 for i in $(seq 1 60); do
@@ -16,9 +17,10 @@ for i in $(seq 1 60); do
   set -- $r; [ "$1" != "$antes" ] && [ "$2" = completed ] && break
 done
 [ "${3:-}" = success ] || { echo "La corrida $1 terminó: ${3:-sin terminar}"; exit 1; }
+fi  # SOLO_INFORME=1 omite lanzar la consulta y solo compara las corridas existentes
 # Fotografías: las dos corridas exitosas más recientes de esta rama que contengan "consumo".
 n=0
-for id in $(gh api "repos/$REPO/actions/workflows/$WF/runs?branch=$RAMA&status=success&per_page=30" --jq '.workflow_runs[].id'); do
+for id in $(gh api "repos/$REPO/actions/workflows/$WF/runs?branch=$RAMA&per_page=30" --jq '.workflow_runs[] | select(.conclusion == "success") | .id'); do
   d="$OUT/$id"; mkdir -p "$d"
   gh api "repos/$REPO/actions/runs/$id/logs" > "$d/l.zip" 2>/dev/null || continue
   unzip -o -q "$d/l.zip" -d "$d" || continue
