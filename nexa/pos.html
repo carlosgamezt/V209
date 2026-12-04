@@ -46,6 +46,8 @@ main{overflow:auto;padding:22px max(3vw,16px) 40px}
 .scan input{border:0;box-shadow:none!important;padding:12px 4px;font-size:18px;font-weight:500}
 .scan .btn{flex:none}
 .scanst{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mut);margin:8px 2px 12px}
+/* el estado del lector va en su propia línea de alto fijo: al cambiar su texto (p. ej. al salir de la caja) nada se mueve y el clic no se pierde */
+.scanst>span:first-child{flex:1 0 100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
 .scan.fuera+.scanst .dot{background:#c7c7cc}
 .res{border:1px solid var(--line);background:#fff;border-radius:14px;margin-bottom:12px;overflow:hidden}
@@ -594,8 +596,8 @@ document.addEventListener('keydown',e=>{const t=e.target;
     if(e.key==='Escape'){S.q='';t.value='';pintaResultados();return}return}
   /* el lector escribe aunque el foco esté en otro lado: lo llevamos a la caja de escaneo */
   if(S.tab==='vender'&&!dlg.open&&e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!t.closest('input,select,textarea')){const q=$('#q');if(q)q.focus()}});
-document.addEventListener('focusin',e=>{if(e.target.id==='q'){const b=$('#scanBox');if(b)b.classList.remove('fuera');const s=$('#scanEst');if(s&&/Haz clic/.test(s.textContent))s.textContent='Lector listo'}});
-document.addEventListener('focusout',e=>{if(e.target.id==='q')setTimeout(()=>{if(document.activeElement&&document.activeElement.id==='q')return;const b=$('#scanBox');if(b)b.classList.add('fuera');const s=$('#scanEst');if(s)s.textContent='Haz clic en la caja de escaneo para seguir escaneando'},0)});
+document.addEventListener('focusin',e=>{if(e.target.id==='q'){const b=$('#scanBox');if(b)b.classList.remove('fuera');const s=$('#scanEst');if(s&&/En pausa/.test(s.textContent))s.textContent='Lector listo'}});
+document.addEventListener('focusout',e=>{if(e.target.id==='q')setTimeout(()=>{if(document.activeElement&&document.activeElement.id==='q')return;const b=$('#scanBox');if(b)b.classList.add('fuera');const s=$('#scanEst');if(s)s.textContent='En pausa: toca la caja para seguir escaneando'},0)});
 document.addEventListener('submit',async e=>{const f=e.target;e.preventDefault();const b=f.querySelector('[type=submit]')||f.querySelector('button:not([type=button])');
   const run=async(fn,ok)=>{if(b)b.disabled=true;try{await fn();if(ok)toast(ok);return true}catch(x){if(b)b.disabled=false;dErr(x);if(f.id==='fAjustes')$('#ajErr').textContent=msgErr(x);return false}};
   const F=new FormData(f);
