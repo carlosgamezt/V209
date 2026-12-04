@@ -32,5 +32,19 @@ Probado en LOCAL y, desde el 3/12/2026 21:20 UTC, **aplicado en `nexa-fel-test`*
 - El rechazo ahora guarda también la `description` de Digifact (antes solo el `message` genérico). Hay una fase hospedada nueva, `notas`, de solo lectura, para diagnosticar las NCRE.
 - Pendiente: impedir una NCRE sobre una factura anulada, y anular una factura que tiene una NCRE vigente. BR-0097 apunta a BR-0096, que después se anuló.
 
+## Plazos y límites de la SAT (4/12/2026)
+| Regla | Fuente | En NEXA FEL |
+|---|---|---|
+| Fecha de emisión: hasta 5 días antes de la certificación, nunca futura | SAT Reglas y Validaciones §2.2.1 | Ya estaba (`fecha_emision.ts`) |
+| Anular a CF: solo el día de emisión y el siguiente | §2.12.6, §2.13 | Ya estaba (`plazo_anulacion.ts`) |
+| Anular a NIT: hasta el vencimiento de la declaración del IVA del período de emisión (último día hábil del mes siguiente, INFERIDO, sin feriados cargados) | §2.12.6 | Ya estaba (parámetros `anulacion_*`) |
+| No se anula un documento con nota de crédito o débito vigente | §2.12.1 n.º 2 | NUEVO: M-Z18 (guardia en la base, incluye notas en vuelo) |
+| No se emite una nota sobre un documento anulado | §3.8.1 n.º 8 | NUEVO: servidor (`vigente`) y M-Z18 antes de enviar |
+| La fecha del origen en la nota debe coincidir con la registrada en la SAT | FEL_RCP358 | CORREGIDO: se mandaba la de certificación; ahora va la de emisión |
+| Nota emitida más de dos meses después del origen: frase tipo 9, escenario 22 («no se reconoce como crédito fiscal, art. 17 Ley del IVA») | Catálogo de frases 0.6.0 | NUEVO: se agrega sola en el NUC |
+| IVA de la nota ≤ IVA del origen; suma de notas ≤ total del origen | FEL_RCP333 y regla del proyecto | Ya estaba (base, al revisar) |
+| Nota de crédito a CF no permitida | Digifact 5004 | Ya bloqueado (3/12) |
+Aplicado en nexa-fel-test: migraciones 47238367032 (M-Z18) y despliegue de la función.
+
 ## Siguiente paso exacto
 La anulación ya la probó Carlos (la vio en Digifact TEST). Falta que certifique sus dos NCRE guardadas (BR-0100 y BR-0097) y confirme en Digifact TEST. Después, con su autorización expresa, se publica C20 y el panel de CORE en producción (`main`).
