@@ -61,6 +61,10 @@ Carlos vio el aviso rojo del 80 % en TEST y decidió (4/12, 11:24 UTC): **no lim
 
 **Para la app de Colegios (Carlos, 4/12):** habrá dos clases de recibo: el **recibo FEL** de la SAT (RECI, por NEXA FEL, con las frases 8/2 y 4/8) y el **recibo genérico** (interno, no es DTE ni pasa por Digifact), que también puede llevar la leyenda legal de exención. Cada colegio elige según su necesidad.
 
+## Publicación de C21 y conexión con CORE (4/12/2026)
+- **CORE C21 PUBLICADO en producción** (16:24 UTC, tarjeta de Carlos): base `main` 4bd5e6c (flujo «Publicar Supabase», verificación ok, catálogo `bloquear_al_llegar` + `certificaciones_mes`, 0 excepciones tocadas) y panel 2531a5e (flujo «Publicar Nexa en Cloudflare Pages», éxito).
+- **FEL TEST sigue aislado de CORE** (decisión de Carlos): conectarlo exigía registrar la llave de FEL en CORE producción y CORE crearía una empresa nueva en TEST. La conexión real se hace al pasar FEL a producción. Regla de Carlos para esa conexión: no saturar la facturación ni la navegación; la sincronización con CORE va en segundo plano (trabajador), nunca en la ruta de certificar.
+
 ## Siguiente paso exacto
 Carlos: (1) confirmar que RECI está habilitado en Digifact TEST para su NIT; (2) habilitar «Recibo» en Configuración → Tipos de documento de la empresa de pruebas; (3) emitir un recibo a un NIT y certificarlo; (4) revisar la barra del Panel. Si Digifact rechaza el recibo, su mensaje dice qué regla falta. Después, con su «Publica», C21 y el panel de CORE a producción. El tope de prueba de TEST (69) ahora es solo una cantidad asignada (no bloquea).
 
