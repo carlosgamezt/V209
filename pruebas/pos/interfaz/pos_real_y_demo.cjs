@@ -1,0 +1,100 @@
+/* NEXA POS · pantalla nexa/pos.html.
+   1) Modo real: la página habla con un PostgreSQL efímero (CORE + P00–P02) por un puente local; cada consulta corre como la persona elegida (RLS y funciones reales).
+   2) Modo demostración (?demo): PC y celular, sin desbordes ni errores. Capturas opcionales en la carpeta indicada. */
+const path=require('path'),{chromium}=require('playwright');const iniciar=require('./servidor_puente.cjs');
+const CAP=process.argv[2]||'';let fallos=0;const ok=(c,m)=>{if(!c){fallos++;console.log('FALLO '+m)}else console.log('OK    '+m)};
+const srv=iniciar();const BD=(t,u='dueno@t.co')=>{const r=srv.consulta(u,t);if(r.error)throw new Error(r.error.message);return r.data};
+(async()=>{await new Promise(r=>srv.listen(0,'127.0.0.1',r));const port=srv.address().port,b=await chromium.launch();const URL=`http://127.0.0.1:${port}/pos.html`;
+  async function pagina(usuario,movil,q=''){const ctx=await b.newContext(movil?{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:CAP?2:1}:{viewport:{width:1280,height:860},deviceScaleFactor:CAP?2:1});
+    await ctx.addInitScript(u=>{window.__USUARIO=u},usuario);const p=await ctx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(String(e)));p.on('console',m=>{if(m.type()==='error')p.errs.push(m.text())});
+    await p.route(/fonts\.googleapis|fonts\.gstatic|jsdelivr/,r=>r.abort());await p.goto(URL+q);try{await p.waitForSelector('#app:not([hidden])',{timeout:15000})}catch(e){console.log('PÁGINA:',(await p.textContent('body')).slice(-400),'ERRORES:',p.errs.join(' | '),'CONSULTAS:',srv.log.slice(-5).join(', '));throw e}await p.waitForTimeout(250);return p}
+  const cap=async(p,n)=>{if(CAP)await p.screenshot({path:path.join(CAP,n+'.png')})};
+  const sinDesborde=p=>p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1);
+  const esc_=async(p,cod)=>{await p.fill('#q',cod);await p.press('#q','Enter');await p.waitForTimeout(60)};
+  const cobrar=async p=>{await p.locator('[data-act=cobrar]:visible').first().click()};
+
+  /* ===== 1. MODO REAL ===== */
+  // cajero: secciones y venta en efectivo con cambio
+  let p=await pagina('caja@t.co',false);
+  const navs=await p.$$eval('#side .nav',x=>x.map(n=>n.dataset.tab));
+  ok(navs.join(',')==='vender,ventas,catalogo,inventario,creditos','cajero ve Vender, Ventas, Catálogo, Inventario y Créditos (sin Ajustes): '+navs.join(','));
+  ok(await p.locator('.prod').count()===0,'Vender no muestra cuadrícula de productos: se escanea o se busca');
+  const q0=srv.log.length;
+  await esc_(p,'750100001');await esc_(p,'750100001');await esc_(p,'https://nexacorp.pages.dev/p?c=750100004');
+  ok(srv.log.length===q0,'escanear 3 veces (incluido un QR con enlace) no hace ninguna consulta a la base: '+srv.log.slice(q0).join(', '));
+  await p.fill('#q','gase');await p.waitForTimeout(100);ok((await p.textContent('#res')).includes('Gaseosa'),'búsqueda manual por nombre muestra el producto');await p.fill('#q','');
+  await esc_(p,'7409999999999');ok((await p.textContent('#avScan')).includes('no está en el catálogo'),'código desconocido: aviso claro sin agregar nada');
+  ok((await p.textContent('#ticket .tot.big')).includes('Q32.50'),'ticket: 2 × Q6.50 + Q19.50 = Q32.50');
+  await cobrar(p);await p.fill('[data-pv="0"]','50');await p.waitForTimeout(100);
+  ok((await p.textContent('#fCobro .rest')).includes('Q17.50'),'el cobro muestra el cambio Q17.50 al recibir Q50');
+  await p.click('#fCobro [type=submit]');await p.waitForSelector('dialog h2:has-text("registrada")');
+  let v=BD("select json_agg(x) from (select numero,total,pagado,cambio,estado from pos.ventas) x")[0];
+  ok(v&&Number(v.total)===32.5&&Number(v.cambio)===17.5&&v.estado==='pagada','la venta quedó en la base: total Q32.50, cambio Q17.50, pagada ('+(v&&v.numero)+')');
+  ok(BD("select json_build_array((select cantidad from pos.existencias e join pos.productos p on p.id=e.producto_id where p.codigo='750100001'))")[0]==48,'la existencia del arroz bajó de 50 a 48 en la base');
+  await p.click('dialog [data-act=cerrar]');
+  // pago mixto con saldo a crédito
+  await p.selectOption('#cli',{label:'Tienda Doña Marta · 4589632-1'});
+  await esc_(p,'4*750100001');await esc_(p,'2*750100004');await esc_(p,'3*750200002');
+  ok((await p.textContent('#ticket .tot.big')).includes('Q119.00'),'ticket del pago mixto: Q119.00');
+  await cobrar(p);await p.fill('[data-pv="0"]','50');await p.click('[data-act=addpay]');await p.fill('[data-pv="1"]','40');await p.fill('[data-pb="1"]','812345');await p.waitForTimeout(100);
+  ok((await p.textContent('#fCobro .cr')).includes('Dejar Q29.00 al crédito'),'faltan Q29.00 y se ofrecen a crédito con plazo, vencimiento y recordatorios');
+  ok(await p.locator('#fCobro .cr .tl li').count()>=4,'se muestran los recordatorios que se programarán');
+  await cap(p,'pos-real-cobro-mixto-pc');
+  await p.click('#fCobro [type=submit]');await p.waitForSelector('dialog h2:has-text("registrada")');
+  const c=BD("select json_agg(x) from (select c.numero,c.monto,c.vence - pos.hoy() dias,(select count(*) from pos.pagos g where g.venta_id=c.venta_id) pagos from pos.creditos c) x")[0];
+  ok(c&&Number(c.monto)===29&&c.dias===30&&c.pagos===2,'en la base: crédito '+(c&&c.numero)+' de Q29.00 a 30 días y 2 líneas de pago (efectivo y tarjeta)');
+  await p.click('dialog [data-act=cerrar]');
+  // límite: el cajero no lo supera
+  await p.selectOption('#cli',{label:'Tienda Doña Marta · 4589632-1'});await esc_(p,'3*750200002');await esc_(p,'5*750100004');
+  await cobrar(p);await p.click('#fCobro [type=submit]');await p.waitForTimeout(400);
+  ok((await p.textContent('#dErr')).includes('supera su límite'),'el servidor rechaza superar el límite y la pantalla lo explica: «'+(await p.textContent('#dErr'))+'»');
+  await p.click('dialog [data-act=cerrar]');await p.evaluate(()=>{});
+  // abono desde Créditos
+  await p.click('#side [data-tab=creditos]');await p.click('[data-abono]');await p.fill('[data-pv="0"]','9');await p.click('#fAbono [type=submit]');await p.waitForTimeout(500);
+  ok(Number(BD("select json_build_array((select saldo from pos.creditos_saldo limit 1))")[0])===20,'abono de Q9 registrado: saldo Q20 en la base');
+  ok(srv.log.filter(l=>/rpc vender/.test(l)).length===3,'3 cobros = 3 llamadas a vender (sin guardados duplicados)');
+  ok(p.errs.length===0,'sin errores de JavaScript (cajero): '+p.errs.join(' | '));
+  await p.context().close();
+
+  // administrador: producto, compra, ajustes, anulación y avisos
+  p=await pagina('dueno@t.co',false);
+  const navA=await p.$$eval('#side .nav',x=>x.map(n=>n.dataset.tab));ok(navA.includes('ajustes'),'el administrador ve Ajustes');
+  await p.click('#side [data-tab=catalogo]');await p.click('[data-act=producto]');
+  await p.fill('#fProducto [name=codigo]','750300002');await p.fill('#fProducto [name=nombre]','Cloro 1 galón');await p.fill('#fProducto [name=costo]','16');await p.fill('#fProducto [name=precio]','22');await p.fill('#fProducto [name=minimo_manual]','5');await p.fill('#fProducto [name=maximo_manual]','20');
+  await p.click('#fProducto [type=submit]');await p.waitForTimeout(500);
+  ok(BD("select json_build_array((select precio from pos.productos where codigo='750300002'))")[0]==22,'producto nuevo guardado en la base con mínimo 5 y máximo 20');
+  await p.click('#side [data-tab=inventario]');await p.click('[data-invf=pedir]');
+  ok((await p.textContent('#invTabla')).includes('Cloro 1 galón')&&!(await p.textContent('#invTabla')).includes('Arroz'),'botón «Pedir»: un clic deja solo lo que hay que pedir');await p.click('[data-invf=todos]');
+  ok((await p.textContent('#view')).includes('Cloro 1 galón')&&(await p.locator('tr:has-text("Cloro") .tag').textContent())==='Pedir','el cloro (0 existencia, mínimo 5) aparece como «Pedir»');
+  await p.click('[data-act=movimiento]');await p.selectOption('#fMov [name=producto_id]',{label:'Cloro 1 galón · 750300002'});await p.fill('#fMov [name=cantidad]','12');await p.fill('#fMov [name=texto]','FAC 9001');await p.click('#fMov [type=submit]');await p.waitForTimeout(500);
+  ok((await p.locator('tr:has-text("Cloro") .tag').textContent())==='Bien','compra de 12 registrada: el cloro pasa a «Bien»');
+  await cap(p,'pos-real-inventario-pc');
+  await p.fill('#pCob','15');await p.fill('#pSeg','2');await p.click('[data-act=parametros]');await p.waitForTimeout(500);
+  let cp=BD("select json_build_array((select datos from pos.config limit 1))")[0];ok(cp.cobertura_dias===15&&cp.seguridad_dias===2,'Inventario: cubrir 15 días y 2 de seguridad guardados en la base');
+  await p.click('#side [data-tab=ajustes]');await p.selectOption('#fAjustes [name=cobertura_dias]','30');await p.uncheck('#fAjustes [name=a2]');await p.click('#fAjustes [type=submit]');await p.waitForTimeout(500);
+  const cf=BD("select json_build_array((select datos from pos.config limit 1))")[0];ok(cf.cobertura_dias===30&&cf.recordatorios.a2===false&&cf.recordatorios.a3===true,'ajustes guardados en la base: cubrir un mes y sin aviso de 2 días antes');
+  await p.click('#side [data-tab=ventas]');await p.click('tr[data-venta]:has-text("Consumidor final")');await p.fill('#fAnular [name=m]','Prueba de anulación');await p.click('#fAnular [type=submit]');await p.waitForTimeout(500);
+  ok(BD("select json_build_array((select count(*) from pos.ventas where estado='anulada'))")[0]===1,'venta anulada con motivo desde la pantalla');
+  await p.click('#bell');ok(await p.locator('.notif .ni').count()>=1,'la campana muestra avisos (inventario bajo el mínimo)');await p.click('.notif [data-leido] >> nth=0');await p.waitForTimeout(300);
+  ok(BD("select json_build_array((select count(*) from pos.avisos_leidos))")[0]===1,'marcar un aviso como leído queda guardado por persona');
+  ok(p.errs.length===0,'sin errores de JavaScript (administrador): '+p.errs.join(' | '));await p.context().close();
+
+  // bodega: solo inventario
+  p=await pagina('bodega@t.co',true);const navB=await p.$$eval('#tabbar .nav',x=>x.map(n=>n.dataset.tab));
+  ok(navB.join(',')==='catalogo,inventario'&&(await p.textContent('#ttl'))==='Inventario','bodega entra directo a Inventario y solo ve Catálogo e Inventario');
+  ok(await sinDesborde(p),'bodega en celular: sin desplazamiento lateral');await p.context().close();
+  ok(!srv.log.some(l=>l.startsWith('ERR ')&&!/vender/.test(l)),'ninguna consulta de la pantalla falló en el servidor salvo el rechazo esperado del límite: '+srv.log.filter(l=>l.startsWith('ERR')).join(', '));
+
+  /* ===== 2. MODO DEMOSTRACIÓN ===== */
+  for(const movil of [false,true]){const n=movil?'celular':'PC';p=await pagina('x',movil,'?demo');
+    ok(await p.isVisible('#demoBar'),`demo ${n}: aviso de datos ficticios visible`);
+    await cap(p,`pos-demo-vender-${movil?'celular':'pc'}`);
+    await p.click('[data-act=simular][data-cod="750100001"]');await p.click('[data-act=simular][data-cod*="750100004"]');
+    if(movil){ok(await p.isVisible('.barra-cobro'),'demo celular: barra fija con total y Cobrar');await cap(p,'pos-demo-ticket-celular')}
+    await cobrar(p);await p.fill('[data-pv="0"]','10');await p.waitForTimeout(100);
+    ok((await p.textContent('#fCobro')).includes('Consumidor final no tiene crédito')&&await p.isDisabled('#fCobro [type=submit]'),`demo ${n}: sin cliente no se deja saldo pendiente`);
+    await p.click('[data-act=exacto]');await p.waitForTimeout(100);await p.click('#fCobro [type=submit]');await p.waitForSelector('dialog h2:has-text("registrada")');await p.click('dialog [data-act=cerrar]');
+    for(const t of ['ventas','catalogo','inventario','creditos','ajustes']){await p.click(`${movil?'#tabbar':'#side'} [data-tab=${t}]`);await p.waitForTimeout(120);ok(await sinDesborde(p),`demo ${n}: «${t}» sin desplazamiento lateral`);if(t==='creditos'||t==='inventario')await cap(p,`pos-demo-${t}-${movil?'celular':'pc'}`)}
+    ok(p.errs.length===0,`demo ${n}: sin errores de JavaScript `+p.errs.join(' | '));await p.context().close()}
+  p=await pagina('x',false,'?demo&rol=cajero');ok(!(await p.$$eval('#side .nav',x=>x.map(n=>n.dataset.tab))).includes('ajustes'),'demo con rol cajero: sin Ajustes');await p.context().close();
+  await b.close();srv.close();console.log(fallos?`POS INTERFAZ: ${fallos} FALLOS`:'POS INTERFAZ OK');process.exit(fallos?1:0)})().catch(e=>{console.log('FALLO '+e.message);process.exit(1)});

@@ -17,8 +17,18 @@ create table if not exists pos.config (empresa_id uuid primary key,
 alter table pos.config enable row level security;
 drop policy if exists config_sel on pos.config; drop policy if exists config_upd on pos.config;
 create policy config_sel on pos.config for select to authenticated using (empresa_id = any ((select core_rls.empresas_con('pos', 'catalogo.ver'))::uuid[]) or empresa_id = any ((select core_rls.empresas_con('pos', 'credito.ver'))::uuid[]));
-create policy config_upd on pos.config for update to authenticated using (empresa_id = any ((select core_rls.empresas_con('pos', 'config.gestionar'))::uuid[])) with check (core_rls.puede(empresa_id, 'pos', 'config.gestionar'));
+create policy config_upd on pos.config for update to authenticated using (empresa_id = any ((select core_rls.empresas_con('pos', 'config.gestionar'))::uuid[]) or empresa_id = any ((select core_rls.empresas_con('pos', 'inventario.parametros'))::uuid[])) with check (core_rls.puede(empresa_id, 'pos', 'config.gestionar') or core_rls.puede(empresa_id, 'pos', 'inventario.parametros'));
 drop trigger if exists config_tocar on pos.config; create trigger config_tocar before update on pos.config for each row execute function pos.tocar_actualizado();
+-- quien solo tiene inventario.parametros (p. ej. encargado) cambia únicamente la cobertura y los días de seguridad del mínimo y máximo
+create or replace function pos.proteger_config() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if not core_rls.puede(old.empresa_id, 'pos', 'config.gestionar') and (new.datos - 'cobertura_dias' - 'seguridad_dias') is distinct from (old.datos - 'cobertura_dias' - 'seguridad_dias') then
+    raise exception 'POS_SIN_PERMISO: solo el administrador cambia plazos, recordatorios y reglas de crédito' using errcode = '42501'; end if;
+  if coalesce((new.datos ->> 'cobertura_dias')::int, 7) not between 1 and 120 or coalesce((new.datos ->> 'seguridad_dias')::int, 3) not between 0 and 60 then
+    raise exception 'POS_CONFIG: la cobertura va de 1 a 120 días y la seguridad de 0 a 60' using errcode = '23514'; end if;
+  return new;
+end $$;
+drop trigger if exists config_proteger on pos.config; create trigger config_proteger before update on pos.config for each row execute function pos.proteger_config();
 
 -- tiendas, categorías y proveedores
 create table if not exists pos.tiendas (id bigint generated always as identity primary key, empresa_id uuid not null, nombre text not null check (length(btrim(nombre)) between 1 and 80), activo boolean not null default true,
@@ -120,7 +130,7 @@ create or replace function pos.provisionar_empresa(p_empresa uuid) returns void 
   insert into pos.config (empresa_id) values (p_empresa) on conflict (empresa_id) do nothing;
   insert into pos.tiendas (empresa_id, nombre) select p_empresa, 'Tienda principal' where not exists (select 1 from pos.tiendas where empresa_id = p_empresa);
 $$;
-revoke all on function pos.provisionar_empresa(uuid), pos.tocar_actualizado(), pos.validar_kardex() from public, anon, authenticated;
+revoke all on function pos.provisionar_empresa(uuid), pos.tocar_actualizado(), pos.validar_kardex(), pos.proteger_config() from public, anon, authenticated;
 revoke all on function pos.hoy(), pos.via_funcion(), pos.inventario_estado(bigint) from public, anon;
 grant execute on function pos.hoy(), pos.via_funcion(), pos.inventario_estado(bigint) to authenticated;
 commit;

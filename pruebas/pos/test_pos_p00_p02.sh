@@ -89,6 +89,11 @@ do $$ declare e1 uuid; e2 uuid; inv uuid; c text; tda bigint; tdb bigint; cat bi
   perform t.ok((j->>'aviso') = 'Supera el límite de crédito' and (j->>'a_credito')::numeric = 130, 'el encargado (credito.autorizar) sí autoriza superar el límite y queda anotado');
   perform t.como('dueno@t.co'); update pos.config set datos = jsonb_set(datos, '{limite}', '"bloquear"') where empresa_id = e1;
   perform t.como('enc@t.co'); perform t.ok(t.falla(format('select pos.vender(%s, ''[{"producto_id":%s,"cantidad":1}]''::jsonb, ''[]''::jsonb, %s)', tda, arroz, cli), 'POS_CREDITO_LIMITE'), 'con la regla «bloquear» nadie supera el límite');
+  perform t.como('enc@t.co'); update pos.config set datos = datos || '{"cobertura_dias":15,"seguridad_dias":2}' where empresa_id = e1;
+  perform t.ok((select (datos->>'cobertura_dias')::int = 15 and (datos->>'seguridad_dias')::int = 2 from pos.config where empresa_id = e1), 'el encargado edita la cobertura (15 días) y los días de seguridad (2)');
+  perform t.ok(t.falla(format('update pos.config set datos = jsonb_set(datos, ''{limite}'', ''"avisar"'') where empresa_id = %L', e1), 'POS_SIN_PERMISO'), 'el encargado no cambia las reglas de crédito');
+  perform t.ok(t.falla(format('update pos.config set datos = datos || ''{"cobertura_dias":0}'' where empresa_id = %L', e1), 'POS_CONFIG'), 'la cobertura debe ser de 1 a 120 días');
+  perform t.como('dueno@t.co'); update pos.config set datos = datos || '{"cobertura_dias":7,"seguridad_dias":3}' where empresa_id = e1;
   perform t.como('caja@t.co'); update pos.config set datos = '{}' where empresa_id = e1; perform t.ok((select datos->>'limite' from pos.config where empresa_id = e1) = 'bloquear', 'el cajero no cambia la configuración');
   -- abonos
   perform t.como('lector@t.co'); perform t.ok((select count(*) from pos.creditos_saldo) = 2, 'el lector ve los créditos');

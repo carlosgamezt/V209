@@ -5,28 +5,141 @@
  "version_api": 1,
  "estado": "beta",
  "permisos": [
-  {"codigo": "catalogo.ver", "descripcion": "Ver productos, precios y existencias"},
-  {"codigo": "catalogo.gestionar", "descripcion": "Crear y modificar productos, precios, categorías, proveedores y tiendas", "sensible": true},
-  {"codigo": "inventario.ajustar", "descripcion": "Registrar compras, ajustes y mermas de inventario", "sensible": true},
-  {"codigo": "ventas.vender", "descripcion": "Vender y cobrar en caja"},
-  {"codigo": "ventas.ver", "descripcion": "Ver ventas y pagos"},
-  {"codigo": "ventas.anular", "descripcion": "Anular ventas con motivo", "sensible": true},
-  {"codigo": "clientes.gestionar", "descripcion": "Crear y modificar clientes"},
-  {"codigo": "credito.ver", "descripcion": "Ver créditos y saldos por cobrar"},
-  {"codigo": "credito.cobrar", "descripcion": "Registrar abonos a créditos"},
-  {"codigo": "credito.autorizar", "descripcion": "Fijar límites de crédito y autorizar ventas que superan el límite o con créditos vencidos", "sensible": true},
-  {"codigo": "config.gestionar", "descripcion": "Configurar POS: cobertura de inventario, plazos y recordatorios", "sensible": true}
+  {
+   "codigo": "catalogo.ver",
+   "descripcion": "Ver productos, precios y existencias"
+  },
+  {
+   "codigo": "catalogo.gestionar",
+   "descripcion": "Crear y modificar productos, precios, categorías, proveedores y tiendas",
+   "sensible": true
+  },
+  {
+   "codigo": "inventario.ajustar",
+   "descripcion": "Registrar compras, ajustes y mermas de inventario",
+   "sensible": true
+  },
+  {
+   "codigo": "inventario.parametros",
+   "descripcion": "Cambiar la cobertura y los días de seguridad del mínimo y máximo"
+  },
+  {
+   "codigo": "ventas.vender",
+   "descripcion": "Vender y cobrar en caja"
+  },
+  {
+   "codigo": "ventas.ver",
+   "descripcion": "Ver ventas y pagos"
+  },
+  {
+   "codigo": "ventas.anular",
+   "descripcion": "Anular ventas con motivo",
+   "sensible": true
+  },
+  {
+   "codigo": "clientes.gestionar",
+   "descripcion": "Crear y modificar clientes"
+  },
+  {
+   "codigo": "credito.ver",
+   "descripcion": "Ver créditos y saldos por cobrar"
+  },
+  {
+   "codigo": "credito.cobrar",
+   "descripcion": "Registrar abonos a créditos"
+  },
+  {
+   "codigo": "credito.autorizar",
+   "descripcion": "Fijar límites de crédito y autorizar ventas que superan el límite o con créditos vencidos",
+   "sensible": true
+  },
+  {
+   "codigo": "config.gestionar",
+   "descripcion": "Configurar POS: cobertura de inventario, plazos y recordatorios",
+   "sensible": true
+  }
  ],
  "roles": [
-  {"codigo": "administrador", "nombre": "Administrador", "permisos": ["catalogo.ver", "catalogo.gestionar", "inventario.ajustar", "ventas.vender", "ventas.ver", "ventas.anular", "clientes.gestionar", "credito.ver", "credito.cobrar", "credito.autorizar", "config.gestionar"]},
-  {"codigo": "encargado", "nombre": "Encargado de tienda", "permisos": ["catalogo.ver", "catalogo.gestionar", "inventario.ajustar", "ventas.vender", "ventas.ver", "ventas.anular", "clientes.gestionar", "credito.ver", "credito.cobrar", "credito.autorizar"]},
-  {"codigo": "cajero", "nombre": "Cajero", "permisos": ["catalogo.ver", "ventas.vender", "ventas.ver", "clientes.gestionar", "credito.ver", "credito.cobrar"]},
-  {"codigo": "bodega", "nombre": "Bodega", "permisos": ["catalogo.ver", "inventario.ajustar"]},
-  {"codigo": "cobros", "nombre": "Cobros", "permisos": ["catalogo.ver", "ventas.ver", "credito.ver", "credito.cobrar"]},
-  {"codigo": "lector", "nombre": "Lector", "permisos": ["catalogo.ver", "ventas.ver", "credito.ver"]}
+  {
+   "codigo": "administrador",
+   "nombre": "Administrador",
+   "permisos": [
+    "catalogo.ver",
+    "catalogo.gestionar",
+    "inventario.ajustar",
+    "inventario.parametros",
+    "ventas.vender",
+    "ventas.ver",
+    "ventas.anular",
+    "clientes.gestionar",
+    "credito.ver",
+    "credito.cobrar",
+    "credito.autorizar",
+    "config.gestionar"
+   ]
+  },
+  {
+   "codigo": "encargado",
+   "nombre": "Encargado de tienda",
+   "permisos": [
+    "catalogo.ver",
+    "catalogo.gestionar",
+    "inventario.ajustar",
+    "inventario.parametros",
+    "ventas.vender",
+    "ventas.ver",
+    "ventas.anular",
+    "clientes.gestionar",
+    "credito.ver",
+    "credito.cobrar",
+    "credito.autorizar"
+   ]
+  },
+  {
+   "codigo": "cajero",
+   "nombre": "Cajero",
+   "permisos": [
+    "catalogo.ver",
+    "ventas.vender",
+    "ventas.ver",
+    "clientes.gestionar",
+    "credito.ver",
+    "credito.cobrar"
+   ]
+  },
+  {
+   "codigo": "bodega",
+   "nombre": "Bodega",
+   "permisos": [
+    "catalogo.ver",
+    "inventario.ajustar"
+   ]
+  },
+  {
+   "codigo": "cobros",
+   "nombre": "Cobros",
+   "permisos": [
+    "catalogo.ver",
+    "ventas.ver",
+    "credito.ver",
+    "credito.cobrar"
+   ]
+  },
+  {
+   "codigo": "lector",
+   "nombre": "Lector",
+   "permisos": [
+    "catalogo.ver",
+    "ventas.ver",
+    "credito.ver"
+   ]
+  }
  ],
  "eventos": [
-  {"tipo": "pos_venta_registrada", "descripcion": "Se registró una venta"}
+  {
+   "tipo": "pos_venta_registrada",
+   "descripcion": "Se registró una venta"
+  }
  ],
  "hospedaje": "local",
  "esquema": "pos",
