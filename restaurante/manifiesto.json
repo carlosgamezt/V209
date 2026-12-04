@@ -1,0 +1,33 @@
+{
+ "modulo": "restaurante",
+ "nombre": "NEXA Mesa",
+ "descripcion": "Restaurantes: salón, comandas, cocina, barra y caja",
+ "version_api": 1,
+ "estado": "beta",
+ "permisos": [
+  {"codigo": "salon.ver", "descripcion": "Ver el salón, las mesas y las cuentas"},
+  {"codigo": "comanda.tomar", "descripcion": "Abrir mesas, tomar y enviar comandas, marcar servido"},
+  {"codigo": "cocina.operar", "descripcion": "Pantalla de cocina: preparar comida y marcar agotados"},
+  {"codigo": "barra.operar", "descripcion": "Pantalla de barra: preparar bebidas y marcar agotados"},
+  {"codigo": "caja.cobrar", "descripcion": "Cobrar cuentas, dividir y registrar propina"},
+  {"codigo": "caja.operar", "descripcion": "Abrir y cerrar el turno de caja"},
+  {"codigo": "comanda.anular", "descripcion": "Anular platos ya enviados, con motivo", "sensible": true},
+  {"codigo": "carta.gestionar", "descripcion": "Gestionar carta, precios, mesas y configuración", "sensible": true},
+  {"codigo": "reportes.ver", "descripcion": "Ver ventas, propinas y cierres"}
+ ],
+ "roles": [
+  {"codigo": "administrador", "nombre": "Administrador", "permisos": ["salon.ver", "comanda.tomar", "cocina.operar", "barra.operar", "caja.cobrar", "caja.operar", "comanda.anular", "carta.gestionar", "reportes.ver"]},
+  {"codigo": "encargado", "nombre": "Encargado de turno", "permisos": ["salon.ver", "comanda.tomar", "cocina.operar", "barra.operar", "caja.cobrar", "caja.operar", "comanda.anular", "reportes.ver"]},
+  {"codigo": "mesero", "nombre": "Mesero", "permisos": ["salon.ver", "comanda.tomar"]},
+  {"codigo": "cocina", "nombre": "Cocina", "permisos": ["cocina.operar"]},
+  {"codigo": "bartender", "nombre": "Bartender", "permisos": ["barra.operar"]},
+  {"codigo": "cajero", "nombre": "Cajero", "permisos": ["salon.ver", "caja.cobrar", "caja.operar", "reportes.ver"]},
+  {"codigo": "lector", "nombre": "Lector", "permisos": ["salon.ver", "reportes.ver"]}
+ ],
+ "eventos": [
+  {"tipo": "restaurante_cuenta_cobrada", "descripcion": "Se cobró una cuenta del restaurante"}
+ ],
+ "hospedaje": "local",
+ "esquema": "res",
+ "provisionador": "res.provisionar_empresa"
+}
