@@ -171,3 +171,9 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 
 ## NEXA Hotel — v562: sin etiqueta «Hasta N personas» en la lista de habitaciones (3-dic-2026, PUBLICADO, PR #27)
 - Pedido de Carlos: el tipo (Individual/Doble/Triple) ya dice la capacidad. Se quitó «Hasta N personas» de la lista del teléfono y de las filas de la PC (se ve tipo y precio). Interfaz 13/13.
+
+## Nexa POS (2026-12-04) — en rama `claude/project-thread-odr1ni`, SIN publicar
+- Módulo local de NEXA CORE, esquema `pos`: `pos/manifiesto.json`, `pos/migraciones/P00_catalogo_inventario.sql`, `P01_ventas_credito.sql`, `P02_avisos.sql`, `P_reversion.sql` (renombra a `pos_respaldo_*`, sin pérdida). Todo SECURITY INVOKER, RLS por permiso del módulo, kardex inmutable, ventas/créditos solo por funciones.
+- Pantalla `nexa/pos.html`: venta por lector de barras/QR o búsqueda (escanear = 0 consultas), Inventario con botones de estado y orden, cubrir/seguridad editables (permiso `inventario.parametros`), caché de 5 min, sin recargas tras vender, leídos en lote.
+- Pruebas SIMULADAS: `pruebas/pos/test_pos_p00_p02.sh` (57 OK), `pruebas/pos/test_pos_interfaz.sh` (48 OK, real con puente PostgreSQL + demo).
+- Siguiente paso exacto: con autorización de Carlos, generar `supabase/auto/pos_p00_p02.sql`, añadir `/pos.html` no-cache en `nexa/_headers`, exponer esquema `pos` en Data API (paso manual), publicar Supabase → verificar → publicar cliente.
