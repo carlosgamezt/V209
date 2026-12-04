@@ -99,7 +99,7 @@ SQL
   politica-revertir) guardas_destino; FEL_TEST_POLITICA=revertir bash tools/hospedado-autenticacion.sh politica;;
   smtp) guardas_destino; FEL_TEST_SMTP=habilitado bash tools/hospedado-autenticacion.sh smtp;;
   smtp-revertir) guardas_destino; FEL_TEST_SMTP=revertir bash tools/hospedado-autenticacion.sh smtp;;
-  emisor-aal1|totp-aal2|medir|receptor-comparar|tiempos-reales|conciliacion|notas|conciliar-dte|seguridad-canal|idempotencia|arranque|catalogo-verificar|amr|limites) guardas_destino; bash tools/hospedado-autenticacion.sh "$1";;
+  emisor-aal1|totp-aal2|medir|receptor-comparar|tiempos-reales|conciliacion|notas|tope|conciliar-dte|seguridad-canal|idempotencia|arranque|catalogo-verificar|amr|limites) guardas_destino; bash tools/hospedado-autenticacion.sh "$1";;
   rendimiento) guardas_destino
     if [ -n "${FEL_TEST_URL_PAGINA:-}" ] && [ -n "${FEL_TEST_CLAVES:-}" ] && ! simulado; then FEL_DEMO_URL="$FEL_TEST_URL_PAGINA" FEL_DEMO_CLAVES="$FEL_TEST_CLAVES" deno run -A demo-facturacion/nube/medir_rendimiento.ts
     else echo "PENDIENTE rendimiento: las herramientas de medición (nube/medir_*.ts/.cjs) inician sesión con el modo de demostración (cookie propia); con FEL_AUTH=supabase hay que adaptarlas al inicio de sesión con TOTP o medir con la configuración A (sin Auth). Ver COMPARACION-RENDIMIENTO-55.md y el procedimiento fase 5."; fi;;

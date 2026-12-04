@@ -27,7 +27,7 @@ on:
         description: "Fase a ejecutar"
         type: choice
         default: preflight
-        options: [preflight, w0, migraciones, auth, desplegar, digifact, pagina, cuenta, validar, sondas, politica, politica-revertir, emisor-aal1, totp-aal2, medir, receptor-comparar, tiempos-reales, conciliacion, notas, conciliar-dte, seguridad-canal, idempotencia, arranque, catalogo-verificar, amr, smtp, smtp-revertir, limites, rendimiento, retirar, todo]
+        options: [preflight, w0, migraciones, auth, desplegar, digifact, pagina, cuenta, validar, sondas, politica, politica-revertir, emisor-aal1, totp-aal2, medir, receptor-comparar, tiempos-reales, conciliacion, notas, tope, conciliar-dte, seguridad-canal, idempotencia, arranque, catalogo-verificar, amr, smtp, smtp-revertir, limites, rendimiento, retirar, todo]
       confirmar:
         description: "Para toda fase que escribe (migraciones, auth, desplegar, validar, sondas, politica, emisor-aal1, medir, amr, smtp, limites, rendimiento, todo) escribe ENSAYAR-EN-NEXA-FEL-TEST; para retirar, RETIRAR-NEXA-FEL-TEST"
         type: string
@@ -56,6 +56,10 @@ on:
         type: choice
         default: "no"
         options: ["no", "si"]
+      tope:
+        description: "Solo fase tope (empresa de pruebas): N = tope de prueba igual a lo certificado este mes + N (1 a 99); quitar = sin límite"
+        type: string
+        default: ""
       cuenta_correo:
         description: "Correo de la cuenta de Auth (creada por ti en Supabase → Authentication → Users) que será propietaria de la empresa simulada de pruebas. Vacío = no se vincula ninguna"
         type: string
@@ -86,7 +90,7 @@ jobs:
           case "$FASE" in
             preflight|w0|tiempos-reales|conciliacion|notas|conciliar-dte|seguridad-canal) exit 0;;
             retirar) [ "$CONFIRMAR" = "RETIRAR-NEXA-FEL-TEST" ] || { echo "Para retirar escribe RETIRAR-NEXA-FEL-TEST en «confirmar»."; exit 1; };;
-            migraciones|auth|desplegar|digifact|pagina|cuenta|validar|sondas|politica|politica-revertir|emisor-aal1|totp-aal2|medir|receptor-comparar|idempotencia|arranque|catalogo-verificar|amr|smtp|smtp-revertir|limites|rendimiento|todo) [ "$CONFIRMAR" = "ENSAYAR-EN-NEXA-FEL-TEST" ] || { echo "Para esta fase escribe ENSAYAR-EN-NEXA-FEL-TEST en «confirmar»."; exit 1; };;
+            migraciones|auth|desplegar|digifact|pagina|cuenta|validar|sondas|tope|politica|politica-revertir|emisor-aal1|totp-aal2|medir|receptor-comparar|idempotencia|arranque|catalogo-verificar|amr|smtp|smtp-revertir|limites|rendimiento|todo) [ "$CONFIRMAR" = "ENSAYAR-EN-NEXA-FEL-TEST" ] || { echo "Para esta fase escribe ENSAYAR-EN-NEXA-FEL-TEST en «confirmar»."; exit 1; };;
             *) echo "Fase no válida"; exit 2;;
           esac
       - uses: actions/checkout@v4
@@ -148,9 +152,10 @@ jobs:
           FEL_TEST_SMTP_SENDER_NAME: ${{ inputs.fase == 'smtp' && secrets.FEL_TEST_SMTP_SENDER_NAME || '' }}
           FEL_TEST_SMTP_LIMITE_HORA: ${{ vars.FEL_TEST_SMTP_LIMITE_HORA }}   # opcional (no secreta): tope de correos de Auth por hora con SMTP propio; por omisión 20
           FEL_TEST_CUENTA_CORREO: ${{ inputs.cuenta_correo }}
+          FEL_TEST_TOPE: ${{ inputs.tope }}
           FEL_TEST_PROXY_SECRETO: ${{ secrets.FEL_TEST_PROXY_SECRETO }}   # opcional: el mismo valor que se cargue como secreto en Cloudflare Pages; sin él se deriva de la semilla
         run: |
-          case "$FASE" in preflight|w0|migraciones|auth|desplegar|digifact|pagina|cuenta|validar|sondas|politica|politica-revertir|emisor-aal1|totp-aal2|medir|receptor-comparar|tiempos-reales|conciliacion|notas|conciliar-dte|seguridad-canal|idempotencia|arranque|catalogo-verificar|amr|smtp|smtp-revertir|limites|rendimiento|retirar|todo) ;; *) echo "Fase no válida"; exit 2;; esac
+          case "$FASE" in preflight|w0|migraciones|auth|desplegar|digifact|pagina|cuenta|validar|sondas|politica|politica-revertir|emisor-aal1|totp-aal2|medir|receptor-comparar|tiempos-reales|conciliacion|notas|tope|conciliar-dte|seguridad-canal|idempotencia|arranque|catalogo-verificar|amr|smtp|smtp-revertir|limites|rendimiento|retirar|todo) ;; *) echo "Fase no válida"; exit 2;; esac
           # enmascarar lo que se deriva de la semilla (GitHub solo conoce los secretos tal como se guardaron)
           if [ -n "$FEL_TEST_SEMILLA" ] && [ "${#FEL_TEST_SEMILLA}" -ge 32 ]; then
             for e in nexa_app nexa_sys tick proxy; do echo "::add-mask::$(bash -c "source fel/tools/hospedado-comun.sh; derivar $e")"; done

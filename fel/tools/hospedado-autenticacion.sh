@@ -505,6 +505,22 @@ SQL
   ok "NOTAS leídas (solo lectura; transacción deshecha)"
 }
 
+# ---- tope (ESCRIBE, solo la empresa de pruebas de TEST): tope mensual de PRUEBA para ver el aviso del 80 % y el bloqueo sin conectar TEST con CORE. FEL_TEST_TOPE = N (tope = certificadas del mes + N) o «quitar» (sin límite).
+tope_prueba() {
+  guardas_destino; esperar_base
+  local t="${FEL_TEST_TOPE:-}"
+  [[ "$t" =~ ^([1-9][0-9]?|quitar)$ ]] || fallo "tope exige FEL_TEST_TOPE = un número de 1 a 99 (documentos más allá de lo ya certificado este mes) o «quitar»"
+  echo "== TOPE DE PRUEBA (empresa de pruebas de TEST): $t"
+  psql_admin -v e="$EMPRESA_FIXTURE_A" -v t="$t" <<'SQL' || fallo "no se pudo fijar el tope de prueba"
+begin;
+select (public.fel_sys_uso_mes(:'e'::uuid) ->> 'usadas')::int as usadas_antes \gset
+select case when :'t' = 'quitar' then public.fel_sys_limites_aplicar(:'e'::uuid, 'null'::jsonb) else public.fel_sys_limites_aplicar(:'e'::uuid, to_jsonb(:usadas_antes + (case when :'t' = 'quitar' then 0 else :'t'::int end))) end as resultado;
+select public.fel_sys_uso_mes(:'e'::uuid) as uso_del_mes;
+commit;
+SQL
+  ok "tope de prueba aplicado (empresa de pruebas; se quita con tope=quitar)"
+}
+
 # ---- conciliar-dte (SOLO LECTURA): consulta a Digifact TEST (SHARED_GETDTEINFO) los documentos indicados en FEL_CONC_BR (por omisión 85,86,90) y los compara con NEXA. Sin credenciales, XML ni NIT en el registro.
 conciliar_dte() {
   guardas_destino; digifact_pedido || fallo "conciliar-dte exige digifact=habilitado"; esperar_base
@@ -585,6 +601,6 @@ SQL
 }
 
 case "${1:-}" in
-  politica) politica;; medir) medir;; receptor-comparar) receptor_comparar;; tiempos-reales) tiempos_reales;; conciliacion) conciliacion;; notas) notas;; conciliar-dte) conciliar_dte;; seguridad-canal) seguridad_canal;; idempotencia) idempotencia;; arranque) arranque;; catalogo-verificar) catalogo_verificar;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
+  politica) politica;; medir) medir;; receptor-comparar) receptor_comparar;; tiempos-reales) tiempos_reales;; conciliacion) conciliacion;; notas) notas;; tope) tope_prueba;; conciliar-dte) conciliar_dte;; seguridad-canal) seguridad_canal;; idempotencia) idempotencia;; arranque) arranque;; catalogo-verificar) catalogo_verificar;; emisor-aal1) emisor_aal1;; totp-aal2) totp_aal2;; amr) amr;; smtp) smtp;; limites) guardas_destino; limites_consumo;;
   *) echo "uso: hospedado-autenticacion.sh politica|emisor-aal1|medir|amr|smtp|limites|tiempos-reales|catalogo-verificar"; exit 2;;
 esac
