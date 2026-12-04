@@ -44,6 +44,10 @@ export interface TipoDte {
   exigeFraseTipo1: boolean;
   /** Tipos de frase del emisor que este DTE NO debe llevar (se omiten al construir el NUC). */
   frasesExcluidas?: number[];
+  /** Frases que este DTE lleva siempre (se agregan si el emisor no trae una del mismo tipo). */
+  frasesPropias?: Array<{ tipo: number; escenario: number }>;
+  /** Ítems exentos del IVA (unidad gravable 2, IVA 0): el precio es el total. */
+  itemsExentos?: boolean;
   /** ¿Admite consumidor final (CF)? Las notas heredan el receptor del documento de origen. */
   admiteConsumidorFinal: boolean;
   /** Título del documento en pantalla, vista previa y PDF (distinto del nombre del tipo: «Nueva…» / «Nuevo documento»). */
@@ -91,7 +95,10 @@ export const CATALOGO_DTE: readonly TipoDte[] = Object.freeze([
   base({
     codigo: "RECI", nombre: "Recibo", corto: "Recibo", familia: "recibo", disponibilidad: "en_pruebas", tituloDocumento: "Recibo",
     regimen: { condicion: "Comprobante de pago que NO es factura. Solo para emisores fiscalmente habilitados para emitirlo; cada empresa debe habilitarlo expresamente con su base legal.", verificado: false },
-    frasesExcluidas: [1, 2, 3, 5, 6, 7],   // SAT «Validación de FRASES Sección 2.6»: rechazo 5004 de Digifact TEST con la frase 1 (4/12/2026)
+    frasesExcluidas: [1, 2, 3, 5, 6, 7],
+    // SAT «Sección 2.6»: el RECI DEBE llevar la frase 4 (rechazo 5004 de Digifact TEST, 4/12/2026). Catálogo de frases 0.6.0, tipo 4 escenario 8: «Cuotas centros educativos.
+    // Exenta del IVA (art. 8 núm. 1 Ley del IVA)» (matrícula, colegiaturas y derechos de examen), incluyeIVA = false → ítems exentos. Primer uso: Colegios.
+    frasesPropias: [{ tipo: 4, escenario: 8 }], itemsExentos: true,   // SAT «Validación de FRASES Sección 2.6»: rechazo 5004 de Digifact TEST con la frase 1 (4/12/2026)
     habilitacionExplicita: true, camposObligatorios: [], complementos: [],   // 4/12/2026 (Carlos): el «Tipo» de Digifact (adenda) es opcional; NEXA lleva sus propios campos
     motivoPendiente: "Certificación bloqueada: se desconoce qué emisores pueden emitir RECI (V3), si lleva IVA (V6) y las frases que exige (V4). Solo borrador, validación local y vista previa.",
     pendientesVerificar: ["Quién puede emitir RECI (matriz tipo × afiliación × personería, V3)", "Tratamiento del IVA del recibo (V6)", "Frases obligatorias (V4)", "Ejemplos oficiales de RECI (Digifact: «NUC 7 - RECI.xml» y variantes; no leídos)"],

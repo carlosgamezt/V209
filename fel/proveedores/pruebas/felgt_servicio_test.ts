@@ -582,6 +582,18 @@ Deno.test("NCRE en TEST (cuando el despliegue la habilita): se prepara y se cert
   const sin = mundo({ tipoTest: (c) => c === "NCRE" }); const ps = await sin.s.preparar(ctx(), d); await rechaza(sin.s.certificar(ctx(), d, confirmar(ps)), "PRUEBA_NO_AUTORIZADA"); assert.equal(sin.envios(), 0);
 });
 
+Deno.test("RECI en TEST (M-Z19): se certifica exento del IVA (unidad gravable 2, IVA 0) con la frase 4/8 y sin las frases 1, 2, 3, 5, 6 ni 7", async () => {
+  const m = mundo({ tipoTest: (c) => c === "RECI" }); m.autorizar(AUTORIZACION_CICLO);
+  const d = docTipo("RECI", { receptor: { tipoId: "NIT", id: "44653948", nombre: "PADRE DE FAMILIA" } });
+  const p = await m.s.preparar(ctx(), d); const r = await m.s.certificar(ctx(), d, confirmar(p)); assert.equal(r.operacion.estado, "certificada"); assert.equal(m.envios(), 1);
+  const nuc = JSON.parse(m.llamadas.find((l) => l.ruta.startsWith("/v2/transform/nuc_json"))!.cuerpo!);
+  assert.equal(nuc.Header.DocType, "RECI");
+  const fr = (nuc.Seller.AdditionlInfo ?? []) as Array<{ Name: string; Data: string; Value: string }>, tipos = fr.filter((x) => x.Name === "TipoFrase").map((x) => x.Value);
+  assert.deepEqual(tipos, ["4"], "solo la frase 4 (la 1 del emisor se omite)"); assert.equal(fr.find((x) => x.Name === "Escenario")!.Value, "8");
+  for (const it of nuc.Items) { assert.equal(it.Taxes.Tax.length, 1); assert.equal(it.Taxes.Tax[0].Code, "2", "unidad gravable 2 = exenta"); assert.equal(Number(it.Taxes.Tax[0].Amount), 0); assert.equal(it.Taxes.Tax[0].TaxableAmount, it.Totals.TotalItem); }
+  assert.equal(Number(nuc.Totals.TotalTaxes.TotalTax[0].Amount), 0, "IVA total 0");
+});
+
 Deno.test("chequeo previo con la fecha de emisión ELEGIDA: se miran los días desde esa fecha hasta hoy (la referencia ya depende de la fecha), en el mínimo de consultas de rango; hallada un día posterior bloquea y se concilia en ese rango", async () => {
   // fecha de hoy: UNA sola consulta de solo lectura
   const hoy = mundo(); const dh = doc(EMPRESA_A, "d1", { fechaEmisionPrevista: "2026-11-16" });

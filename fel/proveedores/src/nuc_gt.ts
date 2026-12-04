@@ -157,7 +157,8 @@ export function construirNuc(f: FacturaGt): Record<string, unknown> {
   // NCRE/NDEB emitida más de dos meses después de la factura de origen: la SAT exige la frase tipo 9, escenario 22 (no se reconoce como crédito fiscal, art. 17 Ley del IVA)
   const tardia = (f.tipoDoc === "NCRE" || f.tipoDoc === "NDEB") && !!f.origen && notaPosteriorDosMeses(f.origen.fechaEmision, f.fechaEmision) && !s.frases.some((x) => x.tipo === 9 && x.escenario === 22);
   const excluidas = new Set(tipoDte(f.tipoDoc)?.frasesExcluidas ?? []);   // p. ej. RECI: sin frases 1, 2, 3, 5, 6 ni 7 (SAT, sección 2.6)
-  [...s.frases.filter((x) => !excluidas.has(x.tipo)), ...(tardia ? [{ tipo: FRASE_NOTA_DOS_MESES.tipo, escenario: FRASE_NOTA_DOS_MESES.escenario } as FraseGt] : [])].forEach((fr, i) => {
+  const propias = (tipoDte(f.tipoDoc)?.frasesPropias ?? []).filter((p) => !s.frases.some((x) => x.tipo === p.tipo)).map((p) => ({ tipo: p.tipo, escenario: p.escenario } as FraseGt));
+  [...s.frases.filter((x) => !excluidas.has(x.tipo)), ...propias, ...(tardia ? [{ tipo: FRASE_NOTA_DOS_MESES.tipo, escenario: FRASE_NOTA_DOS_MESES.escenario } as FraseGt] : [])].forEach((fr, i) => {
     const g = String(i + 1);   // «Data» agrupa los Info de una misma frase
     frases.push({ Name: "TipoFrase", Data: g, Value: String(fr.tipo) }, { Name: "Escenario", Data: g, Value: String(fr.escenario) });
     if (fr.numeroResolucion) frases.push({ Name: "NumeroResolucion", Data: g, Value: fr.numeroResolucion });
