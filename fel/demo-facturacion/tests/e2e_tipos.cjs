@@ -55,9 +55,8 @@ async function arrancar() {
       // ================= 3. recibo: tipo propio, aviso «en pruebas», validación, guardado, vista previa
       await p.selectOption("#tipo-documento", "RECI"); await p.waitForSelector('.card-tipo[data-tipo="RECI"]');
       assert.match(await p.locator("#aviso-en-pruebas").innerText(), /EN PRUEBAS.*no se puede certificar/s); assert.ok(await p.locator('[data-en-pruebas="1"]').isVisible());
-      await elegirReceptor(p); await agregarConcepto(p); await p.click("#guardar");
-      assert.match(await p.locator(".area-msg, .validacion").first().innerText(), /tipo/i, "sin tipo de recibo no se guarda");
-      await p.selectOption("#tipo-recibo", "Colegio"); await p.click("#guardar"); await toast(p, "Borrador");
+      assert.equal(await p.locator("#tipo-recibo").count(), 0, "el recibo ya no pide el tipo de Digifact (4/12/2026)");
+      await elegirReceptor(p); await agregarConcepto(p); await p.click("#guardar"); await toast(p, "Borrador");
       await p.waitForSelector(".doc-tit h1.mono");
       assert.equal(await p.inputValue("#tipo-documento"), "RECI", "el tipo quedó guardado");
       assert.ok(await p.locator('[data-panel="tipo-sin-certificacion"]').isVisible(), "un recibo no ofrece enviar a certificación"); assert.equal(await p.locator("#enviar").count(), 0); assert.equal(await p.locator('[data-panel="digifact-test"]').count(), 0);
@@ -68,8 +67,7 @@ async function arrancar() {
       await sinDesborde(p, `recibo ${donde}`);
       // cambiar el tipo mientras es editable: a Factura (se quita el panel del recibo) y de nuevo a Recibo
       await p.selectOption("#tipo-documento", "FACT"); await p.locator(".card-tipo").waitFor({ state: "detached" }); await p.selectOption("#tipo-documento", "RECI"); await p.waitForSelector('.card-tipo[data-tipo="RECI"]');
-      assert.equal(await p.inputValue("#tipo-recibo"), "", "al cambiar de tipo se limpia lo que no corresponde");
-      await p.selectOption("#tipo-recibo", "Universidad"); await p.click("#guardar"); await toast(p, "guardado"); assert.equal(await p.inputValue("#tipo-recibo"), "Universidad");
+      await p.click("#guardar"); await toast(p, "guardado");
       // ================= 4. nota de crédito: exige un documento de origen certificado
       await p.goto(srv.url + "/#/nueva"); await p.reload(); await esperarNueva(p); await p.selectOption("#tipo-documento", "NCRE"); await p.waitForSelector("#origen-lista");
       await p.locator("#origen-lista option", { hasText: "No hay documentos certificados" }).waitFor({ state: "attached", timeout: 15000 });

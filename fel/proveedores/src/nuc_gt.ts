@@ -183,6 +183,6 @@ export function construirNuc(f: FacturaGt): Record<string, unknown> {
     })),
     Totals: { TotalTaxes: { TotalTax: [{ Description: "IVA", Amount: totalIva(f) }] }, GrandTotal: { InvoiceTotal: totalFactura(f) } },
     // «AdditionalDocumentInfo» es OBLIGATORIO siempre (la API lo exige aunque el PDF no lo diga): Adenda mínima cuyo «Code» es nuestra referencia interna.
-    AdditionalDocumentInfo: { AdditionalInfo: [...complementos(f), { Code: f.referenciaInterna, Type: "ADENDA", AditionalInfo: [{ Name: "VALIDAR_REFERENCIA_INTERNA", Data: null, Value: f.validarReferenciaInterna ? "VALIDAR" : "NO_VALIDAR" }, ...(f.tipoDoc === "RECI" ? [{ Name: "Tipo", Data: null, Value: f.tipoRecibo! }] : [])] }] },
+    AdditionalDocumentInfo: { AdditionalInfo: [...complementos(f), { Code: f.referenciaInterna, Type: "ADENDA", AditionalInfo: [{ Name: "VALIDAR_REFERENCIA_INTERNA", Data: null, Value: f.validarReferenciaInterna ? "VALIDAR" : "NO_VALIDAR" }, ...(f.tipoDoc === "RECI" && f.tipoRecibo ? [{ Name: "Tipo", Data: null, Value: f.tipoRecibo }] : [])] }] },
   };
 }

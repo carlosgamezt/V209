@@ -114,8 +114,9 @@ Deno.test({ name: "tipos de documento por la API: catálogo, habilitación por e
   const rev = (await ana.llamar("GET", `/api/documentos/${dn.id}`)).json.documento;
   assert.equal((await ana.llamar("POST", "/api/documentos", { id: dn.id, version: rev.version, cliente_id: cli.id, establecimiento_id: es.id, lineas: linea("20"), tipo_dte: "FACT" })).status >= 400, true, "no se cambia el tipo de una nota revisada");
 
-  // ---- 6. recibo: tipo obligatorio; habilitado con base; cambiar el tipo de un borrador mientras es editable
-  assert.equal((await nuevoDoc(marta, { tipo_dte: "RECI" }, "30")).status, 400, "el recibo exige su tipo");
+  // ---- 6. recibo: el tipo de Digifact es opcional (4/12/2026); habilitado con base; cambiar el tipo de un borrador mientras es editable
+  { const s0 = await nuevoDoc(marta, { tipo_dte: "RECI" }, "29"); assert.equal(s0.status, 200, JSON.stringify(s0.json)); assert.equal(s0.json.documento.tipo_recibo, null, "el recibo se guarda sin tipo");
+    const v0 = await ana.llamar("POST", `/api/documentos/${s0.json.documento.id}/estado`, { estado: "revisado", version: s0.json.documento.version }); assert.equal(v0.status, 200, `y se revisa sin tipo: ${JSON.stringify(v0.json)}`); }
   assert.equal((await nuevoDoc(marta, { tipo_dte: "RECI", tipo_recibo: "Banco" }, "30")).status, 400);
   const r1 = await nuevoDoc(marta, { tipo_dte: "RECI", tipo_recibo: "Colegio" }, "30"); assert.equal(r1.status, 200, JSON.stringify(r1.json)); assert.equal(r1.json.documento.tipo_dte, "RECI"); assert.equal(r1.json.documento.tipo_recibo, "Colegio");
   const vr = await ana.llamar("POST", `/api/documentos/${r1.json.documento.id}/estado`, { estado: "revisado", version: r1.json.documento.version }); assert.equal(vr.status, 200, JSON.stringify(vr.json));

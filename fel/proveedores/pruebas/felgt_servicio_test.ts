@@ -462,10 +462,11 @@ Deno.test("tipos: NCRE/NDEB/RECI se validan con sus reglas propias sin tocar la 
     const r = await m.s.validar(ctx(), d); assert.equal(r.ok, true, d.tipoDte + " " + JSON.stringify(r.errores)); assert.equal(r.certificable, false); assert.match(String(r.aviso), /solo validación y vista previa/);
   }
   assert.equal(m.llamadas.length, 0, "validar no llama a Digifact"); assert.equal(m.envios(), 0);
-  // reglas propias: una nota sin origen o un recibo sin tipo NO son válidos
+  // reglas propias: una nota sin origen NO es válida; un recibo sin el tipo de Digifact sí (4/12/2026), con un tipo inventado no
   assert.equal((await m.s.validar(ctx(), docTipo("NCRE"))).ok, false);
   assert.ok((await m.s.validar(ctx(), docTipo("NCRE", { origen: ORIGEN_NOTA }))).errores.some((e) => e.campo === "motivo_ajuste"));
-  assert.ok((await m.s.validar(ctx(), docTipo("RECI", { receptor: { tipoId: "NIT", id: "44653948", nombre: "R" } }))).errores.some((e) => e.campo === "tipo_recibo"));
+  assert.ok(!(await m.s.validar(ctx(), docTipo("RECI", { receptor: { tipoId: "NIT", id: "44653948", nombre: "R" } }))).errores.some((e) => e.campo === "tipo_recibo"));
+  assert.ok((await m.s.validar(ctx(), docTipo("RECI", { receptor: { tipoId: "NIT", id: "44653948", nombre: "R" }, tipoRecibo: "Banco" }))).errores.some((e) => e.campo === "tipo_recibo"));
   assert.ok((await m.s.validar(ctx(), docTipo("FCAM"))).errores.some((e) => e.campo === "tipoDoc"), "un tipo pendiente no es válido");
 });
 Deno.test("tipos: preparar y certificar un tipo no implementado se RECHAZAN antes de guardar o enviar nada (ni TEST ni real)", async () => {

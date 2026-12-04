@@ -189,7 +189,7 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       origen = b.documento_origen_id; motivo = opc(b.motivo_ajuste, 50);
       if (!motivo || motivo.length < 3) throw new ErrorHttp(400, "Indica el motivo del ajuste (3 a 50 caracteres)", "entrada_invalida");
     }
-    if (tipo === "RECI") { recibo = opc(b.tipo_recibo, 20); if (!recibo || !(TIPOS_RECIBO as readonly string[]).includes(recibo)) throw new ErrorHttp(400, `El recibo exige su tipo: ${TIPOS_RECIBO.join(", ")}`, "entrada_invalida"); }
+    if (tipo === "RECI") { recibo = opc(b.tipo_recibo, 20); if (recibo && !(TIPOS_RECIBO as readonly string[]).includes(recibo)) throw new ErrorHttp(400, `El tipo de recibo, si se indica, es uno de: ${TIPOS_RECIBO.join(", ")}`, "entrada_invalida"); }   // opcional (4/12/2026)
     return { tipo, origen, motivo, recibo };
   }
 

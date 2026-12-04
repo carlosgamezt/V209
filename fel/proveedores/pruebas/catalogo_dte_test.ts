@@ -24,7 +24,7 @@ Deno.test("catálogo: NO se habilita un tipo por figurar en Digifact — solo FA
 });
 Deno.test("catálogo: cada tipo declara código SAT, régimen, campos, complementos y estado; las notas exigen origen FACT", () => {
   for (const c of ["NCRE", "NDEB"]) { const t = tipoDte(c)!; assert.equal(t.requiereOrigen, true); assert.deepEqual(t.origenesPermitidos, ["FACT"]); assert.deepEqual(t.complementos, [c]); assert.ok(t.camposObligatorios.includes("documento_origen") && t.camposObligatorios.includes("motivo_ajuste")); assert.equal(t.regimen.verificado, false); assert.equal(t.disponibilidad, "en_pruebas"); }
-  assert.deepEqual(tipoDte("RECI")!.camposObligatorios, ["tipo_recibo"]); assert.equal(tipoDte("RECI")!.requiereOrigen, false);
+  assert.deepEqual(tipoDte("RECI")!.camposObligatorios, [], "el tipo de Digifact ya no es obligatorio (4/12/2026)"); assert.equal(tipoDte("RECI")!.requiereOrigen, false);
   assert.equal(tipoDte("FCAM")!.codigoDigifact, "FACM"); assert.equal(tipoDte("FCAM")!.disponibilidad, "pendiente");
   assert.equal(tipoDte("FPEQ")!.disponibilidad, "pendiente"); assert.deepEqual(tipoDte("FPEQ")!.regimen.afiliaciones, ["PEQ"]);
   assert.equal(esCodigoDte("NCRE"), true); assert.equal(esCodigoDte("ncre"), false); assert.equal(esCodigoDte(5), false);
@@ -72,11 +72,12 @@ Deno.test("reglas por tipo: nota de crédito/débito — origen obligatorio, sol
   for (const m of [null, "", "  ", "ab", "x".repeat(51)]) assert.ok(campos(validarReglasTipo({ ...ok, motivoAjuste: m })).includes("motivo_ajuste"), String(m));
   assert.ok(campos(validarReglasTipo({ ...ok, tipoRecibo: "Colegio" })).includes("tipo_recibo"), "una nota no lleva tipo de recibo");
 });
-Deno.test("reglas por tipo: recibo — exige su tipo, no admite origen ni consumidor final", () => {
+Deno.test("reglas por tipo: recibo — el tipo de Digifact es opcional (si se indica, válido), no admite origen ni consumidor final", () => {
   const ok = { tipo: "RECI", fechaEmision: "2026-11-14", tipoRecibo: "Colegio" };
   assert.deepEqual(validarReglasTipo(ok), []);
   for (const t of ["Universidad", "Inmobiliaria"]) assert.deepEqual(validarReglasTipo({ ...ok, tipoRecibo: t }), []);
-  for (const t of [null, "", "Banco", "colegio"]) assert.deepEqual(campos(validarReglasTipo({ ...ok, tipoRecibo: t })), ["tipo_recibo"], String(t));
+  for (const t of [null, "", undefined]) assert.deepEqual(validarReglasTipo({ ...ok, tipoRecibo: t }), [], `sin tipo (${String(t)}) es válido (4/12/2026)`);
+  for (const t of ["Banco", "colegio"]) assert.deepEqual(campos(validarReglasTipo({ ...ok, tipoRecibo: t })), ["tipo_recibo"], String(t));
   assert.ok(campos(validarReglasTipo({ ...ok, origen: ORIGEN })).includes("documento_origen"), "un recibo no sustituye ni referencia una factura");
   assert.ok(campos(validarReglasTipo({ ...ok, esConsumidorFinal: true })).includes("receptor"));
 });

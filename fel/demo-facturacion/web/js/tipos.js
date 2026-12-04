@@ -39,7 +39,7 @@ export function problemasTipo(f, tipos, { receptorCF = false, base = null } = {}
       if (Number.isFinite(tope) && Number(base) > tope + 0.000001) p.push(`El importe supera lo que queda por acreditar del documento de origen (${quetzales(String(Math.max(tope, 0)))}).`);
     }
   }
-  if (t.codigo === "RECI") { if (!TIPOS_RECIBO.includes(f.tipo_recibo)) p.push(`El recibo exige su tipo: ${TIPOS_RECIBO.join(", ")}.`); if (receptorCF) p.push("Un recibo no se emite a consumidor final."); }
+  if (t.codigo === "RECI" && receptorCF) p.push("Un recibo no se emite a consumidor final.");   // el «Tipo» de Digifact ya no se pide (4/12/2026): NEXA lleva sus propios campos
   return p;
 }
 
@@ -64,15 +64,10 @@ export function selectorTipo({ tipos, f, editable, alCambiar }) {
 export function panelTipo({ tipos, f, editable, cambio, aplicarOrigen, ctx }) {
   const t = tipoPorCodigo(tipos, f.tipo_dte); if (!t || t.codigo === "FACT") return null;
   const hijos = [];
-  if (t.disponibilidad === "en_pruebas" && t.certificacion_test) hijos.push(h("p", { class: "aviso", role: "status", id: "aviso-en-pruebas", "data-cert-test": "1" }, icono("info"), h("span", {}, `${t.nombre}: se certifica en Digifact TEST (pruebas, sin valor fiscal). Las reglas de la SAT para notas (plazo, IVA e importes frente al documento de origen) aún están por confirmar antes de producción.`)));
+  if (t.disponibilidad === "en_pruebas" && t.certificacion_test) hijos.push(h("p", { class: "aviso", role: "status", id: "aviso-en-pruebas", "data-cert-test": "1" }, icono("info"), h("span", {}, t.requiere_origen ? `${t.nombre}: se certifica en Digifact TEST (pruebas, sin valor fiscal). Las reglas de la SAT para notas (plazo, IVA e importes frente al documento de origen) aún están por confirmar antes de producción.` : `${t.nombre}: se certifica en Digifact TEST (pruebas, sin valor fiscal).`)));
   else if (t.disponibilidad === "en_pruebas") hijos.push(h("p", { class: "aviso", role: "status", id: "aviso-en-pruebas" }, icono("info"), h("span", {}, `${t.nombre} está EN PRUEBAS: puedes elaborarlo, validarlo y verlo en vista previa, pero todavía no se puede certificar. ${t.motivo_pendiente ?? ""}`.trim())));
   if (t.requiere_origen) hijos.push(origenCampos({ t, f, editable, cambio, aplicarOrigen, ctx }));
-  if (t.codigo === "RECI") {
-    const sel = h("select", { id: "tipo-recibo", "aria-label": "Tipo de recibo", disabled: !editable, onchange: (e) => { f.tipo_recibo = e.target.value; cambio(); } },
-      h("option", { value: "" }, "Elige el tipo…"), ...TIPOS_RECIBO.map((x) => h("option", { value: x, selected: x === f.tipo_recibo }, x)));
-    sel.value = f.tipo_recibo;
-    hijos.push(h("label", { class: "rc-mini" }, h("span", {}, "Tipo de recibo"), sel), h("p", { class: "mut tipo-nota" }, "Un recibo NO es una factura y no la sustituye. La empresa debe estar fiscalmente habilitada para emitirlo."));
-  }
+  if (t.codigo === "RECI") hijos.push(h("p", { class: "mut tipo-nota" }, "Un recibo NO es una factura y no la sustituye. La empresa debe estar fiscalmente habilitada para emitirlo."));
   return h("div", { class: "card card-tipo", "data-tipo": t.codigo }, h("h2", { class: "card-t" }, t.nombre), ...hijos);
 }
 

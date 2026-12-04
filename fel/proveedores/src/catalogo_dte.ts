@@ -89,7 +89,7 @@ export const CATALOGO_DTE: readonly TipoDte[] = Object.freeze([
   base({
     codigo: "RECI", nombre: "Recibo", corto: "Recibo", familia: "recibo", disponibilidad: "en_pruebas", tituloDocumento: "Recibo",
     regimen: { condicion: "Comprobante de pago que NO es factura. Solo para emisores fiscalmente habilitados para emitirlo; cada empresa debe habilitarlo expresamente con su base legal.", verificado: false },
-    habilitacionExplicita: true, camposObligatorios: ["tipo_recibo"], complementos: [],
+    habilitacionExplicita: true, camposObligatorios: [], complementos: [],   // 4/12/2026 (Carlos): el «Tipo» de Digifact (adenda) es opcional; NEXA lleva sus propios campos
     motivoPendiente: "Certificación bloqueada: se desconoce qué emisores pueden emitir RECI (V3), si lleva IVA (V6) y las frases que exige (V4). Solo borrador, validación local y vista previa.",
     pendientesVerificar: ["Quién puede emitir RECI (matriz tipo × afiliación × personería, V3)", "Tratamiento del IVA del recibo (V6)", "Frases obligatorias (V4)", "Ejemplos oficiales de RECI (Digifact: «NUC 7 - RECI.xml» y variantes; no leídos)"],
     fuentes: [DIGIFACT, NUC, REGLAS],
@@ -211,7 +211,7 @@ export function validarReglasTipo(d: DatosTipo): ErrorRegla[] {
     if (d.motivoAjuste) e.push({ campo: "motivo_ajuste", mensaje: `${t.nombre} no lleva motivo de ajuste` });
   }
   if (t.codigo === "RECI") {
-    if (!(TIPOS_RECIBO as readonly string[]).includes(d.tipoRecibo ?? "")) e.push({ campo: "tipo_recibo", mensaje: `el recibo exige su tipo: ${TIPOS_RECIBO.join(", ")}` });
+    if (d.tipoRecibo && !(TIPOS_RECIBO as readonly string[]).includes(d.tipoRecibo)) e.push({ campo: "tipo_recibo", mensaje: `el tipo de recibo, si se indica, es uno de: ${TIPOS_RECIBO.join(", ")}` });
   } else if (d.tipoRecibo) e.push({ campo: "tipo_recibo", mensaje: `${t.nombre} no lleva tipo de recibo` });
   if (t.codigo !== "FACT" && d.esConsumidorFinal && !t.admiteConsumidorFinal && !t.requiereOrigen) e.push({ campo: "receptor", mensaje: `${t.nombre} no se emite a consumidor final` });
   return e;

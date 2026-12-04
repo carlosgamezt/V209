@@ -82,7 +82,8 @@ Deno.test("NUC por tipo: RECI lleva su tipo en la adenda, no tiene complemento f
   const ad = n.AdditionalDocumentInfo.AdditionalInfo; assert.equal(ad.length, 1); assert.equal(ad[0].Type, "ADENDA");
   assert.deepEqual(ad[0].AditionalInfo, [{ Name: "VALIDAR_REFERENCIA_INTERNA", Data: null, Value: "NO_VALIDAR" }, { Name: "Tipo", Data: null, Value: "Colegio" }]);
   for (const t of ["Universidad", "Inmobiliaria"]) assert.deepEqual(campos(recibo({ tipoRecibo: t })), []);
-  for (const t of [undefined, "", "Banco"]) assert.ok(campos(recibo({ tipoRecibo: t as string })).includes("tipo_recibo"), String(t));
+  assert.ok(campos(recibo({ tipoRecibo: "Banco" })).includes("tipo_recibo"), "un tipo inventado no");
+  for (const t of [undefined, ""]) { assert.deepEqual(campos(recibo({ tipoRecibo: t as string })), [], `sin tipo (${String(t)}) es válido (4/12/2026)`); const a = (construirNuc(recibo({ tipoRecibo: t as string })) as any).AdditionalDocumentInfo.AdditionalInfo[0].AditionalInfo; assert.deepEqual(a, [{ Name: "VALIDAR_REFERENCIA_INTERNA", Data: null, Value: "NO_VALIDAR" }], "sin tipo no va la adenda «Tipo»"); }
   assert.ok(campos(facturaPrueba({ tipoRecibo: "Colegio" })).includes("tipo_recibo"), "una factura no lleva tipo de recibo");
   assert.ok(campos(recibo({ receptor: { tipoId: "CF", id: "CF", nombre: "CONSUMIDOR FINAL" } })).includes("receptor"), "un recibo no se emite a CF");
 });
