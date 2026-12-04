@@ -750,3 +750,7 @@ input[readonly]{background:var(--soft);color:var(--mut)}
 @media(prefers-reduced-motion:no-preference){.esq-barra,.esq-fila,.esq-pill{animation:esq-pulso 1.4s ease-in-out infinite}}
 @keyframes esq-pulso{50%{opacity:.45}}
 .esq+.cargando{display:none}
+/* Control de facturación del mes (Panel) */
+.control-num{margin:2px 0 10px;font-size:15px}.control-num .num{font-size:28px;letter-spacing:-.02em}.control-exceso{color:var(--warn);font-weight:600}
+.control-barra{height:10px;border-radius:999px;background:var(--soft);overflow:hidden;margin-bottom:10px}.control-barra>span{display:block;height:100%;background:var(--pri);border-radius:999px;transition:width .4s ease}
+.control-barra.pasado>span{background:var(--warn)}

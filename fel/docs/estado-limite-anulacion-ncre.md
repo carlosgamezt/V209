@@ -46,5 +46,20 @@ Probado en LOCAL y, desde el 3/12/2026 21:20 UTC, **aplicado en `nexa-fel-test`*
 | Nota de crédito a CF no permitida | Digifact 5004 | Ya bloqueado (3/12) |
 Aplicado en nexa-fel-test: migraciones 47238367032 (M-Z18) y despliegue de la función.
 
+## Control de facturación y Recibo (4/12/2026)
+Carlos vio el aviso rojo del 80 % en TEST y decidió (4/12, 11:24 UTC): **no limitar, llevar el control**. La cantidad asignada sirve para ver cuánto se emite y cuánto se pasa; queda la opción de bloquear. La facturación cuenta también notas de crédito y **anulaciones**. Pidió además el tipo **Recibo** (para colegios).
+
+| Pieza | Qué hace | Prueba |
+|---|---|---|
+| `M-Z19_control_facturacion_recibo.sql` (cadena, paso 50) | `empresa_limites.bloquear` (por omisión false). `fel__uso_mes` = certificados de cualquier tipo + anulaciones del mes, con `exceso`. La guardia y la verificación previa bloquean solo con `bloquear`. `fel_sys_limites_aplicar` acepta el número de siempre (solo control) o `{"certificaciones_mes", "bloquear_al_llegar"}`. RECI pasa a `certificacion_test = true`. Reversión laxa (conserva la columna). | `prueba-control-facturacion.sql` en la cadena (100 pruebas, reversión inversa exacta) |
+| Panel (`panel.js`, `api_practico.ts`) | Tarjeta «Facturación del mes» con barra de progreso: «N de M asignados · X sobre lo asignado», desglose certificados/anulaciones. Solo con permiso `facturacion.ver`. | `tests/` del servidor |
+| Pantalla (`factura.js`) | El aviso del 80 % solo aparece con «Bloquear al llegar». | `tests/e2e_digifact_ciclo.cjs` |
+| Trabajador de CORE | Manda la cantidad y `bloquear_al_llegar` (0 por omisión). | `tests/core_aprovisionar_test.ts` |
+| CORE C21 (rama `claude/project-thread-6nn7mm-core`, SIN publicar) | Clave `fel.bloquear_al_llegar` (0/1) en el catálogo de límites y casilla «Bloquear al llegar» en el panel (plan y ficha de empresa). Descripción: las anulaciones cuentan. | `pruebas/core/test_auto_incremental.sh`, `test_panel_ui.sh` |
+
+**Recibo (RECI):** ya estaba modelado (adenda «Tipo»: Universidad, Colegio o Inmobiliaria; no a CF; habilitación expresa por empresa con base legal). Las reglas oficiales de la SAT para RECI (afiliación, IVA, frases) **no se pudieron leer** (el portal de la SAT y las copias del documento «Reglas y Validaciones» rechazan la lectura automática). Por eso se prueba contra Digifact TEST, como la NCRE. Pendiente de confirmar: si el recibo de colegio va sin IVA (colegiaturas exentas, art. 8 Ley del IVA) y qué frase lleva.
+
 ## Siguiente paso exacto
-La anulación ya la probó Carlos (la vio en Digifact TEST). Falta que certifique sus dos NCRE guardadas (BR-0100 y BR-0097) y confirme en Digifact TEST. Después, con su autorización expresa, se publica C20 y el panel de CORE en producción (`main`).
+Carlos: (1) confirmar que RECI está habilitado en Digifact TEST para su NIT; (2) habilitar «Recibo» en Configuración → Tipos de documento de la empresa de pruebas; (3) emitir un recibo tipo Colegio a un NIT y certificarlo; (4) revisar la barra del Panel. Si Digifact rechaza el recibo, su mensaje dice qué regla falta. Después, con su «Publica», C21 y el panel de CORE a producción. El tope de prueba de TEST (69) ahora es solo una cantidad asignada (no bloquea).
+
+Anterior: La anulación ya la probó Carlos (la vio en Digifact TEST). Falta que certifique sus dos NCRE guardadas (BR-0100 y BR-0097) y confirme en Digifact TEST. Después, con su autorización expresa, se publica C20 y el panel de CORE en producción (`main`).

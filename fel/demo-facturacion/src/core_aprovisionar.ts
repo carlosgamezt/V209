@@ -24,10 +24,12 @@ type Aprov = { id?: unknown; accion?: unknown; empresa?: { id?: unknown; nombre_
 
 const FUNCION_AUSENTE = /42883|PGRST202|could not find the function|function .* does not exist|no existe la función/i;
 const funcionAusente = (e: unknown) => FUNCION_AUSENTE.test(`${(e as { codigo?: unknown }).codigo ?? ""} ${(e as Error)?.message ?? ""}`);
-/** LÍMITE MENSUAL (C20 → M-Z16): el valor vigente de CORE para `certificaciones_mes` (entero ≥ 0) o null = sin límite (clave ausente o null). */
-export function limiteDeCore(limites: unknown): number | null {
-  const v = limites && typeof limites === "object" && !Array.isArray(limites) ? (limites as Record<string, unknown>).certificaciones_mes : undefined;
-  return typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null;
+/** LÍMITE MENSUAL (C20 → M-Z16/M-Z19): la cantidad vigente de CORE para `certificaciones_mes` (entero ≥ 0) o null = sin cantidad (clave ausente o null).
+ *  Con M-Z19 viaja también «bloquear_al_llegar» (0 = solo control, por omisión; 1 = bloquea al llegar). */
+export function limiteDeCore(limites: unknown): { certificaciones_mes: number; bloquear_al_llegar: 0 | 1 } | null {
+  const o = limites && typeof limites === "object" && !Array.isArray(limites) ? limites as Record<string, unknown> : {};
+  const v = o.certificaciones_mes;
+  return typeof v === "number" && Number.isInteger(v) && v >= 0 ? { certificaciones_mes: v, bloquear_al_llegar: o.bloquear_al_llegar === 1 ? 1 : 0 } : null;
 }
 /** Copia en FEL el límite vigente de CORE para la empresa. Devuelve true si la empresa existe en FEL y quedó aplicado. Una base sin M-Z16 no hace nada (no falla). */
 async function aplicarLimite(o: OpcionesTickCore, empresa: string, limites: unknown): Promise<boolean> {

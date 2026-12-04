@@ -123,12 +123,15 @@ const json = (r, o, status = 200) => r.fulfill({ status, contentType: "applicati
       await hasta(async () => /quedó guardado/.test(await p.locator(".err.area-msg").innerText()), "mensaje tras la caída"); assert.equal((await listaApi()).length, n4 + 1, `${donde}: tras una caída de red el documento sigue guardado`);
 
       // ---- 4b) LÍMITE MENSUAL de NEXA CORE: aviso desde el 80 % tras certificar; en el tope, mensaje claro y el documento queda guardado
-      env.ops = []; env.llamadas.length = 0; env.cert = "certificada"; env.uso = { usadas: 8, limite: 10 };
-      await nuevaConItem(); await toque("#guardar-certificar");
-      await hasta(async () => /Llevas 8 de 10 documentos certificados este mes \(80 %\)/.test(await p.locator("#toasts").innerText()), "aviso del 80 % del límite mensual");
-      env.uso = { usadas: 3, limite: 10 }; env.ops = []; env.llamadas.length = 0;
+      env.ops = []; env.llamadas.length = 0; env.cert = "certificada"; env.uso = { usadas: 8, limite: 10, bloquear: false };   // M-Z19: solo control = sin aviso
       await nuevaConItem(); await toque("#guardar-certificar"); await hasta(() => env.llamadas.some((l) => l.accion === "certificar-todo"), "se certifica"); await p.waitForTimeout(500);
-      assert.ok(!/de 10 documentos certificados este mes \(30/.test(await p.locator("#toasts").innerText()), `${donde}: por debajo del 80 % no hay aviso`); env.uso = null;
+      assert.ok(!/documentos este mes/.test(await p.locator("#toasts").innerText()), `${donde}: en solo control no hay aviso aunque se pase del 80 %`);
+      env.uso = { usadas: 8, limite: 10, bloquear: true }; env.ops = []; env.llamadas.length = 0;
+      await nuevaConItem(); await toque("#guardar-certificar");
+      await hasta(async () => /Llevas 8 de 10 documentos este mes \(80 %\)/.test(await p.locator("#toasts").innerText()), "aviso del 80 % con «Bloquear al llegar»");
+      env.uso = { usadas: 3, limite: 10, bloquear: true }; env.ops = []; env.llamadas.length = 0;
+      await nuevaConItem(); await toque("#guardar-certificar"); await hasta(() => env.llamadas.some((l) => l.accion === "certificar-todo"), "se certifica"); await p.waitForTimeout(500);
+      assert.ok(!/de 10 documentos este mes \(30/.test(await p.locator("#toasts").innerText()), `${donde}: por debajo del 80 % no hay aviso`); env.uso = null;
       env.ops = []; env.llamadas.length = 0; env.cert = "limite"; const n5 = (await listaApi()).length;
       await nuevaConItem(); await toque("#guardar-certificar");
       await hasta(async () => /límite de 10 documentos certificados/.test(await p.locator(".err.area-msg").innerText()), "mensaje del límite mensual alcanzado");

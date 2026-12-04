@@ -61,6 +61,11 @@ Deno.test({ name: "límites de uso (C20 → M-Z16): al aprovisionar y por evento
     m.core.definirLimites(e, "fel", { certificaciones_mes: null }); await tickCore(sys(m)); assert.equal(await lim(e), undefined, "sin límite = sin fila");
     m.core.definirLimites(e, "fel", { certificaciones_mes: 7 }); await tickCore(sys(m)); assert.equal(await lim(e), 7);
     m.core.definirLimites(e, "fel", {}); await tickCore(sys(m)); assert.equal(await lim(e), undefined, "clave ausente = sin límite");
+    // M-Z19: «Bloquear al llegar» viaja con la cantidad; por omisión es solo control
+    const bloq = async () => (await m.bd.filas<{ b: boolean }>("select bloquear as b from public.empresa_limites where empresa_id = $1", [e]))[0]?.b;
+    m.core.definirLimites(e, "fel", { certificaciones_mes: 9 }); await tickCore(sys(m)); assert.equal(await lim(e), 9); assert.equal(await bloq(), false, "por omisión: solo control");
+    m.core.definirLimites(e, "fel", { certificaciones_mes: 9, bloquear_al_llegar: 1 }); await tickCore(sys(m)); assert.equal(await bloq(), true, "con «Bloquear al llegar»");
+    m.core.definirLimites(e, "fel", {}); await tickCore(sys(m)); assert.equal(await lim(e), undefined);
     // evento de una empresa que no está en FEL: se salta sin fallar y el cursor sigue
     const otra = empresaCore(m, 2); m.core.definirLimites(otra, "fel", { certificaciones_mes: 3 }); r = await tickCore(sys(m)); assert.equal(r.limitesAplicados, 0); assert.equal(await lim(otra), undefined);
     assert.equal(Number(await m.bd.rpc("fel_sys_cursor_core_leer", {})), m.core.eventos.length);

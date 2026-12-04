@@ -20,7 +20,7 @@ import { instalarMayusculas, mayus } from "./mayusculas.js";
 // (NEXA arma su propio PDF, ticket y carta). El PDF de Digifact se trae al pedirlo («PDF de Digifact»): caso previsto y reparable del motor.
 const FORMATOS_CERT = ["XML"];
 // Límite mensual de NEXA CORE (solo certificadas, mes calendario en hora de Guatemala): aviso desde el 80 %; al 100 % el servidor no envía nada y responde con el motivo.
-function avisoLimite(u) { const us = Number(u?.usadas), li = Number(u?.limite); if (!Number.isFinite(us) || !Number.isFinite(li) || li <= 0 || us < li * 0.8) return; toast(us >= li ? `Llegaste al límite de ${li} documentos certificados de este mes. Para ampliarlo, contacta a NEXA.` : `Llevas ${us} de ${li} documentos certificados este mes (${Math.floor(us * 100 / li)} %). Al llegar a ${li} ya no se podrá certificar; para ampliarlo, contacta a NEXA.`, "error"); }
+function avisoLimite(u) { const us = Number(u?.usadas), li = Number(u?.limite); if (u?.bloquear !== true || !Number.isFinite(us) || !Number.isFinite(li) || li <= 0 || us < li * 0.8) return; toast(us >= li ? `Llegaste al límite de ${li} documentos de este mes. Para ampliarlo, contacta a NEXA.` : `Llevas ${us} de ${li} documentos este mes (${Math.floor(us * 100 / li)} %). Al llegar a ${li} ya no se podrá certificar; para ampliarlo, contacta a NEXA.`, "error"); }   // M-Z19: solo si NEXA eligió «Bloquear al llegar»; en solo control no hay aviso (la barra del Panel lleva la cuenta)
 const CAMPO_PF = ".pf input, .pf textarea, .pf select";
 let temporizadorTeclado = 0;
 document.addEventListener("focusin", (e) => { if (e.target instanceof Element && e.target.matches(CAMPO_PF)) { clearTimeout(temporizadorTeclado); document.body.classList.add("pf-teclado"); } });

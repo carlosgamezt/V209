@@ -73,6 +73,10 @@ export function crearPractico(bd: BdDemo, d: Deps) {
 
   const nom = (id: unknown) => registro.obtener(String(id))?.nombre ?? String(id ?? "—");   // nombre del certificador: las pantallas no los conocen por id
   const AVISO_PLAN = "Pagos y cobros SIMULADOS: no hay pasarela de pago. NEXA no calcula impuestos de sus propias facturas: guarda la referencia del documento emitido fuera de este sistema.";
+  /** Control de facturación del mes (M-Z16/M-Z19): documentos certificados + anulaciones frente a la cantidad asignada por CORE. Sin las migraciones (o si falla) no se muestra: el panel nunca se cae por esto. */
+  async function usoMesDe(empresa: string): Promise<Obj | null> {
+    try { const u = await bd.rpc("fel_sys_uso_mes", { p_empresa: empresa }) as Obj | null; return u && Number.isFinite(Number(u.usadas)) ? u : null; } catch { return null; }
+  }
   async function planDe(empresa: string, plataforma = false) {
     if (bd.lecturaApi) {   // Data API: una RPC (DEFINER con permiso explícito; la empresa sale de la sesión, o la objetivo del administrador de plataforma)
       const x = await (plataforma ? bd.lecturaApi("pla_lectura_plan_empresa", { p_empresa: empresa }) : bd.lecturaApi("plan_resumen")) as Record<string, unknown> & { consumos: Obj[]; porCertificador: Obj[] };
@@ -189,7 +193,7 @@ export function crearPractico(bd: BdDemo, d: Deps) {
       if (m === "GET" && ruta === "/api/panel") {
         const permisos = await c.permisos(); if (!permisos.includes("borradores.ver")) throw new ErrorPr(403, "No tienes permiso para ver el panel", "no_autorizado");
         const viaApi = bd.lecturaApi ? await bd.lecturaApi("panel_resumen") as { documentos: Obj; serie: Obj[]; clientes: Obj[]; pendientes: Obj[] } : null;   // Data API: una RPC por pantalla
-        if (viaApi) return c.json({ documentos: viaApi.documentos, serie: viaApi.serie, clientes: viaApi.clientes.map(({ nombre, documentos, base }) => ({ nombre, documentos, base })), pendientes: viaApi.pendientes.map(({ id, numero_borrador, estado_fiscal }) => ({ id, numero_borrador, estado_fiscal })), plan: permisos.includes("facturacion.ver") ? await planDe(E) : null, aviso: "Cifras de la SIMULACIÓN: sin valor fiscal." });
+        if (viaApi) return c.json({ documentos: viaApi.documentos, serie: viaApi.serie, clientes: viaApi.clientes.map(({ nombre, documentos, base }) => ({ nombre, documentos, base })), pendientes: viaApi.pendientes.map(({ id, numero_borrador, estado_fiscal }) => ({ id, numero_borrador, estado_fiscal })), ...(permisos.includes("facturacion.ver") ? await Promise.all([planDe(E), usoMesDe(E)]).then(([plan, uso_mes]) => ({ plan, uso_mes })) : { plan: null, uso_mes: null }), aviso: "Cifras de la SIMULACIÓN: sin valor fiscal." });
         const [est] = await bd.filas<Obj>(`select count(*)::int as total, count(*) filter (where estado_preparacion = 'borrador' and estado_fiscal = 'ninguno')::int as borradores, count(*) filter (where estado_preparacion = 'revisado' and estado_fiscal = 'ninguno')::int as revisados,
             count(*) filter (where estado_fiscal = 'certificado')::int as certificados, count(*) filter (where estado_fiscal = 'anulado')::int as anulados, count(*) filter (where estado_fiscal = 'por_verificar')::int as por_verificar,
             count(*) filter (where estado_fiscal = 'rechazado')::int as rechazados, coalesce(sum(base_imponible) filter (where estado_fiscal = 'certificado'), 0)::text as base_certificada from public.documentos where empresa_id = $1`, [E]);
@@ -197,7 +201,7 @@ export function crearPractico(bd: BdDemo, d: Deps) {
             left join (select (resuelta_en at time zone 'America/Guatemala')::date as dia, count(*) as n from public.operaciones_fiscales where empresa_id = $1 and tipo = 'certificacion' and estado = 'confirmada_exitosa' group by 1) x on x.dia = g.d::date order by g.d`, [E]);
         const clientes = await bd.filas<Obj>(`select c.nombre, count(*)::int as documentos, sum(d.base_imponible)::text as base from public.documentos d join public.clientes c on c.id = d.cliente_id and c.empresa_id = d.empresa_id where d.empresa_id = $1 and d.estado_fiscal = 'certificado' group by c.nombre order by sum(d.base_imponible) desc limit 5`, [E]);
         const pendientes = await bd.filas<Obj>("select id, numero_borrador, estado_fiscal from public.documentos where empresa_id = $1 and (estado_fiscal in ('por_verificar','pendiente_certificacion') or exists (select 1 from public.alertas_fiscales a where a.documento_id = documentos.id and a.resuelta_en is null)) order by actualizado_en desc limit 5", [E]);
-        return c.json({ documentos: est, serie, clientes, pendientes, plan: permisos.includes("facturacion.ver") ? await planDe(E) : null, aviso: "Cifras de la SIMULACIÓN: sin valor fiscal." });
+        return c.json({ documentos: est, serie, clientes, pendientes, ...(permisos.includes("facturacion.ver") ? await Promise.all([planDe(E), usoMesDe(E)]).then(([plan, uso_mes]) => ({ plan, uso_mes })) : { plan: null, uso_mes: null }), aviso: "Cifras de la SIMULACIÓN: sin valor fiscal." });
       }
       if (m === "GET" && (r = /^\/api\/reportes\/(documentos|consumos)\.csv$/.exec(ruta))) {
         const permisos = await c.permisos(); const celda = (v: unknown) => { let s = v === null || v === undefined ? "" : v instanceof Date ? v.toISOString() : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r;]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s; };

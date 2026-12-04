@@ -71,13 +71,15 @@ Deno.test({ name: "SIN la migración 31 (estado actual): la NCRE sigue bloqueada
   const p = await e.ana.llamar("POST", `/api/documentos/${e.nota.id}/digifact/preparar`, {}); assert.equal(p.status, 422); assert.equal(p.json.codigo, "tipo_no_habilitado"); assert.equal(e.llamadas.length, 0);
 } });
 
-Deno.test({ name: "CON la propuesta de la migración 31 (solo en la base de prueba): la NCRE se prepara y certifica UNA vez con su origen y motivo; NDEB y RECI siguen bloqueados; sin confirmaciones no se envía", sanitizeOps: false, sanitizeResources: false, fn: async () => {
+Deno.test({ name: "CON la propuesta de la migración 31 (solo en la base de prueba): la NCRE se prepara y certifica UNA vez con su origen y motivo; con M-Z19 el RECI también se prepara; NDEB sigue bloqueada; sin confirmaciones no se envía", sanitizeOps: false, sanitizeResources: false, fn: async () => {
   const e = await entorno(true);
   const tipos = (await e.ana.llamar("GET", "/api/tipos-documento")).json.tipos as J[];
   assert.equal(tipos.find((t) => t.codigo === "NCRE")!.certificacion_test, true, "la pantalla recibe que NCRE certifica en TEST"); assert.equal(tipos.find((t) => t.codigo === "NCRE")!.certificacion_habilitada, false, "pero NO «de verdad»");
-  for (const t of ["NDEB", "RECI"]) assert.equal(tipos.find((x) => x.codigo === t)!.certificacion_test, false, `${t} sigue sin certificar`);
-  // NDEB y RECI: bloqueados, sin operación ni red
-  for (const d of [e.ndeb, e.reci]) { const x = await e.ana.llamar("POST", `/api/documentos/${d.id}/digifact/preparar`, {}); assert.equal(x.status, 422, d.tipo_dte); assert.equal(x.json.codigo, "tipo_no_habilitado"); }
+  assert.equal(tipos.find((x) => x.codigo === "NDEB")!.certificacion_test, false, "NDEB sigue sin certificar");
+  assert.equal(tipos.find((x) => x.codigo === "RECI")!.certificacion_test, true, "M-Z19: RECI certifica en TEST"); assert.equal(tipos.find((x) => x.codigo === "RECI")!.certificacion_habilitada, false, "pero NO «de verdad»");
+  { const x = await e.ana.llamar("POST", `/api/documentos/${e.reci.id}/digifact/preparar`, {}); assert.equal(x.status, 200, JSON.stringify(x.json)); assert.equal(e.envios(), 0, "preparar el recibo no envía"); }
+  // NDEB: bloqueada, sin operación ni red
+  for (const d of [e.ndeb]) { const x = await e.ana.llamar("POST", `/api/documentos/${d.id}/digifact/preparar`, {}); assert.equal(x.status, 422, d.tipo_dte); assert.equal(x.json.codigo, "tipo_no_habilitado"); }
   assert.equal(e.llamadas.length, 0, "nada salió");
   // NCRE: preparar no envía; confirmaciones incompletas no envían; la correcta envía UNA vez
   const p = await e.ana.llamar("POST", `/api/documentos/${e.nota.id}/digifact/preparar`, {}); assert.equal(p.status, 200, JSON.stringify(p.json)); assert.equal(e.envios(), 0, "preparar no envía");

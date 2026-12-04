@@ -99,7 +99,7 @@ Deno.test({ name: "Digifact TEST por la API: permisos, aislamiento entre empresa
 
   // ---- 5b. M-Z16 · límite mensual de NEXA CORE: en el tope NO se llama a Digifact (mensaje claro); con margen, la respuesta trae el uso del mes para el aviso del 80 %
   autorizada = p.json.referencia;
-  await bd.filas("select public.fel_sys_limites_aplicar($1, '0'::jsonb)", [EMPRESA]);
+  await bd.filas("select public.fel_sys_limites_aplicar($1, '{\"certificaciones_mes\": 0, \"bloquear_al_llegar\": 1}'::jsonb)", [EMPRESA]);   // M-Z19: bloquea solo con «Bloquear al llegar»
   const enTope = await ana.llamar("POST", R(docId, "/certificar"), c); assert.equal(enTope.status, 409); assert.equal(enTope.json.codigo, "limite_mensual"); assert.match(enTope.json.mensaje, /límite de 0 documentos.*No se envió nada a Digifact/);
   assert.equal(llamadas.filter((l) => l.ruta.startsWith("/v2/")).length, 0, "en el tope del límite mensual no sale nada");
   await bd.filas("select public.fel_sys_limites_aplicar($1, '5'::jsonb)", [EMPRESA]);

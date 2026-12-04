@@ -7,6 +7,20 @@ import { tablaSimple } from "./plan.js";
 import { descargarArchivo } from "./descarga.js";
 import { codigoBorrador } from "/app/js/formato.js";
 
+// Control de facturación del mes (M-Z19): documentos certificados de cualquier tipo + anulaciones, frente a la cantidad asignada en NEXA CORE. Solo informa (sin avisos);
+// si CORE eligió «Bloquear al llegar», lo dice. Sin cantidad asignada muestra solo el total.
+export function tarjetaControl(u) {
+  const us = Number(u.usadas) || 0, li = u.limite == null ? null : Number(u.limite), ex = Number(u.exceso) || 0, cert = Number(u.certificados ?? us) || 0, an = Number(u.anulaciones) || 0;
+  const pct = li ? Math.min(100, Math.round((us * 100) / li)) : 0, pasado = li !== null && us > li;
+  const detalle = `${cert} ${cert === 1 ? "documento certificado" : "documentos certificados"} (facturas, notas, recibos…) · ${an} ${an === 1 ? "anulación" : "anulaciones"}`;
+  return h("div", { class: "card control-fact", "data-panel": "control" }, h("h2", { class: "card-t" }, "Facturación del mes"),
+    li === null ? h("p", { class: "control-num" }, h("strong", { class: "num" }, String(us)), " ", us === 1 ? "documento" : "documentos")
+      : h("p", { class: "control-num" }, h("strong", { class: "num" }, String(us)), ` de ${li} asignados`, pasado ? h("span", { class: "control-exceso" }, ` · ${ex} sobre lo asignado`) : ` · ${pct} %`),
+    li === null ? null : h("div", { class: `control-barra${pasado ? " pasado" : ""}`, role: "progressbar", "aria-label": "Facturación del mes", "aria-valuemin": "0", "aria-valuemax": String(li), "aria-valuenow": String(us) }, h("span", { style: `width:${li === 0 ? 100 : pct}%` })),
+    h("p", { class: "mut" }, detalle),
+    li !== null && u.bloquear ? h("p", { class: "mut" }, `Al llegar a ${li} se detiene la certificación (definido por NEXA).`) : null);
+}
+
 export function pantallaPanel(ctx) {
   const cuerpo = h("div", { class: "plan-col" }, h("p", { class: "cargando" }, "Cargando el panel…"));
   const ind = (ik, v, et, tono = "azul", extra = {}) => h("div", { class: `indicador ind-${tono}`, ...extra }, h("span", { class: "ind-ik" }, icono(ik)), h("div", {}, h("strong", { class: "num" }, v), h("small", {}, et)));
@@ -14,6 +28,7 @@ export function pantallaPanel(ctx) {
   api.panel().then((p) => {
     const d = p.documentos, max = Math.max(1, ...p.serie.map((s) => s.certificados));
     poner(cuerpo,
+      p.uso_mes ? tarjetaControl(p.uso_mes) : null,
       h("div", { class: "indicadores", "data-panel": "indicadores" }, ind("file", String(d.total), "Documentos"), ind("circleCheck", String(d.certificados), "Certificados (simulación)", "lila"), ind("lock", String(d.por_verificar), "Por verificar", d.por_verificar ? "ambar" : "azul"), ind("package", quetzales(d.base_certificada), "Base certificada (simulada)")),
       h("div", { class: "indicadores" }, ind("pencil", String(d.borradores), "Borradores"), ind("eye", String(d.revisados), "Revisados, listos para enviar"), ind("trash", String(d.anulados), "Anulados"), ind("info", String(d.rechazados), "Rechazados")),
       h("div", { class: "card", "data-panel": "serie" }, h("h2", { class: "card-t" }, "Certificaciones de los últimos 14 días"),
