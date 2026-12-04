@@ -171,3 +171,10 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 
 ## NEXA Hotel — v562: sin etiqueta «Hasta N personas» en la lista de habitaciones (3-dic-2026, PUBLICADO, PR #27)
 - Pedido de Carlos: el tipo (Individual/Doble/Triple) ya dice la capacidad. Se quitó «Hasta N personas» de la lista del teléfono y de las filas de la PC (se ve tipo y precio). Interfaz 13/13.
+
+## Monitoreo diario del consumo de Supabase (4-dic-2026, rama `claude/project-thread-125byg`)
+- **Hecho:** `supabase/consultas/consumo_diario.sql` (solo lectura: pg_stat_statements por rol y consulta, tablas, cron, pg_net, Auth, Realtime, almacén, conexiones) y `pruebas/egress/consumo/correr.sh` + `informe_consumo.py` (lanza la consulta con «Consultar Supabase» desde la rama y resta la fotografía anterior). Primera fotografía REAL: corrida 47376646152. Tarea programada diaria 7:37 Guatemala que publica el resumen en el hilo «CONSUMO DE SUPABASE».
+- **Hallazgos (acumulado desde 6-oct, REAL):** 2.09 M consultas; 82 % de llamadas y 57 % del tiempo son el sondeo interno de Realtime sobre `pa_docs` (WAL); `pa_profiles` leída 124 M filas por barrido (las políticas de `pa_docs` llaman `pa_role()`/`pa_region()`… por FILA); listado incremental de `pa_docs` 251 ms de media (7 444 veces); lectura de una colección completa por `service_role` 1 s de media (2 406 veces); `pa_push` sin índice por `user_id` (9 125 búsquedas).
+- **Preparado, NO en main:** `.github/workflows/consumo-supabase.yml` (programado 7:20 Guatemala; agrega solicitudes y bytes por ruta e invocaciones de funciones desde los registros). Requiere autorización de Carlos.
+- **Propuesta pendiente (requiere autorización, toca RLS):** envolver las llamadas en las políticas como `(select pa_role())` (misma lógica, se evalúa una vez por consulta). Probar antes en `pruebas/egress/rls_real/`.
+- **FEL TEST:** fuera de alcance (entorno `fel-test`, ramas FEL); se agregaría con una fase de solo lectura en el flujo de FEL.
