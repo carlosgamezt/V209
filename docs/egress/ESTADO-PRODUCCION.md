@@ -171,3 +171,9 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 
 ## NEXA Hotel — v562: sin etiqueta «Hasta N personas» en la lista de habitaciones (3-dic-2026, PUBLICADO, PR #27)
 - Pedido de Carlos: el tipo (Individual/Doble/Triple) ya dice la capacidad. Se quitó «Hasta N personas» de la lista del teléfono y de las filas de la PC (se ve tipo y precio). Interfaz 13/13.
+
+## NEXA Sistegua (Planes de Acción) — v567 «Apple fijo» (5-dic-2026, autorizado por Carlos: «Publícalo… solo la parte visual»)
+- **Qué:** solo presentación, igual que Nexa Hotel (Apple V48 #0071E3, Inter, siempre claro, controles propios, campos de 16 px, barras de vidrio, barra inferior flotante en el teléfono). Sin cambios de datos, permisos, textos, funciones ni llamadas a Supabase.
+- **Archivos:** `nexa/apple/sistegua-apple.css` (fuente), integrada EN LÍNEA en `nexa/index.html` junto con `nexa-apple-fijo.css` por `pruebas/sistegua/integrar.py` (sin peticiones extra); `data-theme="light"` y las 12 `@media(prefers-color-scheme:dark)` neutralizadas; se quitó la descarga de Plus Jakarta (Google Fonts); letra `apple/InterVariable.woff2` precargada (48 KB, `font-display:swap`). `sw.js` y manifest a v567.
+- **Si se edita el estilo:** cambiar `sistegua-apple.css`, volver a `git checkout` del index anterior a la integración o reemplazar el bloque `<style id="apple-fijo">`. Prototipo navegable: `pruebas/sistegua/construir_prototipo.py`.
+- **Reversión:** revertir el commit de v567 (no hay migraciones).
