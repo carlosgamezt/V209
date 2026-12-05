@@ -5,7 +5,7 @@ html[data-tema=oscuro]:root body aside{background:#161618!important;box-shadow:0
 html[data-tema=oscuro] header{background:rgba(22,22,24,.78)!important;-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
 html[data-tema=oscuro]:root body aside .nv.act,html[data-tema=oscuro]:root body aside .nv.active{background:#2c2c2e!important}
 /* porcentaje de los anillos del dashboard: sin contorno (se veía como sombra), en claro y oscuro */
-html body svg.kr text{stroke:none!important;paint-order:normal!important}
+html body svg.kr text{stroke:none!important;paint-order:normal!important;font-size:8.5px!important;font-weight:700!important;letter-spacing:-.02em}
 /* anillo de la tarjeta de inicio: «100%» ya no toca el aro (antes parecía tener sombra), en claro y oscuro */
 html body .card.mch svg circle{stroke-width:4!important}
 html body .card.mch svg text{font-size:7.5px!important;font-weight:700!important;letter-spacing:-.02em}
