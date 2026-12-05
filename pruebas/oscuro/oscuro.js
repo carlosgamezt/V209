@@ -15,7 +15,7 @@ function mapa(c,papel,soloGris){const x=rgb(c);if(!x)return null;const[r,g,b,a]=
  return gris(l>=.985?28:l>=.94?44:l>=.88?58:l>=.75?72:l>=.45?99:58,a)}
 const PROPS=[['color','texto'],['background-color','fondo'],['border-color','linea'],['border-top-color','linea'],['border-bottom-color','linea'],['border-left-color','linea'],['border-right-color','linea'],['outline-color','linea']];
 const tocados=new Set();
-function uno(e){if(e.__osc)return;const svg=e instanceof SVGElement;
+function uno(e){if(e.__osc||(e.closest&&e.closest('svg.kr')))return; /* anillos del dashboard: color por CSS */const svg=e instanceof SVGElement;
  if(svg){const t=/^(text|tspan)$/i.test(e.tagName),f=e.getAttribute('fill'),s=e.getAttribute('stroke');let o={};
   if(f){const n=mapa(f,t?'texto':'fondo',!t);if(n){o.fill=f;e.setAttribute('fill',n)}}
   if(s){const n=mapa(s,'linea',true);if(n){o.stroke=s;e.setAttribute('stroke',n)}}

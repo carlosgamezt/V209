@@ -9,3 +9,17 @@ html body svg.kr text{stroke:none!important;paint-order:normal!important;font-si
 /* anillo de la tarjeta de inicio: «100%» ya no toca el aro (antes parecía tener sombra), en claro y oscuro */
 html body .card.mch svg circle{stroke-width:4!important}
 html body .card.mch svg text{font-size:7.5px!important;font-weight:700!important;letter-spacing:-.02em}
+/* anillos del Dashboard general: colores legibles (amarillo en claro y morado/índigo en oscuro no se leían) */
+html body .kp{--kr:#0071e3}
+html body .kp[onclick*="'concluido'"]{--kr:#248a3d}
+html body .kp[onclick*="'plazo'"]{--kr:#0071e3}
+html body .kp[onclick*="'proximo'"]{--kr:#c93400}
+html body .kp[onclick*="'atrasado'"]{--kr:#d70015}
+html[data-tema=oscuro] body .kp[onclick*="'concluido'"]{--kr:#30d158}
+html[data-tema=oscuro] body .kp[onclick*="'plazo'"]{--kr:#409cff}
+html[data-tema=oscuro] body .kp[onclick*="'proximo'"]{--kr:#ff9f0a}
+html[data-tema=oscuro] body .kp[onclick*="'atrasado'"]{--kr:#ff453a}
+html body svg.kr text{fill:var(--kr)!important}
+html body svg.kr circle+circle{stroke:var(--kr)!important}
+html body svg.kr circle:first-child{stroke:#e5e5ea!important;stroke-opacity:1!important}
+html[data-tema=oscuro] body svg.kr circle:first-child{stroke:#3a3a3c!important}
