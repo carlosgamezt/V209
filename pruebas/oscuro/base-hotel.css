@@ -1,0 +1,5 @@
+/* ajustes a mano sobre lo generado */
+html[data-tema=oscuro]{color-scheme:dark}
+html[data-tema=oscuro] body{background:#000!important;color:#f5f5f7}
+html[data-tema=oscuro]:root body aside{background:#161618!important;box-shadow:0 0 0 1px #2c2c2e!important;border-color:transparent!important}
+html[data-tema=oscuro] header{background:rgba(22,22,24,.78)!important;-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
