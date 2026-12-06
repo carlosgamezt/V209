@@ -263,7 +263,7 @@ html:root body .tb.cmp table:has(button[onclick^="cfgSetDel"]) td:nth-child(3):n
 /* Activado / Desactivado por región: un control compacto en la misma línea */
 html:root body .card .row:has(>span[style*="min-width:140px"]):not(:has(select)){flex-wrap:nowrap!important;gap:6px!important;padding:6px 0!important;border-bottom:1px solid rgba(0,0,0,.06)}
 html:root body .card .row:has(>span[style*="min-width:140px"]):not(:has(select))>span{min-width:0!important;font-size:14px!important}
-html:root body .card .row:has(>span[style*="min-width:140px"]):not(:has(select))>button{flex:none!important;padding:7px 12px!important;font-size:13px!important;margin:0!important}
+html:root body .card .row:has(>span[style*="min-width:140px"]):not(:has(select))>button{flex:none!important;padding:7px 13px!important;font-size:13px!important;margin:0!important;min-height:34px!important}
 /* Cambiar rol: nombre arriba, rol/región/botón abajo */
 html:root body .card .row:has(>span[style*="min-width:140px"]):has(select)>span{flex:1 1 100%!important}
 html:root body .card .row:has(>span[style*="min-width:140px"]):has(select){gap:6px!important;padding:8px 0 10px!important;margin:0!important;border-bottom:1px solid rgba(0,0,0,.06)}
@@ -281,10 +281,3 @@ html:root body input[type=checkbox]{background:#e9e9eb!important;box-shadow:inse
 html:root body input[type=checkbox]::after{content:""!important;position:absolute!important;top:2px!important;left:2px!important;width:18px!important;height:18px!important;border:0!important;border-radius:50%!important;background:#fff!important;box-shadow:0 1px 3px rgba(0,0,0,.25)!important;transform:none!important;transition:transform .18s!important}
 html:root body input[type=checkbox]:checked{background:#0071e3!important}
 html:root body input[type=checkbox]:checked::after{transform:translateX(16px)!important}
-/* Activado / Desactivado por región: un solo control de dos partes (como iOS), en la misma línea */
-@media(max-width:640px){
-html:root body .card .row:has(>span[style*="min-width:140px"]):not(:has(select))>button{border-radius:0!important;border:0!important;background:#e9e9eb!important;color:#1d1d1f!important;min-height:32px!important}
-html:root body .card .row:has(>span[style*="min-width:140px"]):not(:has(select))>button:not(.sec){background:#0071e3!important;color:#fff!important}
-html:root body .card .row:has(>span[style*="min-width:140px"]):not(:has(select))>span+button{border-radius:980px 0 0 980px!important;margin-left:auto!important}
-html:root body .card .row:has(>span[style*="min-width:140px"]):not(:has(select))>button:last-child{border-radius:0 980px 980px 0!important;margin-left:-6px!important}
-}
