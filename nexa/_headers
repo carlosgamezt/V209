@@ -20,6 +20,9 @@
 /hotel.html
   Cache-Control: no-cache
 
+/gastos.html
+  Cache-Control: no-cache
+
 /config.js
   Cache-Control: no-cache
 
