@@ -159,7 +159,9 @@ const Q=n=>(n<0?'-':'')+'Q'+Math.abs(n).toLocaleString('es-GT',{minimumFractionD
 const Q0=n=>'Q'+Math.round(n).toLocaleString('es-GT');
 
 let sb,uid,movs=[],ultima=null,vista='inicio',filtro='todo',periodo='mes';
-const efecto=m=>m.division==='pago'?{deuda:-m.monto,mia:0}:m.division==='mitad'?{deuda:m.monto/2,mia:m.monto/2}:{deuda:m.monto,mia:0};
+/* la mitad se redondea al centavo hacia arriba, como en la hoja de Excel (2,305.09 → 1,152.55) */
+const mitad=n=>Math.round(Math.round(n*100)/2)/100;
+const efecto=m=>m.division==='pago'?{deuda:-m.monto,mia:0}:m.division==='mitad'?{deuda:mitad(m.monto),mia:mitad(m.monto)}:{deuda:m.monto,mia:0};
 const orden=()=>[...movs].sort((a,b)=>b.fecha.localeCompare(a.fecha)||b.id-a.id);
 const KEY=()=>'nx_gastos_'+uid;
 const guardarLocal=()=>{try{localStorage.setItem(KEY(),JSON.stringify({ultima,movs}))}catch(_){}};
@@ -175,6 +177,7 @@ async function boot(){
   uid=session.user.id;
   try{const c=JSON.parse(localStorage.getItem(KEY())||'null');if(c&&Array.isArray(c.movs)){movs=c.movs;ultima=c.ultima;pintar()}}catch(_){}
   await sincronizar(true);
+  if(movs!==null&&$('header'))revisarImportacion();
 }
 async function sincronizar(primera){
   const r=await sb.schema('api').rpc('gastos_listar',{p_desde:ultima});
@@ -189,7 +192,7 @@ async function sincronizar(primera){
 }
 
 /* ---------- pantallas ---------- */
-function detalle(m){return m.division==='pago'?'Pago · baja la deuda':m.division==='mitad'?'Mitad · '+Q(m.monto/2):'Todo de Yulisa'}
+function detalle(m){return m.division==='pago'?'Pago · baja la deuda':m.division==='mitad'?'Mitad · '+Q(mitad(m.monto)):'Todo de Yulisa'}
 function filaMov(m){
   const c=CATS[m.cat]||CATS.otro,e=efecto(m);
   const der=m.division==='pago'?`<b>${Q(-m.monto)}</b><span>pago</span>`:`<b>${Q(m.monto)}</b><span>+${Q(e.deuda)} Yulisa</span>`;
@@ -305,6 +308,35 @@ function exportar(){const filas=[['Fecha','Concepto','Categoría','Monto','Divis
   const csv='﻿'+filas.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='gastos-personales-'+HOY+'.csv';a.click()}
 let tSinc=Date.now();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&sb&&uid&&ultima&&Date.now()-tSinc>300000){tSinc=Date.now();sincronizar(false)}});
+/* v570 · importar movimientos desde un enlace privado (gastos.html#importar=<base64url de JSON [[fecha,concepto,monto,division],...]>).
+   El dato va en el fragmento (#), que el navegador NO envía al servidor; se quita de la dirección al leerlo. Se guarda con las mismas api.gastos_guardar (el servidor exige el creador).
+   Omite los que ya existen (misma fecha, concepto y monto). Ofrece quitar un «Saldo anterior» anotado a mano, porque la hoja ya trae el saldo. */
+function leerImportacion(){let h=location.hash||'';if(!h.startsWith('#importar=')){try{h=sessionStorage.getItem('nx_gastos_imp')||''}catch(_){}}else{try{sessionStorage.setItem('nx_gastos_imp',h)}catch(_){}history.replaceState(null,'',location.pathname+location.search)}
+  if(!h.startsWith('#importar='))return null;
+  try{const b=h.slice(10).replace(/-/g,'+').replace(/_/g,'/');const t=new TextDecoder().decode(Uint8Array.from(atob(b),c=>c.charCodeAt(0)));const l=JSON.parse(t);
+    if(!Array.isArray(l)||!l.length||l.length>500)return null;
+    return l.map(r=>({fecha:String(r[0]),concepto:String(r[1]).slice(0,120),monto:Math.round(Number(r[2])*100)/100,division:String(r[3])})).filter(r=>/^\d{4}-\d\d-\d\d$/.test(r.fecha)&&r.concepto.trim()&&r.monto>0&&['mitad','ella','pago'].includes(r.division))}catch(_){return null}}
+const olvidarImp=()=>{try{sessionStorage.removeItem('nx_gastos_imp')}catch(_){}};
+const igual=(a,b)=>a.fecha===b.fecha&&a.concepto.trim().toLowerCase()===b.concepto.trim().toLowerCase()&&Math.abs(a.monto-b.monto)<0.005&&a.division===b.division;
+function revisarImportacion(){const l=leerImportacion();if(!l)return;
+  const nuevos=l.filter(r=>!movs.some(m=>igual(m,r))),saldos=movs.filter(m=>/^saldo anterior$/i.test(m.concepto.trim())&&!l.some(r=>igual(m,r)));
+  if(!nuevos.length){olvidarImp();toast('Esos movimientos ya estaban importados');return}
+  const suma=nuevos.reduce((s,r)=>s+efecto(r).deuda,0),actual=movs.reduce((s,m)=>s+efecto(m).deuda,0),quitar=saldos.reduce((s,m)=>s+efecto(m).deuda,0);
+  const d=document.createElement('div');d.className='velo on';d.id='veloImp';
+  d.innerHTML=`<div class="hoja"><div class="asa"></div><div class="top"><button data-x>Cancelar</button><b>Importar de tu hoja</b><button data-ok style="font-weight:600">Importar</button></div>
+   <div class="lista">${nuevos.map(r=>filaMov({...r,id:0,cat:r.division==='pago'?'abono':catDe(r.concepto)}).replace(/onclick="editar\(0\)"/,'')).join('')}</div>
+   ${saldos.length?`<label class="campo" style="display:flex;gap:10px;align-items:center;padding:12px 16px"><input type="checkbox" id="impQuitar" checked style="width:20px;height:20px"><span style="color:var(--tinta)">Quitar mi «Saldo anterior» de ${Q(quitar)} (la hoja ya trae el saldo)</span></label>`:''}
+   <div class="resumen-div" id="impRes"></div></div>`;
+  document.body.appendChild(d);
+  const res=()=>{const q=saldos.length&&d.querySelector('#impQuitar').checked;d.querySelector('#impRes').innerHTML=`${nuevos.length} movimientos · Yulisa quedará debiendo <b>${Q(actual+suma-(q?quitar:0))}</b>`};res();
+  if(saldos.length)d.querySelector('#impQuitar').onchange=res;
+  d.querySelector('[data-x]').onclick=()=>{olvidarImp();d.remove()};
+  d.querySelector('[data-ok]').onclick=async ev=>{const b=ev.currentTarget;if(b.disabled)return;b.disabled=true;let n=0;
+    for(const r of nuevos){b.textContent=(++n)+'/'+nuevos.length;const x=await sb.schema('api').rpc('gastos_guardar',{p_id:null,p_fecha:r.fecha,p_concepto:r.concepto,p_monto:r.monto,p_division:r.division,p_categoria:r.division==='pago'?'abono':catDe(r.concepto)});
+      if(x.error){b.disabled=false;b.textContent='Reintentar';toast('Se cortó en el '+n+'. Toca Reintentar: no se duplica lo ya guardado.');await sincronizar(false);nuevos.splice(0,nuevos.length,...nuevos.filter(r=>!movs.some(m=>igual(m,r))));return}
+      movs.push(norm(x.data))}
+    if(saldos.length&&d.querySelector('#impQuitar').checked)for(const m of saldos){const x=await sb.schema('api').rpc('gastos_borrar',{p_id:m.id});if(!x.error)movs=movs.filter(y=>y.id!==m.id)}
+    olvidarImp();guardarLocal();d.remove();pintar();toast('Importados '+nuevos.length+' movimientos')}}
 boot();
 </script>
 </body>

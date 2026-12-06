@@ -27,12 +27,12 @@ const FALSO = `window.supabase={createClient:()=>{const S=JSON.parse(localStorag
    Object.assign(f,{fecha:a.p_fecha,concepto:a.p_concepto,monto:a.p_monto,division:a.p_division,categoria:a.p_categoria,actualizado_en:ahora()});save();return{data:{...f},error:null}}
   if(fn==='gastos_borrar'){const f=S.filas.find(x=>x.id===a.p_id);f.borrado=true;f.actualizado_en=ahora();save();return{data:true,error:null}}
   return{data:null,error:{message:'?'}}}})}}};`;
-async function gastos(browser, port, movil, init) {
+async function gastos(browser, port, movil, init, suf = '') {
   const ctx = await browser.newContext({ ...vp(movil), permissions: ['clipboard-read', 'clipboard-write'] }), page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(String(e))); page.__errs = errs;
   await page.route(/config\.js/, r => r.fulfill({ contentType: 'text/javascript', body: "window.PA_CONFIG={url:'https://fake.supabase.co',key:'k'};" }));
   await page.route(/supabase\.js/, r => r.fulfill({ contentType: 'text/javascript', body: FALSO }));
   if (init) await page.addInitScript(init);
-  await page.goto(`http://127.0.0.1:${port}/gastos.html`); await page.waitForTimeout(300); return page;
+  await page.goto(`http://127.0.0.1:${port}/gastos.html` + suf); await page.waitForTimeout(400); return page;
 }
 const B = 'button[aria-label="Gastos personales"]';
 const cap = async (p, n) => { if (CAP) await p.screenshot({ path: path.join(CAP, n + '.png') }) };
@@ -52,8 +52,8 @@ const cap = async (p, n) => { if (CAP) await p.screenshot({ path: path.join(CAP,
   // pantalla de gastos (celular)
   let p = await gastos(browser, port, true);
   ok(await p.locator('#saldoIni').count() === 1, 'gastos: la primera vez pide el saldo actual');
-  await p.fill('#saldoIni', '3685.42'); await p.click('text=Guardar saldo'); await p.waitForTimeout(200);
-  ok(/Q3,685\.42/.test(await p.locator('.saldo .monto').textContent()), 'gastos: guarda el saldo inicial como «Saldo anterior» (Yulisa debe Q3,685.42)');
+  await p.fill('#saldoIni', '2500'); await p.click('text=Guardar saldo'); await p.waitForTimeout(200);
+  ok(/Q2,500\.00/.test(await p.locator('.saldo .monto').textContent()), 'gastos: guarda el saldo inicial como «Saldo anterior» (Yulisa debe Q2,500.00)');
   await p.click('text=＋ Gasto'); await p.waitForTimeout(350);
   ok(await p.locator('#segDiv button.on').textContent() === 'Mitad' && await p.locator('text=¿Quién pagó?').count() === 0, 'gastos: «Mitad» por defecto y no pregunta quién pagó');
   await p.fill('#fMonto', '350'); await p.fill('#fConcepto', 'Maxi'); await p.dispatchEvent('#fConcepto', 'input');
@@ -63,7 +63,7 @@ const cap = async (p, n) => { if (CAP) await p.screenshot({ path: path.join(CAP,
   await p.click('text=Registrar pago'); await p.waitForTimeout(350);
   ok(await p.locator('#hTitulo').textContent() === 'Pago de Yulisa', 'gastos: el abono se llama «Pago»');
   await p.fill('#fMonto', '1000'); await p.click('#bGuardar'); await p.waitForTimeout(200);
-  const esperado = 3685.42 + 175 + 120 - 1000;
+  const esperado = 2500 + 175 + 120 - 1000;
   ok((await p.locator('.saldo .monto').textContent()).includes('Q' + esperado.toLocaleString('en-US', { minimumFractionDigits: 2 })), `gastos: el saldo queda en Q${esperado.toFixed(2)}`);
   ok(await p.locator('.rs .r:not(.h)').count() === 4 && (await p.locator('.rs-tot b').textContent()).includes(esperado.toLocaleString('en-US', { minimumFractionDigits: 2 })), 'gastos: «Gastos activos» lista los 4 movimientos con su total');
   await cap(p, 'celular-gastos-inicio');
@@ -89,5 +89,18 @@ const cap = async (p, n) => { if (CAP) await p.screenshot({ path: path.join(CAP,
   p = await gastos(browser, port, true, () => { window.__NOCREADOR = 1 }); ok(/Sin acceso/.test(await p.locator('#app').textContent()), 'gastos: si el servidor dice que no es el creador, muestra «Sin acceso»'); await p.context().close();
   p = await gastos(browser, port, true, () => { window.__SINSESION = 1 }); ok(/Inicia sesión/.test(await p.locator('#app').textContent()), 'gastos: sin sesión pide entrar a Nexa'); await p.context().close();
   p = await gastos(browser, port, true, () => { window.__RED = 1 }); ok(/No se pudo cargar/.test(await p.locator('#app').textContent()) && p.__errs.length === 0, 'gastos: sin conexión y sin copia local avisa sin romperse'); await p.context().close();
+  // v570: importar desde enlace privado (datos de prueba con la misma forma que la hoja)
+  { const FILAS = [['2026-01-02', 'Gasto de prueba A', 2000, 'ella'], ['2026-01-05', 'Super prueba', 2305.09, 'mitad'], ['2026-01-06', 'Pago prueba', 1000, 'pago'], ['2026-01-07', 'Gasto B', 1000, 'mitad'], ['2026-01-08', 'Gasto C', 500, 'ella'], ['2026-01-09', 'Gasto D', 300, 'mitad'], ['2026-01-10', 'Gasto E', 200, 'mitad'], ['2026-01-11', 'Pago 2', 600, 'pago'], ['2026-01-12', 'Gasto F', 733.87, 'ella']];
+    const TOTAL = FILAS.reduce((s, r) => s + (r[3] === 'ella' ? r[2] : r[3] === 'pago' ? -r[2] : Math.round(Math.round(r[2] * 100) / 2) / 100), 0), TT = TOTAL.toLocaleString('en-US', { minimumFractionDigits: 2 });
+    const H = '#importar=' + Buffer.from(JSON.stringify(FILAS)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    let q = await gastos(browser, port, true, () => { try { if (!localStorage.getItem('__srv')) localStorage.setItem('__srv', JSON.stringify({ n: 1, t: 0, filas: [{ id: 1, fecha: '2026-12-06', concepto: 'Saldo anterior', monto: 2500, division: 'ella', categoria: 'otro', borrado: false, actualizado_en: '2026-12-06T00:00:00.000Z' }] })) } catch (_) {} }, H);
+    ok(!(await q.evaluate(() => location.hash)) && await q.locator('#veloImp .mov').count() === 9, 'importar: el enlace muestra los 9 movimientos y se quita de la dirección');
+    ok(await q.locator('#impQuitar').isChecked() && (await q.locator('#impRes').textContent()).includes('Q' + TT), 'importar: ofrece quitar el «Saldo anterior» a mano y el resultado es solo lo de la hoja (Q' + TT + ')');
+    await cap(q, 'celular-importar'); await q.click('#veloImp [data-ok]'); await q.waitForTimeout(500);
+    ok((await q.locator('.saldo .monto').textContent()).includes('Q' + TT) && await q.locator('#veloImp').count() === 0, 'importar: tras importar, el saldo es el de la hoja (sin duplicar el saldo a mano)');
+    ok(await q.evaluate(() => JSON.parse(localStorage.getItem('__srv')).filas.filter(f => !f.borrado).length) === 9, 'importar: en el servidor quedan 9 movimientos activos (el saldo a mano queda marcado como borrado)');
+    await q.goto('about:blank'); await q.goto(`http://127.0.0.1:${port}/gastos.html` + H); await q.waitForTimeout(400);
+    ok(await q.locator('#veloImp').count() === 0 && /ya estaban/.test(await q.locator('#toast').textContent()), 'importar: abrir el enlace otra vez no duplica nada');
+    ok(q.__errs.length === 0, 'importar: sin errores de JavaScript' + (q.__errs[0] ? ' ' + q.__errs[0] : '')); await q.context().close() }
   await browser.close(); srv.close(); console.log(fallos ? 'GASTOS INTERFAZ FALLO ' + fallos : 'GASTOS INTERFAZ OK'); process.exit(fallos ? 1 : 0);
 })().catch(e => { console.log('ERROR ' + e.stack); process.exit(1) });
