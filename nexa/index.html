@@ -1417,6 +1417,22 @@ html:root body input[type=checkbox]{background:#e9e9eb!important;box-shadow:inse
 html:root body input[type=checkbox]::after{content:""!important;position:absolute!important;top:2px!important;left:2px!important;width:18px!important;height:18px!important;border:0!important;border-radius:50%!important;background:#fff!important;box-shadow:0 1px 3px rgba(0,0,0,.25)!important;transform:none!important;transition:transform .18s!important}
 html:root body input[type=checkbox]:checked{background:#0071e3!important}
 html:root body input[type=checkbox]:checked::after{transform:translateX(16px)!important}
+
+/* v568 · anillos de porcentaje del dashboard nítidos (mismo arreglo que el hilo de modo oscuro, solo parte clara) */
+/* porcentaje de los anillos del dashboard: sin contorno (se veía como sombra), en claro y oscuro */
+html body svg.kr text{stroke:none!important;paint-order:normal!important;font-size:8.5px!important;font-weight:700!important;letter-spacing:-.02em}
+/* anillo de la tarjeta de inicio: «100%» ya no toca el aro (antes parecía tener sombra), en claro y oscuro */
+html body .card.mch svg circle{stroke-width:4!important}
+html body .card.mch svg text{font-size:7.5px!important;font-weight:700!important;letter-spacing:-.02em}
+/* anillos del Dashboard general: colores legibles (amarillo en claro y morado/índigo en oscuro no se leían) */
+html body .kp{--kr:#0071e3}
+html body .kp[onclick*="'concluido'"]{--kr:#248a3d}
+html body .kp[onclick*="'plazo'"]{--kr:#0071e3}
+html body .kp[onclick*="'proximo'"]{--kr:#c93400}
+html body .kp[onclick*="'atrasado'"]{--kr:#d70015}
+html body svg.kr text{fill:var(--kr)!important}
+html body svg.kr circle+circle{stroke:var(--kr)!important}
+html body svg.kr circle:first-child{stroke:#e5e5ea!important;stroke-opacity:1!important}
 </style></head><body><script>/* v530: tras «Salir» (Hotel u otra app) se borra cualquier sesión guardada antes de arrancar, para no volver a entrar sola */try{const t=+localStorage.getItem('nx_salio');if(t){localStorage.removeItem('nx_salio');if(Date.now()-t<300000)Object.keys(localStorage).filter(k=>/^sb-.*-auth-token/.test(k)).forEach(k=>localStorage.removeItem(k))}}catch(_){}
 /* Fechas visibles siempre como dd/mm/aaaa */
 (function(){const re=/\b(\d{4})-(\d{2})-(\d{2})\b/g,fix=n=>{if(n.nodeType===3){const v=n.nodeValue;re.lastIndex=0;if(re.test(v)){re.lastIndex=0;n.nodeValue=v.replace(re,'$3/$2/$1')}re.lastIndex=0;return}if(n.nodeType!==1)return;const t=n.tagName;if(t==='SCRIPT'||t==='STYLE'||t==='TEXTAREA'||t==='INPUT')return;n.childNodes.forEach(fix)};
