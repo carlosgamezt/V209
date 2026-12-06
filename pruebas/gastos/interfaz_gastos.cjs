@@ -53,15 +53,15 @@ const cap = async (p, n) => { if (CAP) await p.screenshot({ path: path.join(CAP,
   let p = await gastos(browser, port, true);
   ok(await p.locator('#saldoIni').count() === 1, 'gastos: la primera vez pide el saldo actual');
   await p.fill('#saldoIni', '2500'); await p.click('text=Guardar saldo'); await p.waitForTimeout(200);
-  ok(/Q2,500\.00/.test(await p.locator('.saldo .monto').textContent()), 'gastos: guarda el saldo inicial como «Saldo anterior» (Yulisa debe Q2,500.00)');
+  ok(/Q2,500\.00/.test(await p.locator('.saldo .monto').textContent()), 'gastos: guarda el saldo inicial como «Saldo anterior» (saldo por pagar Q2,500.00)');
   await p.click('text=＋ Gasto'); await p.waitForTimeout(350);
   ok(await p.locator('#segDiv button.on').textContent() === 'Mitad' && await p.locator('text=¿Quién pagó?').count() === 0, 'gastos: «Mitad» por defecto y no pregunta quién pagó');
   await p.fill('#fMonto', '350'); await p.fill('#fConcepto', 'Maxi'); await p.dispatchEvent('#fConcepto', 'input');
-  ok(/Q175\.00/.test(await p.locator('#efecto').textContent()), 'gastos: antes de guardar dice que Yulisa deberá Q175.00 más');
+  ok(/sube Q175\.00/.test(await p.locator('#efecto').textContent()) && !/Yulisa/.test(await p.locator('body').textContent()), 'gastos: antes de guardar dice que el saldo sube Q175.00');
   await cap(p, 'celular-gastos-nuevo'); await p.click('#bGuardar'); await p.waitForTimeout(200);
-  await p.click('text=＋ Gasto'); await p.waitForTimeout(350); await p.fill('#fMonto', '120'); await p.fill('#fConcepto', 'Claro Yulisa'); await p.click('#segDiv [data-d="ella"]'); await p.click('#bGuardar'); await p.waitForTimeout(200);
+  await p.click('text=＋ Gasto'); await p.waitForTimeout(350); await p.fill('#fMonto', '120'); await p.fill('#fConcepto', 'Claro'); await p.click('#segDiv [data-d="ella"]'); await p.click('#bGuardar'); await p.waitForTimeout(200);
   await p.click('text=Registrar pago'); await p.waitForTimeout(350);
-  ok(await p.locator('#hTitulo').textContent() === 'Pago de Yulisa', 'gastos: el abono se llama «Pago»');
+  ok(await p.locator('#hTitulo').textContent() === 'Pago', 'gastos: el abono se llama «Pago»');
   await p.fill('#fMonto', '1000'); await p.click('#bGuardar'); await p.waitForTimeout(200);
   const esperado = 2500 + 175 + 120 - 1000;
   ok((await p.locator('.saldo .monto').textContent()).includes('Q' + esperado.toLocaleString('en-US', { minimumFractionDigits: 2 })), `gastos: el saldo queda en Q${esperado.toFixed(2)}`);
@@ -73,7 +73,7 @@ const cap = async (p, n) => { if (CAP) await p.screenshot({ path: path.join(CAP,
   ok(await p.locator('#hTitulo').textContent() === 'Editar gasto' && await p.inputValue('#fMonto') === '350.00', 'gastos: tocar un movimiento lo abre para editar');
   await p.fill('#fMonto', '400'); await p.click('#bGuardar'); await p.waitForTimeout(200);
   ok((await p.locator('.saldo .monto').textContent()).includes((esperado + 25).toLocaleString('en-US', { minimumFractionDigits: 2 })), 'gastos: al editar, el saldo se recalcula');
-  await p.locator('.lista .mov', { hasText: 'Claro Yulisa' }).click(); await p.waitForTimeout(350); await p.click('#bBorrar'); ok(await p.locator('#velo.on').count() === 1, 'gastos: borrar pide un segundo toque'); await p.click('#bBorrar'); await p.waitForTimeout(200);
+  await p.locator('.lista .mov', { hasText: 'Claro' }).click(); await p.waitForTimeout(350); await p.click('#bBorrar'); ok(await p.locator('#velo.on').count() === 1, 'gastos: borrar pide un segundo toque'); await p.click('#bBorrar'); await p.waitForTimeout(200);
   const tras = esperado + 25 - 120; ok((await p.locator('.saldo .monto').textContent()).includes(tras.toLocaleString('en-US', { minimumFractionDigits: 2 })), 'gastos: al borrar, el saldo se recalcula');
   await p.evaluate(() => ir('movs')); await cap(p, 'celular-gastos-movimientos'); await p.evaluate(() => ir('resumen')); await cap(p, 'celular-gastos-resumen');
   ok(/Súper/.test(await p.locator('main').textContent()), 'gastos: el resumen muestra la categoría Súper');

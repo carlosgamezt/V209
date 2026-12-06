@@ -125,7 +125,7 @@ header .volver{color:var(--azul);text-decoration:none;font-size:15px;font-weight
     <div id="bloqueGasto">
       <div class="sug" id="sug"></div>
       <div class="etq">¿Cómo se divide?</div>
-      <div class="seg" id="segDiv"><button data-d="mitad" class="on">Mitad</button><button data-d="ella">Todo de Yulisa</button></div>
+      <div class="seg" id="segDiv"><button data-d="mitad" class="on">Mitad</button><button data-d="ella">Completo</button></div>
     </div>
     <div class="resumen-div" id="efecto"></div>
     <button class="btn peligro" id="bBorrar" onclick="borrar()" style="display:none">Borrar este movimiento</button>
@@ -192,10 +192,10 @@ async function sincronizar(primera){
 }
 
 /* ---------- pantallas ---------- */
-function detalle(m){return m.division==='pago'?'Pago · baja la deuda':m.division==='mitad'?'Mitad · '+Q(mitad(m.monto)):'Todo de Yulisa'}
+function detalle(m){return m.division==='pago'?'Pago · baja el saldo':m.division==='mitad'?'Mitad · '+Q(mitad(m.monto)):'Completo'}
 function filaMov(m){
   const c=CATS[m.cat]||CATS.otro,e=efecto(m);
-  const der=m.division==='pago'?`<b>${Q(-m.monto)}</b><span>pago</span>`:`<b>${Q(m.monto)}</b><span>+${Q(e.deuda)} Yulisa</span>`;
+  const der=m.division==='pago'?`<b>${Q(-m.monto)}</b><span>pago</span>`:`<b>${Q(m.monto)}</b><span>+${Q(e.deuda)} por pagar</span>`;
   return `<div class="mov ${m.division==='pago'?'neg':''}" onclick="editar(${m.id})"><div class="ico" style="background:${c.c}">${c.i}</div>
    <div class="t"><div class="c">${esc(m.concepto)}</div><div class="f">${fCorta(m.fecha)} · ${detalle(m)}</div></div><div class="m">${der}</div></div>`;
 }
@@ -215,26 +215,26 @@ function pintar(){
 }
 function vInicio(){
   const deuda=movs.reduce((s,m)=>s+efecto(m).deuda,0),ult=orden().find(m=>m.division==='pago');
-  if(!movs.length)return `<div class="card saldo"><div class="et">Para empezar</div><div style="font-size:17px;font-weight:600;margin:6px 0 4px">Anota lo que Yulisa te debe hoy</div><div class="nota">Se guarda como «Saldo anterior». Después agregas cada gasto y cada pago.</div>
+  if(!movs.length)return `<div class="card saldo"><div class="et">Para empezar</div><div style="font-size:17px;font-weight:600;margin:6px 0 4px">Anota el saldo por pagar de hoy</div><div class="nota">Se guarda como «Saldo anterior». Después agregas cada gasto y cada pago.</div>
     <div class="campo" style="margin:14px 0 0;background:var(--fondo)"><label><span>Saldo actual</span><input id="saldoIni" inputmode="decimal" placeholder="Q0.00"></label></div>
     <div class="acciones"><button class="btn pri" onclick="saldoInicial()">Guardar saldo</button><button class="btn sec" onclick="abrir('gasto')">Empezar en cero</button></div></div>`;
   const delMes=movs.filter(m=>m.fecha.startsWith(MES)),mia=delMes.reduce((s,m)=>s+efecto(m).mia,0);
   const sup=delMes.filter(m=>m.cat==='super').reduce((s,m)=>s+m.monto,0),supAnt=movs.filter(m=>m.fecha.startsWith(mesAnt)&&m.cat==='super').reduce((s,m)=>s+m.monto,0);
   const a=activos(),tot=a.reduce((s,m)=>s+efecto(m).deuda,0);
-  return `<div class="card saldo"><div class="et">Yulisa te debe</div><div class="monto">${Q(deuda)}</div><div class="nota">${ult?`Último pago: ${Q(ult.monto)} el ${fCorta(ult.fecha)}`:'Sin pagos todavía'}</div>
+  return `<div class="card saldo"><div class="et">Saldo por pagar</div><div class="monto">${Q(deuda)}</div><div class="nota">${ult?`Último pago: ${Q(ult.monto)} el ${fCorta(ult.fecha)}`:'Sin pagos todavía'}</div>
     <div class="acciones"><button class="btn pri" onclick="abrir('gasto')">＋ Gasto</button><button class="btn sec" onclick="abrir('pago')">Registrar pago</button></div></div>
    <div class="card" style="padding:16px 16px 12px"><div style="display:flex;justify-content:space-between;align-items:baseline"><div><div style="font-size:17px;font-weight:700">Gastos activos</div><div class="sub">${a.length?'Desde el '+fCorta(a[0].fecha)+', último cero':'La cuenta está en cero'}</div></div><div style="font-size:13px;color:var(--gris)">${a.length} mov.</div></div>
-    <div class="rs"><div class="r h"><span>Concepto</span><span class="tt">Total</span><span class="y">Yulisa</span></div>${a.map(m=>`<div class="r ${m.division==='pago'?'pg':''}"><span class="c">${fCorta(m.fecha)} · ${esc(m.concepto)}</span><span class="tt">${m.division==='pago'?'':Q(m.monto)}</span><span class="y">${Q(efecto(m).deuda)}</span></div>`).join('')}</div>
-    <div class="rs-tot"><span>Yulisa debe</span><b>${Q(tot)}</b></div><button class="btn sec" style="width:100%;margin-top:12px" onclick="copiarImagen()">Copiar imagen</button></div>
+    <div class="rs"><div class="r h"><span>Concepto</span><span class="tt">Total</span><span class="y">Por pagar</span></div>${a.map(m=>`<div class="r ${m.division==='pago'?'pg':''}"><span class="c">${fCorta(m.fecha)} · ${esc(m.concepto)}</span><span class="tt">${m.division==='pago'?'':Q(m.monto)}</span><span class="y">${Q(efecto(m).deuda)}</span></div>`).join('')}</div>
+    <div class="rs-tot"><span>Saldo por pagar</span><b>${Q(tot)}</b></div><button class="btn sec" style="width:100%;margin-top:12px" onclick="copiarImagen()">Copiar imagen</button></div>
    <div class="mini"><div class="card"><div class="k">Gasté este mes</div><div class="v">${Q0(mia)}</div><div class="d">mi parte</div></div><div class="card"><div class="k">Súper · mes pasado</div><div class="v">${Q0(supAnt)}</div><div class="d">este mes: ${Q0(sup)}</div></div></div>
    <h2>Últimos movimientos <a onclick="ir('movs')">Ver todo</a></h2><div class="lista">${orden().slice(0,5).map(filaMov).join('')}</div>`;
 }
 function vMovs(){
-  const fs=[['todo','Todo'],['mitad','Mitad'],['ella','Todo de Yulisa'],['abono','Pagos'],...Object.entries(CATS).filter(([k])=>!['otro','abono'].includes(k)&&movs.some(m=>m.cat===k)).map(([k,v])=>[k,v.n])];
+  const fs=[['todo','Todo'],['mitad','Mitad'],['ella','Completo'],['abono','Pagos'],...Object.entries(CATS).filter(([k])=>!['otro','abono'].includes(k)&&movs.some(m=>m.cat===k)).map(([k,v])=>[k,v.n])];
   const ok=m=>filtro==='todo'||(filtro==='mitad'&&m.division==='mitad')||(filtro==='ella'&&m.division==='ella')||(filtro==='abono'&&m.division==='pago')||m.cat===filtro;
   const g={};orden().filter(ok).forEach(m=>{(g[m.fecha.slice(0,7)]??=[]).push(m)});
   return `<div class="chips">${fs.map(([k,n])=>`<button class="chip ${filtro===k?'on':''}" onclick="filtro='${k}';pintar()">${esc(n)}</button>`).join('')}</div>`+
-   (Object.entries(g).map(([k,l])=>{const d=l.reduce((s,m)=>s+efecto(m).deuda,0);return `<div class="mes"><span>${MESES[+k.slice(5)-1]} ${k.slice(0,4)}</span><span>${d>=0?'+':''}${Q(d)} Yulisa</span></div><div class="lista">${l.map(filaMov).join('')}</div>`}).join('')||'<div class="vacio">Sin movimientos</div>');
+   (Object.entries(g).map(([k,l])=>{const d=l.reduce((s,m)=>s+efecto(m).deuda,0);return `<div class="mes"><span>${MESES[+k.slice(5)-1]} ${k.slice(0,4)}</span><span>${d>=0?'+':''}${Q(d)}</span></div><div class="lista">${l.map(filaMov).join('')}</div>`}).join('')||'<div class="vacio">Sin movimientos</div>');
 }
 function vResumen(){
   const d=new Date(HOY+'T12:00');const desde=periodo==='mes'?MES+'-01':periodo==='3m'?(d.setDate(1),d.setMonth(d.getMonth()-2),ymd(d)):HOY.slice(0,4)+'-01-01';
@@ -252,14 +252,14 @@ let tipo='gasto',div='mitad',editId=null;
 const seg=(id,attr,fn)=>$('#'+id).onclick=e=>{const b=e.target.closest('button');if(!b)return;[...e.currentTarget.children].forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset[attr]);vistaPrevia()};
 seg('segTipo','t',v=>{tipo=v;modo()});seg('segDiv','d',v=>div=v);
 function modo(){$('#bloqueGasto').style.display=tipo==='gasto'?'':'none';$('#lConcepto').textContent=tipo==='gasto'?'Concepto':'Detalle';$('#fConcepto').placeholder=tipo==='gasto'?'Maxi, Campero, Claro…':'Transferencia, efectivo…';
-  $('#hTitulo').textContent=editId?(tipo==='gasto'?'Editar gasto':'Editar pago'):(tipo==='gasto'?'Nuevo gasto':'Pago de Yulisa')}
+  $('#hTitulo').textContent=editId?(tipo==='gasto'?'Editar gasto':'Editar pago'):(tipo==='gasto'?'Nuevo gasto':'Pago')}
 const SUG=['Maxi','Claro','Pañales','Campero','Gasolina','Medicina','Temu','Dollar City'];
 $('#sug').innerHTML=SUG.map(s=>`<button class="chip" onclick="$('#fConcepto').value='${s}';vistaPrevia()">${CATS[catDe(s)].i} ${s}</button>`).join('');
 const num=()=>{const n=parseFloat($('#fMonto').value.replace(/[^\d.]/g,''));return isFinite(n)?Math.round(n*100)/100:0};
 function vistaPrevia(){const n=num(),deuda=movs.filter(m=>m.id!==editId).reduce((s,m)=>s+efecto(m).deuda,0);
-  if(tipo==='pago'){$('#efecto').innerHTML=n?`Yulisa quedará debiendo <b>${Q(deuda-n)}</b>`:'';return}
+  if(tipo==='pago'){$('#efecto').innerHTML=n?`El saldo por pagar quedará en <b>${Q(deuda-n)}</b>`:'';return}
   const e=efecto({monto:n,division:div}),c=$('#fConcepto').value;
-  $('#efecto').innerHTML=(n?`Yulisa te deberá <b>${Q(e.deuda)}</b> más`:'')+(c?` · ${CATS[catDe(c)].i} ${CATS[catDe(c)].n}`:'')}
+  $('#efecto').innerHTML=(n?`El saldo por pagar sube <b>${Q(e.deuda)}</b>`:'')+(c?` · ${CATS[catDe(c)].i} ${CATS[catDe(c)].n}`:'')}
 ['fMonto','fConcepto'].forEach(id=>$('#'+id).oninput=vistaPrevia);
 const marcar=()=>{document.querySelectorAll('#segTipo button').forEach(b=>b.classList.toggle('on',b.dataset.t===tipo));document.querySelectorAll('#segDiv button').forEach(b=>b.classList.toggle('on',b.dataset.d===div))};
 function abrir(t){editId=null;tipo=t;div='mitad';marcar();modo();$('#fMonto').value='';$('#fConcepto').value='';$('#fFecha').value=HOY;$('#bBorrar').style.display='none';vistaPrevia();
@@ -288,23 +288,23 @@ function dibujarResumen(){
   const l=activos(),tot=l.reduce((s,m)=>s+efecto(m).deuda,0),S=2,W=540,fila=40,top=150,H=top+fila*l.length+120,c=document.createElement('canvas');c.width=W*S;c.height=H*S;
   const x=c.getContext('2d');x.scale(S,S);const F='InterVariable,Inter,-apple-system,system-ui,sans-serif';
   x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#0071E3';x.fillRect(0,0,W,6);
-  x.fillStyle='#1d1d1f';x.font='700 26px '+F;x.fillText('Gastos con Yulisa',32,56);
+  x.fillStyle='#1d1d1f';x.font='700 26px '+F;x.fillText('Gastos · saldo por pagar',32,56);
   x.fillStyle='#6e6e73';x.font='400 15px '+F;x.fillText((l.length?'Del '+fCorta(l[0].fecha)+' al ':'Al ')+fCorta(HOY)+' '+HOY.slice(0,4),32,82);
-  const cols=[32,W-170,W-32];x.font='600 12px '+F;x.fillText('CONCEPTO',cols[0],top-20);x.textAlign='right';x.fillText('TOTAL',cols[1],top-20);x.fillText('YULISA',cols[2],top-20);x.textAlign='left';
+  const cols=[32,W-170,W-32];x.font='600 12px '+F;x.fillText('CONCEPTO',cols[0],top-20);x.textAlign='right';x.fillText('TOTAL',cols[1],top-20);x.fillText('POR PAGAR',cols[2],top-20);x.textAlign='left';
   x.strokeStyle='#e5e5ea';x.lineWidth=1;
   l.forEach((m,i)=>{const y=top+i*fila,e=efecto(m);x.beginPath();x.moveTo(32,y-8);x.lineTo(W-32,y-8);x.stroke();
     x.fillStyle='#1d1d1f';x.font='500 15px '+F;let t=fCorta(m.fecha)+'  '+m.concepto;while(x.measureText(t).width>W-250&&t.length>4)t=t.slice(0,-2)+'…';
     x.fillText(t,cols[0],y+18);x.textAlign='right';x.fillStyle='#6e6e73';x.font='400 15px '+F;if(m.division!=='pago')x.fillText(Q(m.monto),cols[1],y+18);
     x.fillStyle=m.division==='pago'?'#248a3d':'#1d1d1f';x.font='600 15px '+F;x.fillText(Q(e.deuda),cols[2],y+18);x.textAlign='left'});
   const y=top+l.length*fila;x.fillStyle='#f5f5f7';x.beginPath();x.roundRect?x.roundRect(24,y+4,W-48,64,14):x.rect(24,y+4,W-48,64);x.fill();
-  x.fillStyle='#1d1d1f';x.font='600 17px '+F;x.fillText('Total que debe Yulisa',40,y+42);x.textAlign='right';x.font='700 24px '+F;x.fillText(Q(tot),W-40,y+44);x.textAlign='left';
+  x.fillStyle='#1d1d1f';x.font='600 17px '+F;x.fillText('Saldo por pagar',40,y+42);x.textAlign='right';x.font='700 24px '+F;x.fillText(Q(tot),W-40,y+44);x.textAlign='left';
   x.fillStyle='#8e8e93';x.font='400 12px '+F;x.fillText('Gastos personales · '+fCorta(HOY)+' '+HOY.slice(0,4),32,H-24);return c}
 async function copiarImagen(){const c=dibujarResumen(),blob=await new Promise(r=>c.toBlob(r,'image/png'));
   try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);toast('Imagen copiada. Pégala en WhatsApp');return}catch(_){}
-  const f=new File([blob],'gastos-yulisa.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(_){}}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='gastos-yulisa.png';a.click();toast('Imagen descargada')}
-function exportar(){const filas=[['Fecha','Concepto','Categoría','Monto','División','Yulisa debe','Mi parte']];
-  [...movs].sort((a,b)=>a.fecha.localeCompare(b.fecha)).forEach(m=>{const e=efecto(m);filas.push([m.fecha,m.concepto,(CATS[m.cat]||CATS.otro).n,m.monto.toFixed(2),{mitad:'Mitad',ella:'Todo de Yulisa',pago:'Pago'}[m.division],e.deuda.toFixed(2),e.mia.toFixed(2)])});
+  const f=new File([blob],'gastos.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(_){}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='gastos.png';a.click();toast('Imagen descargada')}
+function exportar(){const filas=[['Fecha','Concepto','Categoría','Monto','División','Por pagar','Mi parte']];
+  [...movs].sort((a,b)=>a.fecha.localeCompare(b.fecha)).forEach(m=>{const e=efecto(m);filas.push([m.fecha,m.concepto,(CATS[m.cat]||CATS.otro).n,m.monto.toFixed(2),{mitad:'Mitad',ella:'Completo',pago:'Pago'}[m.division],e.deuda.toFixed(2),e.mia.toFixed(2)])});
   const csv='﻿'+filas.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='gastos-personales-'+HOY+'.csv';a.click()}
 let tSinc=Date.now();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&sb&&uid&&ultima&&Date.now()-tSinc>300000){tSinc=Date.now();sincronizar(false)}});
@@ -328,7 +328,7 @@ function revisarImportacion(){const l=leerImportacion();if(!l)return;
    ${saldos.length?`<label class="campo" style="display:flex;gap:10px;align-items:center;padding:12px 16px"><input type="checkbox" id="impQuitar" checked style="width:20px;height:20px"><span style="color:var(--tinta)">Quitar mi «Saldo anterior» de ${Q(quitar)} (la hoja ya trae el saldo)</span></label>`:''}
    <div class="resumen-div" id="impRes"></div></div>`;
   document.body.appendChild(d);
-  const res=()=>{const q=saldos.length&&d.querySelector('#impQuitar').checked;d.querySelector('#impRes').innerHTML=`${nuevos.length} movimientos · Yulisa quedará debiendo <b>${Q(actual+suma-(q?quitar:0))}</b>`};res();
+  const res=()=>{const q=saldos.length&&d.querySelector('#impQuitar').checked;d.querySelector('#impRes').innerHTML=`${nuevos.length} movimientos · el saldo por pagar quedará en <b>${Q(actual+suma-(q?quitar:0))}</b>`};res();
   if(saldos.length)d.querySelector('#impQuitar').onchange=res;
   d.querySelector('[data-x]').onclick=()=>{olvidarImp();d.remove()};
   d.querySelector('[data-ok]').onclick=async ev=>{const b=ev.currentTarget;if(b.disabled)return;b.disabled=true;let n=0;
