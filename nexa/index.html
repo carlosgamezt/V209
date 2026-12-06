@@ -1397,14 +1397,6 @@ html:root body .card .row:has(>span[style*="min-width:140px"]):has(select)>span{
 html:root body .card .row:has(>span[style*="min-width:140px"]):has(select){gap:6px!important;padding:8px 0 10px!important;margin:0!important;border-bottom:1px solid rgba(0,0,0,.06)}
 html:root body .card .row:has(>span[style*="min-width:140px"]):has(select)>select{flex:1 1 0!important;min-width:0!important;width:auto!important;padding-left:10px!important;padding-right:26px!important;background-position:right 8px center!important}
 html:root body .card .row:has(>span[style*="min-width:140px"]):has(select)>button{flex:none!important;padding:8px 14px!important;margin:0!important}
-/* Barra superior: los botones caben (si no, bajan a una segunda línea; nunca se corre de lado) */
-html:root body header.top{flex-wrap:wrap!important;row-gap:6px!important;column-gap:5px!important;overflow:visible!important}
-html:root body header.top button,html:root body header.top .hb{min-height:32px!important;padding:4px 8px!important;font-size:12px!important;margin:0!important;gap:3px!important}
-html:root body header.top:has(#fcs)>*{order:3}
-html:root body header.top:has(#fcs)>.tt{order:0;flex:0 0 auto!important}
-html:root body header.top #fcs{order:1;flex:1 1 calc(100% - 150px)!important;width:auto!important;min-width:0!important;max-width:none!important;min-height:34px!important;margin:0!important;padding:4px 26px 4px 10px!important;font-size:16px!important;text-overflow:ellipsis!important}
-html:root body header.top:has(#fcs)>.hout{order:2}
-html:root body header.top .tt{flex:1 1 auto!important;min-width:0!important}
 /* Avisos por persona: texto normal, sin rayita, regiones en dos columnas */
 html:root body .wch .row:last-child{display:grid!important;grid-template-columns:1fr 1fr!important;column-gap:16px!important}
 html:root body .wch .row:last-child label:first-child{grid-column:1/-1}
