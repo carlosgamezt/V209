@@ -1,6 +1,6 @@
 /* NEXA · tema (prototipo): Claro / Oscuro / Automático, guardado en este dispositivo. */
 (()=>{const D=document.documentElement,K='nexa_tema',mq=matchMedia('(prefers-color-scheme: dark)');
-const leer=()=>{try{return localStorage.getItem(K)||'oscuro'}catch(_){return 'oscuro'}};
+const leer=()=>{try{return localStorage.getItem(K)||'auto'}catch(_){return 'auto'}};
 const aplicar=()=>{const t=leer(),r=t==='auto'?(mq.matches?'oscuro':'claro'):t;D.dataset.tema=r;D.style.colorScheme=r==='oscuro'?'dark':'light';
  document.querySelectorAll('#nxTema [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));window.nexaTemaOscuroPasar&&nexaTemaOscuroPasar()};
 aplicar();mq.addEventListener('change',aplicar);
