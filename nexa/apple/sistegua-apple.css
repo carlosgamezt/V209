@@ -225,3 +225,74 @@ html:root body .nxbox{background:rgba(29,29,31,.9)!important;-webkit-backdrop-fi
 html:root body .nxbox button{font-family:"InterVariable",Inter,sans-serif!important;font-weight:600!important}
 html:root body .nxbox .nxb-pri{background:#0071e3!important}
 html:root body .nxbox .nxb-pri:hover{background:#0077ed!important}
+
+/* v568 · Usuarios y Datos en el teléfono: las tablas .tb.cmp pasan a filas apiladas (sin correr de lado). Solo presentación. */
+@media(max-width:640px){
+html:root body .tb.cmp{overflow:visible!important}
+html:root body .tb.cmp table,html:root body .tb.cmp tbody{display:block!important;width:100%!important;min-width:0!important}
+html:root body .tb.cmp thead{display:none!important}
+html:root body .tb.cmp tr{display:flex!important;flex-wrap:wrap!important;align-items:baseline!important;gap:2px 0!important;padding:12px 2px!important;border-bottom:1px solid rgba(0,0,0,.08)!important;background:none!important}
+html:root body .tb.cmp tr:last-child{border-bottom:0!important}
+html:root body .tb.cmp td{display:block!important;padding:0!important;border:0!important;min-width:0!important;font-size:13px!important;color:#6e6e73!important;background:none!important}
+html:root body .tb.cmp td:first-child{flex:1 1 100%!important;font-size:15px!important;font-weight:600!important;color:#1d1d1f!important}
+html:root body .tb.cmp td:first-child small{font-weight:400!important;color:#6e6e73!important}
+html:root body .tb.cmp td:first-child br{display:none}
+html:root body .tb.cmp td:first-child small::before{content:"\00a0· "}
+html:root body .tb.cmp td:nth-child(n+3):not(:last-child):not(:empty)::before{content:"\00a0· "}
+html:root body .tb.cmp td:last-child:not(:first-child){flex:1 1 100%!important;display:flex!important;flex-wrap:wrap!important;gap:8px!important;margin-top:8px!important}
+html:root body .tb.cmp td:last-child:empty{display:none!important}
+html:root body .tb.cmp td button{margin:0!important;padding:8px 14px!important;font-size:13px!important;border-radius:980px!important;white-space:nowrap!important}
+html:root body .tb.cmp td input{width:100%!important;min-width:0!important;font-size:16px!important}
+/* Accesos (5 columnas): la columna «Acceso» ocupa su propia línea */
+html:root body .tb.cmp tr>td:nth-child(4):not(:last-child){flex:1 1 100%!important;margin-top:6px!important;color:#1d1d1f!important}
+html:root body .tb.cmp tr>td:nth-child(4):not(:last-child)::before{content:none!important}
+html:root body .tb.cmp tr>td:nth-child(4):not(:last-child):has(>b:not(:empty))::before{content:"Usuario: "!important;color:#6e6e73}
+html:root body .tb.cmp tr>td:nth-child(4) small{display:block!important;color:#6e6e73!important}
+html:root body .tb.cmp tr>td:nth-child(4) br{display:none}
+/* Fila de edición (una sola celda) */
+html:root body .tb.cmp td[colspan]{flex:1 1 100%!important;font-weight:400!important;font-size:14px!important}
+html:root body .tb.cmp td[colspan] .row>div{min-width:0!important;flex:1 1 100%!important}
+/* Contraseñas generadas: etiqueta de cada dato */
+html:root body .tb.cmp table:has(button[onclick^="copyCred"]) td:nth-child(2)::before{content:"Usuario: "}
+html:root body .tb.cmp table:has(button[onclick^="copyCred"]) td:nth-child(3){flex:1 1 100%!important}
+html:root body .tb.cmp table:has(button[onclick^="copyCred"]) td:nth-child(3)::before{content:"Contraseña: "!important}
+html:root body .tb.cmp table:has(button[onclick^="copyCred"]) td:nth-child(2){flex:1 1 100%!important}
+html:root body .tb.cmp table:has(button[onclick^="copyCred"]) td:nth-child(3) b{color:#1d1d1f}
+/* Quién puede eliminar planes: «Región» delante del número */
+html:root body .tb.cmp table:has(button[onclick^="cfgSetDel"]) td:nth-child(3):not(:empty)::before{content:"\00a0· Región "}
+/* Activado / Desactivado por región: un control compacto en la misma línea */
+html:root body .card .row:has(>span[style*="min-width:140px"]):not(:has(select)){flex-wrap:nowrap!important;gap:6px!important;padding:6px 0!important;border-bottom:1px solid rgba(0,0,0,.06)}
+html:root body .card .row:has(>span[style*="min-width:140px"]):not(:has(select))>span{min-width:0!important;font-size:14px!important}
+html:root body .card .row:has(>span[style*="min-width:140px"]):not(:has(select))>button{flex:none!important;padding:7px 12px!important;font-size:13px!important;margin:0!important}
+/* Cambiar rol: nombre arriba, rol/región/botón abajo */
+html:root body .card .row:has(>span[style*="min-width:140px"]):has(select)>span{flex:1 1 100%!important}
+html:root body .card .row:has(>span[style*="min-width:140px"]):has(select){gap:6px!important;padding:8px 0 10px!important;margin:0!important;border-bottom:1px solid rgba(0,0,0,.06)}
+html:root body .card .row:has(>span[style*="min-width:140px"]):has(select)>select{flex:1 1 0!important;min-width:0!important;width:auto!important;padding-left:10px!important;padding-right:26px!important;background-position:right 8px center!important}
+html:root body .card .row:has(>span[style*="min-width:140px"]):has(select)>button{flex:none!important;padding:8px 14px!important;margin:0!important}
+/* Barra superior: los botones caben (si no, bajan a una segunda línea; nunca se corre de lado) */
+html:root body header.top{flex-wrap:wrap!important;row-gap:6px!important;column-gap:5px!important;overflow:visible!important}
+html:root body header.top button,html:root body header.top .hb{min-height:32px!important;padding:4px 8px!important;font-size:12px!important;margin:0!important;gap:3px!important}
+html:root body header.top:has(#fcs)>*{order:3}
+html:root body header.top:has(#fcs)>.tt{order:0;flex:0 0 auto!important}
+html:root body header.top #fcs{order:1;flex:1 1 calc(100% - 150px)!important;width:auto!important;min-width:0!important;max-width:none!important;min-height:34px!important;margin:0!important;padding:4px 26px 4px 10px!important;font-size:16px!important;text-overflow:ellipsis!important}
+html:root body header.top:has(#fcs)>.hout{order:2}
+html:root body header.top .tt{flex:1 1 auto!important;min-width:0!important}
+/* Avisos por persona: texto normal, sin rayita, regiones en dos columnas */
+html:root body .wch .row:last-child{display:grid!important;grid-template-columns:1fr 1fr!important;column-gap:16px!important}
+html:root body .wch .row:last-child label:first-child{grid-column:1/-1}
+html:root body .wch label{font-size:15px!important;font-weight:400!important;color:#1d1d1f!important;padding:9px 0!important;border-top:1px solid rgba(0,0,0,.07)!important}
+html:root body .wch input[type=checkbox]{margin-left:0!important}
+html:root body .wch input[type=checkbox]::before{content:none!important}
+}
+/* Interruptores (todos los equipos): azul Apple y bolita redonda también al encender (antes salía una rayita) */
+html:root body input[type=checkbox]{background:#e9e9eb!important;box-shadow:inset 0 0 0 1px rgba(0,0,0,.04)!important}
+html:root body input[type=checkbox]::after{content:""!important;position:absolute!important;top:2px!important;left:2px!important;width:18px!important;height:18px!important;border:0!important;border-radius:50%!important;background:#fff!important;box-shadow:0 1px 3px rgba(0,0,0,.25)!important;transform:none!important;transition:transform .18s!important}
+html:root body input[type=checkbox]:checked{background:#0071e3!important}
+html:root body input[type=checkbox]:checked::after{transform:translateX(16px)!important}
+/* Activado / Desactivado por región: un solo control de dos partes (como iOS), en la misma línea */
+@media(max-width:640px){
+html:root body .card .row:has(>span[style*="min-width:140px"]):not(:has(select))>button{border-radius:0!important;border:0!important;background:#e9e9eb!important;color:#1d1d1f!important;min-height:32px!important}
+html:root body .card .row:has(>span[style*="min-width:140px"]):not(:has(select))>button:not(.sec){background:#0071e3!important;color:#fff!important}
+html:root body .card .row:has(>span[style*="min-width:140px"]):not(:has(select))>span+button{border-radius:980px 0 0 980px!important;margin-left:auto!important}
+html:root body .card .row:has(>span[style*="min-width:140px"]):not(:has(select))>button:last-child{border-radius:0 980px 980px 0!important;margin-left:-6px!important}
+}
