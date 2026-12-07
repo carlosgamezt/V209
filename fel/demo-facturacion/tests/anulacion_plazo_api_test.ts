@@ -66,7 +66,7 @@ Deno.test({ name: "plazo de anulación SIMULADA: rechazo con código estable y s
 
     // ---- 1. CON NIT y emitido hoy: vigente; la pantalla recibe hasta cuándo; se anula
     const nitHoy = await certificado(nitCli, hoy), p1 = await plazo(nitHoy);
-    assert.equal(p1?.estado, "vigente"); assert.equal(p1?.regla, "iva"); assert.equal(p1?.aplicar, true); assert.equal(p1?.hoy, hoy); assert.equal(p1?.venceDia, limiteIva(hoy, { aplicar: true, modoIva: "ultimo_dia_habil", margenDias: 0, margenSegundos: 30, cfDiasDespues: 1, feriados: [] }));
+    assert.equal(p1?.estado, "vigente"); assert.equal(p1?.regla, "iva"); assert.equal(p1?.aplicar, true); assert.equal(p1?.hoy, hoy); assert.equal(p1?.venceDia, limiteIva(hoy, { aplicar: true, modoIva: "ultimo_dia_habil", margenDias: 0, margenSegundos: 30, cfDiasDespues: 1, feriados: [], calendarioGt: true }));
     assert.equal(p1?.inferido, true); assert.ok(p1?.advertencias.length > 0, "avisa que el día del IVA es un supuesto");
     assert.equal((await anular(nitHoy)).json.documento.estado_fiscal, "anulado");
 

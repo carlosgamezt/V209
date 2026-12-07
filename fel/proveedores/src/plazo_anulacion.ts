@@ -12,6 +12,7 @@
 //   · Qué hacer con un receptor CF y un tipo de DTE que la SAT no lista: por omisión se aplica la regla CF (la más estricta).
 //   · El margen de seguridad antes de medianoche (30 s): el certificador estampa la fecha de anulación al recibir la solicitud, no al validarla aquí.
 import { diasEntre, fechaReal, hoyGt, sumarDias } from "./fecha_emision.ts";
+import { esFeriadoGuatemala } from "./feriados_gt.ts";
 
 export const FUENTE_PLAZO_ANULACION = "SAT · Reglas y Validaciones v2.2 (abril 2026), 2.12.6 y 2.13";
 /** Tipos de DTE a los que la SAT aplica la regla «día de emisión y día posterior» cuando el receptor es CF (CONFIRMADO, 2.12.6). */
@@ -35,8 +36,10 @@ export interface ParametrosPlazoAnulacion {
   cfDiasDespues: number;
   /** Feriados (AAAA-MM-DD) que no cuentan como día hábil en el modo «ultimo_dia_habil». Vacío por omisión: no se inventa un calendario. */
   feriados: readonly string[];
+  /** true: además de `feriados`, no cuentan como hábiles los asuetos de Guatemala (feriados_gt.ts: Código de Trabajo art. 127 y Decreto 19-2018, criterio conservador). */
+  calendarioGt: boolean;
 }
-export const PARAMETROS_PLAZO_ANULACION_POR_OMISION: Readonly<ParametrosPlazoAnulacion> = Object.freeze({ aplicar: true, modoIva: "ultimo_dia_habil", margenDias: 0, margenSegundos: 30, cfDiasDespues: 1, feriados: Object.freeze([]) as readonly string[] });
+export const PARAMETROS_PLAZO_ANULACION_POR_OMISION: Readonly<ParametrosPlazoAnulacion> = Object.freeze({ aplicar: true, modoIva: "ultimo_dia_habil", margenDias: 0, margenSegundos: 30, cfDiasDespues: 1, feriados: Object.freeze([]) as readonly string[], calendarioGt: true });
 const MODOS: readonly string[] = ["ultimo_dia_habil", "ultimo_dia_calendario", "fin_mes_emision"];
 const entero = (v: unknown, min: number, max: number): number | null => (typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : null);
 
@@ -50,7 +53,8 @@ export function normalizarParametrosPlazo(entrada: unknown): { parametros: Param
     if (Array.isArray(e.feriados) && e.feriados.length <= 400 && e.feriados.every((f) => typeof f === "string" && fechaReal(f))) feriados = Object.freeze([...new Set(e.feriados as string[])].sort());
     else adv.push("Parámetro «feriados» no válido (se esperan fechas AAAA-MM-DD reales): se ignora.");
   }
-  return { parametros: { aplicar, modoIva, margenDias: num("margenDias", 0, 28), margenSegundos: num("margenSegundos", 0, 3600), cfDiasDespues: num("cfDiasDespues", 0, 30), feriados }, advertencias: adv };
+  let calendarioGt = o.calendarioGt; if (e.calendarioGt !== undefined) { if (typeof e.calendarioGt === "boolean") calendarioGt = e.calendarioGt; else adv.push("Parámetro «calendarioGt» no válido: se usa «sí»."); }
+  return { parametros: { calendarioGt, aplicar, modoIva, margenDias: num("margenDias", 0, 28), margenSegundos: num("margenSegundos", 0, 3600), cfDiasDespues: num("cfDiasDespues", 0, 30), feriados }, advertencias: adv };
 }
 
 export interface SugerenciaPlazo {
@@ -114,7 +118,7 @@ export function fechaGuatemalaDe(valor: unknown): string | null {
 export function limiteIva(fechaEmision: string, p: ParametrosPlazoAnulacion): string {
   const finEmision = ultimoDiaDelMes(fechaEmision);
   let limite = p.modoIva === "fin_mes_emision" ? finEmision : ultimoDiaDelMes(mesSiguiente(fechaEmision));
-  if (p.modoIva === "ultimo_dia_habil") { const fer = new Set(p.feriados); for (let i = 0; i < 40 && (diaSemana(limite) === 0 || diaSemana(limite) === 6 || fer.has(limite)); i++) limite = sumarDias(limite, -1); }
+  if (p.modoIva === "ultimo_dia_habil") { const fer = new Set(p.feriados); for (let i = 0; i < 40 && (diaSemana(limite) === 0 || diaSemana(limite) === 6 || (fer.has(limite) || (p.calendarioGt !== false && esFeriadoGuatemala(limite)))); i++) limite = sumarDias(limite, -1); }
   return p.margenDias ? sumarDias(limite, -p.margenDias) : limite;
 }
 
@@ -145,7 +149,7 @@ export function evaluarPlazoAnulacion(e: EntradaPlazo): PlazoAnulacion {
   const esCf = e.receptorId.trim().toUpperCase() === "CF", regla: "iva" | "cf" = esCf ? "cf" : "iva", periodo = emi.slice(0, 7);
   let inferido = !esCf;   // el vencimiento del IVA es inferido; la regla CF para los tipos que lista la SAT, no
   if (esCf && !TIPOS_REGLA_CF_SAT.includes(tipo)) { inferido = true; advertencias.push(`La SAT no lista el tipo de DTE «${tipo}» en la regla de Consumidor Final: se aplica igualmente (la más estricta). Confírmalo con tu contador.`); }
-  if (!esCf) advertencias.push(`El día exacto de vencimiento de la declaración mensual del IVA no consta en la fuente oficial leída: se calcula con el modo «${p.modoIva}»${p.modoIva === "ultimo_dia_habil" ? ` (último día hábil de lunes a viernes${p.feriados.length ? ` salvo ${p.feriados.length} feriado(s) configurado(s)` : "; NO se conocen feriados: configúralos"})` : ""}${p.margenDias ? ` con ${p.margenDias} día(s) de margen` : ""}. Confírmalo con tu contador y ajusta el parámetro.`);
+  if (!esCf) advertencias.push(`El día exacto de vencimiento de la declaración mensual del IVA no consta en la fuente oficial leída: se calcula con el modo «${p.modoIva}»${p.modoIva === "ultimo_dia_habil" ? ` (último día hábil de lunes a viernes${p.calendarioGt !== false ? ", sin los asuetos de Guatemala" : ""}${p.feriados.length ? ` ni ${p.feriados.length} feriado(s) configurado(s)` : p.calendarioGt !== false ? "" : "; NO se conocen feriados: configúralos"})` : ""}${p.margenDias ? ` con ${p.margenDias} día(s) de margen` : ""}. Confírmalo con tu contador y ajusta el parámetro.`);
   const venceDia = esCf ? sumarDias(emi, p.cfDiasDespues) : limiteIva(emi, p);
   const finDia = Date.parse(sumarDias(venceDia, 1) + `T0${GT_HORAS}:00:00Z`), noEnviarMs = finDia - p.margenSegundos * 1000, ahoraMs = e.ahora.getTime();
   const diasRestantes = diasEntre(hoy, venceDia), segundosRestantes = Math.floor((noEnviarMs - ahoraMs) / 1000), vigente = ahoraMs < noEnviarMs;

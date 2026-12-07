@@ -10,8 +10,8 @@ const SIN_MARGEN: Partial<ParametrosPlazoAnulacion> = { margenSegundos: 0 };
 const iva = (emision: string, ahora: string, parametros: Partial<ParametrosPlazoAnulacion> = SIN_MARGEN, extra: Record<string, unknown> = {}) => evaluarPlazoAnulacion({ fechaEmision: emision, receptorId: "44653948", tipoDte: "FACT", ahora: gt(ahora), parametros, ...extra });
 const cf = (emision: string, ahora: string, parametros: Partial<ParametrosPlazoAnulacion> = SIN_MARGEN, tipo = "FACT") => evaluarPlazoAnulacion({ fechaEmision: emision, receptorId: "CF", tipoDte: tipo, ahora: gt(ahora), parametros });
 
-Deno.test("valores de omisión CONSERVADORES: el plazo se aplica, último día hábil, 30 s de margen, CF = emisión + 1 día, ningún feriado inventado", () => {
-  assert.deepEqual({ ...OMISION }, { aplicar: true, modoIva: "ultimo_dia_habil", margenDias: 0, margenSegundos: 30, cfDiasDespues: 1, feriados: [] });
+Deno.test("valores de omisión CONSERVADORES: el plazo se aplica, último día hábil, 30 s de margen, CF = emisión + 1 día, asuetos de Guatemala por ley y ningún otro feriado inventado", () => {
+  assert.deepEqual({ ...OMISION }, { aplicar: true, modoIva: "ultimo_dia_habil", margenDias: 0, margenSegundos: 30, cfDiasDespues: 1, feriados: [], calendarioGt: true });
   assert.ok(Object.isFrozen(OMISION), "los valores de omisión no se pueden alterar desde fuera");
   assert.deepEqual([...TIPOS_REGLA_CF_SAT], ["FACT", "FCAM", "FPEQ", "FCAP", "FEPE", "FESP", "FARP", "FCRP", "FPEC", "FCPC", "FACP"], "los 11 tipos que lista la SAT (2.12.6)");
 });
@@ -20,8 +20,8 @@ Deno.test("parámetros: lo ausente toma la omisión sin aviso; lo presente pero 
   assert.deepEqual(normalizarParametrosPlazo(undefined), { parametros: { ...OMISION }, advertencias: [] });
   assert.deepEqual(normalizarParametrosPlazo(null).advertencias, []); assert.deepEqual(normalizarParametrosPlazo("texto").advertencias, []); assert.deepEqual(normalizarParametrosPlazo([1]).parametros, { ...OMISION });
   const ok = normalizarParametrosPlazo({ aplicar: false, modoIva: "ultimo_dia_calendario", margenDias: 3, margenSegundos: 90, cfDiasDespues: 2, feriados: ["2026-12-25", "2026-06-30", "2026-06-30"] });
-  assert.deepEqual(ok.parametros, { aplicar: false, modoIva: "ultimo_dia_calendario", margenDias: 3, margenSegundos: 90, cfDiasDespues: 2, feriados: ["2026-06-30", "2026-12-25"] }, "feriados sin repetir y ordenados"); assert.deepEqual(ok.advertencias, []);
-  for (const [campo, malo] of [["aplicar", "no"], ["aplicar", 0], ["modoIva", "otro"], ["modoIva", 1], ["margenDias", -1], ["margenDias", 29], ["margenDias", 1.5], ["margenDias", "2"], ["margenSegundos", 3601], ["margenSegundos", NaN], ["cfDiasDespues", 31], ["cfDiasDespues", -1], ["feriados", "2026-12-25"], ["feriados", ["2026-02-30"]], ["feriados", ["2026-12-25", 5]]] as const) {
+  assert.deepEqual(ok.parametros, { aplicar: false, modoIva: "ultimo_dia_calendario", margenDias: 3, margenSegundos: 90, cfDiasDespues: 2, feriados: ["2026-06-30", "2026-12-25"], calendarioGt: true }, "feriados sin repetir y ordenados"); assert.deepEqual(ok.advertencias, []);
+  for (const [campo, malo] of [["aplicar", "no"], ["aplicar", 0], ["modoIva", "otro"], ["modoIva", 1], ["margenDias", -1], ["margenDias", 29], ["margenDias", 1.5], ["margenDias", "2"], ["margenSegundos", 3601], ["margenSegundos", NaN], ["cfDiasDespues", 31], ["cfDiasDespues", -1], ["feriados", "2026-12-25"], ["feriados", ["2026-02-30"]], ["feriados", ["2026-12-25", 5]], ["calendarioGt", "si"], ["calendarioGt", 1]] as const) {
     const r = normalizarParametrosPlazo({ [campo]: malo }); assert.equal(r.advertencias.length, 1, `${campo}=${String(malo)} avisa`); assert.deepEqual(r.parametros, { ...OMISION }, `${campo}=${String(malo)} vuelve a la omisión`); assert.equal(r.parametros.aplicar, true);
   }
   assert.equal(normalizarParametrosPlazo({ feriados: Array.from({ length: 401 }, (_, i) => `2026-01-${String((i % 28) + 1).padStart(2, "0")}`) }).advertencias.length, 1, "lista de feriados desmesurada");
@@ -37,7 +37,7 @@ Deno.test("fechaGuatemalaDe: día simple, hora local sin desfase (como se certif
 
 Deno.test("último día del mes y límite del IVA: mes de 28/29/30/31 días, cambio de año, fin de semana, feriados y margen en días", () => {
   assert.equal(ultimoDiaDelMes("2026-02-10"), "2026-02-28"); assert.equal(ultimoDiaDelMes("2028-02-10"), "2028-02-29", "año bisiesto"); assert.equal(ultimoDiaDelMes("2026-04-01"), "2026-04-30"); assert.equal(ultimoDiaDelMes("2026-12-31"), "2026-12-31");
-  const p = (x: Partial<ParametrosPlazoAnulacion> = {}) => normalizarParametrosPlazo(x).parametros;
+  const p = (x: Partial<ParametrosPlazoAnulacion> = {}) => normalizarParametrosPlazo({ calendarioGt: false, ...x }).parametros;   // mecánica pura: sin el calendario de Guatemala (tiene su propia prueba)
   // octubre 2026: el 31 es sábado → hábil = viernes 30; calendario = 31
   assert.equal(limiteIva("2026-09-15", p()), "2026-10-30"); assert.equal(limiteIva("2026-09-15", p({ modoIva: "ultimo_dia_calendario" })), "2026-10-31"); assert.equal(limiteIva("2026-09-15", p({ modoIva: "fin_mes_emision" })), "2026-09-30");
   assert.equal(limiteIva("2026-10-30", p()), "2026-11-30", "el 30 de nov. es lunes"); assert.equal(limiteIva("2026-12-10", p()), "2027-01-29", "cambio de año: el 31 de ene. de 2027 es domingo → viernes 29");
@@ -175,4 +175,23 @@ Deno.test("MONOTONÍA: con el reloj avanzando de hora en hora, cada documento pa
 Deno.test("VENCIDO a CF: no sugiere nota de crédito (la SAT no la admite a Consumidor Final, regla 5004 de Digifact)", () => {
   const r = cf("2026-11-02", "2026-11-10T10:00:00");
   assert.equal(r.estado, "vencido"); assert.equal(r.sugerencia?.notaCredito, false); assert.match(r.sugerencia!.texto, /Consumidor Final/); assert.match(r.sugerencia!.texto, /extemporánea/);
+});
+
+Deno.test("CALENDARIO DE GUATEMALA (Código de Trabajo art. 127, Decreto 19-2018, CC 5536-2018): los asuetos no son días hábiles para el límite del IVA", async () => {
+  const { feriadosGuatemala, domingoDePascua, lunesDeTraslado } = await import("../src/feriados_gt.ts");
+  assert.equal(domingoDePascua(2026), "2026-04-05"); assert.equal(domingoDePascua(2027), "2027-03-28"); assert.equal(domingoDePascua(2024), "2024-03-31");
+  assert.equal(lunesDeTraslado("2026-06-30"), "2026-06-29", "martes → lunes anterior"); assert.equal(lunesDeTraslado("2027-06-30"), "2027-06-28", "miércoles → lunes anterior");
+  assert.equal(lunesDeTraslado("2028-06-30"), "2028-07-03", "viernes → lunes siguiente"); assert.equal(lunesDeTraslado("2030-06-30"), "2030-07-01", "domingo → lunes siguiente");
+  const f26 = feriadosGuatemala(2026);
+  for (const d of ["2026-01-01", "2026-04-01", "2026-04-02", "2026-04-03", "2026-04-04", "2026-05-01", "2026-06-29", "2026-06-30", "2026-08-15", "2026-09-15", "2026-10-20", "2026-11-01", "2026-12-24", "2026-12-25", "2026-12-31"]) assert.ok(f26.includes(d), d);
+  assert.ok(!f26.includes("2026-05-04") && !f26.includes("2026-10-19"), "el 1 de mayo y el 20 de octubre NO se trasladan (CC 5536-2018)");
+  const p = (x: Partial<ParametrosPlazoAnulacion> = {}) => normalizarParametrosPlazo(x).parametros;
+  assert.equal(limiteIva("2026-05-20", p()), "2026-06-26", "junio 2026: martes 30 (Día del Ejército) y lunes 29 (traslado) no son hábiles → viernes 26");
+  assert.equal(limiteIva("2026-11-10", p()), "2026-12-30", "diciembre 2026: el 31 (jueves, medio día) no cuenta → miércoles 30");
+  assert.equal(limiteIva("2027-02-10", p()), "2027-03-31", "marzo 2027: el miércoles 31 es hábil (la Semana Santa empieza el 24)");
+  assert.equal(limiteIva("2029-02-10", p()), "2029-03-27", "marzo 2029: Pascua el 1 de abril → miércoles 28 a sábado 31 Santos → martes 27");
+  assert.equal(limiteIva("2026-05-20", p({ calendarioGt: false })), "2026-06-30", "se puede apagar el calendario (queda solo lo configurado)");
+  assert.equal(limiteIva("2026-09-10", p({ feriados: ["2026-10-30"] })), "2026-10-29", "los días configurados se SUMAN al calendario");
+  const r = evaluarPlazoAnulacion({ fechaEmision: "2026-05-20", receptorId: "44653948", tipoDte: "FACT", ahora: gt("2026-06-27T10:00:00"), parametros: SIN_MARGEN });
+  assert.equal(r.estado, "vencido"); assert.equal(r.venceDia, "2026-06-26"); assert.ok(r.advertencias.some((a) => a.includes("asuetos de Guatemala")), "la advertencia dice que se usan los asuetos");
 });
