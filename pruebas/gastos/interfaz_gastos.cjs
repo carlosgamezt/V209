@@ -8,7 +8,7 @@ let fallos = 0; const ok = (c, m) => { if (!c) { fallos++; console.log('FALLO ' 
 const VER = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').match(/const APP_VER='(v\d+)'/)[1];
 const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html'; if (p === '/version.json') { r.writeHead(200); return r.end(JSON.stringify({ v: VER })) } const f = path.join(ROOT, p); if (!fs.existsSync(f)) { r.writeHead(404); return r.end() } r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : p.endsWith('.html') ? 'text/html' : p.endsWith('.woff2') ? 'font/woff2' : 'application/octet-stream' }); fs.createReadStream(f).pipe(r) });
 const CTX = () => { const orig = window.supabase.createClient; window.supabase.createClient = (...a) => { const c = orig(...a); window.__RPC = 0; c.schema = () => ({ rpc: async (fn) => { if (fn === 'mis_invitaciones') return { data: [], error: null }; window.__RPC++; const m = window.__CTXMODO; return { data: { plataforma: m === 'plat', empresas: [{ id: 'E1', nombre: 'Empresa NEXA', roles: ['operaciones.admin'], modulos: [{ modulo: 'operaciones' }] }] }, error: null } } }); return c } };
-const vp = movil => movil ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' };
+const vp = movil => movil ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, serviceWorkers: 'block' };
 async function nexa(browser, port, modo, movil) {
   const ctx = await browser.newContext(vp(movil)), page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(String(e))); page.__errs = errs;
   await page.route(/config\.js/, r => r.fulfill({ contentType: 'text/javascript', body: "window.PA_CONFIG={url:'https://fake.supabase.co',key:'k'};" }));
@@ -39,7 +39,7 @@ const cap = async (p, n) => { if (CAP) await p.screenshot({ path: path.join(CAP,
 (async () => {
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const port = srv.address().port, browser = await chromium.launch();
   for (const movil of [false, true]) {
-    const D = movil ? 'celular 390 px' : 'PC 1280 px';
+    const D = movil ? 'celular 390 px' : 'PC 1440 px';
     let p = await nexa(browser, port, 'plat', movil);
     ok(await p.locator(B).count() === 1 && (movil ? /💰 Gastos$/ : /💰 Gastos personales/).test((await p.locator(B).textContent()).trim()) && await p.locator('button.hout').count() === 1, `${D}: el creador ve «💰 Gastos personales» y Salir sigue ahí`);
     if (movil) ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'celular: con el botón nuevo la cabecera no se sale del ancho');
@@ -71,6 +71,7 @@ const cap = async (p, n) => { if (CAP) await p.screenshot({ path: path.join(CAP,
   const png = await p.evaluate(() => dibujarResumen().toDataURL()); if (CAP) fs.writeFileSync(path.join(CAP, 'imagen-compartir.png'), Buffer.from(png.split(',')[1], 'base64'));
   await p.locator('.lista .mov', { hasText: 'Maxi' }).click(); await p.waitForTimeout(350);
   ok(await p.locator('#hTitulo').textContent() === 'Editar gasto' && await p.inputValue('#fMonto') === '350.00', 'gastos: tocar un movimiento lo abre para editar');
+  ok(await p.locator('.lista .mov button.ed').count() === await p.locator('.lista .mov').count(), 'gastos: cada movimiento muestra su lápiz de editar');
   await p.fill('#fMonto', '400'); await p.click('#bGuardar'); await p.waitForTimeout(200);
   ok((await p.locator('.saldo .monto').textContent()).includes((esperado + 25).toLocaleString('en-US', { minimumFractionDigits: 2 })), 'gastos: al editar, el saldo se recalcula');
   await p.locator('.lista .mov', { hasText: 'Claro' }).click(); await p.waitForTimeout(350); await p.click('#bBorrar'); ok(await p.locator('#velo.on').count() === 1, 'gastos: borrar pide un segundo toque'); await p.click('#bBorrar'); await p.waitForTimeout(200);
@@ -85,7 +86,19 @@ const cap = async (p, n) => { if (CAP) await p.screenshot({ path: path.join(CAP,
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'gastos: no se sale del ancho del celular');
   await p.context().close();
   p = await gastos(browser, port, false); await p.fill('#saldoIni', '100'); await p.click('text=Guardar saldo'); await p.waitForTimeout(200); await cap(p, 'pc-gastos-inicio');
-  ok(/Q100\.00/.test(await p.locator('.saldo .monto').textContent()) && p.__errs.length === 0, 'gastos en PC: funciona igual'); await p.context().close();
+  ok(/Q100\.00/.test(await p.locator('.saldo .monto').textContent()) && p.__errs.length === 0, 'gastos en PC: funciona igual');
+  for (const [c, m, d] of [['Maxi', 2305.09, 'mitad'], ['Reparación', 582, 'ella'], ['Pago', 500, 'pago'], ['Campero', 236, 'mitad']]) { await p.click('nav .mas'); await p.waitForTimeout(150); if (d === 'pago') await p.click('#segTipo [data-t="pago"]'); else if (d === 'ella') await p.click('#segDiv [data-d="ella"]'); await p.fill('#fMonto', String(m)); await p.fill('#fConcepto', c); await p.click('#bGuardar'); await p.waitForTimeout(150) }
+  const lay = await p.evaluate(() => { const n = document.querySelector('nav').getBoundingClientRect(), mn = document.querySelector('main').getBoundingClientRect(), c1 = document.querySelector('.c1').getBoundingClientRect(), c2 = document.querySelector('.c2').getBoundingClientRect(); return { navArriba: n.bottom <= mn.top + 1, dosColumnas: c2.left >= c1.right, ancho: document.querySelector('.app').getBoundingClientRect().width } });
+  ok(lay.navArriba && lay.dosColumnas && lay.ancho > 1000, 'gastos en PC: menú arriba, dos columnas y usa el ancho del monitor (' + Math.round(lay.ancho) + ' px)');
+  await cap(p, 'pc-gastos-inicio-2col');
+  await p.locator('.lista .mov', { hasText: 'Campero' }).locator('button.ed').click(); await p.waitForTimeout(300);
+  const hoja = await p.evaluate(() => { const h = document.querySelector('.hoja').getBoundingClientRect(); return { centro: Math.abs(h.left + h.width / 2 - innerWidth / 2) < 4, arriba: h.top > 20 } });
+  ok(await p.locator('#hTitulo').textContent() === 'Editar gasto' && await p.inputValue('#fConcepto') === 'Campero' && hoja.centro && hoja.arriba, 'gastos en PC: el lápiz abre la edición en una ventana centrada');
+  await cap(p, 'pc-gastos-editar'); await p.click('text=Cancelar');
+  await p.locator('.rs .r', { hasText: 'Reparación' }).click(); await p.waitForTimeout(300);
+  ok(await p.inputValue('#fConcepto') === 'Reparación', 'gastos en PC: tocar una fila de «Gastos activos» también la abre para editar'); await p.click('text=Cancelar');
+  await p.click('nav [data-v="movs"]'); await cap(p, 'pc-gastos-movimientos'); await p.click('nav [data-v="resumen"]'); await cap(p, 'pc-gastos-resumen');
+  ok(p.__errs.length === 0, 'gastos en PC: sin errores de JavaScript' + (p.__errs[0] ? ' ' + p.__errs[0] : '')); await p.context().close();
   p = await gastos(browser, port, true, () => { window.__NOCREADOR = 1 }); ok(/Sin acceso/.test(await p.locator('#app').textContent()), 'gastos: si el servidor dice que no es el creador, muestra «Sin acceso»'); await p.context().close();
   p = await gastos(browser, port, true, () => { window.__SINSESION = 1 }); ok(/Inicia sesión/.test(await p.locator('#app').textContent()), 'gastos: sin sesión pide entrar a Nexa'); await p.context().close();
   p = await gastos(browser, port, true, () => { window.__RED = 1 }); ok(/No se pudo cargar/.test(await p.locator('#app').textContent()) && p.__errs.length === 0, 'gastos: sin conexión y sin copia local avisa sin romperse'); await p.context().close();

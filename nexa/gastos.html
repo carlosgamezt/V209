@@ -103,6 +103,34 @@ nav .mas svg{width:26px;height:26px}
 .vacio{text-align:center;color:var(--gris);padding:24px}
 .mov .m b{white-space:nowrap}
 .btn.peligro{background:#fdecee;color:var(--rojo);width:100%;margin-top:4px}
+.mov .ed{flex:none;width:34px;height:34px;border:0;border-radius:10px;background:#f2f2f7;color:var(--azul);display:grid;place-items:center;cursor:pointer;margin-left:2px}
+.mov .ed svg{width:17px;height:17px}
+.rs .r[onclick]{cursor:pointer}
+.pista{font-size:12px;color:var(--gris);text-align:center;margin:-4px 0 12px}
+/* v572 · PC y tableta: la pantalla se adapta al monitor (menú arriba, dos columnas, hoja centrada). El celular no cambia. */
+@media (min-width:900px){
+ .app{max-width:1120px;padding:0 28px 32px;display:flex;flex-direction:column}
+ header{order:1;padding:22px 4px 10px;position:static;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+ header h1{font-size:32px}
+ nav{order:2;position:sticky;top:0;left:auto;transform:none;max-width:none;width:auto;background:rgba(245,245,247,.86);border-top:0;border-bottom:1px solid var(--linea);padding:8px 4px;gap:6px;justify-content:flex-start;margin-bottom:14px}
+ nav button{flex:none;flex-direction:row;gap:7px;font-size:14px;font-weight:600;padding:8px 14px;border-radius:999px}
+ nav button.on{background:#e8f1fd}
+ nav svg{width:18px;height:18px}
+ nav .mas{order:9;margin:0 0 0 auto;width:auto;height:auto;border-radius:999px;padding:9px 18px;box-shadow:none}
+ nav .mas::after{content:'Gasto';font-size:14px;font-weight:600}
+ nav .mas svg{width:18px;height:18px}
+ nav button:last-child{order:10}
+ main{order:3;padding:0 4px}
+ .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:start}
+ .cols .c2 .activa{position:sticky;top:70px}
+ .lista .mov:hover,.rs .r[onclick]:hover{background:#f7f9fc}
+ .saldo .monto{font-size:48px}
+ #v-movs-wrap,.movs{max-width:820px}
+ .velo{align-items:center}
+ .hoja{max-width:480px;border-radius:20px;padding:12px 20px 20px;animation:none}
+ .asa{display:none}
+ .toast{bottom:40px}
+}
 .gate{max-width:420px;margin:80px auto;padding:0 20px;text-align:center}
 .gate h2{font-size:22px;margin-bottom:8px}.gate p{color:var(--gris)}.gate a{color:var(--azul)}
 .sinc{font-size:12px;color:var(--gris);text-align:center;margin:10px 0 0}
@@ -193,11 +221,12 @@ async function sincronizar(primera){
 
 /* ---------- pantallas ---------- */
 function detalle(m){return m.division==='pago'?'Pago · baja el saldo':m.division==='mitad'?'Mitad · '+Q(mitad(m.monto)):'Completo'}
+const LAPIZ='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
 function filaMov(m){
   const c=CATS[m.cat]||CATS.otro,e=efecto(m);
   const der=m.division==='pago'?`<b>${Q(-m.monto)}</b><span>pago</span>`:`<b>${Q(m.monto)}</b><span>+${Q(e.deuda)} por pagar</span>`;
   return `<div class="mov ${m.division==='pago'?'neg':''}" onclick="editar(${m.id})"><div class="ico" style="background:${c.c}">${c.i}</div>
-   <div class="t"><div class="c">${esc(m.concepto)}</div><div class="f">${fCorta(m.fecha)} · ${detalle(m)}</div></div><div class="m">${der}</div></div>`;
+   <div class="t"><div class="c">${esc(m.concepto)}</div><div class="f">${fCorta(m.fecha)} · ${detalle(m)}</div></div><div class="m">${der}</div><button class="ed" aria-label="Editar ${esc(m.concepto)}" title="Editar">${LAPIZ}</button></div>`;
 }
 function activos(){const l=[...movs].sort((a,b)=>a.fecha.localeCompare(b.fecha)||a.id-b.id);let acc=0,ini=0;l.forEach((m,i)=>{acc+=efecto(m).deuda;if(acc<=0.005)ini=i+1});return l.slice(ini)}
 const NAV=`<nav>
@@ -221,13 +250,13 @@ function vInicio(){
   const delMes=movs.filter(m=>m.fecha.startsWith(MES)),mia=delMes.reduce((s,m)=>s+efecto(m).mia,0);
   const sup=delMes.filter(m=>m.cat==='super').reduce((s,m)=>s+m.monto,0),supAnt=movs.filter(m=>m.fecha.startsWith(mesAnt)&&m.cat==='super').reduce((s,m)=>s+m.monto,0);
   const a=activos(),tot=a.reduce((s,m)=>s+efecto(m).deuda,0);
-  return `<div class="card saldo"><div class="et">Saldo por pagar</div><div class="monto">${Q(deuda)}</div><div class="nota">${ult?`Último pago: ${Q(ult.monto)} el ${fCorta(ult.fecha)}`:'Sin pagos todavía'}</div>
+  return `<div class="cols"><div class="c1"><div class="card saldo"><div class="et">Saldo por pagar</div><div class="monto">${Q(deuda)}</div><div class="nota">${ult?`Último pago: ${Q(ult.monto)} el ${fCorta(ult.fecha)}`:'Sin pagos todavía'}</div>
     <div class="acciones"><button class="btn pri" onclick="abrir('gasto')">＋ Gasto</button><button class="btn sec" onclick="abrir('pago')">Registrar pago</button></div></div>
-   <div class="card" style="padding:16px 16px 12px"><div style="display:flex;justify-content:space-between;align-items:baseline"><div><div style="font-size:17px;font-weight:700">Gastos activos</div><div class="sub">${a.length?'Desde el '+fCorta(a[0].fecha)+', último cero':'La cuenta está en cero'}</div></div><div style="font-size:13px;color:var(--gris)">${a.length} mov.</div></div>
-    <div class="rs"><div class="r h"><span>Concepto</span><span class="tt">Total</span><span class="y">Por pagar</span></div>${a.map(m=>`<div class="r ${m.division==='pago'?'pg':''}"><span class="c">${fCorta(m.fecha)} · ${esc(m.concepto)}</span><span class="tt">${m.division==='pago'?'':Q(m.monto)}</span><span class="y">${Q(efecto(m).deuda)}</span></div>`).join('')}</div>
-    <div class="rs-tot"><span>Saldo por pagar</span><b>${Q(tot)}</b></div><button class="btn sec" style="width:100%;margin-top:12px" onclick="copiarImagen()">Copiar imagen</button></div>
    <div class="mini"><div class="card"><div class="k">Gasté este mes</div><div class="v">${Q0(mia)}</div><div class="d">mi parte</div></div><div class="card"><div class="k">Súper · mes pasado</div><div class="v">${Q0(supAnt)}</div><div class="d">este mes: ${Q0(sup)}</div></div></div>
-   <h2>Últimos movimientos <a onclick="ir('movs')">Ver todo</a></h2><div class="lista">${orden().slice(0,5).map(filaMov).join('')}</div>`;
+   <h2>Últimos movimientos <a onclick="ir('movs')">Ver todo</a></h2><div class="lista">${orden().slice(0,5).map(filaMov).join('')}</div><p class="pista">Toca un movimiento o el lápiz para editarlo o borrarlo.</p></div><div class="c2"><div class="card activa" style="padding:16px 16px 12px"><div style="display:flex;justify-content:space-between;align-items:baseline"><div><div style="font-size:17px;font-weight:700">Gastos activos</div><div class="sub">${a.length?'Desde el '+fCorta(a[0].fecha)+', último cero':'La cuenta está en cero'}</div></div><div style="font-size:13px;color:var(--gris)">${a.length} mov.</div></div>
+    <div class="rs"><div class="r h"><span>Concepto</span><span class="tt">Total</span><span class="y">Por pagar</span></div>${a.map(m=>`<div class="r ${m.division==='pago'?'pg':''}" onclick="editar(${m.id})" title="Editar"><span class="c">${fCorta(m.fecha)} · ${esc(m.concepto)}</span><span class="tt">${m.division==='pago'?'':Q(m.monto)}</span><span class="y">${Q(efecto(m).deuda)}</span></div>`).join('')}</div>
+    <div class="rs-tot"><span>Saldo por pagar</span><b>${Q(tot)}</b></div><button class="btn sec" style="width:100%;margin-top:12px" onclick="copiarImagen()">Copiar imagen</button></div>
+   </div></div>`;
 }
 function vMovs(){
   const fs=[['todo','Todo'],['mitad','Mitad'],['ella','Completo'],['abono','Pagos'],...Object.entries(CATS).filter(([k])=>!['otro','abono'].includes(k)&&movs.some(m=>m.cat===k)).map(([k,v])=>[k,v.n])];
@@ -285,7 +314,7 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clea
 
 /* ---------- imagen para compartir y respaldo ---------- */
 function dibujarResumen(){
-  const l=activos(),tot=l.reduce((s,m)=>s+efecto(m).deuda,0),S=2,W=540,fila=40,top=150,H=top+fila*l.length+120,c=document.createElement('canvas');c.width=W*S;c.height=H*S;
+  const l=activos(),tot=l.reduce((s,m)=>s+efecto(m).deuda,0),S=2,W=540,fila=40,top=150,H=top+fila*l.length+96,c=document.createElement('canvas');c.width=W*S;c.height=H*S;
   const x=c.getContext('2d');x.scale(S,S);const F='InterVariable,Inter,-apple-system,system-ui,sans-serif';
   x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#0071E3';x.fillRect(0,0,W,6);
   x.fillStyle='#1d1d1f';x.font='700 26px '+F;x.fillText('Gastos · saldo por pagar',32,56);
@@ -298,7 +327,7 @@ function dibujarResumen(){
     x.fillStyle=m.division==='pago'?'#248a3d':'#1d1d1f';x.font='600 15px '+F;x.fillText(Q(e.deuda),cols[2],y+18);x.textAlign='left'});
   const y=top+l.length*fila;x.fillStyle='#f5f5f7';x.beginPath();x.roundRect?x.roundRect(24,y+4,W-48,64,14):x.rect(24,y+4,W-48,64);x.fill();
   x.fillStyle='#1d1d1f';x.font='600 17px '+F;x.fillText('Saldo por pagar',40,y+42);x.textAlign='right';x.font='700 24px '+F;x.fillText(Q(tot),W-40,y+44);x.textAlign='left';
-  x.fillStyle='#8e8e93';x.font='400 12px '+F;x.fillText('Gastos personales · '+fCorta(HOY)+' '+HOY.slice(0,4),32,H-24);return c}
+  return c}
 async function copiarImagen(){const c=dibujarResumen(),blob=await new Promise(r=>c.toBlob(r,'image/png'));
   try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);toast('Imagen copiada. Pégala en WhatsApp');return}catch(_){}
   const f=new File([blob],'gastos.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(_){}}
