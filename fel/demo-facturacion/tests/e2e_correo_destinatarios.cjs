@@ -73,7 +73,7 @@ const hasta = async (cond, msg) => { for (let i = 0; i < 60; i++) { if (await co
         await p.route("**/api/digifact/estado", (r) => json(r, { habilitado: true, certificacion: true, consultaNit: false, consultaCui: false, correoDigifact: caso.cd, ambiente: "TEST", produccion: "bloqueada", anulacion: "cerrada", notaCredito: "cerrada", confirmacion: "CERTIFICAR-TEST", almacenamiento: "persistente", empresaConCanal: true, ciclo: true }));
         await p.reload(); await p.waitForSelector(".cab-demo"); await p.goto(srv.url + "/#/nueva"); await esperarNueva(p); await elegirReceptor(p);
         { await agregarConcepto(p); }
-        await p.waitForSelector("#correo-fac", { state: "visible" }); await p.locator(".chk-correo").click(); await p.fill("#correo-fac-texto", "yulisa5053@gmail.com");
+        await p.waitForSelector("#correo-fac", { state: "visible" }); await p.locator(".chk-correo", { hasText: "por correo" }).click(); await p.fill("#correo-fac-texto", "yulisa5053@gmail.com");
         const nota = p.locator("#correo-fac-nota"); await hasta(async () => caso.texto.test((await nota.innerText()).trim()), `${w}px ${caso.nombre}: texto de ayuda («${await nota.innerText()}»)`);
         assert.equal(await p.locator("#correo-fac-config").count(), 0, `${w}px ${caso.nombre}: ya no hay enlace a una lista de administración`);
         if (caso.nombre === "PRODUCCION") { const t = await p.locator("#correo-fac").innerText(); assert.ok(!/PRUEBA|confirm|titular|prueba/i.test(t), `${w}px producción: ni texto ni confirmación de prueba («${t}»)`); assert.equal(await p.locator(".consentimiento").count(), 0); }
