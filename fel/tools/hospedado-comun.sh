@@ -67,13 +67,22 @@ CF_SECRETOS=(FEL_TEST_CF_API_TOKEN FEL_TEST_CF_ACCOUNT_ID)
 UUID_RE='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
 # ---- WhatsApp de facturas (Cloud API OFICIAL de Meta; APAGADO por defecto). FEL_TEST_WHATSAPP=habilitado carga SUS secretos (token y número en nexa-api; secreto de la app y token de verificación del webhook en nexa-sys).
 # Siempre ambiente PRUEBAS en este proyecto: solo envía a la lista cerrada FEL_TEST_WHATSAPP_TELEFONOS y el PDF dice «sin valor fiscal». Plantilla aprobada opcional (variable FEL_TEST_WHATSAPP_PLANTILLA).
-WHATSAPP_SECRETOS=(FEL_TEST_WHATSAPP_TOKEN FEL_TEST_WHATSAPP_NUMERO_ID FEL_TEST_WHATSAPP_APP_SECRET FEL_TEST_WHATSAPP_VERIFICAR FEL_TEST_WHATSAPP_TELEFONOS)
+# Lo VERDADERAMENTE secreto lo crea el propietario en el entorno fel-test (token, clave secreta de la app, lista de teléfonos y el PIN de dos pasos). Los IDENTIFICADORES de Meta no son secretos: viven en
+# tools/whatsapp-fel-test.ids (o en secretos/variables del mismo nombre, que mandan). El token de verificación del webhook se DERIVA de la semilla (nadie tiene que copiarlo).
+WHATSAPP_SECRETOS=(FEL_TEST_WHATSAPP_TOKEN FEL_TEST_WHATSAPP_APP_SECRET FEL_TEST_WHATSAPP_TELEFONOS)
+cargar_ids_whatsapp() {   # solo líneas CLAVE=dígitos de la lista cerrada; nada se ejecuta
+  local f=tools/whatsapp-fel-test.ids k v; [ -f "$f" ] || return 0
+  while IFS='=' read -r k v; do case "$k" in NUMERO_ID|WABA_ID|APP_ID) [[ "$v" =~ ^[0-9]{5,30}$ ]] || continue; local n="FEL_TEST_WHATSAPP_$k"; [ -n "${!n:-}" ] || export "$n=$v";; esac; done < "$f"
+}
+cargar_ids_whatsapp
+wa_verificar() { if [ -n "${FEL_TEST_WHATSAPP_VERIFICAR:-}" ]; then echo "$FEL_TEST_WHATSAPP_VERIFICAR"; else derivar whatsapp-verificar | cut -c1-40; fi; }
 WHATSAPP_NOMBRES_FUNCION=(FEL_WHATSAPP FEL_WHATSAPP_TOKEN FEL_WHATSAPP_NUMERO_ID FEL_WHATSAPP_AMBIENTE FEL_WHATSAPP_TELEFONOS FEL_WHATSAPP_PLANTILLA FEL_WHATSAPP_AUTOMATICO FEL_WHATSAPP_APP_SECRET FEL_WHATSAPP_VERIFICAR)
 whatsapp_pedido() { [ "${FEL_TEST_WHATSAPP:-}" = habilitado ]; }
 # Forma (nunca valores): una línea por problema. Todo o nada.
 whatsapp_problemas() {
   local v; whatsapp_pedido || return 0
   for v in "${WHATSAPP_SECRETOS[@]}"; do [ -n "${!v:-}" ] || echo "falta el secreto $v"; done
+  [ -n "${FEL_TEST_WHATSAPP_NUMERO_ID:-}" ] || echo "falta el identificador del número (tools/whatsapp-fel-test.ids NUMERO_ID=…)"
   [ -z "${FEL_TEST_WHATSAPP_TOKEN:-}" ] || [[ "$FEL_TEST_WHATSAPP_TOKEN" =~ ^[A-Za-z0-9_-]{40,1000}$ ]] || echo "FEL_TEST_WHATSAPP_TOKEN no tiene la forma de un token de Meta"
   [ -z "${FEL_TEST_WHATSAPP_NUMERO_ID:-}" ] || [[ "$FEL_TEST_WHATSAPP_NUMERO_ID" =~ ^[0-9]{5,30}$ ]] || echo "FEL_TEST_WHATSAPP_NUMERO_ID debe ser solo dígitos (el «Identificador del número de teléfono» de Meta)"
   [ -z "${FEL_TEST_WHATSAPP_APP_SECRET:-}" ] || [[ "$FEL_TEST_WHATSAPP_APP_SECRET" =~ ^[A-Za-z0-9]{16,128}$ ]] || echo "FEL_TEST_WHATSAPP_APP_SECRET no tiene la forma de la clave secreta de la app"

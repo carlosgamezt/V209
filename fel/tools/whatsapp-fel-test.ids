@@ -1,0 +1,3 @@
+# Identificadores de Meta (NO son secretos) del número REAL de WhatsApp para nexa-fel-test. Los lee tools/hospedado-comun.sh (solo CLAVE=dígitos).
+# NUMERO_ID = «Identificador del número de teléfono» · WABA_ID = «Identificador de la cuenta de WhatsApp Business» · APP_ID = «Identificador de la app» (Nexa FEL)
+# Pendiente: Carlos los copia de developers.facebook.com → app Nexa FEL → WhatsApp → Configuración de la API, al agregar el número real.
