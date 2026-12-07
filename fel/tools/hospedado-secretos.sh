@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."; source tools/hospedado-comun.sh
 API=(FEL_AUTH_APP_URL FEL_DATOS FEL_DATA_API_URL FEL_DATA_API_KEY FEL_JWKS_URL FEL_JWT_EMISOR FEL_AUTH FEL_IDENTIDAD_SESION FEL_DEMO_BD_URL FEL_SISTEMA_URL FEL_DEMO_HOSTS FEL_PROXY_SECRETO)
 SYS=(FEL_SYS_BD_URL FEL_SYS_SECRETO FEL_SYS_FISCAL FEL_AGENTE_EN_SISTEMA FEL_DATA_API_URL FEL_DATA_API_KEY FEL_JWKS_URL FEL_JWT_EMISOR)
 case "${1:-}" in
-  nombres) echo "nexa-api: ${API[*]}"; echo "nexa-sys: ${SYS[*]}"; echo "nexa-api (solo con digifact=habilitado): ${DIGIFACT_NOMBRES_FUNCION[*]}";;
+  nombres) echo "nexa-api: ${API[*]}"; echo "nexa-sys: ${SYS[*]}"; echo "nexa-api (solo con digifact=habilitado): ${DIGIFACT_NOMBRES_FUNCION[*]}"; echo "WhatsApp (solo con whatsapp=habilitado): ${WHATSAPP_NOMBRES_FUNCION[*]}";;
   generar) guardas_destino; out=${2:?archivo}; umask 077
     PUB="https://$FEL_TEST_REF.supabase.co"; [ -z "${FEL_TEST_PROYECTO_URL:-}" ] || PUB=$FEL_TEST_PROYECTO_URL
     ANON=${FEL_TEST_ANON_KEY:-}; [ -n "$ANON" ] || ANON=$(api GET "/v1/projects/$FEL_TEST_REF/api-keys" | python3 -c 'import sys,json; print(next(k["api_key"] for k in json.load(sys.stdin) if k["name"]=="anon"))') || fallo "no se pudo leer la llave pública"
@@ -30,6 +30,14 @@ FEL_JWT_EMISOR=$PUB/auth/v1"
       ok "Digifact TEST incluido en nexa-api (valores no impresos)$(correo_pedido && echo '; correo de la factura por Digifact con consentimiento TEST')$(anulacion_pedida && echo '; anulación en TEST encendida')"
     elif correo_pedido; then fallo "digifact_correo=habilitado exige digifact=habilitado"
     elif anulacion_pedida; then fallo "digifact_anulacion=test exige digifact=habilitado"; fi
+    if whatsapp_pedido; then   # WhatsApp (Cloud API oficial): token y número SOLO en nexa-api; secreto de la app y verificación del webhook SOLO en nexa-sys. Siempre PRUEBAS aquí (lista cerrada de teléfonos).
+      p=$(whatsapp_problemas); [ -z "$p" ] || { printf 'FALLO WhatsApp: %s\n' "$p" >&2; exit 1; }
+      { printf "FEL_WHATSAPP='habilitado'\n"; printf "FEL_WHATSAPP_TOKEN='%s'\n" "$FEL_TEST_WHATSAPP_TOKEN"; printf "FEL_WHATSAPP_NUMERO_ID='%s'\n" "$FEL_TEST_WHATSAPP_NUMERO_ID"; printf "FEL_WHATSAPP_AMBIENTE='PRUEBAS'\n"
+        printf "FEL_WHATSAPP_TELEFONOS='%s'\n" "$FEL_TEST_WHATSAPP_TELEFONOS"; printf "FEL_WHATSAPP_AUTOMATICO='habilitado'\n"; [ -z "${FEL_TEST_WHATSAPP_PLANTILLA:-}" ] || printf "FEL_WHATSAPP_PLANTILLA='%s'\n" "$FEL_TEST_WHATSAPP_PLANTILLA"; } >> "$out"
+      { printf "FEL_WHATSAPP_APP_SECRET='%s'\n" "$FEL_TEST_WHATSAPP_APP_SECRET"; printf "FEL_WHATSAPP_VERIFICAR='%s'\n" "$FEL_TEST_WHATSAPP_VERIFICAR"; } >> "$out.sys"
+      ok "WhatsApp (Cloud API oficial, PRUEBAS) incluido: envío en nexa-api y webhook en nexa-sys (valores no impresos)$([ -n "${FEL_TEST_WHATSAPP_PLANTILLA:-}" ] && echo '; con plantilla aprobada' || echo '; sin plantilla: solo dentro de las 24 h en que el cliente escribió')"
+    fi
+    grep -q "FEL_WHATSAPP_APP_SECRET\|FEL_WHATSAPP_VERIFICAR" "$out" && fallo "el archivo de nexa-api contiene el secreto del webhook de WhatsApp: se niega"; grep -q "FEL_WHATSAPP_TOKEN" "$out.sys" && fallo "el archivo de nexa-sys contiene el token de WhatsApp: se niega"
     grep -q "FEL_SYS_" "$out" && fallo "el archivo de nexa-api contiene FEL_SYS_*: se niega"; grep -qE "DIGIFACT" "$out.sys" && fallo "el archivo de nexa-sys contiene secretos de Digifact: se niega"; ok "env-files generados (valores no impresos): $(wc -l < "$out") líneas nexa-api, $(wc -l < "$out.sys") nexa-sys";;
   *) fallo "uso: nombres | generar ARCHIVO";;
 esac

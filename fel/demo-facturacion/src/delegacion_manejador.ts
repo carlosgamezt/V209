@@ -9,7 +9,7 @@ import type { Claims } from "./verificador_jwt.ts";
 /** Nombres SIN el prefijo `fel_sys_` (SYS_CON_SESION los guarda con prefijo). */
 export const FN_DELEGABLES: ReadonlySet<string> = new Set([...[...SYS_CON_SESION, ...SYS_SOLO_DELEGADAS].map((n) => n.replace(/^fel_sys_/, "")), "bolson_cuenta_simulada"]);
 /** Delegables cuya firma lleva `p_actor` (quién actúa): jamás lo aporta el cliente; nexa-sys lo toma del `sub` del JWT YA VERIFICADO (la persona de la sesión). El resto sigue sin actor. */
-export const FN_CON_ACTOR: ReadonlySet<string> = new Set(["digifact_anulacion_iniciar"]);
+export const FN_CON_ACTOR: ReadonlySet<string> = new Set(["digifact_anulacion_iniciar", "whatsapp_registrar"]);
 export const RUTA_FISCAL = /^(?:\/functions\/v1)?(?:\/nexa-sys)?\/api\/sys\/v1\/fiscal$/;   // ANCLADA, con o sin el prefijo de la función
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, MAX_BYTES = 8 * 1024 * 1024;
 export interface OpcionesFiscal {

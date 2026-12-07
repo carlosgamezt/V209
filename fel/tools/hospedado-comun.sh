@@ -65,6 +65,22 @@ DIGIFACT_SECRETOS=(FEL_TEST_DIGIFACT_USERNAME FEL_TEST_DIGIFACT_PASSWORD FEL_TES
 DIGIFACT_NOMBRES_FUNCION=(FEL_DIGIFACT_TEST FEL_DIGIFACT_TEST_EMPRESA DIGIFACT_TEST_USERNAME DIGIFACT_TEST_PASSWORD DIGIFACT_TEST_NIT FEL_DIGIFACT_TEST_EMISOR FEL_DIGIFACT_TEST_HUELLA FEL_DIGIFACT_AUTORIZA_REFERENCIA FEL_DIGIFACT_CORREO FEL_DIGIFACT_CORREO_EMPRESA FEL_DIGIFACT_ANULACION FEL_DIGIFACT_NIT FEL_DIGIFACT_NIT_EMPRESA FEL_DIGIFACT_CUI FEL_DIGIFACT_CUI_EMPRESA)
 CF_SECRETOS=(FEL_TEST_CF_API_TOKEN FEL_TEST_CF_ACCOUNT_ID)
 UUID_RE='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+# ---- WhatsApp de facturas (Cloud API OFICIAL de Meta; APAGADO por defecto). FEL_TEST_WHATSAPP=habilitado carga SUS secretos (token y número en nexa-api; secreto de la app y token de verificación del webhook en nexa-sys).
+# Siempre ambiente PRUEBAS en este proyecto: solo envía a la lista cerrada FEL_TEST_WHATSAPP_TELEFONOS y el PDF dice «sin valor fiscal». Plantilla aprobada opcional (variable FEL_TEST_WHATSAPP_PLANTILLA).
+WHATSAPP_SECRETOS=(FEL_TEST_WHATSAPP_TOKEN FEL_TEST_WHATSAPP_NUMERO_ID FEL_TEST_WHATSAPP_APP_SECRET FEL_TEST_WHATSAPP_VERIFICAR FEL_TEST_WHATSAPP_TELEFONOS)
+WHATSAPP_NOMBRES_FUNCION=(FEL_WHATSAPP FEL_WHATSAPP_TOKEN FEL_WHATSAPP_NUMERO_ID FEL_WHATSAPP_AMBIENTE FEL_WHATSAPP_TELEFONOS FEL_WHATSAPP_PLANTILLA FEL_WHATSAPP_AUTOMATICO FEL_WHATSAPP_APP_SECRET FEL_WHATSAPP_VERIFICAR)
+whatsapp_pedido() { [ "${FEL_TEST_WHATSAPP:-}" = habilitado ]; }
+# Forma (nunca valores): una línea por problema. Todo o nada.
+whatsapp_problemas() {
+  local v; whatsapp_pedido || return 0
+  for v in "${WHATSAPP_SECRETOS[@]}"; do [ -n "${!v:-}" ] || echo "falta el secreto $v"; done
+  [ -z "${FEL_TEST_WHATSAPP_TOKEN:-}" ] || [[ "$FEL_TEST_WHATSAPP_TOKEN" =~ ^[A-Za-z0-9_-]{40,1000}$ ]] || echo "FEL_TEST_WHATSAPP_TOKEN no tiene la forma de un token de Meta"
+  [ -z "${FEL_TEST_WHATSAPP_NUMERO_ID:-}" ] || [[ "$FEL_TEST_WHATSAPP_NUMERO_ID" =~ ^[0-9]{5,30}$ ]] || echo "FEL_TEST_WHATSAPP_NUMERO_ID debe ser solo dígitos (el «Identificador del número de teléfono» de Meta)"
+  [ -z "${FEL_TEST_WHATSAPP_APP_SECRET:-}" ] || [[ "$FEL_TEST_WHATSAPP_APP_SECRET" =~ ^[A-Za-z0-9]{16,128}$ ]] || echo "FEL_TEST_WHATSAPP_APP_SECRET no tiene la forma de la clave secreta de la app"
+  [ -z "${FEL_TEST_WHATSAPP_VERIFICAR:-}" ] || [[ "$FEL_TEST_WHATSAPP_VERIFICAR" =~ ^[A-Za-z0-9_-]{16,128}$ ]] || echo "FEL_TEST_WHATSAPP_VERIFICAR debe tener 16 a 128 letras, dígitos, - o _"
+  [ -z "${FEL_TEST_WHATSAPP_TELEFONOS:-}" ] || [[ "$FEL_TEST_WHATSAPP_TELEFONOS" =~ ^[+0-9\ ,]{8,400}$ ]] || echo "FEL_TEST_WHATSAPP_TELEFONOS: lista de teléfonos separados por coma"
+  [ -z "${FEL_TEST_WHATSAPP_PLANTILLA:-}" ] || [[ "$FEL_TEST_WHATSAPP_PLANTILLA" =~ ^[a-z0-9_]{1,100}$ ]] || echo "FEL_TEST_WHATSAPP_PLANTILLA (variable): minúsculas, dígitos y _"
+}
 digifact_pedido() { [ "${FEL_TEST_DIGIFACT:-}" = habilitado ]; }
 correo_pedido() { [ "${FEL_TEST_DIGIFACT_CORREO:-}" = habilitado ]; }
 anulacion_pedida() { [ "${FEL_TEST_DIGIFACT_ANULACION:-}" = test ]; }

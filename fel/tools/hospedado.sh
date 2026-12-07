@@ -20,6 +20,13 @@ PY
 )
   if [ "$borrar" = "[]" ]; then ok "la función no tiene secretos de Digifact"; else api DELETE "/v1/projects/$FEL_TEST_REF/secrets" "$borrar" >/dev/null && ok "secretos de Digifact retirados de la función ($(python3 -c 'import sys,json; print(len(json.loads(sys.argv[1])))' "$borrar") nombres)"; fi
 }
+# Igual para WhatsApp: sin whatsapp=habilitado se RETIRAN sus secretos (apagado de verdad aunque un despliegue anterior lo encendiera).
+retirar_secretos_whatsapp() {
+  local existentes borrar
+  existentes=$(api GET "/v1/projects/$FEL_TEST_REF/secrets" | python3 -c 'import sys,json; print("\n".join(s["name"] for s in json.load(sys.stdin)))') || return 1
+  borrar=$(python3 -c 'import sys,json; ex=set(sys.argv[1].split()); print(json.dumps([n for n in sys.argv[2:] if n in ex]))' "$existentes" "${WHATSAPP_NOMBRES_FUNCION[@]}")
+  if [ "$borrar" = "[]" ]; then ok "la función no tiene secretos de WhatsApp"; else api DELETE "/v1/projects/$FEL_TEST_REF/secrets" "$borrar" >/dev/null && ok "secretos de WhatsApp retirados ($(python3 -c 'import sys,json; print(len(json.loads(sys.argv[1])))' "$borrar") nombres)"; fi
+}
 # La página decide el nombre público de la función: se crea/reutiliza el proyecto de Pages ANTES de desplegar la función (FEL_DEMO_HOSTS y FEL_AUTH_APP_URL salen de su subdominio) y de configurar Auth (site_url).
 pagina_proyecto() {
   local salida h; salida=$(bash tools/hospedado-pagina.sh proyecto "$@") || { echo "$salida" | grep -v '^HOST='; return 1; }
@@ -38,9 +45,10 @@ ejecutar() { echo; echo "######## FASE: $1"; case "$1" in
   desplegar) guardas_destino; (cd demo-facturacion && deno run -A nube/construir_hospedado.ts) || return 1
     T=$(mktemp -d); trap 'rm -rf "$T"' RETURN; bash tools/hospedado-secretos.sh generar "$T/api.env" "$@" || return 1
     grep -q '^FEL_SYS_' "$T/api.env" && { echo "FALLO nexa-api con FEL_SYS_*"; return 1; }
-    if simulado; then ok "(simulado) construcción y env-files verificados; no se llama a la CLI de Supabase"; digifact_pedido || retirar_secretos_digifact || return 1; return 0; fi
+    if simulado; then ok "(simulado) construcción y env-files verificados; no se llama a la CLI de Supabase"; digifact_pedido || retirar_secretos_digifact || return 1; whatsapp_pedido || retirar_secretos_whatsapp || return 1; return 0; fi
     command -v supabase >/dev/null || fallo "falta la CLI de Supabase (acción .github/actions/supabase-cli)"; export SUPABASE_ACCESS_TOKEN="$FEL_TEST_ACCESS_TOKEN"
     digifact_pedido || retirar_secretos_digifact || return 1
+    whatsapp_pedido || retirar_secretos_whatsapp || return 1
     # los secretos son POR PROYECTO: se fijan los de ambas funciones juntos (nexa-api no los usa: su código no los nombra, lo vigila la guarda estática y el control de construcción)
     cat "$T/api.env" "$T/api.env.sys" | LC_ALL=C sort -u -t '=' -k1,1 > "$T/todo.env"; chmod 600 "$T/todo.env"
     supabase secrets set --env-file "$T/todo.env" --remote="$FEL_TEST_REF" --yes >/dev/null || fallo "no se fijaron los secretos"; ok "secretos fijados (solo nombres: $(cut -d= -f1 "$T/todo.env" | tr '\n' ' '))"

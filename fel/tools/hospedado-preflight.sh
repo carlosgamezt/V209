@@ -27,6 +27,14 @@ else
   faltan_dg=(); for v in "${DIGIFACT_SECRETOS[@]}"; do presente "$v" || faltan_dg+=("$v"); done
   [ ${#faltan_dg[@]} = 0 ] && aviso "Digifact TEST APAGADO (entrada digifact): los cinco secretos FEL_TEST_DIGIFACT_* existen pero no se cargan" || aviso "Digifact TEST APAGADO; para activarlo faltaría crear en el entorno fel-test: ${faltan_dg[*]}"
 fi
+# ---- WhatsApp (Cloud API oficial; apagado por defecto): con whatsapp=habilitado sus cinco secretos son OBLIGATORIOS y se comprueba su FORMA (nunca el valor)
+if whatsapp_pedido; then
+  while IFS= read -r l; do [ -n "$l" ] || continue; case "$l" in "falta el secreto "*) FALTAN+=("${l#falta el secreto }");; *) MAL+=("$l");; esac; done < <(whatsapp_problemas)
+  ok "WhatsApp pedido (PRUEBAS: solo a la lista cerrada de teléfonos)$([ -n "${FEL_TEST_WHATSAPP_PLANTILLA:-}" ] && echo ', con plantilla' || echo ', sin plantilla')"
+else
+  faltan_wa=(); for v in "${WHATSAPP_SECRETOS[@]}"; do presente "$v" || faltan_wa+=("$v"); done
+  [ ${#faltan_wa[@]} = 0 ] && aviso "WhatsApp APAGADO (entrada whatsapp): sus secretos existen pero no se cargan" || aviso "WhatsApp APAGADO; para activarlo faltaría crear en el entorno fel-test: ${faltan_wa[*]}"
+fi
 # ---- página web de pruebas (Cloudflare Pages, proyecto propio nexa-fel-test-web)
 if pagina_pedida; then
   for v in "${CF_SECRETOS[@]}"; do [ -n "${!v:-}" ] && ok "presente: $v" || FALTAN+=("$v"); done

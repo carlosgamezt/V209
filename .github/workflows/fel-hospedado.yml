@@ -12,6 +12,7 @@
 #                              y el despliegue los RETIRA de la función. Solo ambiente TEST (el cliente bloquea producción); sin valor fiscal.
 #   digifact_anulacion=test   enciende la ANULACIÓN contra Digifact TEST en nexa-api (solo la empresa de pruebas; exige digifact=habilitado y la migración 32). Apagado por defecto.
 #   digifact_correo=habilitado Digifact envía el PDF y el XML a la dirección escrita en la pantalla de facturación al certificar. Sin lista de destinatarios ni secreto por correo: rige el consentimiento TEST (M-X2). Sin Resend.
+#   whatsapp=habilitado        WhatsApp por la Cloud API OFICIAL de Meta: token y número (FEL_TEST_WHATSAPP_TOKEN, _NUMERO_ID) en nexa-api; secreto de la app y verificación del webhook (_APP_SECRET, _VERIFICAR) en nexa-sys; solo a FEL_TEST_WHATSAPP_TELEFONOS.
 #   con_pagina=si              publica la interfaz en Cloudflare Pages (proyecto propio «nexa-fel-test-web», jamás el de la DEMO) con intermediario hacia nexa-api; usa FEL_TEST_CF_API_TOKEN y FEL_TEST_CF_ACCOUNT_ID.
 #   cuenta_correo=<correo>     vincula la cuenta de Auth (creada por el propietario en Supabase → Authentication → Users) como propietaria de la empresa SIMULADA de pruebas.
 # Fases nuevas: digifact (verificación en seco + función cerrada sin sesión), pagina (proyecto → Auth → función → publicación), cuenta. «todo» las encadena según lo pedido.
@@ -51,6 +52,11 @@ on:
         description: "Solo con digifact=habilitado: CICLO-TEST (autoriza el ciclo de pruebas en TEST) o el GUID de UNA referencia"
         type: string
         default: CICLO-TEST
+      whatsapp:
+        description: "WhatsApp de facturas por la Cloud API OFICIAL de Meta (solo PRUEBAS: lista cerrada de teléfonos): apagado (por defecto: sus secretos no se cargan y se retiran de la función) o habilitado"
+        type: choice
+        default: apagado
+        options: [apagado, habilitado]
       con_pagina:
         description: "Publicar la interfaz en Cloudflare Pages (proyecto nexa-fel-test-web) con intermediario hacia nexa-api"
         type: choice
@@ -138,6 +144,18 @@ jobs:
           PRESENTE_FEL_TEST_DIGIFACT_EMISOR: ${{ secrets.FEL_TEST_DIGIFACT_EMISOR != '' }}
           PRESENTE_FEL_TEST_DIGIFACT_HUELLA: ${{ secrets.FEL_TEST_DIGIFACT_HUELLA != '' }}
           # Página web de pruebas (Cloudflare Pages): el token solo llega cuando se publica o se retira la página
+          FEL_TEST_WHATSAPP: ${{ inputs.whatsapp }}
+          FEL_TEST_WHATSAPP_PLANTILLA: ${{ vars.FEL_TEST_WHATSAPP_PLANTILLA }}   # opcional (no secreta): nombre de la plantilla aprobada en Meta
+          FEL_TEST_WHATSAPP_TOKEN: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","todo"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_TOKEN || '' }}
+          FEL_TEST_WHATSAPP_NUMERO_ID: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","todo"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_NUMERO_ID || '' }}
+          FEL_TEST_WHATSAPP_APP_SECRET: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","todo"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_APP_SECRET || '' }}
+          FEL_TEST_WHATSAPP_VERIFICAR: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","todo"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_VERIFICAR || '' }}
+          FEL_TEST_WHATSAPP_TELEFONOS: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","todo"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_TELEFONOS || '' }}
+          PRESENTE_FEL_TEST_WHATSAPP_TOKEN: ${{ secrets.FEL_TEST_WHATSAPP_TOKEN != '' }}
+          PRESENTE_FEL_TEST_WHATSAPP_NUMERO_ID: ${{ secrets.FEL_TEST_WHATSAPP_NUMERO_ID != '' }}
+          PRESENTE_FEL_TEST_WHATSAPP_APP_SECRET: ${{ secrets.FEL_TEST_WHATSAPP_APP_SECRET != '' }}
+          PRESENTE_FEL_TEST_WHATSAPP_VERIFICAR: ${{ secrets.FEL_TEST_WHATSAPP_VERIFICAR != '' }}
+          PRESENTE_FEL_TEST_WHATSAPP_TELEFONOS: ${{ secrets.FEL_TEST_WHATSAPP_TELEFONOS != '' }}
           FEL_TEST_PAGINA: ${{ (inputs.fase == 'pagina' || inputs.con_pagina == 'si') && 'si' || 'no' }}
           FEL_TEST_CF_API_TOKEN: ${{ (inputs.fase == 'pagina' || inputs.fase == 'retirar' || inputs.con_pagina == 'si') && contains(fromJSON('["preflight","pagina","retirar","todo"]'), inputs.fase) && secrets.FEL_TEST_CF_API_TOKEN || '' }}
           FEL_TEST_CF_ACCOUNT_ID: ${{ (inputs.fase == 'pagina' || inputs.fase == 'retirar' || inputs.con_pagina == 'si') && contains(fromJSON('["preflight","pagina","retirar","todo"]'), inputs.fase) && secrets.FEL_TEST_CF_ACCOUNT_ID || '' }}

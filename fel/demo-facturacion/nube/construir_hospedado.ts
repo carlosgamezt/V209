@@ -8,8 +8,8 @@ const AQUI = fromFileUrl(new URL("..", import.meta.url)), FEL = join(AQUI, "..")
 const copiar = async (de: string, a: string) => { await Deno.mkdir(dirname(a), { recursive: true }); await Deno.copyFile(de, a); };
 await Deno.remove(join(FEL, "dist", "hospedado"), { recursive: true }).catch(() => {});
 // la función interna NO lee ni nombra las credenciales de Digifact (viven solo en nexa-api; Supabase las guarda por proyecto, así que la separación es de CÓDIGO y la vigila este control)
-const PROHIBIDO_EN_SYS = /DIGIFACT_TEST_(USERNAME|PASSWORD|NIT)|FEL_DIGIFACT_TEST_(EMISOR|HUELLA)/;
-const PROHIBIDO_EN_API = /FEL_SYS_(BD_URL|SECRETO)|x-nexa-sys-secreto|RESEND_WEBHOOK_SECRET|manejarWebhookResend/;
+const PROHIBIDO_EN_SYS = /DIGIFACT_TEST_(USERNAME|PASSWORD|NIT)|FEL_DIGIFACT_TEST_(EMISOR|HUELLA)|FEL_WHATSAPP_TOKEN/;   // el token de WhatsApp solo vive en nexa-api
+const PROHIBIDO_EN_API = /FEL_SYS_(BD_URL|SECRETO)|x-nexa-sys-secreto|RESEND_WEBHOOK_SECRET|manejarWebhookResend|FEL_WHATSAPP_APP_SECRET|manejarWebhookMeta/;   // el webhook de WhatsApp solo vive en nexa-sys
 async function construir(nombre: string, entrada: string, indice: (ruta: string) => string): Promise<string[]> {
   const info = JSON.parse(new TextDecoder().decode((await new Deno.Command(Deno.execPath(), { args: ["info", "--json", join(AQUI, entrada)], stdout: "piped", stderr: "null" }).output()).stdout));
   const locales: string[] = info.modules.map((m: { specifier: string }) => m.specifier).filter((s: string) => s.startsWith("file://")).map((s: string) => fromFileUrl(s));

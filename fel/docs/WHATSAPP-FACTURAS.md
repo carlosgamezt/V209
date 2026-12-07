@@ -20,8 +20,15 @@ Rama: `claude/project-thread-jtr884`. **Apagado por defecto. Nada publicado.**
 
 Demo local: `FEL_WHATSAPP=simulado FEL_WHATSAPP_AUTOMATICO=habilitado FEL_WHATSAPP_TELEFONOS=<8 dígitos> deno task demo`.
 
+## TEST alojado (nexa-fel-test) — cableado listo
+- La tabla está CERRADA a la Data API; nexa-api no la toca: todo pasa por `fel_sys_whatsapp_*` delegadas a nexa-sys con el JWT (como la anulación de Digifact). `whatsapp_registrar` lleva el actor del JWT verificado.
+- Cadena de migraciones: paso 52 `whatsapp` (reversión estricta; se niega si hay envíos). Probada con `tools/cadena-migraciones.sh todo` y `tools/test-hospedado.sh` (OK).
+- Flujo `fel-hospedado.yml`: entrada `whatsapp` (apagado/habilitado). Secretos del entorno `fel-test`: `FEL_TEST_WHATSAPP_TOKEN`, `FEL_TEST_WHATSAPP_NUMERO_ID` (nexa-api), `FEL_TEST_WHATSAPP_APP_SECRET`, `FEL_TEST_WHATSAPP_VERIFICAR` (nexa-sys, webhook), `FEL_TEST_WHATSAPP_TELEFONOS` (lista cerrada). Variable opcional `FEL_TEST_WHATSAPP_PLANTILLA`. Apagado = sus secretos se retiran.
+- Webhook para Meta: `https://<ref>.supabase.co/functions/v1/nexa-sys/api/whatsapp/webhook/meta`, token de verificación = `FEL_TEST_WHATSAPP_VERIFICAR`, campo `messages`.
+- Configuración vigente de TEST (4-dic): fase `pagina` con digifact=habilitado, digifact_correo=habilitado, digifact_anulacion=test, con_pagina=si. Al redesplegar, repetirla y agregar whatsapp.
+
 ## Pendiente (requiere autorización de Carlos)
 1. Token permanente de usuario del sistema (Meta Business) guardado SOLO como secreto.
 2. Plantilla `factura_emitida` (Utilidad, español, encabezado documento, 5 datos: cliente, emisor, serie, número, total). Sin plantilla: solo funciona dentro de 24 h después de que el cliente escriba al número.
-3. TEST alojado: igual que el correo, falta el cableado `fel_ses_*` / permisos de `nexa_app` sobre `envios_whatsapp`, aplicar la migración en nexa-fel-test, secretos y despliegue.
+3. Número REAL (Carlos eligió ir directo a la API oficial; nombre visible «Nexa FEL»), token permanente y secretos en GitHub.
 4. Costo Guatemala (desde 1-oct-2026): Utilidad USD 0.0113 por mensaje.

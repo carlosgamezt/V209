@@ -69,11 +69,11 @@ revoke all on function public.fel_envios_whatsapp_guardia() from public, anon, a
 drop trigger if exists envios_whatsapp_guardia on public.envios_whatsapp;
 create trigger envios_whatsapp_guardia before update or delete on public.envios_whatsapp for each row execute function public.fel_envios_whatsapp_guardia();
 
--- ============================================================ RLS: la app solo LEE lo de su empresa; escribe el servidor
+-- ============================================================ RLS: tabla CERRADA a la Data API (sin política ni privilegios para anon/authenticated). Se lee y escribe SOLO por fel_sys_whatsapp_* (nexa-sys),
+-- que reciben la empresa ya verificada; el permiso whatsapp.ver lo exige el servidor antes de leer. Teléfonos de clientes: mientras menos caminos, mejor.
 alter table public.envios_whatsapp enable row level security;
-grant select on public.envios_whatsapp to authenticated;
+revoke all on public.envios_whatsapp from anon, authenticated;
 drop policy if exists envios_whatsapp_leer on public.envios_whatsapp;
-create policy envios_whatsapp_leer on public.envios_whatsapp for select to authenticated using (public.fel_tiene_permiso(empresa_id, 'whatsapp.ver'));
 revoke delete, truncate on public.envios_whatsapp from service_role;
 
 -- ============================================================ lectura del documento para el mensaje (teléfono del cliente incluido); solo el servidor
@@ -101,10 +101,52 @@ begin
    where id = v_e.id;
   return jsonb_build_object('aplicado', true, 'estado', v_nuevo);
 end $$;
-revoke all on function public.fel_sys_doc_whatsapp(uuid, uuid), public.fel_sys_whatsapp_estado(text, text, timestamptz, text) from public, anon, authenticated;
+-- ============================================================ funciones del SERVICIO (toda la escritura del historial pasa por aquí; la empresa llega YA verificada por nexa-sys)
+-- En el TEST alojado nexa-api no toca la tabla: delega estas funciones a nexa-sys con el JWT de la persona (SYS_SOLO_DELEGADAS). En la demostración local se llaman directo.
+create or replace function public.fel_sys_whatsapp_fila(p_empresa uuid, p_id uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select (select to_jsonb(t) from (select id, telefono, origen, estado, proveedor, error_codigo, creado_en, resuelto_en, estado_en, documento_id, clave_idempotencia from public.envios_whatsapp where id = p_id and empresa_id = p_empresa) t)
+$$;
+create or replace function public.fel_sys_whatsapp_historial(p_empresa uuid, p_doc uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(to_jsonb(t) order by t.creado_en desc, t.id), '[]'::jsonb) from (select id, telefono, origen, estado, proveedor, error_codigo, creado_en, resuelto_en, estado_en from public.envios_whatsapp
+    where empresa_id = p_empresa and documento_id = p_doc order by creado_en desc, id limit 20) t
+$$;
+create or replace function public.fel_sys_whatsapp_previa(p_empresa uuid, p_clave text) returns jsonb language sql stable security definer set search_path = '' as $$
+  select (select to_jsonb(t) from (select id, telefono, origen, estado, proveedor, error_codigo, creado_en, resuelto_en, estado_en, documento_id, clave_idempotencia from public.envios_whatsapp where empresa_id = p_empresa and clave_idempotencia = p_clave) t)
+$$;
+create or replace function public.fel_sys_whatsapp_conteos(p_empresa uuid, p_doc uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'salidos', (select count(*) from public.envios_whatsapp where empresa_id = p_empresa and documento_id = p_doc and estado in ('aceptado','enviado','entregado','leido','no_entregado','rechazado')),
+    'reenvios_24h', (select count(*) from public.envios_whatsapp where empresa_id = p_empresa and documento_id = p_doc and origen = 'reenvio' and creado_en > now() - interval '24 hours'))
+$$;
+-- Registra la solicitud ANTES de llamar a Meta. Con p_reintentar retoma el intento FALLIDO de la misma clave. Devuelve {id} o, si ya existía, {repetida: fila} / {ocupado: true} (mismo documento y teléfono en curso).
+create or replace function public.fel_sys_whatsapp_registrar(p_empresa uuid, p_doc uuid, p_op uuid, p_telefono text, p_origen text, p_proveedor text, p_clave text, p_actor uuid default null, p_reintentar uuid default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_id uuid;
+begin
+  if p_reintentar is not null then
+    update public.envios_whatsapp set estado = 'solicitado', error_codigo = null, resuelto_en = null where id = p_reintentar and empresa_id = p_empresa and estado = 'fallido' and clave_idempotencia = p_clave returning id into v_id;
+    if v_id is null then raise exception 'FEL_ESTADO: el envío ya no se puede reintentar'; end if;
+    return jsonb_build_object('id', v_id);
+  end if;
+  if not exists (select 1 from public.documentos where id = p_doc and empresa_id = p_empresa and estado_fiscal = 'certificado') then raise exception 'FEL_ESTADO: la factura no está certificada'; end if;
+  insert into public.envios_whatsapp (empresa_id, documento_id, operacion_id, telefono, origen, proveedor, clave_idempotencia, solicitado_por)
+    values (p_empresa, p_doc, p_op, p_telefono, p_origen, p_proveedor, p_clave, case when p_origen = 'automatico' then null else p_actor end)
+    on conflict do nothing returning id into v_id;
+  if v_id is not null then return jsonb_build_object('id', v_id); end if;
+  return coalesce((select jsonb_build_object('repetida', public.fel_sys_whatsapp_previa(p_empresa, p_clave)) where public.fel_sys_whatsapp_previa(p_empresa, p_clave) is not null), jsonb_build_object('ocupado', true));
+end $$;
+create or replace function public.fel_sys_whatsapp_resultado(p_empresa uuid, p_id uuid, p_estado text, p_mensaje_id text default null, p_error text default null) returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  if p_estado not in ('aceptado', 'rechazado', 'fallido') then raise exception 'FEL_ENTRADA: estado no válido'; end if;
+  update public.envios_whatsapp set estado = p_estado, proveedor_mensaje_id = case when p_estado = 'aceptado' then left(p_mensaje_id, 200) end,
+    error_codigo = case when p_estado = 'aceptado' then null else left(p_error, 60) end, resuelto_en = now()
+   where id = p_id and empresa_id = p_empresa and estado = 'solicitado';
+  return public.fel_sys_whatsapp_fila(p_empresa, p_id);
+end $$;
+revoke all on function public.fel_sys_doc_whatsapp(uuid, uuid), public.fel_sys_whatsapp_estado(text, text, timestamptz, text), public.fel_sys_whatsapp_fila(uuid, uuid), public.fel_sys_whatsapp_historial(uuid, uuid), public.fel_sys_whatsapp_previa(uuid, text), public.fel_sys_whatsapp_conteos(uuid, uuid), public.fel_sys_whatsapp_registrar(uuid, uuid, uuid, text, text, text, text, uuid, uuid), public.fel_sys_whatsapp_resultado(uuid, uuid, text, text, text) from public, anon, authenticated;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'nexa_sys') then
-    grant execute on function public.fel_sys_doc_whatsapp(uuid, uuid), public.fel_sys_whatsapp_estado(text, text, timestamptz, text) to nexa_sys;
+    grant execute on function public.fel_sys_doc_whatsapp(uuid, uuid), public.fel_sys_whatsapp_estado(text, text, timestamptz, text), public.fel_sys_whatsapp_fila(uuid, uuid), public.fel_sys_whatsapp_historial(uuid, uuid), public.fel_sys_whatsapp_previa(uuid, text), public.fel_sys_whatsapp_conteos(uuid, uuid), public.fel_sys_whatsapp_registrar(uuid, uuid, uuid, text, text, text, text, uuid, uuid), public.fel_sys_whatsapp_resultado(uuid, uuid, text, text, text) to nexa_sys;
     grant select, insert, update on public.envios_whatsapp to nexa_sys;
   end if;
 end $$;

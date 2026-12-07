@@ -55,7 +55,6 @@ const ESTADOS_NO_ENVIABLES: Record<string, string> = {
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const aBytes = (v: unknown): Uint8Array<ArrayBuffer> => v instanceof Uint8Array ? new Uint8Array(v) : new Uint8Array(0);
 const ISO = (v: unknown) => v instanceof Date ? v.toISOString() : v == null ? null : String(v);
-const COLS = "id, telefono, origen, estado, proveedor, error_codigo, creado_en, resuelto_en, estado_en";
 /** Texto de un parámetro de plantilla: una línea, sin espacios repetidos, máximo 60 caracteres. */
 const param = (v: unknown, defecto: string) => { const t = String(v ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s{2,}/g, " ").trim().slice(0, 60); return t || defecto; };
 
@@ -76,8 +75,8 @@ export class ServicioWhatsApp {
 
   async historial(ctx: CtxWhatsApp, documentoId: string): Promise<EnvioWhatsAppPublico[]> {
     if (!ctx.permisos.includes("whatsapp.ver")) throw new ErrorWhatsApp(403, "no_autorizado", "No tienes permiso para ver los envíos por WhatsApp.");
-    const filas = await this.bd.filas<Obj>(`select ${COLS} from public.envios_whatsapp where empresa_id = $1 and documento_id = $2 order by creado_en desc, id limit 20`, [ctx.empresaId, documentoId]);
-    return filas.map((f) => this.#publico(f));
+    const filas = await this.bd.rpc("fel_sys_whatsapp_historial", { p_empresa: ctx.empresaId, p_doc: documentoId }) as Obj[] | null;
+    return (filas ?? []).map((f) => this.#publico(f));
   }
 
   /** Envío AUTOMÁTICO tras certificar, sin esperar a Meta. Nunca lanza: cualquier problema queda en el historial o en la auditoría. */
@@ -109,15 +108,14 @@ export class ServicioWhatsApp {
     const telefono = normalizarTelefono(crudo); if (!telefono) throw new ErrorWhatsApp(400, "telefono_invalido", "El teléfono no es válido. Escribe los 8 dígitos (Guatemala) o el número con su código de país.");
     if (!this.cfg.telefonoPermitido(telefono)) throw new ErrorWhatsApp(403, "telefono_no_autorizado", "En pruebas solo se puede enviar a los teléfonos autorizados.");
     // 5) solicitud repetida (misma clave): no se envía otra vez
-    let [previa] = await this.bd.filas<Obj>(`select ${COLS}, documento_id, clave_idempotencia from public.envios_whatsapp where empresa_id = $1 and clave_idempotencia = $2`, [ctx.empresaId, p.clave]);
+    const previa = await this.bd.rpc("fel_sys_whatsapp_previa", { p_empresa: ctx.empresaId, p_clave: p.clave }) as Obj | null;
     if (previa && (previa.documento_id !== p.documentoId || previa.telefono !== telefono)) throw new ErrorWhatsApp(409, "clave_en_uso", "Esa clave ya se usó para otro envío.");
     if (previa && previa.estado !== "fallido") return { envio: this.#publico(previa), repetido: true };
     // 6) reenvío: exige un envío previo aceptado y tiene tope diario por factura
     if (reenvio) {
-      const [{ n: ok }] = await this.bd.filas<{ n: number }>("select count(*)::int as n from public.envios_whatsapp where empresa_id = $1 and documento_id = $2 and estado in ('aceptado','enviado','entregado','leido','no_entregado','rechazado')", [ctx.empresaId, p.documentoId]);
-      if (!ok) throw new ErrorWhatsApp(409, "sin_envio_previo", "Esta factura todavía no se ha enviado: usa «Enviar por WhatsApp».");
-      const [{ n: hoy }] = await this.bd.filas<{ n: number }>("select count(*)::int as n from public.envios_whatsapp where empresa_id = $1 and documento_id = $2 and origen = 'reenvio' and creado_en > now() - interval '24 hours'", [ctx.empresaId, p.documentoId]);
-      if (hoy >= MAX_REENVIOS_POR_DOCUMENTO_DIA) throw new ErrorWhatsApp(429, "limite_reenvios", `Se alcanzó el máximo de ${MAX_REENVIOS_POR_DOCUMENTO_DIA} reenvíos por factura en 24 horas.`);
+      const k = await this.bd.rpc("fel_sys_whatsapp_conteos", { p_empresa: ctx.empresaId, p_doc: p.documentoId }) as { salidos: number; reenvios_24h: number };
+      if (!Number(k?.salidos)) throw new ErrorWhatsApp(409, "sin_envio_previo", "Esta factura todavía no se ha enviado: usa «Enviar por WhatsApp».");
+      if (Number(k.reenvios_24h) >= MAX_REENVIOS_POR_DOCUMENTO_DIA) throw new ErrorWhatsApp(429, "limite_reenvios", `Se alcanzó el máximo de ${MAX_REENVIOS_POR_DOCUMENTO_DIA} reenvíos por factura en 24 horas.`);
     }
     // 7) el PDF de ESA certificación, íntegro
     const arts = await this.bd.rpc("fel_sys_artefactos_op", { p_empresa: ctx.empresaId, p_doc: p.documentoId, p_op: opId }) as Obj[];
@@ -126,18 +124,11 @@ export class ServicioWhatsApp {
     // 7b) tope diario (solo cuenta lo que llegaría a Meta)
     if (this.#limDia) { const x = await this.#limDia.permitir(`wa:d:${ctx.empresaId}`); if (!x.ok) throw new ErrorWhatsApp(429, "tope_diario", `Se alcanzó el tope diario de envíos por WhatsApp (${this.cfg.topeDiario}).`); }
     // 8) la solicitud se registra ANTES de hablar con Meta (o se retoma el intento fallido de la misma clave)
-    let envioId: string;
-    if (previa) { await this.bd.ejecutar("update public.envios_whatsapp set estado = 'solicitado', error_codigo = null, resuelto_en = null where id = $1 and empresa_id = $2", [previa.id, ctx.empresaId]); envioId = String(previa.id); }
-    else {
-      const ins = await this.bd.filas<{ id: string }>(`insert into public.envios_whatsapp (empresa_id, documento_id, operacion_id, telefono, origen, proveedor, clave_idempotencia, solicitado_por)
-        values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict do nothing returning id`, [ctx.empresaId, p.documentoId, opId, telefono, reenvio ? "reenvio" : origen, this.proveedor.nombre, p.clave, origen === "automatico" ? null : ctx.actorId]);
-      if (!ins[0]) {
-        const [igual] = await this.bd.filas<Obj>(`select ${COLS} from public.envios_whatsapp where empresa_id = $1 and clave_idempotencia = $2`, [ctx.empresaId, p.clave]);
-        if (igual) return { envio: this.#publico(igual), repetido: true };
-        throw new ErrorWhatsApp(409, "ya_enviado", "Esta factura ya se envió a ese teléfono. Si quieres enviarla otra vez, usa «Reenviar».");
-      }
-      envioId = ins[0].id;
-    }
+    const reg = await this.bd.rpc("fel_sys_whatsapp_registrar", { p_empresa: ctx.empresaId, p_doc: p.documentoId, p_op: opId, p_telefono: telefono, p_origen: reenvio ? "reenvio" : origen, p_proveedor: this.proveedor.nombre,
+      p_clave: p.clave, p_actor: origen === "automatico" ? null : ctx.actorId, p_reintentar: previa ? previa.id : null }) as { id?: string; repetida?: Obj; ocupado?: boolean } | null;
+    if (reg?.repetida) return { envio: this.#publico(reg.repetida), repetido: true };
+    if (!reg?.id) throw new ErrorWhatsApp(409, "ya_enviado", "Esta factura ya se envió a ese teléfono. Si quieres enviarla otra vez, usa «Reenviar».");
+    const envioId = String(reg.id);
     // 9) el mensaje: plantilla aprobada (cliente, emisor, serie, número, total) con el PDF de encabezado
     const emisor = param(d.nombre_comercial || d.razon_social, "su proveedor"), serie = param(d.serie, "—"), numero = param(d.numero_fiscal, "—"), total = formatoQuetzales(d.total, String(d.moneda ?? "GTQ"));
     const cliente = param(d.cliente_nombre, "cliente"), prueba = this.cfg.ambiente !== "PRODUCCION";
@@ -147,10 +138,8 @@ export class ServicioWhatsApp {
       leyenda: `Hola ${cliente}, gracias por su compra en ${emisor}. Adjuntamos su factura electrónica serie ${serie} número ${numero}, por ${total}.${prueba ? " DOCUMENTO DE PRUEBA, SIN VALOR FISCAL." : ""}` };
     let res: ResultadoWhatsApp; try { res = await this.proveedor.enviar(msg); } catch { res = { estado: "fallido", codigo: "error_interno" }; }
     // 10) resultado y auditoría (sin contenido ni token)
-    await this.bd.ejecutar("update public.envios_whatsapp set estado = $3, proveedor_mensaje_id = $4, error_codigo = $5, resuelto_en = now() where id = $1 and empresa_id = $2",
-      [envioId, ctx.empresaId, res.estado, res.estado === "aceptado" ? res.mensajeId : null, res.estado === "aceptado" ? null : res.codigo]);
+    const fin = await this.bd.rpc("fel_sys_whatsapp_resultado", { p_empresa: ctx.empresaId, p_id: envioId, p_estado: res.estado, p_mensaje_id: res.estado === "aceptado" ? res.mensajeId : null, p_error: res.estado === "aceptado" ? null : res.codigo }) as Obj;
     try { await this.bd.rpc("fel_auditar", { p_empresa: ctx.empresaId, p_actor: ctx.actorId, p_accion: `whatsapp.${res.estado}`, p_entidad: "documento", p_entidad_id: p.documentoId, p_origen: "fel-whatsapp", p_datos: { envio: envioId, origen: reenvio ? "reenvio" : origen, proveedor: this.proveedor.nombre, telefono: enmascararTelefono(telefono), ...(res.estado === "aceptado" ? {} : { codigo: res.codigo }) } }); } catch { /* la auditoría no oculta el resultado */ }
-    const [fin] = await this.bd.filas<Obj>(`select ${COLS} from public.envios_whatsapp where id = $1 and empresa_id = $2`, [envioId, ctx.empresaId]);
     return { envio: this.#publico(fin), repetido: false };
   }
 

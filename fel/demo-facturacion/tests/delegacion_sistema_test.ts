@@ -101,7 +101,7 @@ Deno.test({ name: "W5 nexa-sys: aunque la base aceptara el token, un JWT que no 
 
 // Migración 32: la anulación de Digifact TEST se escribe SOLO por nexa-sys (nexa_app no ejecuta las fel_sys_digifact_anulacion_*): sale delegada con el JWT, la empresa y el ACTOR los fija nexa-sys.
 Deno.test({ name: "W5 anulación de TEST: iniciar/cerrar se DELEGAN (nexa_app no ejecuta nada); el actor sale del `sub` verificado y jamás del cliente; cerrar no lleva actor", ...o, fn: async () => {
-  const e = entorno(); assert.deepEqual([...FN_CON_ACTOR], ["digifact_anulacion_iniciar"]);
+  const e = entorno(); assert.deepEqual([...FN_CON_ACTOR], ["digifact_anulacion_iniciar", "whatsapp_registrar"]);
   const args = { p_empresa: EMP_A, p_id: "x", p_doc: DOC, p_op_cert: "y", p_autorizacion: "A", p_nit: "CF", p_fecha: "2026-11-02T10:00:00", p_motivo: "motivo", p_actor: "suplantado", p_ms: 1 };
   const r = await e.bdApi(JWT_A).rpc("fel_sys_digifact_anulacion_iniciar", args) as { ok: boolean }; assert.equal(r.ok, true); assert.deepEqual(e.llamadasApp, [], "nexa_app no ejecuta nada de la anulación");
   assert.equal(e.llamadasSys[0].fn, "fel_sys_digifact_anulacion_iniciar"); assert.equal(e.llamadasSys[0].args.p_empresa, EMP_A); assert.equal(e.llamadasSys[0].args.p_actor, "persona-" + JWT_A, "el actor es el sub del JWT verificado, no el que mandó el código");
@@ -116,4 +116,15 @@ Deno.test({ name: "W5 anulación de TEST: iniciar/cerrar se DELEGAN (nexa_app no
   // sin delegación (transición/local) las dos pasan tal cual a la base: nexa_app las rechazaría por privilegios (falla cerrado), no existe ningún fel_ses_sys_* para ellas
   const previo: string[] = []; const sinDelegar = conIdentidadDeSesion({ rpc: async (f: string) => { previo.push(f); return null; } } as unknown as BdDemo, () => ({ token: "tok", actor: "x", empresa: EMP_A, jwt: JWT_A }));
   await sinDelegar.rpc("fel_sys_digifact_anulacion_iniciar", { p_empresa: EMP_A }); assert.deepEqual(previo, ["fel_sys_digifact_anulacion_iniciar"]);
+}});
+
+// WhatsApp de facturas: el historial lo escribe SOLO nexa-sys; el actor de «registrar» sale del `sub` verificado (jamás del cliente); nexa_app no ejecuta nada.
+Deno.test({ name: "W5 WhatsApp: historial, registro y resultado se DELEGAN; registrar lleva el actor del JWT verificado", ...o, fn: async () => {
+  const e = entorno();
+  for (const fn of ["doc_whatsapp", "whatsapp_historial", "whatsapp_previa", "whatsapp_conteos", "whatsapp_registrar", "whatsapp_resultado"]) assert.ok(FN_DELEGABLES.has(fn), fn);
+  await e.bdApi(JWT_A).rpc("fel_sys_whatsapp_registrar", { p_empresa: EMP_A, p_doc: DOC, p_op: "y", p_telefono: "50255551234", p_origen: "manual", p_proveedor: "meta", p_clave: "wa-clave-0001", p_actor: "suplantado", p_reintentar: null });
+  await e.bdApi(JWT_A).rpc("fel_sys_whatsapp_historial", { p_empresa: EMP_A, p_doc: DOC });
+  assert.deepEqual(e.llamadasApp, [], "nexa_app no toca el historial de WhatsApp");
+  assert.equal(e.llamadasSys[0].fn, "fel_sys_whatsapp_registrar"); assert.equal(e.llamadasSys[0].args.p_actor, "persona-" + JWT_A); assert.equal(e.llamadasSys[0].args.p_empresa, EMP_A);
+  assert.equal(e.llamadasSys[1].fn, "fel_sys_whatsapp_historial"); assert.ok(!("p_actor" in e.llamadasSys[1].args));
 }});
