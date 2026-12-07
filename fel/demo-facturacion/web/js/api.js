@@ -92,11 +92,15 @@ export const api = {
   estadoPreparacion: (id, estado, version, motivo) => llamar("POST", `/api/documentos/${id}/estado`, { estado, version, motivo }),
   reabrir: (id, version) => llamar("POST", `/api/documentos/${id}/reabrir`, { version }),
   validar: (id) => llamar("POST", `/api/documentos/${id}/validar`, {}),
-  certificar: (id, clave, escenario, proveedor, enviarCorreo) => llamar("POST", `/api/documentos/${id}/certificar`, { clave, escenario, ...(proveedor ? { proveedor } : {}), ...(enviarCorreo ? { enviar_correo: true } : {}) }),
+  certificar: (id, clave, escenario, proveedor, enviarCorreo, extraWa) => llamar("POST", `/api/documentos/${id}/certificar`, { clave, escenario, ...(proveedor ? { proveedor } : {}), ...(enviarCorreo ? { enviar_correo: true } : {}), ...(extraWa ?? {}) }),
   consultarProveedor: (id) => llamar("GET", `/api/documentos/${id}/consultar-proveedor`),
   anular: (id, clave, motivo, escenario, confirmacion) => llamar("POST", `/api/documentos/${id}/anular`, { clave, motivo, escenario, confirmacion }),
   // correo de facturas (nuestro propio servicio; Digifact solo certifica): estado del módulo, historial de un documento y envío / reenvío
   correoEstado: () => llamar("GET", "/api/correo/estado"),
+  // WhatsApp (Cloud API de Meta; el servidor envía): estado del módulo, historial de un documento y envío / reenvío
+  whatsappEstado: () => llamar("GET", "/api/whatsapp/estado"),
+  whatsapps: (id) => llamar("GET", `/api/documentos/${id}/whatsapp`),
+  enviarWhatsApp: (id, cuerpo) => llamar("POST", `/api/documentos/${id}/whatsapp`, cuerpo),
   // destinatarios de prueba y proveedor del correo POR EMPRESA (permiso exigido en el servidor; el intermediario de la nube solo deja pasar GET y POST: la baja usa POST …/baja)
   correoConfig: () => llamar("GET", "/api/correo/configuracion"),
   guardarCorreoConfig: (c) => llamar("POST", "/api/correo/configuracion", c),

@@ -11,6 +11,7 @@ import { tarjetaEmitido } from "./emitido.js";
 import { cajaConsentimiento, controlConsentimiento } from "./consentimiento.js";
 import { ivaIncluido } from "./iva.js";
 import { panelProceso } from "./proceso.js";
+import { cajaWhatsAppFactura } from "./whatsapp.js";
 import { instalarLector, buscarPorCodigo } from "./lector_barras.js";
 import { instalarMayusculas, mayus } from "./mayusculas.js";
 
@@ -481,12 +482,17 @@ export function pantallaFactura(ctx, id) {
     }
     function pintarCorreoFac() {
       const aplica = aplicaCorreoFac(); correoCaja.hidden = !aplica;
+      const aWa = aplicaWa(); wa.actualizar(f.cliente_id ?? "nuevo", aWa); if (aWa && !wa.nodo.isConnected) cardDatos.append(wa.nodo); else if (!aWa) wa.nodo.remove();
       if (!aplica) { correoFac.activo = false; correoFacChk.checked = false; correoFacCampo.hidden = true; correoCaja.remove(); return; }   // fuera de la página cuando no aplica
-      if (!correoCaja.isConnected) cardDatos.append(correoCaja);
+      if (!correoCaja.isConnected) cardDatos.insertBefore(correoCaja, wa.nodo.isConnected ? wa.nodo : null);
       const cli = f.cliente_id ?? "nuevo";
       if (correoFac.cli !== cli) { correoFac.cli = cli; correoFac.texto = est.clientes.find((x) => x.id === f.cliente_id)?.email ?? ""; correoFacEntrada.value = correoFac.texto; correoFacNota(); programarConsent(); }   // jamás se conserva el correo de OTRO cliente
     }
-    const extraCorreoFac = () => (correoFac.activo && aplicaCorreoFac() ? { enviar_correo: true, correo: correoFac.texto.trim() } : {});
+    const extraCorreoSolo = () => (correoFac.activo && aplicaCorreoFac() ? { enviar_correo: true, correo: correoFac.texto.trim() } : {});
+    // WhatsApp al certificar (Cloud API de Meta): sale DESPUÉS de la certificación, en segundo plano; nunca la demora ni la bloquea. Solo aparece si el servidor lo habilita.
+    const wa = cajaWhatsAppFactura({ telefonoCliente: (id) => est.clientes.find((x) => x.id === id)?.telefono ?? "" });
+    const aplicaWa = () => certificaEnTest() && doc.estado_fiscal === "ninguno" && ["borrador", "revisado"].includes(doc.estado_preparacion);   // no depende de que el correo esté habilitado
+    const extraCorreoFac = () => ({ ...extraCorreoSolo(), ...(aplicaWa() ? wa.extra() : {}) });
     let certificando = false, guardandoParaCertificar = false;
     // Sin ventana intermedia: pulsar «Certificar en TEST» ES la confirmación (el servidor sigue exigiendo la palabra, la referencia y la huella de la preparación, que aquí se rellenan con lo que él mismo devolvió).
     // El botón informa el avance (Revisando… · Preparando… · Certificando…) y se miden por separado los tiempos de NEXA y de Digifact.
