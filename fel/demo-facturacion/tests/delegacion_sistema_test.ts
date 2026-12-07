@@ -121,7 +121,7 @@ Deno.test({ name: "W5 anulación de TEST: iniciar/cerrar se DELEGAN (nexa_app no
 // WhatsApp de facturas: el historial lo escribe SOLO nexa-sys; el actor de «registrar» sale del `sub` verificado (jamás del cliente); nexa_app no ejecuta nada.
 Deno.test({ name: "W5 WhatsApp: historial, registro y resultado se DELEGAN; registrar lleva el actor del JWT verificado", ...o, fn: async () => {
   const e = entorno();
-  for (const fn of ["doc_whatsapp", "whatsapp_historial", "whatsapp_previa", "whatsapp_conteos", "whatsapp_registrar", "whatsapp_resultado"]) assert.ok(FN_DELEGABLES.has(fn), fn);
+  for (const fn of ["doc_whatsapp", "whatsapp_historial", "whatsapp_previa", "whatsapp_conteos", "whatsapp_registrar", "whatsapp_resultado", "whatsapp_pdf"]) assert.ok(FN_DELEGABLES.has(fn), fn);
   await e.bdApi(JWT_A).rpc("fel_sys_whatsapp_registrar", { p_empresa: EMP_A, p_doc: DOC, p_op: "y", p_telefono: "50255551234", p_origen: "manual", p_proveedor: "meta", p_clave: "wa-clave-0001", p_actor: "suplantado", p_reintentar: null });
   await e.bdApi(JWT_A).rpc("fel_sys_whatsapp_historial", { p_empresa: EMP_A, p_doc: DOC });
   assert.deepEqual(e.llamadasApp, [], "nexa_app no toca el historial de WhatsApp");

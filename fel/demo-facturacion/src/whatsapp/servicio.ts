@@ -53,7 +53,6 @@ const ESTADOS_NO_ENVIABLES: Record<string, string> = {
   rechazado: "La factura fue rechazada por el certificador.", anulado: "La factura está anulada: no se envía.", anulacion_solicitada: "La factura tiene una anulación solicitada: no se envía.",
 };
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
-const aBytes = (v: unknown): Uint8Array<ArrayBuffer> => v instanceof Uint8Array ? new Uint8Array(v) : new Uint8Array(0);
 const ISO = (v: unknown) => v instanceof Date ? v.toISOString() : v == null ? null : String(v);
 /** Texto de un parámetro de plantilla: una línea, sin espacios repetidos, máximo 60 caracteres. */
 const param = (v: unknown, defecto: string) => { const t = String(v ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s{2,}/g, " ").trim().slice(0, 60); return t || defecto; };
@@ -101,8 +100,10 @@ export class ServicioWhatsApp {
     const d = await this.bd.rpc("fel_sys_doc_whatsapp", { p_empresa: ctx.empresaId, p_doc: p.documentoId }) as Obj | null;
     if (!d) throw new ErrorWhatsApp(404, "no_encontrado", "Documento no encontrado.");
     if (d.estado_fiscal !== "certificado") throw new ErrorWhatsApp(409, "no_certificada", ESTADOS_NO_ENVIABLES[String(d.estado_fiscal)] ?? "La factura no está certificada.");
-    const opId = await this.bd.rpc("fel_sys_op_certificada", { p_empresa: ctx.empresaId, p_doc: p.documentoId }) as string | null;
-    if (!opId) throw new ErrorWhatsApp(409, "sin_certificacion", "La factura no tiene una certificación confirmada.");
+    // el PDF de la certificación VIGENTE (Digifact TEST o simulada) y su operación, en UNA lectura
+    const pdfCert = await this.bd.rpc("fel_sys_whatsapp_pdf", { p_empresa: ctx.empresaId, p_doc: p.documentoId }) as { operacion_id: string; sha256: string; contenido_b64: string } | null;
+    if (!pdfCert?.operacion_id) throw new ErrorWhatsApp(409, "sin_pdf", "La factura no tiene el PDF certificado guardado.");
+    const opId = pdfCert.operacion_id;
     // 4) teléfono: el escrito o el guardado del cliente
     const crudo = p.telefono ?? d.cliente_telefono; if (!crudo) throw new ErrorWhatsApp(400, "sin_telefono", "El cliente no tiene teléfono: escribe uno para enviar la factura por WhatsApp.");
     const telefono = normalizarTelefono(crudo); if (!telefono) throw new ErrorWhatsApp(400, "telefono_invalido", "El teléfono no es válido. Escribe los 8 dígitos (Guatemala) o el número con su código de país.");
@@ -118,9 +119,8 @@ export class ServicioWhatsApp {
       if (Number(k.reenvios_24h) >= MAX_REENVIOS_POR_DOCUMENTO_DIA) throw new ErrorWhatsApp(429, "limite_reenvios", `Se alcanzó el máximo de ${MAX_REENVIOS_POR_DOCUMENTO_DIA} reenvíos por factura en 24 horas.`);
     }
     // 7) el PDF de ESA certificación, íntegro
-    const arts = await this.bd.rpc("fel_sys_artefactos_op", { p_empresa: ctx.empresaId, p_doc: p.documentoId, p_op: opId }) as Obj[];
-    const a = (arts ?? []).find((x) => x.tipo === "pdf"); if (!a) throw new ErrorWhatsApp(409, "sin_pdf", "La factura no tiene el PDF certificado guardado.");
-    const pdf = aBytes(a.contenido); if (!pdf.length || hex(await crypto.subtle.digest("SHA-256", pdf)) !== a.sha256) throw new ErrorWhatsApp(409, "pdf_alterado", "El PDF certificado no coincide con su huella: no se envía.");
+    const pdf = Uint8Array.from(atob(String(pdfCert.contenido_b64 ?? "").replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+    if (!pdf.length || hex(await crypto.subtle.digest("SHA-256", pdf)) !== pdfCert.sha256) throw new ErrorWhatsApp(409, "pdf_alterado", "El PDF certificado no coincide con su huella: no se envía.");
     // 7b) tope diario (solo cuenta lo que llegaría a Meta)
     if (this.#limDia) { const x = await this.#limDia.permitir(`wa:d:${ctx.empresaId}`); if (!x.ok) throw new ErrorWhatsApp(429, "tope_diario", `Se alcanzó el tope diario de envíos por WhatsApp (${this.cfg.topeDiario}).`); }
     // 8) la solicitud se registra ANTES de hablar con Meta (o se retoma el intento fallido de la misma clave)

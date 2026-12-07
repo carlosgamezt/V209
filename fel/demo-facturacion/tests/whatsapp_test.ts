@@ -10,7 +10,8 @@ import { enmascararTelefono, normalizarTelefono, MAX_REENVIOS_POR_DOCUMENTO_DIA 
 import { firmaMeta, manejarWebhookMeta, verificarFirmaMeta } from "../src/whatsapp/webhook_meta.ts";
 
 export const SQL_WHATSAPP = new URL("../../docs/migracion-whatsapp/20261207000100_fel_whatsapp_envios.sql", import.meta.url);
-export const aplicarWhatsApp = async (bd: BdDemo) => { if (bd.tipo === "pglite") await bd.db!.exec(await Deno.readTextFile(SQL_WHATSAPP)); };
+export const SQL_WHATSAPP_DIGIFACT = new URL("../../docs/migracion-whatsapp/20261207000200_fel_whatsapp_digifact.sql", import.meta.url);
+export const aplicarWhatsApp = async (bd: BdDemo) => { if (bd.tipo === "pglite") { await bd.db!.exec(await Deno.readTextFile(SQL_WHATSAPP)); await bd.db!.exec(await Deno.readTextFile(SQL_WHATSAPP_DIGIFACT)); } };
 
 type Cli = Awaited<ReturnType<Awaited<ReturnType<typeof montar>>["Cli"]["prototype"]["entrar"]>>;
 const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guatemala" }).format(new Date());
