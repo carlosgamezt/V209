@@ -71,7 +71,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
       if (await p.$('#fCfg [name=dpi]')) { await p.check('#fCfg [name=dpi]'); await p.click('#fCfg [type=submit]'); await p.waitForTimeout(500); ok(await p.evaluate(() => D().config.dpi === true && window.__db.politicas.some(x => x.pedir_dpi_checkin === true)), `${D} real: Configuración activa «Pedir DPI o pasaporte» y queda guardado`); }
       else ok(false, `${D} real: Configuración muestra el interruptor del DPI`);
       await p.evaluate(id => { dlg.close(); D().config.dpi = true; checkin(id) }, im); await p.waitForTimeout(200);
-      ok(/Check-in · María Uno/.test(await p.innerText('#dlg h2')), `${D} real: el check-in muestra a quien ocupa la habitación`);
+      ok(/Check-in/.test(await p.innerText('#dlg .ci-cab')) && /María Uno/.test(await p.innerText('#dlg h2')), `${D} real: el check-in muestra a quien ocupa la habitación`);
       await p.fill('#fIn [name=num]', '2999888770101'); await p.click('#fIn [type=submit]'); await p.waitForTimeout(500);
       const ck = await p.evaluate(id => { const r = window.__db.reservas.find(x => x.id === id); return { doc: r.ocupante_doc, est: r.estado, enc: window.__db.huespedes.find(h => h.id === r.huesped_id).doc_num || null } }, im);
       const lg = await p.evaluate(() => window.__log.slice(-6).join(','));ok(ck.doc === 'DPI 2999888770101' && ck.enc === null && /update reservas,rpc checkin_con_cobro/.test(lg), `${D} real: el DPI se guarda en la reserva (ocupante) y no cambia el del encargado; luego llama a hot.checkin_con_cobro ${JSON.stringify(ck)}`);
