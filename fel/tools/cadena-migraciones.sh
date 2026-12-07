@@ -300,6 +300,7 @@ cp_M_Z16() { prueba "M-Z16: límite mensual de CORE (bloquea preparada→enviand
 cp_M_Z17() { prueba "M-Z17: nexa_app lee los tipos certificables en TEST (FACT y NCRE); authenticated y anon sin acceso" "PRUEBAS DE M-Z17 OK" PSQL $DATOS -f $D/prueba-tipos-test-lectura.sql || return 1; }
 cp_M_Z18() { prueba "M-Z18: no se anula con nota vigente o en vuelo; una nota no se envía si su origen ya no está vigente" "PRUEBAS DE M-Z18 OK" PSQL $DATOS -f $D/prueba-notas-anulacion.sql || return 1; }
 cp_M_Z19() { prueba "M-Z19: control de facturación (sin bloqueo por omisión, bloqueo opcional, anulaciones cuentan, exceso) y RECI certificable en TEST" "PRUEBAS DE M-Z19 OK" PSQL $DATOS -f $D/prueba-control-facturacion.sql || return 1; }
+cp_M_Z21() { prueba "M-Z21: NDEB certificable en TEST (nunca «de verdad»); los pendientes siguen bloqueados" "PRUEBAS DE M-Z21 OK" PSQL $DATOS -f $D/prueba-nota-debito-test.sql || return 1; }
 cp_M_Z20() { prueba "M-Z20: el recibo se revisa sin el tipo de Digifact; con tipo, solo valores válidos" "PRUEBAS DE M-Z20 OK" PSQL $DATOS -f $D/prueba-recibo-sin-tipo.sql || return 1; }
 cp_M_Z4() { regresion_limites $DATOS || return 1
   mutaciones_limites || return 1
