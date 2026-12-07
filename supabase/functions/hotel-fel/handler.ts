@@ -30,7 +30,7 @@ export interface Deps {
   ahora?: () => Date;
 }
 export interface Salida { status: number; json: Record<string, unknown> }
-interface DocFila { id: string; empresa_id: string; receptor: ReceptorGt; lineas: LineaHotel[]; total: string; estado_fiscal: string; autorizacion: string | null; serie: string | null; numero: string | null; fecha_certificacion: string | null }
+interface DocFila { id: string; empresa_id: string; receptor: ReceptorGt; lineas: LineaHotel[]; total: string; estado_fiscal: string; autorizacion: string | null; serie: string | null; numero: string | null; fecha_certificacion: string | null; parte?: number; concepto?: string | null; enviado?: boolean }
 
 /** cantidad × precio − descuento, en texto decimal de 2 cifras (sin flotantes). */
 function centavos(cant: string, precio: string, desc: string): string {
@@ -56,9 +56,14 @@ function servicioDe(canal: Canal, d: Deps): ServicioFelGt {
   return s;
 }
 const permisos = (c: CtxHotel): string[] => c.puede_certificar ? ["fiscal.certificar", "fiscal.ver", "borradores.ver", "clientes.ver"] : c.puede_ver ? ["fiscal.ver"] : [];
-const DOC_COLS = "id, empresa_id, receptor, lineas, total::text as total, estado_fiscal, autorizacion, serie, numero, fecha_certificacion";
+const DOC_COLS = "id, empresa_id, receptor, lineas, total::text as total, estado_fiscal, autorizacion, serie, numero, fecha_certificacion, parte, concepto";
+// H20 · una factura por cada pago (decisión de Carlos 2026-12-05): cada documento es una «parte» de la reserva. «enviado» = ya salió hacia Digifact (no se toca y cuenta como facturado).
+const DOC_COLS_E = `${DOC_COLS}, (estado_fiscal = 'certificado' or exists (select 1 from hot.fel_operaciones o where o.documento_id = hot.fel_documentos.id and o.estado in ('enviando','certificada','desconocida'))) as enviado`;
+/** importe en centavos (entero) desde texto o número, sin flotantes acumulados */
+const aCent = (v: unknown): number => Math.round(Number(v) * 100);
+const deCent = (c: number): string => `${Math.trunc(c / 100)}.${String(Math.abs(c % 100)).padStart(2, "0")}`;
 const aDocumentoFel = (f: DocFila): DocumentoFel => ({ id: f.id, empresaId: f.empresa_id, estadoPreparacion: "revisado", estadoFiscal: f.estado_fiscal, receptor: f.receptor, tipoDte: "FACT", lineas: f.lineas });
-const publicoDoc = (f: DocFila | null) => f ? { estadoFiscal: f.estado_fiscal, total: f.total, receptor: f.receptor, serie: f.serie, numero: f.numero, autorizacion: f.autorizacion, fechaCertificacion: f.fecha_certificacion } : null;
+const publicoDoc = (f: DocFila | null) => f ? { estadoFiscal: f.estado_fiscal, total: f.total, receptor: f.receptor, serie: f.serie, numero: f.numero, autorizacion: f.autorizacion, fechaCertificacion: f.fecha_certificacion, parte: f.parte ?? 1, concepto: f.concepto ?? null } : null;
 
 function receptorDe(r: unknown): ReceptorGt {
   const o = (r && typeof r === "object" ? r : {}) as Record<string, unknown>;
@@ -97,15 +102,21 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
   if (!ctx.puede_ver) return { status: 403, json: { ok: false, error: "No tienes permiso para ver la facturación." } };
   const contextoMs = Math.round(performance.now() - t0);
   const fel: ContextoFel = { empresaId: ctx.empresa_id, actorId: ctx.actor, permisos: permisos(ctx) };
-  const leerDoc = async () => (await d.filas<DocFila>(`select ${DOC_COLS} from hot.fel_documentos where empresa_id = $1::uuid and reserva_id = $2::bigint`, [ctx.empresa_id, reserva]))[0] ?? null;
+  const parteP = b.parte == null ? null : Number(b.parte);
+  if (parteP !== null && (!Number.isInteger(parteP) || parteP < 1 || parteP > 99)) return { status: 400, json: { ok: false, error: "Factura no válida." } };
+  const leerDocs = async () => await d.filas<DocFila>(`select ${DOC_COLS_E} from hot.fel_documentos where empresa_id = $1::uuid and reserva_id = $2::bigint order by parte`, [ctx.empresa_id, reserva]);
+  // sin «parte»: la última factura de la reserva (la de un solo pago, como antes de H20)
+  const leerDoc = async (parte: number | null = parteP) => { const ds = await leerDocs(); return (parte === null ? ds[ds.length - 1] : ds.find((x) => Number(x.parte ?? 1) === parte)) ?? null; };
+  const facturadoCent = (ds: DocFila[]) => ds.filter((x) => x.enviado).reduce((a, x) => a + aCent(x.total), 0);
   const canal = await d.canal();
   const habilitado = "cliente" in canal && canal.empresa === ctx.empresa_id;
   try {
     if (accion === "estado") {
-      const doc = await leerDoc();
+      const ds = await leerDocs(), doc = (parteP === null ? ds[ds.length - 1] : ds.find((x) => Number(x.parte ?? 1) === parteP)) ?? null, fac = facturadoCent(ds);
       const ops = habilitado && doc ? await servicioDe(canal as Canal, d).estadoDocumento(fel, doc.id) : [];
       return { status: 200, json: { ok: true, habilitado, ...(habilitado ? {} : { motivo: "cliente" in canal ? "La factura de pruebas no está habilitada para esta empresa." : canal.motivo }), puedeCertificar: ctx.puede_certificar,
-        ambiente: "test", reserva: { codigo: ctx.codigo, estado: ctx.estado, cargos: ctx.cargos, saldo: ctx.saldo, lineas: ctx.lineas }, documento: publicoDoc(doc), operaciones: ops } };
+        ambiente: "test", reserva: { codigo: ctx.codigo, estado: ctx.estado, cargos: ctx.cargos, saldo: ctx.saldo, lineas: ctx.lineas }, documento: publicoDoc(doc), operaciones: ops,
+        documentos: ds.map(publicoDoc), facturado: deCent(fac), porFacturar: deCent(Math.max(0, aCent(ctx.cargos) - fac)) } };
     }
     if (!habilitado) return { status: 409, json: { ok: false, error: "cliente" in canal ? "La factura de pruebas no está habilitada para esta empresa." : canal.motivo } };
     const s = servicioDe(canal as Canal, d);
@@ -138,7 +149,7 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
       let bin = ""; for (let i = 0; i < a.contenido.length; i += 0x8000) bin += String.fromCharCode(...a.contenido.subarray(i, i + 0x8000));
       return { status: 200, json: { ok: true, nombre: a.nombre, mime: a.mime, base64: btoa(bin) } };
     }
-    if (accion === "conciliar") return { status: 200, json: { ok: true, ...(await s.conciliar(fel, b.operacionId)), documento: publicoDoc(await leerDoc()) } };
+    if (accion === "conciliar") { const k = await s.conciliar(fel, b.operacionId) as Record<string, unknown> & { operacion?: { documentoId?: string } }; const ds = await leerDocs(), dc = ds.find((x) => x.id === k.operacion?.documentoId) ?? (parteP === null ? ds[ds.length - 1] : ds.find((x) => Number(x.parte ?? 1) === parteP)); return { status: 200, json: { ok: true, ...k, documento: publicoDoc(dc ?? null) } }; }
     // calentamiento (como NEXA FEL): token de Digifact y, si se pide, UNA consulta de solo lectura con referencia al azar mientras se llena el check-in o el cobro. No certifica ni toca documentos; nunca falla hacia afuera.
     if (accion === "calentar") {
       const regiones = d.regiones?.() ?? null;
@@ -161,12 +172,35 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
     // preparar (y «emitir» = preparar + certificar en UNA llamada, como «certificar-todo» de NEXA FEL: un viaje menos; mismas garantías y misma confirmación explícita)
     const prepararDoc = async () => {
       const receptor = receptorDe(b.receptor);
-      // documento de la reserva: se crea o se actualiza con la cuenta de HOY mientras no se haya enviado (la base lo impide si ya salió hacia Digifact)
-      const up = await d.filas<DocFila>(`insert into hot.fel_documentos (empresa_id, hotel_id, reserva_id, receptor, lineas, total, creado_por) values ($1::uuid, $2::bigint, $3::bigint, $4::text::jsonb, $5::text::jsonb, $6::numeric, $7::uuid)
-          on conflict (reserva_id) do update set receptor = excluded.receptor, lineas = excluded.lineas, total = excluded.total
-          where hot.fel_documentos.estado_fiscal = 'ninguno' and not exists (select 1 from hot.fel_operaciones o where o.documento_id = hot.fel_documentos.id and o.estado in ('enviando','certificada','desconocida'))
-          returning ${DOC_COLS}`, [ctx.empresa_id, ctx.hotel_id, reserva, JSON.stringify(receptor), JSON.stringify(ctx.lineas), ctx.cargos, ctx.actor]);
-      const doc = up[0] ?? await leerDoc(); if (!doc) throw new ErrorFelGt("ESTADO", "No se pudo preparar el documento");
+      // H20 · qué se factura: el MONTO de un pago (check-in o «Cobrar» por noches) o, sin monto, lo que falta por facturar de la estadía.
+      // Nunca más de lo pagado ni más de los cargos: la suma de las facturas no puede pasar de la cuenta.
+      const ds = await leerDocs(), fac = facturadoCent(ds), cargos = aCent(ctx.cargos), pagado = cargos - aCent(ctx.saldo);
+      const concepto = typeof b.concepto === "string" && b.concepto.trim() ? b.concepto.trim().replace(/\s+/g, " ").slice(0, 120) : null;
+      let lineas: LineaHotel[], total: number, conc: string | null;
+      // «todoPagado»: lo pagado que aún no tiene factura (el cobro de este momento más un anticipo sin facturar)
+      if (b.monto != null || b.todoPagado === true) {
+        const m = b.todoPagado === true ? pagado - fac : aCent(b.monto);
+        if (b.todoPagado === true && m <= 0) throw new ErrorFelGt("ESTADO", "No hay pagos sin factura en esta estadía");
+        if (!Number.isFinite(m) || m <= 0) throw new ErrorFelGt("ENTRADA", "Monto de la factura no válido");
+        if (m > pagado - fac) throw new ErrorFelGt("ENTRADA", `Solo se puede facturar lo pagado que aún no tiene factura (Q${deCent(Math.max(0, pagado - fac))})`);
+        total = m; conc = concepto ?? "Pago a cuenta de la estadía";
+        // si el pago cubre la cuenta completa y no hay facturas antes, va con el detalle de la cuenta (como antes de H20)
+        if (fac === 0 && m === cargos) { conc = concepto; lineas = ctx.lineas; } else lineas = [{ tipo: "Servicio", descripcion: `${conc} · ${ctx.codigo}`.slice(0, 120), cantidad: "1", precioUnitario: deCent(m), descuento: "0" }];
+      } else if (fac === 0) { total = cargos; conc = concepto; lineas = ctx.lineas; }   // sin facturas previas: la cuenta completa con su detalle (igual que antes)
+      else {
+        total = cargos - fac; if (total <= 0) throw new ErrorFelGt("ESTADO", "La estadía ya está facturada completa");
+        conc = concepto ?? "Saldo de la estadía (consumos y noches pendientes)";
+        lineas = [{ tipo: "Servicio", descripcion: `${conc} · ${ctx.codigo}`.slice(0, 120), cantidad: "1", precioUnitario: deCent(total), descuento: "0" }];
+      }
+      // la última parte que aún no salió hacia Digifact se reutiliza (se actualiza); si no hay, se crea la siguiente parte
+      const abierta = [...ds].reverse().find((x) => !x.enviado), parte = abierta ? Number(abierta.parte ?? 1) : (ds.length ? Math.max(...ds.map((x) => Number(x.parte ?? 1))) + 1 : 1);
+      const up = abierta
+        ? await d.filas<DocFila>(`update hot.fel_documentos set receptor = $2::text::jsonb, lineas = $3::text::jsonb, total = $4::numeric, concepto = $5::text where id = $1::uuid and estado_fiscal = 'ninguno'
+            and not exists (select 1 from hot.fel_operaciones o where o.documento_id = hot.fel_documentos.id and o.estado in ('enviando','certificada','desconocida')) returning ${DOC_COLS}`, [abierta.id, JSON.stringify(receptor), JSON.stringify(lineas), deCent(total), conc])
+        : await d.filas<DocFila>(`insert into hot.fel_documentos (empresa_id, hotel_id, reserva_id, receptor, lineas, total, creado_por, parte, concepto) values ($1::uuid, $2::bigint, $3::bigint, $4::text::jsonb, $5::text::jsonb, $6::numeric, $7::uuid, $8::smallint, $9::text)
+            on conflict (reserva_id, parte) do nothing returning ${DOC_COLS}`, [ctx.empresa_id, ctx.hotel_id, reserva, JSON.stringify(receptor), JSON.stringify(lineas), deCent(total), ctx.actor, parte, conc]);
+      const doc = up[0] ?? await leerDoc(parte); if (!doc) throw new ErrorFelGt("ESTADO", "No se pudo preparar el documento");
+      if (doc.estado_fiscal !== "ninguno" || aCent(doc.total) !== total || doc.lineas.length !== lineas.length) throw new ErrorFelGt("ESTADO", "Otra persona está facturando esta estadía; vuelve a intentarlo");
       // la sesión de Digifact se precalienta EN PARALELO con la preparación (no envía nada; nunca falla hacia afuera)
       const [r] = await Promise.all([s.preparar(fel, aDocumentoFel(doc), { correo: b.correo }), s.precalentarSesion(fel)]);
       return { doc, r };
@@ -182,7 +216,7 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
       const cc = c as { tiempoDigifactMs?: number; prevueloMs?: number; aplicacion?: string; operacion?: { estado?: string; resultado?: Record<string, string> } }, rs = cc.operacion?.resultado;
       const documento = cc.operacion?.estado === "certificada" && (cc.aplicacion === "aplicada" || cc.aplicacion === "ya_aplicada") && rs?.autorizacion
         ? { ...publicoDoc(doc)!, estadoFiscal: "certificado", serie: rs.serie ?? null, numero: rs.numero ?? null, autorizacion: rs.autorizacion, fechaCertificacion: rs.fechaCertificacion ?? null }
-        : publicoDoc(await leerDoc());
+        : publicoDoc(await leerDoc(Number(doc.parte ?? 1)));
       // medición (como NEXA FEL): cuánto es de la base/función y cuánto de Digifact; solo milisegundos y nombres de región (sin datos personales). Queda en la bitácora para medir en producción.
       const ms = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 600_000 ? Math.round(v) : null, cli = (b.cliente && typeof b.cliente === "object" ? b.cliente : {}) as Record<string, unknown>;
       const tiempos = { contextoMs, prepararMs, digifactMs: cc.tiempoDigifactMs ?? null, prevueloMs: cc.prevueloMs ?? null, totalMs: Math.round(performance.now() - t0), ...(d.regiones ? { region: d.regiones().funcion, regionBase: d.regiones().base } : {}),
@@ -195,9 +229,9 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
     }
     // certificar: lo que se envía es EXACTAMENTE lo preparado, y la cuenta no debe haber cambiado desde entonces
     const doc = await leerDoc(); if (!doc) return { status: 404, json: { ok: false, error: "Primero revisa la factura." } };
-    if (doc.estado_fiscal === "ninguno" && JSON.stringify(doc.lineas) !== JSON.stringify(ctx.lineas)) return { status: 409, json: { ok: false, codigo: "DOCUMENTO_CAMBIO", error: "La cuenta cambió desde que revisaste la factura: vuelve a revisarla." } };
+    if (doc.estado_fiscal === "ninguno" && !doc.concepto && Number(doc.parte ?? 1) === 1 && JSON.stringify(doc.lineas) !== JSON.stringify(ctx.lineas)) return { status: 409, json: { ok: false, codigo: "DOCUMENTO_CAMBIO", error: "La cuenta cambió desde que revisaste la factura: vuelve a revisarla." } };
     const r = await s.certificar(fel, aDocumentoFel(doc), { operacionId: b.operacionId, confirmacion: b.confirmacion === CONFIRMACION_TEST ? CONFIRMACION_TEST : b.confirmacion, referencia: b.referencia, huellaEmisor: b.huellaEmisor, correo: b.correo });
-    return { status: 200, json: { ok: true, ...r, documento: publicoDoc(await leerDoc()) } };
+    return { status: 200, json: { ok: true, ...r, documento: publicoDoc(await leerDoc(Number(doc.parte ?? 1))) } };
   } catch (e) {
     if (e instanceof ErrorFelGt) return { status: e.status, json: { ok: false, codigo: e.codigo, error: e.message, ...(e.errores ? { errores: e.errores } : {}) } };
     throw e;
