@@ -1,6 +1,6 @@
 # WhatsApp de facturas (Cloud API de Meta) — estado
 
-Rama: `claude/project-thread-jtr884`. **Apagado por defecto. Nada publicado.**
+Rama: `claude/project-thread-jtr884` (también en `fel-finalizacion-20261129`). **7-dic: publicado en nexa-fel-test con WhatsApp APAGADO** (migración paso 52 aplicada; fases pagina, arranque y validar OK). Producción: nada.
 
 ## Qué hace
 - Envía el **PDF certificado** (íntegro, mismo hash) al WhatsApp del cliente desde el número de la empresa.
@@ -23,7 +23,8 @@ Demo local: `FEL_WHATSAPP=simulado FEL_WHATSAPP_AUTOMATICO=habilitado FEL_WHATSA
 ## TEST alojado (nexa-fel-test) — cableado listo
 - La tabla está CERRADA a la Data API; nexa-api no la toca: todo pasa por `fel_sys_whatsapp_*` delegadas a nexa-sys con el JWT (como la anulación de Digifact). `whatsapp_registrar` lleva el actor del JWT verificado.
 - Cadena de migraciones: paso 52 `whatsapp` (reversión estricta; se niega si hay envíos). Probada con `tools/cadena-migraciones.sh todo` y `tools/test-hospedado.sh` (OK).
-- Flujo `fel-hospedado.yml`: entrada `whatsapp` (apagado/habilitado). Secretos del entorno `fel-test`: `FEL_TEST_WHATSAPP_TOKEN`, `FEL_TEST_WHATSAPP_NUMERO_ID` (nexa-api), `FEL_TEST_WHATSAPP_APP_SECRET`, `FEL_TEST_WHATSAPP_VERIFICAR` (nexa-sys, webhook), `FEL_TEST_WHATSAPP_TELEFONOS` (lista cerrada). Variable opcional `FEL_TEST_WHATSAPP_PLANTILLA`. Apagado = sus secretos se retiran.
+- Flujo `fel-hospedado.yml`: entrada `whatsapp` (apagado/habilitado) y fase `whatsapp`. Secretos del entorno `fel-test` (los crea Carlos): `FEL_TEST_WHATSAPP_TOKEN`, `FEL_TEST_WHATSAPP_APP_SECRET`, `FEL_TEST_WHATSAPP_TELEFONOS`, `FEL_TEST_WHATSAPP_PIN`. Identificadores (no secretos) en `tools/whatsapp-fel-test.ids`. Token de verificación derivado de la semilla. Variable opcional `FEL_TEST_WHATSAPP_PLANTILLA`. Apagado = sus secretos se retiran.
+- Encender: (1) fase `pagina` con la configuración vigente + whatsapp=habilitado; (2) fase `whatsapp` (registra el número con el PIN, suscribe la app, configura el webhook, lista plantillas).
 - Webhook para Meta: `https://<ref>.supabase.co/functions/v1/nexa-sys/api/whatsapp/webhook/meta`, token de verificación = `FEL_TEST_WHATSAPP_VERIFICAR`, campo `messages`.
 - Configuración vigente de TEST (4-dic): fase `pagina` con digifact=habilitado, digifact_correo=habilitado, digifact_anulacion=test, con_pagina=si. Al redesplegar, repetirla y agregar whatsapp.
 
