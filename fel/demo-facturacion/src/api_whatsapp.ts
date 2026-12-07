@@ -3,7 +3,8 @@
 import type { CtxDigifact } from "./api_digifact.ts";
 import { ErrorWhatsApp, type ServicioWhatsApp } from "./whatsapp/servicio.ts";
 
-export async function rutasWhatsApp(c: CtxDigifact, svc: ServicioWhatsApp | undefined): Promise<Response | null> {
+/** `pdfNexa`: arma en el servidor el PDF con formato de NEXA (carta) de un documento de la empresa de la sesión. */
+export async function rutasWhatsApp(c: CtxDigifact, svc: ServicioWhatsApp | undefined, pdfNexa?: (documentoId: string) => Promise<Uint8Array>): Promise<Response | null> {
   const { m, ruta } = c; let r: RegExpExecArray | null = null;
   const esEstado = m === "GET" && ruta === "/api/whatsapp/estado";
   const esHistorial = m === "GET" && !!(r = /^\/api\/documentos\/([^/]+)\/whatsapp$/.exec(ruta));
@@ -20,7 +21,7 @@ export async function rutasWhatsApp(c: CtxDigifact, svc: ServicioWhatsApp | unde
     const ctx = { empresaId: c.empresa, actorId: c.a.id, permisos }, docId = c.id(r![1]);
     if (esHistorial) return c.json({ envios: await svc.historial(ctx, docId) });
     const b = await c.cuerpo();
-    const res = await svc.enviar(ctx, { documentoId: docId, telefono: typeof b.telefono === "string" ? b.telefono : undefined, clave: String(b.clave ?? ""), reenvio: b.reenvio === true, origen: "manual" });
+    const res = await svc.enviar(ctx, { documentoId: docId, telefono: typeof b.telefono === "string" ? b.telefono : undefined, clave: String(b.clave ?? ""), reenvio: b.reenvio === true, origen: "manual", pdfNexa: pdfNexa ? () => pdfNexa(docId) : undefined });
     return c.json(res, res.repetido ? 200 : 201);
   } catch (e) {
     if (e instanceof ErrorWhatsApp) return c.json({ codigo: e.codigo, mensaje: e.message }, e.status);

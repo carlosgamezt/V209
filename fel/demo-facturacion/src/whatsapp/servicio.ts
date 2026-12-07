@@ -45,7 +45,7 @@ export interface ConfigWhatsApp {
   programar?: (p: Promise<unknown>) => void;
 }
 export interface CtxWhatsApp { empresaId: string; actorId: string; permisos: string[] }
-export interface PeticionWhatsApp { documentoId: string; telefono?: string; clave: string; reenvio?: boolean; origen?: "manual" | "automatico" }
+export interface PeticionWhatsApp { documentoId: string; telefono?: string; clave: string; reenvio?: boolean; origen?: "manual" | "automatico"; /** El PDF con formato de NEXA (carta), armado por el servidor en el momento; con él se envía la identidad de NEXA y no el PDF del certificador. Nunca viene del navegador. */ pdfNexa?: () => Promise<Uint8Array> }
 export interface EnvioWhatsAppPublico { id: string; telefono: string; origen: string; estado: string; proveedor: string; error_codigo: string | null; creado_en: string; resuelto_en: string | null; estado_en: string | null }
 
 const ESTADOS_NO_ENVIABLES: Record<string, string> = {
@@ -101,8 +101,9 @@ export class ServicioWhatsApp {
     if (!d) throw new ErrorWhatsApp(404, "no_encontrado", "Documento no encontrado.");
     if (d.estado_fiscal !== "certificado") throw new ErrorWhatsApp(409, "no_certificada", ESTADOS_NO_ENVIABLES[String(d.estado_fiscal)] ?? "La factura no está certificada.");
     // el PDF de la certificación VIGENTE (Digifact TEST o simulada) y su operación, en UNA lectura
-    const pdfCert = await this.bd.rpc("fel_sys_whatsapp_pdf", { p_empresa: ctx.empresaId, p_doc: p.documentoId }) as { operacion_id: string; sha256: string; contenido_b64: string } | null;
-    if (!pdfCert?.operacion_id) throw new ErrorWhatsApp(409, "sin_pdf", "La factura no tiene el PDF certificado guardado.");
+    // con pdfNexa: solo la certificación vigente (el PDF lo arma NEXA en el paso 7); sin él, el PDF guardado de la certificación
+    const pdfCert = await this.bd.rpc(p.pdfNexa ? "fel_sys_whatsapp_certificacion" : "fel_sys_whatsapp_pdf", { p_empresa: ctx.empresaId, p_doc: p.documentoId }) as { operacion_id: string; sha256?: string; contenido_b64?: string } | null;
+    if (!pdfCert?.operacion_id) throw new ErrorWhatsApp(409, "sin_pdf", p.pdfNexa ? "La factura no tiene una certificación confirmada." : "La factura no tiene el PDF certificado guardado.");
     const opId = pdfCert.operacion_id;
     // 4) teléfono: el escrito o el guardado del cliente
     const crudo = p.telefono ?? d.cliente_telefono; if (!crudo) throw new ErrorWhatsApp(400, "sin_telefono", "El cliente no tiene teléfono: escribe uno para enviar la factura por WhatsApp.");
@@ -119,8 +120,14 @@ export class ServicioWhatsApp {
       if (Number(k.reenvios_24h) >= MAX_REENVIOS_POR_DOCUMENTO_DIA) throw new ErrorWhatsApp(429, "limite_reenvios", `Se alcanzó el máximo de ${MAX_REENVIOS_POR_DOCUMENTO_DIA} reenvíos por factura en 24 horas.`);
     }
     // 7) el PDF de ESA certificación, íntegro
-    const pdf = Uint8Array.from(atob(String(pdfCert.contenido_b64 ?? "").replace(/\s+/g, "")), (c) => c.charCodeAt(0));
-    if (!pdf.length || hex(await crypto.subtle.digest("SHA-256", pdf)) !== pdfCert.sha256) throw new ErrorWhatsApp(409, "pdf_alterado", "El PDF certificado no coincide con su huella: no se envía.");
+    let pdf: Uint8Array;
+    if (p.pdfNexa) {
+      try { pdf = await p.pdfNexa(); } catch { throw new ErrorWhatsApp(500, "pdf_no_generado", "No se pudo generar el PDF de la factura. Intenta de nuevo."); }
+      if (!pdf?.length) throw new ErrorWhatsApp(500, "pdf_no_generado", "No se pudo generar el PDF de la factura. Intenta de nuevo.");
+    } else {
+      pdf = Uint8Array.from(atob(String(pdfCert.contenido_b64 ?? "").replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+      if (!pdf.length || hex(await crypto.subtle.digest("SHA-256", pdf as Uint8Array<ArrayBuffer>)) !== pdfCert.sha256) throw new ErrorWhatsApp(409, "pdf_alterado", "El PDF certificado no coincide con su huella: no se envía.");
+    }
     // 7b) tope diario (solo cuenta lo que llegaría a Meta)
     if (this.#limDia) { const x = await this.#limDia.permitir(`wa:d:${ctx.empresaId}`); if (!x.ok) throw new ErrorWhatsApp(429, "tope_diario", `Se alcanzó el tope diario de envíos por WhatsApp (${this.cfg.topeDiario}).`); }
     // 8) la solicitud se registra ANTES de hablar con Meta (o se retoma el intento fallido de la misma clave)

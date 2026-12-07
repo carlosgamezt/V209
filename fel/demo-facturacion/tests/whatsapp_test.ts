@@ -11,7 +11,8 @@ import { firmaMeta, manejarWebhookMeta, verificarFirmaMeta } from "../src/whatsa
 
 export const SQL_WHATSAPP = new URL("../../docs/migracion-whatsapp/20261207000100_fel_whatsapp_envios.sql", import.meta.url);
 export const SQL_WHATSAPP_DIGIFACT = new URL("../../docs/migracion-whatsapp/20261207000200_fel_whatsapp_digifact.sql", import.meta.url);
-export const aplicarWhatsApp = async (bd: BdDemo) => { if (bd.tipo === "pglite") { await bd.db!.exec(await Deno.readTextFile(SQL_WHATSAPP)); await bd.db!.exec(await Deno.readTextFile(SQL_WHATSAPP_DIGIFACT)); } };
+export const SQL_WHATSAPP_CERTIFICACION = new URL("../../docs/migracion-whatsapp/20261207000300_fel_whatsapp_certificacion.sql", import.meta.url);
+export const aplicarWhatsApp = async (bd: BdDemo) => { if (bd.tipo === "pglite") { await bd.db!.exec(await Deno.readTextFile(SQL_WHATSAPP)); await bd.db!.exec(await Deno.readTextFile(SQL_WHATSAPP_DIGIFACT)); await bd.db!.exec(await Deno.readTextFile(SQL_WHATSAPP_CERTIFICACION)); } };
 
 type Cli = Awaited<ReturnType<Awaited<ReturnType<typeof montar>>["Cli"]["prototype"]["entrar"]>>;
 const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guatemala" }).format(new Date());
@@ -46,8 +47,10 @@ Deno.test({ name: "whatsapp: envío manual con el PDF certificado íntegro, plan
   assert.equal(prov.enviados.length, 1); const m = prov.enviados[0];
   assert.equal(m.telefono, E164); assert.equal(m.plantilla?.nombre, "factura_emitida"); assert.equal(m.plantilla?.parametros.length, 5); assert.match(m.plantilla!.parametros[4], /^Q 900\.00$/);
   assert.match(m.pdf.nombre, /^Factura_.+_PRUEBA\.pdf$/, "en pruebas el nombre del PDF lo dice");
-  const [pdf] = await bd.filas<{ contenido: Uint8Array }>("select a.contenido from public.artefactos_documento a join public.operaciones_fiscales o on o.id = a.operacion_id where a.documento_id = $1 and a.tipo = 'pdf' and o.tipo = 'certificacion'", [id]);
-  assert.deepEqual([...m.pdf.contenido], [...pdf.contenido], "PDF idéntico al certificado");
+  const pdfNexa = new TextDecoder("latin1").decode(m.pdf.contenido);   // el PDF con formato de NEXA (Carlos 7-dic), no el del certificador
+  assert.ok(pdfNexa.startsWith("%PDF-"), "es un PDF"); const [cert] = await bd.filas<{ contenido: Uint8Array }>("select a.contenido from public.artefactos_documento a join public.operaciones_fiscales o on o.id = a.operacion_id where a.documento_id = $1 and a.tipo = 'pdf' and o.tipo = 'certificacion'", [id]);
+  assert.notDeepEqual([...m.pdf.contenido], [...cert.contenido], "no es el PDF del certificador");
+  assert.equal((await ana.llamar("GET", `/api/documentos/${id}/pdf-demo?formato=carta`)).status, 200, "«PDF de NEXA» sigue funcionando");
   for (const c of [ana, pedro]) { const h = await c.llamar("GET", `/api/documentos/${id}/whatsapp`); assert.equal(h.status, 200); assert.equal(h.json.envios.length, 1); }
   assert.equal((await enviar(pedro, id, { telefono: TEL, clave: "wa-envio-lector" })).status, 403, "el lector no envía");
   const aud = await bd.filas<{ accion: string; datos: J }>("select accion, datos from public.auditoria where accion like 'whatsapp.%' and entidad_id = $1", [id]);
