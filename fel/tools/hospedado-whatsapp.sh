@@ -43,3 +43,5 @@ if [ -n "${FEL_TEST_WHATSAPP_APP_ID:-}" ]; then
 try: e=json.load(open(sys.argv[1])).get("error") or {}; print("código %d/%d" % (int(e.get("code",0)), int(e.get("error_subcode",0) or 0)))
 except Exception: print("sin detalle")' "$tmp"); rm -f "$tmp"; fallo "Meta no aceptó el webhook (HTTP $code, $c): ¿se desplegó con whatsapp=habilitado?"; fi; rm -f "$tmp"
 else aviso "sin APP_ID (tools/whatsapp-fel-test.ids): el webhook de estados no se configuró"; fi
+# Últimos envíos (sin teléfonos ni contenido): estado, motivo, origen y hora, para diagnosticar desde aquí
+psql_admin -At -F ' · ' -c "select to_char(creado_en at time zone 'America/Guatemala', 'DD/MM HH24:MI'), origen, estado, coalesce(error_codigo, '-'), case when digifact_operacion_id is not null then 'digifact' else 'simulada' end from public.envios_whatsapp order by creado_en desc limit 8" 2>/dev/null | sed 's/^/INFO  envío: /' || aviso "no se pudo leer el historial de envíos"
