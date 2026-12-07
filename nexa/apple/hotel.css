@@ -453,3 +453,57 @@ textarea.auto-alto{resize:none;overflow:hidden;min-height:44px;line-height:1.35;
 .rp-noche button.on,.rp-noche button.on:hover,.rp-noche button.on:active,.rp-noche button.on:focus{border-color:#0071e3;box-shadow:0 0 0 1px #0071e3;background:#e8f1fc}
 .rp-todas{display:block;margin:8px auto 4px;background:none;border:0;color:#0071e3;font-size:14px;min-height:36px}
 .rp-todas:hover,.rp-todas:active{background:none;text-decoration:underline}
+/* v569 (prototipo) · check-in práctico: datos clave arriba, «Factura» siempre visible, botón fijo abajo con resumen, hoja de resultado */
+.ci-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.ci-cab h2{margin:0}
+.ci-eti{margin:0 0 2px;font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--nexa-muted)}
+.ci-x{flex:none;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-size:22px;line-height:1;background:#f2f2f7;color:#3a3a3c;border:0}
+.ci-chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 14px}.ci-chips span{padding:6px 11px;border-radius:999px;background:#f2f2f7;font-size:13px;color:#3a3a3c}.ci-chips b{color:var(--nexa-ink)}
+.fac-card{border:1px solid #e5e5ea;border-radius:14px;padding:4px 12px 4px;margin:0 0 12px;background:#fff}
+.fac-cab{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fac-tag{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:#f2f2f7;color:#6e6e73}.fac-tag.ya{background:#eef4fd;color:#0058b0}.fac-tag:empty{display:none}
+.fac-quien{display:flex;align-items:center;gap:12px;padding:4px 0 10px}
+.fac-ava{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#eef4fd;color:#0058b0;font-size:12px;font-weight:700;letter-spacing:.02em}
+.fac-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.fac-txt b{font-size:15px;line-height:1.3;overflow-wrap:anywhere}.fac-txt b.falta{color:#b3261e}.fac-txt small{font-size:13px;color:var(--nexa-muted)}
+.fac-edit{border-top:1px solid #ececf0;padding-top:10px}.fac-atajos{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.fac-cuando{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 6px}.fac-cuando label{margin:0;display:block}
+.fac-cuando input{position:absolute;opacity:0;pointer-events:none}
+.fac-cuando span{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;padding:6px;border:1px solid #d2d2d7;border-radius:12px;font-size:14px;font-weight:600;color:var(--nexa-ink);text-align:center}
+.fac-cuando small{font-size:12px;font-weight:400;color:var(--nexa-muted)}
+.fac-cuando input:checked+span{border-color:#0071e3;background:#eef4fd;color:#0058b0;box-shadow:0 0 0 1px #0071e3 inset}
+.fac-cuando input:disabled+span{opacity:.45}.fac-cuando input:focus-visible+span{outline:2px solid #007aff;outline-offset:2px}
+.fac-nota{font-size:13px;color:var(--nexa-muted);margin:4px 0 10px;min-height:1px}.fac-nota:empty{display:none}
+.fac-correo{margin-bottom:10px}
+.ci-otras{text-align:center;margin:4px 0 0}.ci-link{background:none!important;border:0;color:#0066cc;font-size:14px;min-height:40px}.ci-peligro{margin-top:6px}
+.ci-pie{position:sticky;bottom:-24px;z-index:2;margin:14px -24px -24px;padding:10px 24px calc(14px + env(safe-area-inset-bottom));background:#ffffffee;-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);border-top:1px solid #e5e5ea}
+.ci-pie .hot-err:empty{display:none}.ci-res{margin:0 0 8px;text-align:center;font-size:13px;color:var(--nexa-muted)}.ci-res b{color:var(--nexa-ink)}.ci-res:empty{display:none}
+dialog .ci-ok{width:100%;min-height:52px;border-radius:14px;font-size:17px;font-weight:600}
+.ci-fin{text-align:center;padding:4px 0 6px}.ci-fin h2{margin:10px 0 2px}.ci-fin p{margin:0;color:var(--nexa-muted)}
+.ci-check{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#e8f8ec;color:#1f8f3a}
+.ci-pasos{list-style:none;margin:16px 0 4px;padding:0;display:flex;flex-direction:column;gap:0}
+.ci-pasos li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid #ececf0}.ci-pasos li:first-child{border-top:0}
+.ci-pasos li div{display:flex;flex-direction:column;gap:2px;min-width:0}.ci-pasos small{color:var(--nexa-muted);font-size:13px;overflow-wrap:anywhere}
+.ci-pt{flex:none;width:22px;height:22px;border-radius:50%;margin-top:1px;border:2px solid #c7c7cc;box-sizing:border-box}
+.ci-pasos .ok .ci-pt{border:0;background:#34c759 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4L18 8' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
+.ci-pasos .cargando .ci-pt{border-color:#0071e3;border-right-color:transparent;animation:ciGira .8s linear infinite}
+@keyframes ciGira{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.ci-pasos .cargando .ci-pt{animation:none;border-right-color:#0071e3}}
+.ci-acc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 4px}.ci-acc button{min-height:44px;border-radius:12px}.ci-pruebas{text-align:center;margin:6px 0 0;font-size:12px}
+@media(max-width:650px){dialog:has(#fIn),dialog:has(.ci-fin){width:100vw;max-width:100vw;max-height:calc(100dvh - 12px);margin:auto 0 0;border-radius:22px 22px 0 0;padding:18px 18px 24px}
+  dialog:has(#fIn) .ci-pie{margin-inline:-18px;padding-inline:18px}.ci-chips{margin-top:10px}}
+.fac-nota.hot-err{color:#b3261e;font-weight:500}
+.fac-cuando input{-webkit-appearance:none;appearance:none;width:1px;height:1px;border:0;box-shadow:none;margin:0;padding:0}
+.fac-atajos .btn-chico{min-height:36px;font-size:13px}
+@media(min-width:900px){dialog:has(#fIn){width:min(900px,calc(100vw - 48px))}#fIn{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;align-items:start}#fIn>*{grid-column:1/-1}#fIn>.cobro-bloque{grid-column:1;margin-top:0}#fIn>.fac-card{grid-column:2;margin-top:0}}
+#fIn .fac-cuando input,#fCob .fac-cuando input{width:1px!important;height:1px!important;min-height:0!important;border:0!important;opacity:0}
+/* v569 · cobro por noches y pago mixto */
+.cob-alcance{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 10px}.cob-alcance label{margin:0;display:block}
+#fIn .cob-alcance input,#fCob .cob-alcance input{position:absolute;-webkit-appearance:none;appearance:none;width:1px!important;height:1px!important;min-height:0!important;border:0!important;opacity:0;margin:0;padding:0}
+.cob-alcance span{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;padding:6px;border:1px solid #d2d2d7;border-radius:12px;background:#fff;font-size:14px;font-weight:600;color:var(--nexa-ink);text-align:center}
+.cob-alcance small{font-size:12px;font-weight:400;color:var(--nexa-muted)}
+.cob-alcance input:checked+span{border-color:#0071e3;background:#eef4fd;color:#0058b0;box-shadow:0 0 0 1px #0071e3 inset}.cob-alcance input:focus-visible+span{outline:2px solid #007aff;outline-offset:2px}
+.cob-noches{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:8px;border-radius:14px;background:#fff;border:1px solid #e5e5ea}.cob-noches[hidden]{display:none}
+.cob-paso{flex:none;width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;font-size:24px;line-height:1;background:#eef4fd;color:#0058b0;border:0}.cob-paso:disabled{opacity:.35}
+.cob-nn{flex:1;text-align:center;display:flex;flex-direction:column;gap:2px}.cob-nn b{font-size:17px}.cob-nn small{font-size:12.5px;color:var(--nexa-muted)}
+.cob-pag{margin:-4px 0 10px;font-size:13px}
+#cobLineas.mixto .cob-linea{background:#fff;border:1px solid #e5e5ea;border-radius:12px;padding:10px 10px 0;margin:0 0 8px}#cobLineas.mixto .cob-linea:first-child{border-top:1px solid #e5e5ea;padding-top:10px}
+.cob-barra{display:flex;flex-direction:column;gap:6px}.cb-bar{display:block;height:6px;border-radius:3px;background:#e5e5ea;overflow:hidden}.cb-bar i{display:block;height:100%;background:#0071e3;border-radius:3px;transition:width .2s ease}
+.cob-barra.completo .cb-bar i{background:#34c759}.cob-barra.completo .cb-txt{color:#1f7a35}.cob-barra.hot-err .cb-bar i{background:#d93025}

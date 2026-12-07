@@ -31,7 +31,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     ok(await l.nth(1).locator('[name=lb]').isVisible(), `${D}: al elegir depósito bancario en una línea aparecen sus campos`);
     await p.click('.cob-mas'); await l.nth(2).locator('[name=lq]').fill('100');
     ok(await l.nth(2).locator('[name=lm]').inputValue() === 'Tarjeta' && /Autorización/.test(await l.nth(2).innerText()), `${D}: la tercera línea es tarjeta con autorización opcional`);
-    ok(/saldo cubierto/.test(await p.innerText('#cobSuma')), `${D}: la suma muestra el saldo cubierto`);
+    ok(/saldo cubierto|completo/.test(await p.innerText('#cobSuma')), `${D}: la suma muestra el saldo cubierto`);
     ok(await p.locator("#fIn [name=firma]").count() === 0, `${D}: el check-in ya no pide la casilla «El huésped firmó la tarjeta de registro»`);
     await p.click('#fIn [type=submit]'); ok(await p.evaluate(() => document.querySelector('#dlg').open && !document.querySelector('#fIn').checkValidity()), `${D}: no deja confirmar un depósito sin boleta`);
     await l.nth(1).locator('[name=lb]').fill('004512');
@@ -39,23 +39,27 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     ok(/supera el saldo/.test(await p.innerText('#hotErr')), `${D}: no deja cobrar más que el saldo`); await l.nth(2).locator('[name=lq]').fill('100');
     // factura con NIT
     ok(await p.locator('#fIn [name=fco]').isVisible(), `${D}: el correo del huésped se ve en el check-in sin abrir «Factura»`); await p.fill('#fIn [name=fco]', 'factura@example.test');
-    await p.click('.cob-fac summary'); await p.fill('#fIn [name=fid]', '1234567-k'); await p.fill('#fIn [name=fno]', 'Comercial Prueba');
-    ok(/NIT 1234567-k/.test(await p.innerText('#facRes')), `${D}: el resumen de la factura muestra el NIT`);
-    ok(await p.locator('.cob-fac [name=ft]').count() === 0 && await p.locator('.cob-fac [name=fid]').count() === 1, `${D}: factura simple: un solo campo «NIT o DPI», sin selector NIT/CUI/CF`);
+    await p.click('#fIn [data-act=facCambiar]'); await p.fill('#fIn [name=fid]', '1234567-k'); await p.fill('#fIn [name=fno]', 'Comercial Prueba');
+    ok(/NIT 1234567K/.test(await p.innerText('#facRes')), `${D}: el resumen de la factura muestra el NIT`);
+    ok(await p.locator('.fac-card [name=ft]').count() === 0 && await p.locator('.fac-card [name=fid]').count() === 1, `${D}: factura simple: un solo campo «NIT o DPI», sin selector NIT/CUI/CF`);
     { const prev = await p.inputValue('#fIn [name=fid]'); await p.fill('#fIn [name=fid]', '1234567890101'); ok(/^DPI 1234567890101/.test(await p.innerText('#facRes')), `${D}: 13 dígitos se reconocen como DPI`);
-      await p.fill('#fIn [name=fid]', ''); ok(/Consumidor final/.test(await p.innerText('#facRes')) && await p.locator('#fIn .fac-datos').isHidden(), `${D}: vacío = Consumidor final (se oculta el nombre)`); await p.fill('#fIn [name=fid]', prev); await p.fill('#fIn [name=fno]', 'Comercial Prueba') }
-    if (CAP && movil) { await p.evaluate(() => document.querySelector('#fIn .cob-fac').scrollIntoView({ block: 'center' })); await p.screenshot({ path: path.join(CAP, 'factura-simple-celular.png') }) }
+      await p.fill('#fIn [name=fid]', ''); ok(/CF|Consumidor final/.test(await p.innerText('#facRes')) && await p.locator('#fIn .fac-datos').isHidden(), `${D}: vacío = Consumidor final (se oculta el nombre)`); await p.fill('#fIn [name=fid]', prev); await p.fill('#fIn [name=fno]', 'Comercial Prueba') }
+    if (CAP && movil) { await p.evaluate(() => document.querySelector('#fIn .fac-card').scrollIntoView({ block: 'center' })); await p.screenshot({ path: path.join(CAP, 'factura-simple-celular.png') }) }
     if (CAP && movil) { await p.evaluate(() => document.querySelector('#fIn .cobro-bloque').scrollIntoView()); await p.screenshot({ path: path.join(CAP, 'checkin-cobro-mixto-celular.png') }) }
     if (CAP && !movil) await p.locator('#dlg').screenshot({ path: path.join(CAP, 'checkin-cobro-mixto-pc.png') });
     await p.evaluate(() => { window.__fac = null; window.hotFacturar = async (r, d) => { window.__fac = [r, d] } });
-    await p.click('#fIn [type=submit]'); await p.waitForFunction(() => !document.querySelector('#dlg').open);
+    await p.click('#fIn [type=submit]'); await p.waitForSelector('#dlg .ci-fin');
+    const fTxt = await p.innerText('#ciFac');
+    ok(/NIT 1234567K · Comercial Prueba/.test(fTxt) && /factura@example\.test/.test(fTxt), `${D}: la hoja «Check-in listo» muestra la factura con NIT normalizado, nombre y correo`);
+    await p.waitForSelector('#ciFac.ok', { timeout: 6000 });
+    ok(await p.evaluate(id => { const f = D().reservas.find(r => r.id === id).facturas || []; return f.length === 1 && f[0].monto > 0 }, rid) && await p.locator('#ciFacAcc [data-act=ciDemo]').count() === 3, `${D}: la factura del pago queda certificada (demo) con Ticket, WhatsApp y Carta`);
+    if (CAP && movil) await p.screenshot({ path: path.join(CAP, 'checkin-listo-celular.png') });
+    await p.click('#dlg .ci-ok'); await p.waitForFunction(() => !document.querySelector('#dlg').open);
     const st = await p.evaluate(id => { const r = D().reservas.find(r => r.id === id), ms = D().movs.filter(m => m.reserva === id); return { estado: r.estado, saldo: saldo(r), n: ms.filter(m => m.grupo).length, dep: ms.find(m => m.metodo === 'Depósito bancario'), grupo: new Set(ms.filter(m => m.grupo).map(m => m.grupo)).size, nit: hues(r.huesped).nit } }, rid);
     if (process.env.DEPURA) console.log(JSON.stringify(st), s0);
     ok(st.estado === 'en_casa' && st.saldo === 0 && st.n === 3 && st.grupo === 1, `${D}: check-in hecho con 3 recibos de un mismo cobro y saldo cero`);
     ok(st.dep && st.dep.boleta === '004512' && st.dep.verificado === false && st.dep.fechaPago, `${D}: el depósito queda con boleta, fecha y «por verificar»`);
-    const fac = await p.evaluate(() => window.__fac);
-    ok(fac && fac[1].receptor.tipoId === 'NIT' && fac[1].receptor.id === '1234567K' && fac[1].receptor.nombre === 'Comercial Prueba' && fac[1].lineas.length === 3, `${D}: el espacio de la factura recibe NIT normalizado, nombre y las líneas`);
-    ok(st.nit === '1234567K', `${D}: el NIT queda en el huésped para la próxima vez`); ok(fac && fac[1].correo === 'factura@example.test' && await p.evaluate(id => hues(D().reservas.find(r => r.id === id).huesped).correo, rid) === 'factura@example.test', `${D}: el correo va a la factura y queda guardado en el huésped`);
+    ok(st.nit === '1234567K', `${D}: el NIT queda en el huésped para la próxima vez`); ok(await p.evaluate(id => hues(D().reservas.find(r => r.id === id).huesped).correo, rid) === 'factura@example.test', `${D}: el correo va a la factura y queda guardado en el huésped`);
     // Caja: por verificar y verificación
     await p.evaluate(() => ir('caja')); await p.waitForTimeout(200);
     ok(/Por verificar en el banco/.test(await p.innerText('#main, body')) && /004512/.test(await p.innerText('body')), `${D}: Caja muestra el depósito por verificar con su boleta`);
@@ -64,7 +68,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     ok(await p.evaluate(id => D().movs.find(m => m.reserva === id && m.metodo === 'Depósito bancario').verificado === true, rid) && !/Por verificar en el banco/.test(await p.innerText('body')), `${D}: «Verificar» marca el pago y desaparece de pendientes`);
     // «Después»: check-in sin cobro
     const rid2 = await p.evaluate(() => { const r = resH().find(r => r.pn <= HOY && ['confirmada', 'tentativa'].includes(r.estado)); if (!r) return null; r.pn = HOY; const h = habDe(r.hab); h.estado = 'disponible'; return r.id });
-    if (rid2) { await p.evaluate(id => checkin(id), rid2); await p.waitForSelector('#fIn .cobro-bloque'); await p.click('#fIn .cob-modo:has-text("Después")'); await p.click('#fIn [type=submit]'); await p.waitForFunction(() => !document.querySelector('#dlg').open);
+    if (rid2) { await p.evaluate(id => checkin(id), rid2); await p.waitForSelector('#fIn .cobro-bloque'); await p.click('#fIn .cob-modo:has-text("Después")'); await p.click('#fIn [type=submit]'); await p.waitForSelector('#dlg .ci-fin'); ok(/Sin cobro ahora/.test(await p.innerText('#dlg')), `${D}: «Después» muestra «Sin cobro ahora» en la hoja final`); await p.click('#dlg .ci-ok'); await p.waitForFunction(() => !document.querySelector('#dlg').open);
       if (process.env.DEPURA) console.log(await p.evaluate(id => JSON.stringify([D().reservas.find(r => r.id === id), D().movs.filter(m => m.reserva === id), document.querySelector('#hotErr') && document.querySelector('#hotErr').textContent]), rid2));
       ok(await p.evaluate(id => D().reservas.find(r => r.id === id).estado === 'en_casa' && D().movs.filter(m => m.reserva === id && !m.previo).length === 0, rid2), `${D}: «Después» hace el check-in sin cobrar`) }
     // llamada real simulada: lo que se envía al servidor
