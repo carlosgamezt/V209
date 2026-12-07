@@ -103,6 +103,7 @@ SQL
       echo "PENDIENTE inicio de sesión real con TOTP, factura y certificación en TEST → los hace el propietario o una prueba con cuentas de prueba (ver procedimiento fase 5)"
     fi;;
   sondas) bash tools/hospedado-sondas.sh todo "$@";;
+  whatsapp) guardas_destino; bash tools/hospedado-whatsapp.sh "$@";;   # número REAL de la Cloud API: estado, registro con PIN, suscripción de la app y plantillas (sin imprimir el token)
   politica) guardas_destino; FEL_TEST_POLITICA=habilitado bash tools/hospedado-autenticacion.sh politica;;
   politica-revertir) guardas_destino; FEL_TEST_POLITICA=revertir bash tools/hospedado-autenticacion.sh politica;;
   smtp) guardas_destino; FEL_TEST_SMTP=habilitado bash tools/hospedado-autenticacion.sh smtp;;

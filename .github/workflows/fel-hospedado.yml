@@ -28,7 +28,7 @@ on:
         description: "Fase a ejecutar"
         type: choice
         default: preflight
-        options: [preflight, w0, migraciones, auth, desplegar, digifact, pagina, cuenta, validar, sondas, politica, politica-revertir, emisor-aal1, totp-aal2, medir, receptor-comparar, tiempos-reales, conciliacion, notas, tope, conciliar-dte, seguridad-canal, idempotencia, arranque, catalogo-verificar, amr, smtp, smtp-revertir, limites, rendimiento, retirar, todo]
+        options: [preflight, w0, migraciones, auth, desplegar, digifact, pagina, cuenta, validar, sondas, politica, politica-revertir, emisor-aal1, totp-aal2, medir, receptor-comparar, tiempos-reales, conciliacion, notas, tope, conciliar-dte, seguridad-canal, idempotencia, arranque, catalogo-verificar, amr, smtp, smtp-revertir, limites, rendimiento, retirar, todo, whatsapp]
       confirmar:
         description: "Para toda fase que escribe (migraciones, auth, desplegar, validar, sondas, politica, emisor-aal1, medir, amr, smtp, limites, rendimiento, todo) escribe ENSAYAR-EN-NEXA-FEL-TEST; para retirar, RETIRAR-NEXA-FEL-TEST"
         type: string
@@ -146,11 +146,13 @@ jobs:
           # Página web de pruebas (Cloudflare Pages): el token solo llega cuando se publica o se retira la página
           FEL_TEST_WHATSAPP: ${{ inputs.whatsapp }}
           FEL_TEST_WHATSAPP_PLANTILLA: ${{ vars.FEL_TEST_WHATSAPP_PLANTILLA }}   # opcional (no secreta): nombre de la plantilla aprobada en Meta
-          FEL_TEST_WHATSAPP_TOKEN: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","todo"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_TOKEN || '' }}
-          FEL_TEST_WHATSAPP_NUMERO_ID: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","todo"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_NUMERO_ID || '' }}
+          FEL_TEST_WHATSAPP_TOKEN: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","todo","whatsapp"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_TOKEN || '' }}
+          FEL_TEST_WHATSAPP_NUMERO_ID: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","todo","whatsapp"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_NUMERO_ID || '' }}
           FEL_TEST_WHATSAPP_APP_SECRET: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","todo"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_APP_SECRET || '' }}
           FEL_TEST_WHATSAPP_VERIFICAR: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","todo"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_VERIFICAR || '' }}
           FEL_TEST_WHATSAPP_TELEFONOS: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","todo"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_TELEFONOS || '' }}
+          FEL_TEST_WHATSAPP_PIN: ${{ inputs.fase == 'whatsapp' && secrets.FEL_TEST_WHATSAPP_PIN || '' }}   # PIN de dos pasos (6 dígitos) que fija el registro del número
+          FEL_TEST_WHATSAPP_WABA_ID: ${{ vars.FEL_TEST_WHATSAPP_WABA_ID }}   # opcional (no secreta): identificador de la cuenta de WhatsApp Business
           PRESENTE_FEL_TEST_WHATSAPP_TOKEN: ${{ secrets.FEL_TEST_WHATSAPP_TOKEN != '' }}
           PRESENTE_FEL_TEST_WHATSAPP_NUMERO_ID: ${{ secrets.FEL_TEST_WHATSAPP_NUMERO_ID != '' }}
           PRESENTE_FEL_TEST_WHATSAPP_APP_SECRET: ${{ secrets.FEL_TEST_WHATSAPP_APP_SECRET != '' }}
@@ -173,7 +175,7 @@ jobs:
           FEL_TEST_TOPE: ${{ inputs.tope }}
           FEL_TEST_PROXY_SECRETO: ${{ secrets.FEL_TEST_PROXY_SECRETO }}   # opcional: el mismo valor que se cargue como secreto en Cloudflare Pages; sin él se deriva de la semilla
         run: |
-          case "$FASE" in preflight|w0|migraciones|auth|desplegar|digifact|pagina|cuenta|validar|sondas|politica|politica-revertir|emisor-aal1|totp-aal2|medir|receptor-comparar|tiempos-reales|conciliacion|notas|tope|conciliar-dte|seguridad-canal|idempotencia|arranque|catalogo-verificar|amr|smtp|smtp-revertir|limites|rendimiento|retirar|todo) ;; *) echo "Fase no válida"; exit 2;; esac
+          case "$FASE" in whatsapp|preflight|w0|migraciones|auth|desplegar|digifact|pagina|cuenta|validar|sondas|politica|politica-revertir|emisor-aal1|totp-aal2|medir|receptor-comparar|tiempos-reales|conciliacion|notas|tope|conciliar-dte|seguridad-canal|idempotencia|arranque|catalogo-verificar|amr|smtp|smtp-revertir|limites|rendimiento|retirar|todo) ;; *) echo "Fase no válida"; exit 2;; esac
           # enmascarar lo que se deriva de la semilla (GitHub solo conoce los secretos tal como se guardaron)
           if [ -n "$FEL_TEST_SEMILLA" ] && [ "${#FEL_TEST_SEMILLA}" -ge 32 ]; then
             for e in nexa_app nexa_sys tick proxy; do echo "::add-mask::$(bash -c "source fel/tools/hospedado-comun.sh; derivar $e")"; done
