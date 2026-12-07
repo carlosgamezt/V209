@@ -1443,7 +1443,8 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v569 · botón «💰 Gastos personales» solo para el creador (window.__PLAT, el mismo dato de «＋ Acceso»; sin consultas extra). Abre gastos.html; el servidor (api.gastos_*, G01) vuelve a exigir administrador de plataforma y cada quien ve solo lo suyo. */
 /* v570 · Gastos personales: importar movimientos desde un enlace privado (solo gastos.html). */
 /* v571 · Gastos personales sin nombres de terceros: «Saldo por pagar», «Completo», «Por pagar» (solo textos de gastos.html). */
-const APP_VER='v571';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+/* v572 · Gastos personales: lápiz para editar cada movimiento y pantalla adaptada a PC (solo gastos.html). */
+const APP_VER='v572';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
