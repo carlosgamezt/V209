@@ -20,6 +20,6 @@ export function validarSql(sql: string, permitidas: ReadonlySet<string>, etiquet
 export function acotarFilas(filas: Filas, permitidas: ReadonlySet<string>, etiqueta: string): Filas { return (async (sql: string, params?: unknown[]) => { validarSql(sql, permitidas, etiqueta); return await filas(sql, params); }) as Filas; }
 
 /** Tablas PROPIAS de los servicios del sistema (Digifact, correo, límites): lo único que los servicios leen con SQL; todo lo demás, por `fel_sys_*`. */
-export const TABLAS_SERVICIO: ReadonlySet<string> = new Set(["digifact_operaciones", "digifact_anulaciones", "digifact_artefactos", "envios_correo", "demo_limites"]);
+export const TABLAS_SERVICIO: ReadonlySet<string> = new Set(["digifact_operaciones", "digifact_anulaciones", "digifact_artefactos", "envios_correo", "envios_whatsapp", "demo_limites"]);
 /** Catálogos globales sin datos de empresa que una ruta puede leer directamente. */
 export const TABLAS_CATALOGO: ReadonlySet<string> = new Set(["regimenes_fiscales", "proveedores_emision", "permisos_catalogo", "rol_permisos", "evento_tipos", "plataforma_parametros"]);

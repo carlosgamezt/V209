@@ -9,6 +9,7 @@ import { crearRpcDataApi } from "../src/puerto_datos.ts";
 import { crearAdminGoTrue, crearManejadorInvitaciones } from "../src/auth_invitaciones.ts";
 import { LimiteTasa } from "../src/limite.ts";
 import { manejarWebhookResend } from "../src/correo/webhook_resend.ts";
+import { manejarWebhookMeta } from "../src/whatsapp/webhook_meta.ts";
 
 let sys: ReturnType<typeof crearBdPg> | null = null;
 const manejador = crearManejadorSistema({
@@ -33,6 +34,9 @@ const manejador = crearManejadorSistema({
   // Correo · webhook de entrega/rebote de Resend (APAGADO por defecto): ÚNICO lugar con el secreto de firma (RESEND_WEBHOOK_SECRET, «whsec_…»; jamás en nexa-api). Se autentica con la FIRMA Svix del proveedor, no con el secreto de sistema;
   // aplica el estado por la función de la base `fel_sys_correo_entrega` (solo nexa_sys). Requiere desplegar nexa-sys SIN verificación de JWT de la pasarela (Resend no envía el JWT de Supabase): la firma es la autenticación.
   correoWebhook: Deno.env.get("RESEND_WEBHOOK_SECRET") ? (req) => manejarWebhookResend(req, { secreto: Deno.env.get("RESEND_WEBHOOK_SECRET"), rpc: (fn, a) => (sys ??= crearBdPg(Deno.env.get("FEL_SYS_BD_URL") ?? "")).rpc(fn, a) }) : undefined,
+  // WhatsApp · webhook de estados de Meta (APAGADO por defecto): ÚNICO lugar con el secreto de la app de Meta (FEL_WHATSAPP_APP_SECRET) y el token de verificación (FEL_WHATSAPP_VERIFICAR); jamás en nexa-api.
+  // Se autentica con la FIRMA X-Hub-Signature-256; aplica el estado por `fel_sys_whatsapp_estado` (solo nexa_sys). Igual que el de Resend, requiere nexa-sys sin verificación de JWT de la pasarela.
+  whatsappWebhook: Deno.env.get("FEL_WHATSAPP_APP_SECRET") ? (req) => manejarWebhookMeta(req, { secretoApp: Deno.env.get("FEL_WHATSAPP_APP_SECRET"), tokenVerificacion: Deno.env.get("FEL_WHATSAPP_VERIFICAR"), rpc: (fn, a) => (sys ??= crearBdPg(Deno.env.get("FEL_SYS_BD_URL") ?? "")).rpc(fn, a) }) : undefined,
   // Protocolo del agente local (W5): solo si se habilita explícitamente. Origen = dato que garantiza la plataforma (cf-connecting-ip o el último elemento de x-forwarded-for), SIEMPRE en huella; verificar en nexa-fel-test cuál cabecera es fiable.
   agente: Deno.env.get("FEL_AGENTE_EN_SISTEMA") === "1" ? crearPlanoControl({ rpc: (fn, a) => (sys ??= crearBdPg(Deno.env.get("FEL_SYS_BD_URL") ?? "")).rpc(fn, a),
     origen: async (req) => { const ip = req.headers.get("cf-connecting-ip") ?? (req.headers.get("x-forwarded-for") ?? "").split(",").pop()?.trim() ?? ""; return ip ? (await sha256Hex(new TextEncoder().encode(ip))).slice(0, 32) : null; } }) : undefined,

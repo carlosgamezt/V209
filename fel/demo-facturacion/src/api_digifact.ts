@@ -23,6 +23,8 @@ export interface CtxDigifact {
   cuerpo: () => Promise<Obj>; id: (x: string) => string; json: (x: unknown, s?: number) => Response; permisos: () => Promise<string[]>;
   detalle?: (id: string) => Promise<unknown>;
   alcance?: Alcance | null;   // alcance de establecimientos de la persona (solo si la función está encendida): un documento fuera de él responde «no encontrado»
+  /** Tras una certificación EXITOSA (no se espera): envíos que siguen en segundo plano, p. ej. WhatsApp. Nunca afecta la respuesta. */
+  alCertificar?: (docId: string, cuerpo: Obj) => void;
   revisar?: (id: string, version: number) => Promise<void>;   // marca el borrador como revisado (misma regla que POST …/estado)   // el documento ya armado: la respuesta de «certificar» lo lleva para que la pantalla NO tenga que pedirlo de nuevo
 }
 const limitadores = new WeakMap<BdDemo, (empresa: string) => boolean>();   // un tope de consultas de NIT por minuto y por empresa (simulador), por base de datos
@@ -265,6 +267,7 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
       let actualizado: unknown, uso: Awaited<ReturnType<typeof usoMes>> = null;
       await Promise.all([med("correo_cerrar", () => cerrarReserva(rv.reserva, salioCertificada(res))), (async () => { if (c.detalle) { try { actualizado = await c.detalle(docId); } catch { /* la pantalla lo pedirá como siempre */ } } })(), (async () => { uso = await usoMes(); })()]);
       if (pc.correo) await auditarTiempos(res);
+      if (salioCertificada(res)) { try { c.alCertificar?.(docId, b); } catch { /* el envío posterior nunca afecta la certificación */ } }
       return c.json({ ...res, preparacion: { operacionId: prep.operacionId, referencia: prep.referencia }, ...(actualizado ? { documento_actualizado: actualizado } : {}), ...(uso ? { uso_mes: uso } : {}) });
     }
     if (accion === "validar" || accion === "preparar" || accion === "certificar") {
@@ -286,6 +289,7 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
       let actualizado: unknown, uso: Awaited<ReturnType<typeof usoMes>> = null;   // cierre de la reserva, lectura del documento y uso del mes a la vez; el correo no se espera
       await Promise.all([med("correo_cerrar", () => cerrarReserva(rv.reserva, salioCertificada(res))), (async () => { if (c.detalle) { try { actualizado = await c.detalle(docId); } catch { /* la pantalla lo pedirá como siempre */ } } })(), (async () => { uso = await usoMes(); })()]);
       if (pc.correo) await auditarTiempos(res);
+      if (accion === "certificar" && salioCertificada(res)) { try { c.alCertificar?.(docId, b); } catch { /* el envío posterior nunca afecta la certificación */ } }
       return c.json({ ...res, ...(actualizado ? { documento_actualizado: actualizado } : {}), ...(uso ? { uso_mes: uso } : {}) });
     }
     if (accion === "conciliar") return c.json(await svc.conciliar(ctx, b.operacionId));

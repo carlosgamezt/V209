@@ -37,6 +37,7 @@ import { normalizarCui, RE_CUI } from "./receptor_cui.ts";
 import { PersistenciaSimuladores } from "./simuladores.ts";
 import { EMPRESA, type Sembrado } from "./mundo_demo.ts";
 import { ErrorCorreo, type ServicioCorreo } from "./correo/servicio.ts";
+import type { ServicioWhatsApp } from "./whatsapp/servicio.ts";
 import type { ReglaDestinatarios } from "./correo/destinatarios.ts";
 import type { PuertoCorreoDigifact } from "../../proveedores/src/correo_digifact_posterior.ts";
 import { hoyGt, validarFechaEmision, ventanaEmision } from "../../proveedores/src/fecha_emision.ts";
@@ -68,7 +69,7 @@ const texto = (x: unknown, min: number, max: number, campo: string): string => {
 const RE_MONTO = /^\d{1,12}(\.\d{1,6})?$/;
 type Obj = Record<string, unknown>;
 
-export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSesion?: boolean; /** W5 · delegación de los pasos fiscales del sistema a nexa-sys (con el JWT de la persona) */ delegar?: DelegarSistema; /** W3 · Data API: opciones del cliente de PostgREST (con el JWT de la petición); nada de credenciales de base */ datosApi?: OpcionesDataApi; /** Solo pruebas: recibe la conexión efectiva de las rutas (para comprobar que el cerrojo está cableado). */ alObtenerBd?: (bd: BdDemo) => void; /** Verifica la FIRMA, la expiración y el `sub` de un JWT (ver verificador_jwt.ts). OBLIGATORIO con `datosApi`: sin él la aplicación arranca fallando (nunca se acepta un JWT sin verificar). */ verificarJwt?: (jwt: string) => Promise<{ sub: string } | null>; /** W3 · extrae el access token de la persona de la petición (cabecera o cookie); sin él, las funciones de `api` se rechazan antes de salir */ jwtDe?: (req: Request) => string | null;  ahora?: () => Date; supervisor?: { salud(): unknown }; autorizador?: Autorizador; proveedor?: EmissionProvider; metricas?: { vaciar(): Promise<number> }; sesiones?: Sesiones; practico?: boolean; mfa?: Map<string, string>; digifact?: ServicioFelGt; digifactNit?: ConsultorNit; digifactCui?: ConsultorCui; digifactCorreo?: PoliticaCorreoDigifact; correo?: ServicioCorreo; /** Regla única de destinatarios del correo (TEST/PRODUCCION) y administración de la lista de pruebas */ reglaDestinatarios?: ReglaDestinatarios; /** Puerto del envío POSTERIOR por Digifact (sin él: «pendiente de documentación del proveedor») */ correoDigifactPosterior?: PuertoCorreoDigifact; /** Establecimiento asignado y bloqueado por usuario (apagado por omisión). */ alcance?: LectorAlcance; adminEst?: AdminEst; /** W6 · inicio de sesión por Supabase Auth (BFF; apagado por omisión; FEL_AUTH=supabase): la identidad es la persona del JWT verificado por la base, no la cookie propia; ver auth_supabase.ts */ auth?: AuthSupabase; /** NEXA CORE (apagado por omisión; FEL_CORE=1): pase de módulo y comprobación inmediata de la concesión; ver core_modulo.ts */ core?: { alPeticion(req: Request, url: URL): Promise<Response | null> } } = {}) {
+export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSesion?: boolean; /** W5 · delegación de los pasos fiscales del sistema a nexa-sys (con el JWT de la persona) */ delegar?: DelegarSistema; /** W3 · Data API: opciones del cliente de PostgREST (con el JWT de la petición); nada de credenciales de base */ datosApi?: OpcionesDataApi; /** Solo pruebas: recibe la conexión efectiva de las rutas (para comprobar que el cerrojo está cableado). */ alObtenerBd?: (bd: BdDemo) => void; /** Verifica la FIRMA, la expiración y el `sub` de un JWT (ver verificador_jwt.ts). OBLIGATORIO con `datosApi`: sin él la aplicación arranca fallando (nunca se acepta un JWT sin verificar). */ verificarJwt?: (jwt: string) => Promise<{ sub: string } | null>; /** W3 · extrae el access token de la persona de la petición (cabecera o cookie); sin él, las funciones de `api` se rechazan antes de salir */ jwtDe?: (req: Request) => string | null;  ahora?: () => Date; supervisor?: { salud(): unknown }; autorizador?: Autorizador; proveedor?: EmissionProvider; metricas?: { vaciar(): Promise<number> }; sesiones?: Sesiones; practico?: boolean; mfa?: Map<string, string>; digifact?: ServicioFelGt; digifactNit?: ConsultorNit; digifactCui?: ConsultorCui; digifactCorreo?: PoliticaCorreoDigifact; correo?: ServicioCorreo; /** WhatsApp (Cloud API de Meta; apagado por omisión) */ whatsapp?: ServicioWhatsApp; /** Regla única de destinatarios del correo (TEST/PRODUCCION) y administración de la lista de pruebas */ reglaDestinatarios?: ReglaDestinatarios; /** Puerto del envío POSTERIOR por Digifact (sin él: «pendiente de documentación del proveedor») */ correoDigifactPosterior?: PuertoCorreoDigifact; /** Establecimiento asignado y bloqueado por usuario (apagado por omisión). */ alcance?: LectorAlcance; adminEst?: AdminEst; /** W6 · inicio de sesión por Supabase Auth (BFF; apagado por omisión; FEL_AUTH=supabase): la identidad es la persona del JWT verificado por la base, no la cookie propia; ver auth_supabase.ts */ auth?: AuthSupabase; /** NEXA CORE (apagado por omisión; FEL_CORE=1): pase de módulo y comprobación inmediata de la concesión; ver core_modulo.ts */ core?: { alPeticion(req: Request, url: URL): Promise<Response | null> } } = {}) {
   const mock = new MockProvider({ idempotenciaNativa: false });   // el «servidor» del proveedor simulado NO deduplica: la protección está en nuestro lado
   const alcance = new AsyncLocalStorage<{ empresa: string; alc: Alcance | null }>();   // la empresa de CADA petición (una persona pertenece a una sola empresa; el maestro opera desde «Plataforma»)
   // IDENTIDAD DE SESIÓN (R2 · F1): con el interruptor, las funciones con envoltorio `fel_ses_*` se llaman con el token de la sesión y SIN actor ni empresa (la base los deduce); ver identidad_sesion.ts
@@ -78,7 +79,7 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
   extras.alObtenerBd?.(bd);
   const emp = () => alcance.getStore()?.empresa ?? EMPRESA;
   const alc = () => alcance.getStore()?.alc ?? null;   // alcance de establecimientos de la persona de ESTA petición (null = sin restricción)
-  const pr = extras.practico ? crearPractico(bd, { persona: extras.auth ? () => extras.auth!.persona() : undefined, mock, emp, identidadSesion: extras.identidadSesion, sesiones: extras.sesiones, mfa: extras.mfa, digifact: extras.digifact, digifactNit: extras.digifactNit, digifactCui: extras.digifactCui, digifactCorreo: extras.digifactCorreo, correo: extras.correo, reglaDestinatarios: extras.reglaDestinatarios, correoDigifactPosterior: extras.correoDigifactPosterior }) : null;
+  const pr = extras.practico ? crearPractico(bd, { persona: extras.auth ? () => extras.auth!.persona() : undefined, mock, emp, identidadSesion: extras.identidadSesion, sesiones: extras.sesiones, mfa: extras.mfa, digifact: extras.digifact, digifactNit: extras.digifactNit, digifactCui: extras.digifactCui, digifactCorreo: extras.digifactCorreo, correo: extras.correo, whatsapp: extras.whatsapp, reglaDestinatarios: extras.reglaDestinatarios, correoDigifactPosterior: extras.correoDigifactPosterior }) : null;
   // estado de los simuladores en la base real (solo modo PostgreSQL con versión práctica): sobrevive a reinicios y es común a todas las instancias
   // Con la Data API (modo hospedado con Supabase Auth) NO hay persistencia de simuladores: guarda su estado en una tabla de la DEMOSTRACIÓN (demo_simulador_estado) con SQL directo, que el cerrojo de acceso directo y los privilegios de nexa_app prohíben
   // (daba 500 en documentos ajenos/inexistentes y al PREPARAR). Los certificadores simulados quedan en memoria por instancia; Digifact TEST real usa su propio almacén por funciones.
@@ -141,8 +142,8 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
   };
   // Escrituras de datos de NEGOCIO: no cambian roles ni permisos ni el estado de los simuladores, así que no vacían lo reutilizado ni necesitan la sección crítica de los simuladores.
   const solicitudesUnificadas = new Map<string, Promise<{ status: number; cuerpo: Record<string, unknown> }>>();   // memoria de ESTA instancia (solo optimización; la garantía de idempotencia es el índice único de la base)
-  const NEGOCIO_POST = [/^\/api\/(documentos|clientes|conceptos|establecimientos|empresa|tipos-documento)$|^\/api\/empresa\/logotipo(\/quitar)?$|^\/api\/correo\/destinatarios-prueba(\/importar)?$/, /^\/api\/admin\/(establecimientos\/[^/]+\/nombre|asignaciones|asignaciones\/revocar|supervisor)$/, /^\/api\/documentos\/[^/]+\/(estado|reabrir|correo|digifact\/(validar|preparar|certificar|certificar-todo|conciliar|correo|destinatario))$/, /^\/api\/documentos\/guardar-certificar$/, /^\/api\/(clientes|conceptos)\/[^/]+\/(frecuente|estado)$/, /^\/api\/(receptores\/(nit|cui)|digifact\/(nit|calentar))$/];
-  const LECTURA_SIN_SIM = /^\/api\/(estado|arranque|sesion|fecha-emision|tipos-documento|clientes|conceptos|correo\/estado|digifact\/estado|empresa\/logotipo(\/estado)?|correo\/destinatarios-prueba(\/historial)?)$|^\/api\/documentos$|^\/api\/documentos\/[^/]+\/correos$/;
+  const NEGOCIO_POST = [/^\/api\/(documentos|clientes|conceptos|establecimientos|empresa|tipos-documento)$|^\/api\/empresa\/logotipo(\/quitar)?$|^\/api\/correo\/destinatarios-prueba(\/importar)?$/, /^\/api\/admin\/(establecimientos\/[^/]+\/nombre|asignaciones|asignaciones\/revocar|supervisor)$/, /^\/api\/documentos\/[^/]+\/(estado|reabrir|correo|whatsapp|digifact\/(validar|preparar|certificar|certificar-todo|conciliar|correo|destinatario))$/, /^\/api\/documentos\/guardar-certificar$/, /^\/api\/(clientes|conceptos)\/[^/]+\/(frecuente|estado)$/, /^\/api\/(receptores\/(nit|cui)|digifact\/(nit|calentar))$/];
+  const LECTURA_SIN_SIM = /^\/api\/(estado|arranque|sesion|fecha-emision|tipos-documento|clientes|conceptos|correo\/estado|digifact\/estado|empresa\/logotipo(\/estado)?|whatsapp\/estado|correo\/destinatarios-prueba(\/historial)?)$|^\/api\/documentos$|^\/api\/documentos\/[^/]+\/(correos|whatsapp)$/;
 
   async function detalle(docId: string) {
     const viaApi = bd.lecturaApi ? await bd.lecturaApi("documento_detalle", { p_id: docId }) as Record<string, unknown> : null;   // Data API: UNA RPC por pantalla (RLS + empresa de la sesión)
@@ -499,15 +500,19 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
           return { estado: x.envio.estado, repetido: x.repetido };
         } catch (e) { return { error: e instanceof ErrorCorreo ? e.codigo : "error_interno", mensaje: e instanceof ErrorCorreo ? e.message : "No se pudo enviar el correo." }; }
       };
+      // WhatsApp tras certificar (simulado): mismas reglas que con Digifact; en segundo plano, nunca afecta la certificación.
+      const waAuto = async () => { const w = extras.whatsapp; if (!w?.automatico || b.enviar_whatsapp !== true) return; if (await referencia("operacion_certificada", docId)) w.enviarEnSegundoPlano({ empresaId: emp(), actorId: a.id, permisos: [] }, { documentoId: docId, telefono: typeof b.telefono === "string" ? b.telefono : undefined, clave: `auto:${docId}` }); };
       if (b.proveedor !== undefined && b.proveedor !== "mock") {   // certificador SIMULADO registrado: con cobertura (bolsón + monedero)
         if (!pr || !pr.registro.tiene(b.proveedor)) throw new ErrorHttp(400, "Certificador no válido o no disponible en este modo", "entrada_invalida");
         const s = await pr.certificar(a, docId, b, await canalDe(b.proveedor as string));
+        await waAuto();
         return json({ resultado: { operacion: s.operacion.id, estado: s.operacion.estado, reutilizada: s.reutilizada, en_curso: s.enCurso }, ...(await detalle(docId)), correo_auto: await correoAuto() });
       }
       const esc = typeof b.escenario === "string" ? b.escenario : "exito"; if (!ESC_IDS.has(esc as Escenario)) throw new ErrorHttp(400, "Escenario no válido", "entrada_invalida");
       const clave = texto(b.clave, 16, 80, "Clave de idempotencia");
       mock.fijarEscenario(docId, esc as Escenario);
       const s = await orq().solicitar({ actor: a.id, empresa: emp(), documento: docId, clave, canal: await canalBase() });
+      await waAuto();
       return json({ resultado: { operacion: s.operacion.id, estado: s.operacion.estado, reutilizada: s.reutilizada, en_curso: s.enCurso }, ...(await detalle(docId)), correo_auto: await correoAuto() });
     }
     if (m === "POST" && (r = /^\/api\/operaciones\/([^/]+)\/conciliar$/.exec(ruta))) {
@@ -554,7 +559,7 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
     throw new ErrorHttp(404, "Ruta no encontrada", "no_encontrado");
   }
 
-  const RUTAS_DE_SISTEMA = /^\/api\/(documentos\/guardar-certificar$|documentos\/[^/]+\/(digifact|certificar|certificar-todo|anular|correo)|operaciones\/|conciliaciones\/|alertas\/|digifact\/)/;
+  const RUTAS_DE_SISTEMA = /^\/api\/(documentos\/guardar-certificar$|documentos\/[^/]+\/(digifact|certificar|certificar-todo|anular|correo|whatsapp)|operaciones\/|conciliaciones\/|alertas\/|digifact\/)/;
   const atenderPeticion = async (req: Request): Promise<Response> => {
     try {
       const url = new URL(req.url);

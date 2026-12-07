@@ -21,6 +21,8 @@ import { contextoActual } from "./identidad_sesion.ts";
 import { FORMATOS_PDF, type FormatoPdf, ivaIncluidoPdf, pdfDemo } from "./pdf_demo.ts";
 import { verificar as verificarTotp } from "./totp.ts";
 import { rutasCorreo } from "./api_correo.ts";
+import { rutasWhatsApp } from "./api_whatsapp.ts";
+import type { ServicioWhatsApp } from "./whatsapp/servicio.ts";
 import { rutasLogotipo } from "./api_logotipo.ts";
 import type { ServicioCorreo } from "./correo/servicio.ts";
 import type { PoliticaCorreoDigifact } from "./digifact_correo_entorno.ts";
@@ -34,7 +36,7 @@ const RE_MONTO = /^\d{1,12}(\.\d{1,6})?$/;
 const texto = (x: unknown, min: number, max: number, campo: string): string => { if (typeof x !== "string" || x.trim().length < min || x.length > max) throw new ErrorPr(400, `${campo}: texto de ${min} a ${max} caracteres`, "entrada_invalida"); return x.trim(); };
 const monto = (x: unknown, campo: string): string => { if (typeof x !== "string" || !RE_MONTO.test(x)) throw new ErrorPr(400, `${campo}: número con hasta 6 decimales`, "entrada_invalida"); return x; };
 
-interface Deps { /** Puerto del envío posterior por Digifact */ correoDigifactPosterior?: PuertoCorreoDigifact; /** Regla única de destinatarios del correo y administración de la lista de pruebas */ reglaDestinatarios?: ReglaDestinatarios; /** W6 · la persona de la petición cuando el acceso es por Supabase Auth (no hay `sesiones`) */ persona?: () => Promise<Persona | undefined>; mock: MockProvider; emp: () => string; identidadSesion?: boolean; sesiones?: Sesiones; mfa?: Map<string, string>; digifact?: ServicioFelGt; digifactNit?: ConsultorNit; digifactCui?: ConsultorCui; digifactCorreo?: PoliticaCorreoDigifact; correo?: ServicioCorreo; /** Reloj del servidor para el plazo de anulación (por omisión, la hora actual) */ ahora?: () => Date }
+interface Deps { /** Puerto del envío posterior por Digifact */ correoDigifactPosterior?: PuertoCorreoDigifact; /** Regla única de destinatarios del correo y administración de la lista de pruebas */ reglaDestinatarios?: ReglaDestinatarios; /** W6 · la persona de la petición cuando el acceso es por Supabase Auth (no hay `sesiones`) */ persona?: () => Promise<Persona | undefined>; mock: MockProvider; emp: () => string; identidadSesion?: boolean; sesiones?: Sesiones; mfa?: Map<string, string>; digifact?: ServicioFelGt; digifactNit?: ConsultorNit; digifactCui?: ConsultorCui; digifactCorreo?: PoliticaCorreoDigifact; correo?: ServicioCorreo; /** Envío de facturas por WhatsApp (Cloud API de Meta; apagado por omisión) */ whatsapp?: ServicioWhatsApp; /** Reloj del servidor para el plazo de anulación (por omisión, la hora actual) */ ahora?: () => Date }
 interface CtxEmpresa { req: Request; url: URL; a: { clave: string; id: string }; ruta: string; m: string; cuerpo: () => Promise<Obj>; id: (x: string) => string;
   json: (x: unknown, s?: number) => Response; canalDe: (p: string) => Promise<string>; detalle: (id: string) => Promise<unknown>; permisos: () => Promise<string[]>; revisar: (id: string, version: number) => Promise<void>; alcance?: Alcance | null }
 
@@ -153,8 +155,11 @@ export function crearPractico(bd: BdDemo, d: Deps) {
     // ---------------------------------------------------------------- rutas de una empresa
     async rutasEmpresa(c: CtxEmpresa): Promise<Response | null> {
       const { m, ruta, a } = c; let r: RegExpExecArray | null; const E = d.emp();
-      { const x = await rutasDigifact({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos, detalle: c.detalle, revisar: c.revisar, alcance: c.alcance }, bd, d.digifact, d.digifactNit, d.digifactCui, d.digifactCorreo, d.correoDigifactPosterior); if (x) return x; }
+      // WhatsApp tras certificar: solo si el servidor lo ofrece (FEL_WHATSAPP_AUTOMATICO) Y quien certifica marcó la casilla. Va en segundo plano: la certificación no espera a Meta.
+      const alCertificar = (docId: string, b: Record<string, unknown>) => { if (d.whatsapp?.automatico && b.enviar_whatsapp === true) d.whatsapp.enviarEnSegundoPlano({ empresaId: E, actorId: a.id, permisos: [] }, { documentoId: docId, telefono: typeof b.telefono === "string" ? b.telefono : undefined, clave: `auto:${docId}` }); };
+      { const x = await rutasDigifact({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos, detalle: c.detalle, revisar: c.revisar, alcance: c.alcance, alCertificar }, bd, d.digifact, d.digifactNit, d.digifactCui, d.digifactCorreo, d.correoDigifactPosterior); if (x) return x; }
       { const x = await rutasCorreo({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos }, d.correo, { bd, regla: d.reglaDestinatarios }); if (x) return x; }   // envío de facturas por correo (nuestro propio servicio; Digifact solo certifica)   // Digifact TEST: solo desde el servidor, con la empresa de la sesión
+      { const x = await rutasWhatsApp({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos }, d.whatsapp); if (x) return x; }   // envío de facturas por WhatsApp (Cloud API de Meta)
       { const x = await rutasLogotipo({ req: c.req, m, ruta, a, empresa: E, json: c.json, permisos: c.permisos }, bd); if (x) return x; }   // logotipo de la empresa (PNG/JPEG/WebP; subir, reemplazar, quitar, leer con ETag)
       if (m === "POST" && ruta === "/api/cuenta/clave") {   // «Mi cuenta»: cambiar la propia contraseña; cierra todas las sesiones de la persona
         const b = await c.cuerpo(), S = d.sesiones; if (!S) throw new ErrorPr(404, "No disponible en este modo", "no_disponible");

@@ -18,6 +18,7 @@ import { adminDeBd } from "./src/admin_establecimientos.ts";
 import { crearDigifactParaBd } from "./src/digifact_entorno.ts";
 import { montarAgente } from "./src/agente_demo.ts";
 import { crearCorreoDesdeEntorno } from "./src/correo/entorno.ts";
+import { crearWhatsAppDesdeEntorno } from "./src/whatsapp/entorno.ts";
 import { crearReglaDesdeEntorno } from "./src/correo/destinatarios.ts";
 import { crearPoliticaCorreoDigifactDesdeEntorno } from "./src/digifact_correo_entorno.ts";
 import { intervaloDesdeEntorno } from "../proveedores/src/supervisor_ordenes.ts";
@@ -78,10 +79,13 @@ const correoDg = crearPoliticaCorreoDigifactDesdeEntorno((k) => Deno.env.get(k),
 console.log(`  Correo por Digifact: ${correoDg.politica ? "habilitado para una empresa y destinatarios de prueba" : "apagado"}`);
 const correo = crearCorreoDesdeEntorno((k) => Deno.env.get(k), bd, { regla: reglaDest });
 console.log(`  Correo: ${correo.motivo}`);
+// WhatsApp de facturas (apagado por defecto; FEL_WHATSAPP=simulado ensaya sin enviar nada; «habilitado» exige token, número y, en PRUEBAS, la lista de teléfonos). Ver src/whatsapp/entorno.ts.
+const whatsapp = crearWhatsAppDesdeEntorno((k) => Deno.env.get(k), bd);
+console.log(`  WhatsApp: ${whatsapp.motivo}`);
 // NEXA CORE (módulo remoto `fel`): APAGADO salvo FEL_CORE=1. La sesión que abre un pase de CORE es una sesión REAL de Supabase Auth (src/core_modulo.ts, v2): este servidor local usa las cookies propias de la demostración y NO tiene Supabase Auth,
 // así que FEL_CORE=1 aquí se NIEGA (no hay dónde abrirla). Se usa en la función de nube (nube/funcion.ts con FEL_AUTH=supabase) o, en local, con tests/servidor_core.ts (GoTrue y CORE simulados). Ver docs/multiempresa/INTEGRACION-CORE.md.
 if (Deno.env.get("FEL_CORE") === "1") { console.error("FEL_CORE=1 exige Supabase Auth (FEL_AUTH=supabase): no se admite en el servidor local de cookies propias. Usa la función de nube o tests/servidor_core.ts."); Deno.exit(1); }
-const api = crearApi(bd, mundo, { ...(ESTAB_LOCAL ? { identidadSesion: true, alcance: lectorDeAlcanceBd(bd, Sesiones.idDeCookie), adminEst: adminDeBd(bd) } : {}), supervisor: agente.supervisor, metricas: agente.metricas, sesiones, practico: true, mfa: MFA, digifact: digifact.servicio, digifactCorreo: correoDg.politica, correo: correo.servicio, reglaDestinatarios: reglaDest });
+const api = crearApi(bd, mundo, { ...(ESTAB_LOCAL ? { identidadSesion: true, alcance: lectorDeAlcanceBd(bd, Sesiones.idDeCookie), adminEst: adminDeBd(bd) } : {}), supervisor: agente.supervisor, metricas: agente.metricas, sesiones, practico: true, mfa: MFA, digifact: digifact.servicio, digifactCorreo: correoDg.politica, correo: correo.servicio, whatsapp: whatsapp.servicio, reglaDestinatarios: reglaDest });
 
 async function estatico(ruta: string): Promise<Response> {
   let archivo: string;

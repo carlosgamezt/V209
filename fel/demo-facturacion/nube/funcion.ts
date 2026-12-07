@@ -27,6 +27,7 @@ import { crearDigifactParaBd } from "../src/digifact_entorno.ts";
 import { crearConsultorNitDesdeEntorno } from "../src/digifact_nit_entorno.ts";
 import { crearConsultorCuiDesdeEntorno } from "../src/digifact_cui_entorno.ts";
 import { crearCorreoDesdeEntorno } from "../src/correo/entorno.ts";
+import { crearWhatsAppDesdeEntorno } from "../src/whatsapp/entorno.ts";
 import { crearReglaDesdeEntorno } from "../src/correo/destinatarios.ts";
 import { crearPoliticaCorreoDigifactDesdeEntorno } from "../src/digifact_correo_entorno.ts";
 import { conMedicion, envolverBd, fetchMedido, marcar } from "../src/medicion.ts";
@@ -69,6 +70,10 @@ export function crearManejador(env: EntornoFuncion, bdExterna?: BdDemo): (req: R
     console.log(`Correo por Digifact: ${correoDg.politica ? "habilitado para una empresa y destinatarios de prueba" : "apagado"}`);   // nunca valores
     const correo = crearCorreoDesdeEntorno((k) => env.get(k), bdApp, { regla: reglaDest });   // sin FEL_CORREO no existe; con «habilitado» exige remitente, lista de destinatarios de prueba y RESEND_API_KEY
     console.log(`Correo: ${correo.motivo}`);   // nunca valores
+    // WhatsApp (apagado salvo FEL_WHATSAPP): el envío sigue en segundo plano con EdgeRuntime.waitUntil para que la certificación no espere a Meta.
+    const programar = (p: Promise<unknown>) => { try { (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(p); } catch { /* fuera de Supabase la promesa sigue sola */ } };
+    const whatsapp = crearWhatsAppDesdeEntorno((k) => env.get(k), bdApp, { programar });
+    console.log(`WhatsApp: ${whatsapp.motivo}`);   // nunca valores
     const estabPorUsuario = env.get("FEL_ESTABLECIMIENTO_POR_USUARIO") === "1";   // APAGADO por defecto: exige M-F, M-G y M-H aplicadas (propuestas, NO están en supabase/migrations)
     // W5 (APAGADO por defecto): la Data API con el JWT de la persona. Exige FEL_IDENTIDAD_SESION=1 (transición), la URL pública del proyecto, su llave PÚBLICA y el JWKS (ES256/RS256) para VERIFICAR la firma en cada petición.
     const datosApi = env.get("FEL_DATOS") === "dataapi" ? (() => {
@@ -95,7 +100,7 @@ export function crearManejador(env: EntornoFuncion, bdExterna?: BdDemo): (req: R
     })() : null;
     if (core) console.log(`NEXA CORE: módulo remoto «${core.config.modulo}» ACTIVO (pase de módulo; TTL ${core.config.ttlMs / 1000} s, arrendamiento ${core.config.leaseS} s, techo ${core.config.techoS} s)`);   // nunca valores secretos
     const mundo = await mundoP;
-    const api = crearApi(bd, mundo, { ...datosApi, ...(auth ? { auth: core ? core.envolver(auth) : auth, jwtDe: auth.jwtDe } : {}), ...(core ? { core } : {}), identidadSesion, delegar, ...(estabPorUsuario ? { alcance: lectorDeAlcanceBd(bd, auth ? auth.tokenDe : Sesiones.idDeCookie), adminEst: adminDeBd(bd) } : {}), sesiones, practico: true, mfa: new Map(Object.entries(cfg.semillas)), digifact: digifact.servicio, digifactNit: nit.consultor, digifactCui: cui.consultor, digifactCorreo: correoDg.politica, correo: correo.servicio, reglaDestinatarios: reglaDest });
+    const api = crearApi(bd, mundo, { ...datosApi, ...(auth ? { auth: core ? core.envolver(auth) : auth, jwtDe: auth.jwtDe } : {}), ...(core ? { core } : {}), identidadSesion, delegar, ...(estabPorUsuario ? { alcance: lectorDeAlcanceBd(bd, auth ? auth.tokenDe : Sesiones.idDeCookie), adminEst: adminDeBd(bd) } : {}), sesiones, practico: true, mfa: new Map(Object.entries(cfg.semillas)), digifact: digifact.servicio, digifactNit: nit.consultor, digifactCui: cui.consultor, digifactCorreo: correoDg.politica, correo: correo.servicio, whatsapp: whatsapp.servicio, reglaDestinatarios: reglaDest });
     const endurecer = crearEndurecimiento({ publicado: true, hosts: cfg.hosts, hostDe: (r) => (r.headers.get("x-nexa-host") ?? "").toLowerCase(), ipDe: (r) => r.headers.get("x-nexa-ip") ?? "?",
       limiteLogin: new LimiteTasaPg(bd, Number(env.get("FEL_DEMO_LIMITE_LOGIN") ?? "10"), 60_000),   // compartido entre instancias (PostgreSQL); el general por IP queda por instancia y Cloudflare añade el suyo
       limiteApi: new LimiteTasa(Number(env.get("FEL_DEMO_LIMITE_API") ?? "400"), 60_000) });
