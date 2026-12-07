@@ -16,3 +16,6 @@
 /web/fonts/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+
+/legal/*
+  ! X-Robots-Tag

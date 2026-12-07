@@ -24,6 +24,7 @@ await copiarDir(join(FEL, "app", "css"), join(P, "app", "css")); await copiarDir
   await Deno.writeTextFile(join(P, "sw.js"), sw.replace('"__BUILD__"', JSON.stringify(build)).replace('["__ARCHIVOS__"]', JSON.stringify(estaticos)));
 }
 await copiar(join(AQUI, "nube", "pages", "_headers"), join(P, "_headers")); await copiar(join(AQUI, "nube", "pages", "robots.txt"), join(P, "robots.txt"));
+await copiarDir(join(AQUI, "nube", "pages", "legal"), join(P, "legal"));   // política de privacidad y eliminación de datos (Meta las pide para publicar la app de WhatsApp); estáticas, sin scripts
 const emp = await new Deno.Command(Deno.execPath(), { args: ["bundle", "--platform=browser", join(AQUI, "nube", "pages", "worker.ts"), "-o", join(P, "_worker.js")], stdout: "null", stderr: "piped" }).output();
 if (!emp.success) { console.error(new TextDecoder().decode(emp.stderr)); Deno.exit(1); }
 await Deno.writeTextFile(join(P, "_routes.json"), JSON.stringify({ version: 1, include: ["/api/*"], exclude: [] }, null, 2) + "\n");
