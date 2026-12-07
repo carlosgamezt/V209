@@ -146,11 +146,11 @@ jobs:
           # Página web de pruebas (Cloudflare Pages): el token solo llega cuando se publica o se retira la página
           FEL_TEST_WHATSAPP: ${{ inputs.whatsapp }}
           FEL_TEST_WHATSAPP_PLANTILLA: ${{ vars.FEL_TEST_WHATSAPP_PLANTILLA }}   # opcional (no secreta): nombre de la plantilla aprobada en Meta
-          FEL_TEST_WHATSAPP_TOKEN: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","todo","whatsapp"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_TOKEN || '' }}
-          FEL_TEST_WHATSAPP_NUMERO_ID: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","todo","whatsapp"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_NUMERO_ID || '' }}
-          FEL_TEST_WHATSAPP_APP_SECRET: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","todo","whatsapp"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_APP_SECRET || '' }}
-          FEL_TEST_WHATSAPP_VERIFICAR: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","todo"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_VERIFICAR || '' }}
-          FEL_TEST_WHATSAPP_TELEFONOS: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","todo"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_TELEFONOS || '' }}
+          FEL_TEST_WHATSAPP_TOKEN: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","pagina","todo","whatsapp"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_TOKEN || '' }}
+          FEL_TEST_WHATSAPP_NUMERO_ID: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","pagina","todo","whatsapp"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_NUMERO_ID || '' }}
+          FEL_TEST_WHATSAPP_APP_SECRET: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","pagina","todo","whatsapp"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_APP_SECRET || '' }}
+          FEL_TEST_WHATSAPP_VERIFICAR: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","pagina","todo"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_VERIFICAR || '' }}
+          FEL_TEST_WHATSAPP_TELEFONOS: ${{ inputs.whatsapp == 'habilitado' && contains(fromJSON('["preflight","desplegar","pagina","todo"]'), inputs.fase) && secrets.FEL_TEST_WHATSAPP_TELEFONOS || '' }}
           FEL_TEST_WHATSAPP_PIN: ${{ inputs.fase == 'whatsapp' && secrets.FEL_TEST_WHATSAPP_PIN || '' }}   # PIN de dos pasos (6 dígitos) que fija el registro del número
           FEL_TEST_WHATSAPP_WABA_ID: ${{ vars.FEL_TEST_WHATSAPP_WABA_ID }}   # opcional (no secreta): identificador de la cuenta de WhatsApp Business
           PRESENTE_FEL_TEST_WHATSAPP_TOKEN: ${{ secrets.FEL_TEST_WHATSAPP_TOKEN != '' }}
