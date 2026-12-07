@@ -20,6 +20,7 @@ import type { Persona } from "./almacen.ts";
 import { contextoActual } from "./identidad_sesion.ts";
 import { FORMATOS_PDF, type FormatoPdf, ivaIncluidoPdf, pdfDemo } from "./pdf_demo.ts";
 import { leerDteCertificado } from "../../proveedores/src/xml_certificado.ts";
+import { urlVerificadorSat } from "./qr.ts";
 /** Suma de importes decimales en texto (centavos exactos, sin flotantes). */
 const sumaDec = (v: string[]): string => { let t = 0n; for (const s of v) { const m = /^(-?)(\d+)(?:\.(\d{1,6}))?$/.exec(String(s).trim()); if (!m) continue; const n = BigInt(m[2]) * 1_000_000n + BigInt((m[3] ?? "").padEnd(6, "0")); t += m[1] ? -n : n; } const c = (t + (t >= 0n ? 5_000n : -5_000n)) / 10_000n, ab = c < 0n ? -c : c; return `${c < 0n ? "-" : ""}${ab / 100n}.${String(ab % 100n).padStart(2, "0")}`; };
 import { verificar as verificarTotp } from "./totp.ts";
@@ -170,7 +171,8 @@ export function crearPractico(bd: BdDemo, d: Deps) {
         const x = modoPdf === "prueba" && d.digifact ? await (async () => { try { const ar = await d.digifact!.descargar({ empresaId: E, actorId: a.id, permisos: await c.permisos() }, docId, "xml"); const dte = leerDteCertificado(new TextDecoder().decode(ar.contenido)); return dte && dte.certificacion.autorizacion.toUpperCase() === aut.toUpperCase() ? dte : null; } catch { return null; } })() : null;
         const xmlPdf = x ? { receptor: x.receptor.nombre || String(dc.cliente_nombre ?? ""), serie: x.certificacion.serie, numero: x.certificacion.numero, autorizacion: x.certificacion.autorizacion,
           lineas: x.items.map((i) => ({ descripcion: i.descripcion, cantidad: i.cantidad, precio: i.precioUnitario, neto: i.total })), subtotal: sumaDec(x.items.map((i) => i.precio)), descuento: sumaDec(x.items.map((i) => i.descuento)),
-          fiscal: { impuestos: x.totales.impuestos, total: x.totales.granTotal, frases: x.frases.map((f) => f.texto ?? `Frase ${f.tipo}, escenario ${f.escenario}`), ...(x.abonos ? { abonos: x.abonos } : {}) } } : {};
+          fiscal: { impuestos: x.totales.impuestos, total: x.totales.granTotal, frases: x.frases.map((f) => f.texto ?? `Frase ${f.tipo}, escenario ${f.escenario}`), ...(x.abonos ? { abonos: x.abonos } : {}) },
+          ...(x.emisor.nit && x.receptor.id ? { qr: urlVerificadorSat({ autorizacion: x.certificacion.autorizacion, nitEmisor: x.emisor.nit, idReceptor: x.receptor.id, granTotal: x.totales.granTotal }) } : {}) } : {};   // QR del verificador de la SAT: solo con datos del XML
         return { borrador: dc.numero_borrador, bytes: pdfDemo({ empresa: String(emp.razon_social), nit: String(emp.nit), receptor: String(dc.cliente_nombre ?? "Sin receptor"), receptorId: `${dc.cliente_tipo ?? ""} ${dc.cliente_numero ?? ""}`.trim(), fecha: f || "—", numeroBorrador: `BR-${String(dc.numero_borrador).padStart(4, "0")}`,
           estado: dc.estado_fiscal === "ninguno" ? (dc.estado_preparacion === "revisado" ? "Revisado" : "Borrador") : (ESTADO[String(dc.estado_fiscal)] ?? String(dc.estado_fiscal)).replace(/\(simulación\)$/, modoPdf === "prueba" ? "(prueba TEST)" : "(simulación)").replace(/en SIMULACIÓN$/, modoPdf === "prueba" ? "en TEST (pruebas)" : "en SIMULACIÓN"), serie: dc.serie as string | null, numero: dc.numero_fiscal as string | null, autorizacion: dc.autorizacion_sat as string | null, formato: fmt, modo: modoPdf,
           tipo: (() => { const t = tipoDte(String(dc.tipo_dte ?? "FACT")); const ro = dc.referencia_origen as Obj | null;

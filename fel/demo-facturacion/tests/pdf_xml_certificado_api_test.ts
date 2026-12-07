@@ -73,6 +73,7 @@ Deno.test({ name: "PDF de NEXA desde el XML certificado: impuestos (IVA y TURISM
     assert.ok(r.texto.includes("Sujeto a pagos trimestrales ISR"), `${f}: la frase 1/1 con el texto del catálogo de la SAT`);
     assert.ok(r.texto.includes("CLIENTE DEL XML"), `${f}: el receptor del documento certificado`); assert.ok(r.texto.includes("Importes y frases"), `${f}: dice de dónde salen los importes`);
     assert.ok(!r.texto.includes("IVA 12 % (incluido)"), `${f}: ya no muestra el IVA estimado`); assert.ok(r.texto.includes("SIN VALOR FISCAL"), `${f}: sigue rotulado como pruebas`);
+    assert.ok(r.texto.includes(f === "carta" ? "Verifica este documento" : "Verifica en el portal de la SAT"), `${f}: QR del verificador de la SAT`); assert.ok((r.texto.match(/ re /g) ?? []).length > 200, `${f}: el QR está dibujado`);
   }
   assert.equal(llamadas.filter((l) => l.ruta.startsWith("/v2/transform/nuc_json")).length, 1, "leer el XML no vuelve a llamar a Digifact (quedó guardado al certificar)");
 } });
