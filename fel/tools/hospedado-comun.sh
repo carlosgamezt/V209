@@ -70,9 +70,12 @@ UUID_RE='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F
 # Lo VERDADERAMENTE secreto lo crea el propietario en el entorno fel-test (token, clave secreta de la app, lista de teléfonos y el PIN de dos pasos). Los IDENTIFICADORES de Meta no son secretos: viven en
 # tools/whatsapp-fel-test.ids (o en secretos/variables del mismo nombre, que mandan). El token de verificación del webhook se DERIVA de la semilla (nadie tiene que copiarlo).
 WHATSAPP_SECRETOS=(FEL_TEST_WHATSAPP_TOKEN FEL_TEST_WHATSAPP_APP_SECRET FEL_TEST_WHATSAPP_TELEFONOS)
-cargar_ids_whatsapp() {   # solo líneas CLAVE=dígitos de la lista cerrada; nada se ejecuta
+cargar_ids_whatsapp() {   # solo líneas CLAVE=dígitos (y PLANTILLA=nombre en minúsculas) de la lista cerrada; nada se ejecuta
   local f=tools/whatsapp-fel-test.ids k v; [ -f "$f" ] || return 0
-  while IFS='=' read -r k v; do case "$k" in NUMERO_ID|WABA_ID|APP_ID) [[ "$v" =~ ^[0-9]{5,30}$ ]] || continue; local n="FEL_TEST_WHATSAPP_$k"; [ -n "${!n:-}" ] || export "$n=$v";; esac; done < "$f"
+  while IFS='=' read -r k v; do case "$k" in
+    NUMERO_ID|WABA_ID|APP_ID) [[ "$v" =~ ^[0-9]{5,30}$ ]] || continue; local n="FEL_TEST_WHATSAPP_$k"; [ -n "${!n:-}" ] || export "$n=$v";;
+    PLANTILLA) [[ "$v" =~ ^[a-z0-9_]{1,100}$ ]] || continue; [ -n "${FEL_TEST_WHATSAPP_PLANTILLA:-}" ] || export "FEL_TEST_WHATSAPP_PLANTILLA=$v";;   # nombre de la plantilla APROBADA en Meta (no es secreto)
+  esac; done < "$f"
 }
 cargar_ids_whatsapp
 wa_verificar() { if [ -n "${FEL_TEST_WHATSAPP_VERIFICAR:-}" ]; then echo "$FEL_TEST_WHATSAPP_VERIFICAR"; else derivar whatsapp-verificar | cut -c1-40; fi; }
