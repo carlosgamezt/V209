@@ -12,6 +12,8 @@ export interface DatosPdf { empresa: string; nit: string; receptor: string; rece
   formato?: FormatoPdf; modo?: ModoPdf; impuestos?: string; total?: string;
   /** Solo vista de demostración o prueba: IVA 12 % INCLUIDO en el precio (estimado, misma política que el documento enviado a Digifact). Si falta, se indica que los impuestos están pendientes. */ iva?: { gravable: string; iva: string; total: string };
   /** Documento exento del IVA (p. ej. recibo de colegio): leyendas de las frases de la SAT; el IVA se muestra en 0. */ exento?: string[];
+  /** Contenido fiscal LEÍDO DEL XML CERTIFICADO (regla de Carlos, 7-dic-2026): impuestos por nombre y total tal como vienen, frases con el texto oficial de la SAT, abonos de la cambiaria. Si está, manda sobre `iva` y `exento`. */
+  fiscal?: { impuestos: { nombre: string; monto: string }[]; total: string; frases: string[]; abonos?: { numero: string; vencimiento: string; monto: string }[] };
   /** Marca de anulación: «anulado» (hecho confirmado, definitivo) o «solicitada» (pendiente de conciliar). `fechaAnulacion` ya viene formateada dd/mm/aaaa. */
   anulacion?: "anulado" | "solicitada"; fechaAnulacion?: string;
   /** Tipo de documento (catálogo central). Sin él se rotula «Factura» como siempre. `enPruebas`: el tipo se puede elaborar y ver, pero NO se certifica todavía. */
@@ -118,10 +120,17 @@ function carta(d: DatosPdf, modo: ModoPdf, sim: boolean, dim: { w: number; h: nu
     partes.forEach((x, k) => c.push(T(48, t + k * 13, x, 10)));
     c.push(T(330, t, l.cantidad.replace(/\.?0+$/, ""), 10), TD(440, t, q(l.precio), 10), TD(555, t, q(l.neto), 10)); t += alto;
   });
-  if (t + 130 > H - 70) hojaNueva(false);   // los totales (y su nota) nunca se parten: si no caben, van completos a una hoja nueva
+  if (t + 130 + (d.fiscal ? (d.fiscal.impuestos.length + d.fiscal.frases.length * 2 + (d.fiscal.abonos?.length ?? 0)) * 12 : 0) > H - 70) hojaNueva(false);   // los totales (y su nota) nunca se parten: si no caben, van completos a una hoja nueva
   t += 8; c.push(L(40, 555, t - 12));
   c.push(T(380, t + 4, "Subtotal", 10), TD(555, t + 4, q(d.subtotal), 10), T(380, t + 20, "Descuentos", 10), TD(555, t + 20, q(d.descuento), 10));
   if (oficial) c.push(T(380, t + 38, "Impuestos", 10), TD(555, t + 38, q(d.impuestos ?? "0"), 10), T(380, t + 56, "Total", 11, true), TD(555, t + 56, q(d.total!), 11, true));
+  else if (d.fiscal) {   // importes y frases del documento certificado, tal cual
+    let y = t + 38; for (const x of d.fiscal.impuestos) { c.push(T(380, y, x.nombre.length > 18 ? x.nombre.slice(0, 18) : x.nombre, 9.5), TD(555, y, q(x.monto), 10)); y += 16; }
+    c.push(T(380, y + 2, "TOTAL", 11, true), TD(555, y + 2, q(d.fiscal.total), 11, true));
+    let yi = t + 4; for (const fr of d.fiscal.frases) for (const s of envolver(fr, 62)) { c.push(T(48, yi, s, 8, true, 0.3)); yi += 11; }
+    for (const a of d.fiscal.abonos ?? []) { c.push(T(48, yi, `Abono ${a.numero}: ${q(a.monto)} · vence ${a.vencimiento.split("-").reverse().join("/")}`, 8, false, 0.3)); yi += 11; }
+    const yn = Math.max(y + 22, yi + 6); c.push(T(48, yn, modo === "prueba" ? "Importes y frases del documento certificado en el ambiente de PRUEBAS." : "Importes y frases del documento certificado.", 8.5, false, 0.35), ...(modo === "prueba" ? [T(48, yn + 12, "Este documento NO tiene valor fiscal.", 8.5, false, 0.35)] : []));
+  }
   else if (d.iva) c.push(T(380, t + 38, d.exento ? "Monto exento" : "Base gravable", 10), TD(555, t + 38, q(d.iva.gravable), 10), T(380, t + 54, d.exento ? "IVA (exento)" : "IVA 12 % (incluido)", 10), TD(555, t + 54, q(d.iva.iva), 10), T(380, t + 72, "TOTAL", 11, true), TD(555, t + 72, q(d.iva.total), 11, true), ...(d.exento ?? []).flatMap((x, k) => envolver(x, 62).map((y, j) => T(48, t + 4 + (k * 2 + j) * 11, y, 8, true, 0.3))), T(48, t + 92, modo === "prueba" ? `Importes de ${d.exento ? "un documento certificado" : "una factura certificada"} en el ambiente de PRUEBAS.` : "IVA 12 % incluido en el precio (estimado). El importe definitivo lo fija el certificador.", 8.5, false, 0.35), T(48, t + 104, modo === "prueba" ? "Este documento NO tiene valor fiscal." : "Este documento NO es una factura ni un DTE.", 8.5, false, 0.35));
   else c.push(T(380, t + 38, "Base imponible", 11, true), TD(555, t + 38, q(d.base), 11, true), T(48, t + 64, "Impuestos y total: pendientes (régimen fiscal sin verificar). Este documento NO es una factura ni un DTE.", 8.5, false, 0.35));
   const textoPie = modo === "simulado" ? "Generado por NEXA FEL en modo demostración. Sin firma electrónica, sin autorización de SAT, sin certificador. No lo uses como comprobante." : "Representación generada por NEXA FEL de un documento certificado en el ambiente de PRUEBAS. Sin valor fiscal. El PDF original del certificador se descarga desde el panel de Digifact.";
@@ -161,9 +170,13 @@ function ticket(d: DatosPdf, modo: ModoPdf, sim: boolean, W: number): Uint8Array
   t += 0; c.push(L(M, X2, t, 0.6)); t += 10;
   const fila = (et: string, v: string, neg = false) => { c.push(T(M, t + 9, et, neg ? 9 : 8, neg), TD(X2, t + 9, v, neg ? 9 : 8, neg)); t += neg ? 15 : 12; };
   fila("Subtotal", q(d.subtotal)); fila("Descuentos", q(d.descuento));
-  if (oficial) { fila("Impuestos", q(d.impuestos ?? "0")); fila("Total", q(d.total!), true); } else if (d.iva) { fila(d.exento ? "Monto exento" : "Base gravable", q(d.iva.gravable)); fila(d.exento ? "IVA (exento)" : "IVA 12 % (incluido)", q(d.iva.iva)); fila("TOTAL", q(d.iva.total), true); } else fila("Base imponible", q(d.base), true);
+  if (oficial) { fila("Impuestos", q(d.impuestos ?? "0")); fila("Total", q(d.total!), true); } else if (d.fiscal) { for (const x of d.fiscal.impuestos) fila(x.nombre, q(x.monto)); fila("TOTAL", q(d.fiscal.total), true); } else if (d.iva) { fila(d.exento ? "Monto exento" : "Base gravable", q(d.iva.gravable)); fila(d.exento ? "IVA (exento)" : "IVA 12 % (incluido)", q(d.iva.iva)); fila("TOTAL", q(d.iva.total), true); } else fila("Base imponible", q(d.base), true);
   t += 4;
-  if (!oficial) { for (const x of d.exento ?? []) lineas(x, S(50), 7, true, 0.3, 9); lineas(d.iva ? (modo === "prueba" ? `Importes de ${d.exento ? "un documento certificado" : "una factura certificada"} en el ambiente de PRUEBAS.` : "IVA 12 % incluido en el precio (estimado). El importe definitivo lo fija el certificador.") : "Impuestos y total: pendientes (régimen fiscal sin verificar).", S(50), 7, false, 0.35, 9); lineas("NO es una factura ni un DTE.", S(50), 7, false, 0.35, 9); t += 2;
+  if (!oficial && d.fiscal) { for (const x of d.fiscal.frases) lineas(x, S(50), 7, true, 0.3, 9); for (const a of d.fiscal.abonos ?? []) lineas(`Abono ${a.numero}: ${q(a.monto)} · vence ${a.vencimiento.split("-").reverse().join("/")}`, S(50), 7, false, 0.3, 9);
+    lineas(modo === "prueba" ? "Importes y frases del documento certificado en el ambiente de PRUEBAS." : "Importes y frases del documento certificado.", S(50), 7, false, 0.35, 9); if (modo === "prueba") lineas("NO tiene valor fiscal.", S(50), 7, false, 0.35, 9); t += 2;
+    lineas("Representación generada por NEXA de un documento certificado en PRUEBAS. Sin valor fiscal. El PDF original está en el panel de Digifact.", S(54), 6.5, false, 0.45, 8);
+    t += 4; c.push(R(M, t, W - 2 * M, 16, "1 0.93 0.75"), T(M + 6, t + 11, "SIN VALOR FISCAL", 8.5, true, 0.3)); t += 16; }
+  else if (!oficial) { for (const x of d.exento ?? []) lineas(x, S(50), 7, true, 0.3, 9); lineas(d.iva ? (modo === "prueba" ? `Importes de ${d.exento ? "un documento certificado" : "una factura certificada"} en el ambiente de PRUEBAS.` : "IVA 12 % incluido en el precio (estimado). El importe definitivo lo fija el certificador.") : "Impuestos y total: pendientes (régimen fiscal sin verificar).", S(50), 7, false, 0.35, 9); lineas("NO es una factura ni un DTE.", S(50), 7, false, 0.35, 9); t += 2;
     lineas(modo === "simulado" ? "Generado por NEXA FEL en modo demostración. Sin firma electrónica, sin autorización de SAT, sin certificador. No lo uses como comprobante." : "Representación generada por NEXA de un documento certificado en PRUEBAS. Sin valor fiscal. El PDF original está en el panel de Digifact.", S(54), 6.5, false, 0.45, 8);
     t += 4; c.push(R(M, t, W - 2 * M, 16, "1 0.93 0.75"), T(M + 6, t + 11, "SIN VALOR FISCAL", 8.5, true, 0.3)); t += 16; }
   t += 10;
