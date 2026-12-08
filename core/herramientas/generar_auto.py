@@ -234,7 +234,24 @@ select jsonb_build_object('paso', 'core_control_facturacion', 'catalogo', (selec
   'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + CONSULTA + """) z)) as core_control_facturacion;
 """
     return s
-ARCHIVOS = {"core_panel_maestro.sql": panel, "core_privilegios_minimos.sql": minimos, "core_sin_exposicion_automatica.sql": sin_exposicion, "core_invitaciones_propias.sql": invitaciones, "core_limites_modulos.sql": limites, "core_control_facturacion.sql": control}
+def facturacion():
+    s = cabecera("FACTURACIÓN POR EMPRESA (C22): recibos siempre; la factura (fel) se enciende por empresa, en PRUEBAS o REAL, desde el panel del creador", "Solo dos funciones del panel (api.pla_facturacion y api.pla_facturacion_definir; escribir exige maestro con dos pasos); no crea tablas, no toca RLS, permisos de empresas, datos, el esquema public ni las excepciones. Reversión: core/supabase/migraciones/reversion_C22.sql.", HUELLA)
+    s += """do $g2$ begin if to_regclass('core.limites_catalogo') is null or not exists (select 1 from core.limites_catalogo where modulo = 'fel' and clave = 'bloquear_al_llegar') then raise exception 'Detenido: faltan C20/C21'; end if;
+  if not exists (select 1 from core.modulos where codigo = 'fel') then raise exception 'Detenido: el módulo fel no está registrado'; end if; end $g2$;
+create temp table _c22 on commit drop as select (select count(*) from core.empresa_modulos) as modulos, (select count(*) from core.configuracion) as configuracion, (select count(*) from core.empresa_limites) as excepciones;
+""" + f"""-- ====== C22 ======
+{cuerpo('C22_facturacion_por_empresa')}
+""" + verificacion("huella") + """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+  if to_regprocedure('api.pla_facturacion(uuid)') is null or to_regprocedure('api.pla_facturacion_definir(uuid,boolean,boolean)') is null then raise exception 'DESHECHO: faltan las funciones de C22'; end if;
+  if has_function_privilege('anon', 'api.pla_facturacion_definir(uuid,boolean,boolean)', 'execute') or has_function_privilege('anon', 'api.pla_facturacion(uuid)', 'execute') then raise exception 'DESHECHO: anon ejecuta la API de facturación'; end if;
+  if (select count(*) from core.empresa_modulos) <> (select modulos from _c22) or (select count(*) from core.configuracion) <> (select configuracion from _c22) or (select count(*) from core.empresa_limites) <> (select excepciones from _c22) then raise exception 'DESHECHO: C22 cambió datos'; end if;
+end $h$;
+commit;
+select jsonb_build_object('paso', 'core_facturacion_por_empresa', 'funciones', 2, 'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + CONSULTA + """) z)) as core_facturacion_por_empresa;
+"""
+    return s
+ARCHIVOS = {"core_panel_maestro.sql": panel, "core_privilegios_minimos.sql": minimos, "core_sin_exposicion_automatica.sql": sin_exposicion, "core_invitaciones_propias.sql": invitaciones, "core_limites_modulos.sql": limites, "core_control_facturacion.sql": control, "core_facturacion_por_empresa.sql": facturacion}
 if __name__ == "__main__":
     mal = 0
     for n, f in ARCHIVOS.items():
