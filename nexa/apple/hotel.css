@@ -517,6 +517,7 @@ dialog .ci-ok{width:100%;min-height:52px;border-radius:14px;font-size:17px;font-
 .chip-f{display:inline-flex;align-items:center;gap:5px;border:1px solid #e1e1e6;background:#fff;border-radius:999px;padding:7px 13px;font-size:14px;font-weight:500;min-height:36px;color:var(--nexa-ink);white-space:nowrap}
 .chip-f b{font-weight:700;font-variant-numeric:tabular-nums}
 .chip-f.on{background:var(--nexa-ink);border-color:var(--nexa-ink);color:#fff}
+button.chip-f.on:hover,button.chip-f.on:active{background:var(--nexa-ink);color:#fff}
 .chip-f.cero{color:var(--nexa-muted)}
 button.chip-f:hover{border-color:#c7c7cc}
 .mas-filtros{margin:0 0 6px}
@@ -581,3 +582,7 @@ button.chip-f:hover{border-color:#c7c7cc}
 .chart-v .bar:nth-child(even)::before{content:none}
 }
 @media (prefers-reduced-motion:reduce){.mas-filtros>summary::after{transition:none}}
+/* v581 · botón mientras se guarda (p. ej. «Haciendo check-in…»): la hoja no se cierra */
+html:root body #dlg button.cargando{display:inline-flex;align-items:center;justify-content:center;gap:10px;opacity:1!important;cursor:progress}
+html:root body #dlg button.cargando::before{content:"";width:18px;height:18px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;animation:ciGira .8s linear infinite;flex:none}
+@media (prefers-reduced-motion:reduce){html:root body #dlg button.cargando::before{animation:none}}
