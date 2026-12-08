@@ -218,7 +218,7 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       for (const k of ["cantidad", "precio_unitario"]) if (typeof l[k] !== "string" || !RE_MONTO.test(l[k] as string)) throw new ErrorHttp(400, `Línea ${i + 1}: ${k === "cantidad" ? "cantidad" : "precio"} no válido (número con hasta 6 decimales)`, "entrada_invalida");
       const tipo = (l.descuento_tipo ?? "ninguno") as string; if (!["ninguno", "monto", "porcentaje"].includes(tipo)) throw new ErrorHttp(400, `Línea ${i + 1}: tipo de descuento no válido`, "entrada_invalida");
       const dv = String(l.descuento_valor ?? "0"); if (!RE_MONTO.test(dv)) throw new ErrorHttp(400, `Línea ${i + 1}: descuento no válido`, "entrada_invalida");
-      return { descripcion: d, cantidad: l.cantidad as string, precio_unitario: l.precio_unitario as string, descuento_tipo: tipo as LineaEntrada["descuento_tipo"], descuento_valor: dv };
+      return { descripcion: d, cantidad: l.cantidad as string, precio_unitario: l.precio_unitario as string, descuento_tipo: tipo as LineaEntrada["descuento_tipo"], descuento_valor: dv, ...(uuidOk(l.concepto_id) ? { concepto_id: l.concepto_id as string } : {}) };   // producto del catálogo (de él sale Bien/Servicio); la base exige que sea de la misma empresa
     });
     let c; try { c = calcular(lineas); } catch (e) { throw new ErrorHttp(400, (e as Error).message, "entrada_invalida"); }
     let clienteId = b.cliente_id as string | undefined;

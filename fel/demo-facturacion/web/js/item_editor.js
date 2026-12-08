@@ -58,8 +58,8 @@ export function editarItem({ item, numero, nuevo, conceptos = [], buscar, onGuar
     oninput: (e) => { l[k] = e.target.value; err.textContent = ""; actualizar(); }, onfocus: (e) => { if (extra.inputmode) e.target.select(); mostrar(e.target); }, onkeydown: siguiente });
   // la descripción es un campo de varias líneas que CRECE con el texto (una línea al inicio, sin barra de desplazamiento)
   const desc = h("textarea", { rows: 1, maxlength: 300, "aria-label": "Descripción", "data-campo": "descripcion", autocomplete: "off", placeholder: "Descripción o concepto", enterkeyhint: "next", autocapitalize: "sentences", spellcheck: "false", class: "ed-desc",
-    oninput: (e) => { const v = e.target.value.replace(/[\r\n]+/g, " "); if (v !== e.target.value) e.target.value = v; l.descripcion = v; err.textContent = ""; crecer(e.target); actualizar(); },
-    onchange: (e) => { const c = conceptos.find((x) => x.descripcion.toLowerCase() === e.target.value.trim().toLowerCase()); if (c && !String(l.precio_unitario).trim()) { l.precio_unitario = c.precio_unitario; precio.value = l.precio_unitario; actualizar(); } },
+    oninput: (e) => { const v = e.target.value.replace(/[\r\n]+/g, " "); if (v !== e.target.value) e.target.value = v; l.descripcion = v; if (l.concepto_id && l.concepto_desc !== v) { delete l.concepto_id; delete l.concepto_desc; } err.textContent = ""; crecer(e.target); actualizar(); },
+    onchange: (e) => { const c = conceptos.find((x) => x.descripcion.toLowerCase() === e.target.value.trim().toLowerCase()); if (c) { l.concepto_id = c.id; l.concepto_desc = l.descripcion; } if (c && !String(l.precio_unitario).trim()) { l.precio_unitario = c.precio_unitario; precio.value = l.precio_unitario; actualizar(); } },
     onfocus: (e) => mostrar(e.target), onkeydown: siguiente }, l.descripcion);
   // Productos del catálogo bajo la descripción (solo al AGREGAR un ítem): al tocar el campo se ofrecen los primeros; al escribir se filtra por nombre, código interno (va en la descripción) y código de barras (campo `codigo`).
   // Elegir uno carga descripción y precio; la cantidad y el descuento se siguen editando como siempre. Lo local primero; si no basta, UNA consulta ligera paginada tras 250 ms sin teclas.
@@ -67,7 +67,7 @@ export function editarItem({ item, numero, nuevo, conceptos = [], buscar, onGuar
   const normT = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   let tSug = 0, ultimaQ = "", primeros = null;
   const cerrarSug = () => { sugBox.hidden = true; };
-  function elegir(c) { l.descripcion = c.descripcion; desc.value = c.descripcion; crecer(desc); l.precio_unitario = String(c.precio_unitario ?? ""); precio.value = l.precio_unitario; err.textContent = ""; actualizar(); cerrarSug(); cant.focus(); try { cant.select(); } catch { /* sin selección */ } }
+  function elegir(c) { l.descripcion = c.descripcion; l.concepto_id = c.id; l.concepto_desc = c.descripcion; desc.value = c.descripcion; crecer(desc); l.precio_unitario = String(c.precio_unitario ?? ""); precio.value = l.precio_unitario; err.textContent = ""; actualizar(); cerrarSug(); cant.focus(); try { cant.select(); } catch { /* sin selección */ } }
   const pintarSug = (lista) => { if (!lista.length) { cerrarSug(); return; } sugBox.replaceChildren(...lista.slice(0, 5).map((c) => h("button", { type: "button", role: "option", class: "ed-op", "data-i": c.id, onmousedown: (e) => e.preventDefault(), onpointerdown: (e) => e.preventDefault(), onclick: () => elegir(c) },
     h("span", { class: "ed-op-t" }, h("strong", {}, c.descripcion), h("small", {}, `${c.tipo === "bien" ? "Bien" : "Servicio"}${c.codigo ? ` · ${c.codigo}` : ""}`)), h("span", { class: "ed-op-p num" }, qz(c.precio_unitario))))); sugBox.hidden = false; };
   function sugerir() {

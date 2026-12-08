@@ -57,7 +57,8 @@ Deno.test({ name: "PDF de NEXA desde el XML certificado: impuestos (IVA y TURISM
   const ana = await new Cli("ana").entrar(), marta = await new Cli("marta").entrar(), pedro = await new Cli("pedro").entrar(), sofia = await new Cli("sofia").entrar(), anon = new Cli("ana");
 
   const est = (await ana.llamar("GET", "/api/estado")).json, cli = est.clientes.find((c: J) => c.tipo_identificacion === "NIT"), es = est.establecimientos[0];
-  const d = await marta.llamar("POST", "/api/documentos", { cliente_id: cli.id, establecimiento_id: es.id, lineas: [{ descripcion: "Supervisión de obra", cantidad: "2", precio_unitario: "500" }], fecha: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guatemala" }).format(new Date()) }); assert.equal(d.status, 200, JSON.stringify(d.json));
+  const bien = (est.conceptos as J[]).find((c) => c.tipo === "bien"); assert.ok(bien, "hay un producto «bien» en el catálogo de prueba");
+  const d = await marta.llamar("POST", "/api/documentos", { cliente_id: cli.id, establecimiento_id: es.id, lineas: [{ descripcion: "Supervisión de obra", cantidad: "2", precio_unitario: "500" }, ...(bien ? [{ descripcion: bien.descripcion, cantidad: "1", precio_unitario: "10", concepto_id: bien.id }] : [])], fecha: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guatemala" }).format(new Date()) }); assert.equal(d.status, 200, JSON.stringify(d.json));
   const docId = d.json.documento.id as string;
   assert.equal((await ana.llamar("POST", `/api/documentos/${docId}/estado`, { estado: "revisado", version: d.json.documento.version })).status, 200);
   const R = (id: string, x: string) => `/api/documentos/${id}/digifact${x}`;
@@ -67,6 +68,8 @@ Deno.test({ name: "PDF de NEXA desde el XML certificado: impuestos (IVA y TURISM
   const c = { operacionId: p.json.operacionId, confirmacion: "CERTIFICAR-TEST", referencia: p.json.referencia, huellaEmisor: p.json.huellaEmisor };
   autorizada = p.json.referencia;
   assert.equal((await ana.llamar("POST", R(docId, "/certificar"), c)).status, 200);
+  { const env = llamadas.find((l) => l.ruta.startsWith("/v2/transform/nuc_json")); const cuerpo = String(env?.cuerpo ?? "");   // la línea que salió del catálogo viaja como Bien; la escrita a mano, como Servicio
+    assert.match(cuerpo, /"Type":"Bien"/, "el producto «bien» del catálogo se certifica como Bien"); assert.match(cuerpo, /"Type":"Servicio"/, "la línea sin producto sigue como Servicio"); }
   for (const f of ["carta", "ticket", "ticket58"]) {
     const r = await ana.llamar("GET", `/api/documentos/${docId}/pdf-demo?formato=${f}`); assert.equal(r.status, 200, f);
     assert.ok(r.texto.includes("TURISMO HOSPEDAJE"), `${f}: el impuesto de hospedaje del XML`); assert.ok(r.texto.includes("81.97") && r.texto.includes("98.36"), `${f}: montos del XML`);

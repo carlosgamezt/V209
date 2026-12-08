@@ -75,6 +75,16 @@ let previaPendiente = null, certificarPendiente = null, correoPendiente = null, 
 const CONFIRMACION_TEST = "CERTIFICAR-TEST";
 
 // Ampliación del calentamiento (consulta anticipada de solo lectura a Digifact mientras se llena la factura): ACTIVA por defecto tras comprobarse (−0,5 a −1,0 s en la primera certificación tras inactividad). Se apaga en ese navegador con el interruptor local «nexa_calentar_consulta» = «0».
+/** Cada línea viaja con el producto del catálogo del que salió (concepto_id): de él sale «Bien» o «Servicio» en el documento que se certifica.
+ *  Una línea escrita a mano que coincide EXACTO con un producto activo también lo toma; si no, va como Servicio (como hasta ahora). */
+function lineasConConcepto(lineas, conceptos = []) {
+  return lineas.map(({ concepto_desc, ...l }) => {
+    if (l.concepto_id && concepto_desc === l.descripcion) return l;
+    const c = conceptos.find((x) => String(x.descripcion).trim().toLowerCase() === String(l.descripcion).trim().toLowerCase());
+    const { concepto_id: _sin, ...resto } = l; return c ? { ...resto, concepto_id: c.id } : resto;
+  });
+}
+
 export function pantallaFactura(ctx, id) {
   const raiz = h("section", { class: "pantalla" }, h("p", { class: "mut" }, "Cargando…"));
   (async () => {
@@ -93,7 +103,7 @@ export function pantallaFactura(ctx, id) {
       ...(clienteCF() ? { cliente_id: "", nuevo: true, tipo: "CF", numero: "CF", nombre: clienteCF().nombre } : { cliente_id: doc.cliente_id ?? "", nuevo: false, tipo: "NIT", numero: "", nombre: "" }), establecimiento_id: doc.establecimiento_id ?? "",
       fecha: doc.fecha_emision_prevista ? String(doc.fecha_emision_prevista).slice(0, 10) : VEN.hoy, observaciones: doc.observaciones ?? "",
       ...tipoInicial(tipos, det?.documento),
-      lineas: d?.lineas?.length ? d.lineas.map((l) => ({ descripcion: l.descripcion, cantidad: String(l.cantidad), precio_unitario: String(l.precio_unitario), descuento_tipo: l.descuento_tipo, descuento_valor: String(l.descuento_valor) })) : [],
+      lineas: d?.lineas?.length ? d.lineas.map((l) => ({ descripcion: l.descripcion, cantidad: String(l.cantidad), precio_unitario: String(l.precio_unitario), descuento_tipo: l.descuento_tipo, descuento_valor: String(l.descuento_valor), ...(l.concepto_id ? { concepto_id: l.concepto_id, concepto_desc: l.descripcion } : {}) })) : [],
     });
     let f = inicial(), sucio = !doc.id, intentoGuardar = false;
     let ctrl = null, ctrlModelo = null; const nit = {};   // autollenado del receptor nuevo (un controlador por modelo) y referencias vivas a sus campos
@@ -370,7 +380,7 @@ export function pantallaFactura(ctx, id) {
         if (!c) { toast(`Código «${codigo}» no encontrado. No se agregó nada.`, "error"); return; }
         let l = porCodigo.get(c.codigo);
         if (l && f.lineas.includes(l) && RE_MONTO.test(l.cantidad)) l.cantidad = nCant(l.cantidad);
-        else { l = { ...lineaVacia(), descripcion: c.descripcion, precio_unitario: c.precio_unitario }; f.lineas.push(l); porCodigo.set(c.codigo, l); }
+        else { l = { ...lineaVacia(), descripcion: c.descripcion, precio_unitario: c.precio_unitario, concepto_id: c.id, concepto_desc: c.descripcion }; f.lineas.push(l); porCodigo.set(c.codigo, l); }
         sucio = true; pintarLineas(); pintarBarra();   // el producto aparece al instante en el listado: sin aviso de confirmación (los errores y «no encontrado» se siguen avisando)
       } catch (e) { toast(mensajeError(e), "error"); }
     }
@@ -383,7 +393,7 @@ export function pantallaFactura(ctx, id) {
       if (!editable()) return null;
       const sug = h("div", { class: "bp-sug", id: "buscar-sug", role: "listbox", "aria-label": "Productos", hidden: true });
       const cerrar = () => { sug.hidden = true; inp.setAttribute("aria-expanded", "false"); };
-      const agregar = (c) => { f.lineas.push({ ...lineaVacia(), descripcion: c.descripcion, precio_unitario: c.precio_unitario }); sucio = true; inp.value = ""; cerrar(); pintarLineas(); pintarBarra(); };   // sin aviso de confirmación: la línea nueva ya se ve en el listado
+      const agregar = (c) => { f.lineas.push({ ...lineaVacia(), descripcion: c.descripcion, precio_unitario: c.precio_unitario, concepto_id: c.id, concepto_desc: c.descripcion }); sucio = true; inp.value = ""; cerrar(); pintarLineas(); pintarBarra(); };   // sin aviso de confirmación: la línea nueva ya se ve en el listado
       const norm = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
       const filas = (lista) => lista.map((c) => h("button", { type: "button", role: "option", class: "bp-op", "data-i": c.id, onmousedown: (e) => e.preventDefault(), onclick: () => agregar(c) },
         h("span", { class: "bp-t" }, h("strong", {}, c.descripcion), h("small", {}, `${c.tipo === "bien" ? "Bien" : "Servicio"}${c.codigo ? ` · ${c.codigo}` : ""}`)), h("span", { class: "bp-p num" }, qz(c.precio_unitario))));
@@ -628,7 +638,7 @@ export function pantallaFactura(ctx, id) {
       todo();
     }
     const listoParaGuardar = () => { err.textContent = ""; intentoGuardar = true; const ps = problemas(); pintarTotales(); if (ps.length) { err.textContent = ps[0]; return false; } return true; };   // las mismas validaciones de siempre, antes de tocar el servidor
-      const cuerpoGuardar = () => ({ id: doc.id, version: doc.version, establecimiento_id: f.establecimiento_id, fecha: f.fecha, observaciones: f.observaciones, lineas: f.lineas,
+      const cuerpoGuardar = () => ({ id: doc.id, version: doc.version, establecimiento_id: f.establecimiento_id, fecha: f.fecha, observaciones: f.observaciones, lineas: lineasConConcepto(f.lineas, est.conceptos),
           tipo_dte: f.tipo_dte, documento_origen_id: f.documento_origen_id || undefined, motivo_ajuste: f.motivo_ajuste || undefined, tipo_recibo: f.tipo_recibo || undefined,
           ...(f.nuevo ? { cliente_nuevo: { tipo_identificacion: f.tipo, numero_identificacion: f.numero, nombre: (nit.editado || !ctrl?.interno?.auto) ? mayus(f.nombre) : f.nombre } } : { cliente_id: f.cliente_id }) });
     // el documento guardado (viene del servidor) pasa a ser el de esta pantalla SIN reconstruirla: dirección, cliente nuevo en memoria y recarga del estado general al final
