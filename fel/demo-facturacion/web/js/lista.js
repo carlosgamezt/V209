@@ -1,5 +1,6 @@
 // Lista de facturas de la demostración (individuales, simuladas): cliente, fecha, importe, estado, canal y acciones contextuales.
 // Los estados fiscales de esta fase son SIEMPRE simulados y se dibujan distinto (borde discontinuo y «SIM»); los reales usarán la etiqueta sólida.
+import { tAmb, enProduccion } from "./ambiente.js";
 import { h, boton, insignia, vacio, cabecera, quetzales, fechaLarga, mensajeError, poner, toast, modal } from "/app/js/ui.js";
 import { icono } from "/app/js/icons.js";
 import { api } from "./api.js";
@@ -127,7 +128,7 @@ export function pantallaLista(ctx) {
   for (const el of [selEstado, selTipo, campoNit]) el.addEventListener("change", contarFiltros), el.addEventListener("input", contarFiltros);
   cargar();
   return h("section", { class: "pantalla pantalla-fac" },
-    cabecera({ icon: "file", titulo: "Facturas emitidas", subtitulo: "Consulta tus facturas guardadas, emitidas en TEST y simuladas.",
+    cabecera({ icon: "file", titulo: "Facturas emitidas", subtitulo: tAmb("Consulta tus facturas guardadas, emitidas en TEST y simuladas.", "Consulta tus facturas guardadas y emitidas."),
       accion: puedeCrear ? h("button", { type: "button", class: "btn btn-pri", "aria-label": "Nueva factura", onclick: () => ctx.ir("/nueva") }, icono("plus"), h("span", { class: "t-largo" }, "Nueva factura"), h("span", { class: "t-corto" }, "Nuevo")) : null }),
     pestanas,
     h("div", { class: "barra barra-compacta barra-buscar" }, h("label", { class: "buscador" }, icono("search"), h("input", { type: "search", placeholder: "Buscar cliente, serie, número o UUID…", "aria-label": "Buscar documentos", oninput: (e) => { busqueda = e.target.value.trim(); pagina = 1; esperar(); } })), filtrosMas, resumen),

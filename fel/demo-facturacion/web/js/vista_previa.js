@@ -1,6 +1,7 @@
 // Vista previa del documento. Siempre marcada «SIMULADO - SIN VALOR FISCAL». Con un formulario abierto muestra lo escrito; con un documento certificado
 // (simulado) muestra lo guardado, incluidos serie, número y autorización SIMULADOS (prefijo SIM). Estructura de la referencia aprobada (emisor con contacto,
 // comprador, líneas, observaciones y totales).
+import { tAmb, enProduccion } from "./ambiente.js";
 import { h, boton, modal, quetzales, fechaLarga } from "/app/js/ui.js";
 import { descargarArchivo } from "./descarga.js";
 import { calcular } from "/app/js/calculo.js";
@@ -41,7 +42,7 @@ export function papel({ ctx, doc, f, calc, det, formato = "carta" }) {
   const bloqueTipo = distinto ? h("div", { class: "pp-tipo-bloque", "data-tipo-doc": codTipo },
     ro ? h("div", { class: "pp-ref-origen" }, h("strong", {}, `${tit} · hace referencia a `), `${ro.tipo} serie ${ro.serie} · número ${ro.numero}${ro.fecha ? ` · ${ro.fecha}` : ""}`, motivoAj ? ` · Motivo: ${motivoAj}` : "") : null,
     codTipo === "RECI" ? h("div", { class: "pp-ref-origen" }, h("strong", {}, `Recibo${tipoRec ? " " + tipoRec : ""} · `), "este documento NO es una factura") : null,
-    tp?.disponibilidad === "en_pruebas" ? h("div", { class: "pp-en-pruebas" }, (doc.autorizacion_sat && doc.estado_fiscal === "certificado") ? "Certificado en Digifact TEST (pruebas)" : tp.certificacion_test ? "EN PRUEBAS · certificable solo en Digifact TEST" : "EN PRUEBAS · no certificable todavía") : null) : null;
+    tp?.disponibilidad === "en_pruebas" ? h("div", { class: "pp-en-pruebas" }, (doc.autorizacion_sat && doc.estado_fiscal === "certificado") ? tAmb("Certificado en Digifact TEST (pruebas)", "Certificado · SAT") : tp.certificacion_test ? "EN PRUEBAS · certificable solo en Digifact TEST" : "EN PRUEBAS · no certificable todavía") : null) : null;
   const anu = doc.estado_fiscal === "anulado" ? "anulado" : doc.estado_fiscal === "anulacion_solicitada" ? "solicitada" : null;   // marca visible de anulación (hecho confirmado / pendiente de conciliar)
   const certificado = ["certificado", "anulacion_solicitada", "anulado"].includes(doc.estado_fiscal) && doc.autorizacion_sat;
   const textoAnu = anu === "anulado" ? "DOCUMENTO ANULADO" : "ANULACIÓN SOLICITADA · PENDIENTE";
@@ -51,19 +52,19 @@ export function papel({ ctx, doc, f, calc, det, formato = "carta" }) {
   const dato = (et, v) => h("div", { class: "pp-dato" }, h("span", {}, et), h("strong", {}, v));
   const sim = !certificado || String(doc.autorizacion_sat).toUpperCase().startsWith("SIM-");
   const esTest = certificado && !sim;   // certificado en el ambiente de PRUEBAS de Digifact: sigue sin valor fiscal
-  const rotulo = esTest ? "PRUEBA (TEST) · SIN VALOR FISCAL" : "SIMULADO - SIN VALOR FISCAL";
+  const rotulo = enProduccion() ? (certificado && !sim ? "DOCUMENTO TRIBUTARIO ELECTRÓNICO" : "VISTA PREVIA · AÚN NO CERTIFICADA") : esTest ? "PRUEBA (TEST) · SIN VALOR FISCAL" : "SIMULADO - SIN VALOR FISCAL";
   const iva = c ? ivaDeTipo(c.lineas.map((x) => x.neto), codTipo) : null;   // IVA 12 % incluido en el precio (misma política que el documento enviado a Digifact)
   if (formato === "ticket" || formato === "ticket58") {   // ticket térmico de 80 o 58 mm: una sola columna, cada ítem en dos líneas (descripción / cantidad × precio y neto)
     const fila = (et, v, cls) => h("div", { class: `tk-fila${cls ? " " + cls : ""}` }, h("span", {}, et), h("strong", { class: "num" }, v));
     return h("div", { class: `papel papel-ticket${formato === "ticket58" ? " papel-ticket58" : ""}${anu ? " papel-" + anu : ""}`, "data-vista": "previa", "data-formato": formato }, bandaAnu, selloAnu,
-      h("div", { class: "tk-banda" }, h("strong", {}, rotulo), h("small", {}, certificado ? (sim ? "Certificado en SIMULACIÓN" : "Certificado en PRUEBAS (TEST)") + (anu === "anulado" ? " · ANULADO" : anu ? " · anulación pendiente" : "") : "Vista previa NO certificada")),
+      h("div", { class: "tk-banda" }, h("strong", {}, rotulo), h("small", {}, certificado ? (sim ? "Certificado en SIMULACIÓN" : tAmb("Certificado en PRUEBAS (TEST)", "Certificado · SAT")) + (anu === "anulado" ? " · ANULADO" : anu ? " · anulación pendiente" : "") : "Vista previa NO certificada")),
       h("strong", { class: "tk-razon" }, emp.nombre), h("small", {}, `NIT ${emp.nit} (ficticio)`), h("small", {}, establecimiento?.direccion ?? emp.direccion ?? ""),
       h("div", { class: "tk-meta" }, h("strong", { class: "pp-ref" }, referencia), h("small", {}, fecha ? fechaLarga(fecha) : "—")), distinto ? h("strong", { class: "tk-tipo" }, tit.toUpperCase()) : null, bloqueTipo,
       certificado ? h("small", { class: "mono" }, `Serie ${doc.serie} · Número ${doc.numero_fiscal}`) : null, certificado ? h("small", { class: "mono" }, `${sim ? "Autorización simulada" : "Autorización (pruebas)"} ${doc.autorizacion_sat}`) : null,
       h("hr", {}), h("small", { class: "mut" }, "Receptor"), h("strong", {}, cliente ? cliente.nombre : "— sin receptor —"), cliente ? h("small", {}, cliente.id) : null, h("hr", {}),
       ...lineas.map((l, i) => h("div", { class: "tk-it" }, h("strong", {}, l.descripcion || "—"), h("div", { class: "tk-nn" }, h("span", {}, `${String(l.cantidad).replace(/\.?0+$/, "") || "0"} × ${l.precio_unitario ? quetzales(l.precio_unitario) : "—"}${l.descuento_tipo === "ninguno" ? "" : l.descuento_tipo === "porcentaje" ? ` · −${l.descuento_valor}%` : ` · −${quetzales(l.descuento_valor)}`}`), h("strong", { class: "num" }, c ? quetzales(c.lineas[i]?.neto) : "—")))),
       h("hr", {}), c ? [fila("Subtotal", quetzales(c.subtotal)), fila("Descuentos", quetzales(c.descuento_total)), ...(iva.sinIva ? [] : [fila(iva.exento ? "Monto exento" : "Base gravable", quetzales(iva.gravable)), fila(iva.exento ? "IVA (exento)" : "IVA 12 % (incluido)", quetzales(iva.iva))]), fila("TOTAL", quetzales(iva.total), "tk-base")] : h("p", { class: "mut" }, "Completa los importes."),
-      iva?.exento ? h("small", { class: "mut" }, iva.exento) : null, h("small", { class: "mut" }, esTest ? "Importes de la factura certificada en TEST. NO tiene valor fiscal." : "IVA 12 % incluido en el precio (estimado). El importe definitivo lo fija el certificador. NO es una factura ni un DTE."), h("div", { class: "tk-banda tk-pie" }, h("strong", {}, "SIN VALOR FISCAL")));
+      iva?.exento ? h("small", { class: "mut" }, iva.exento) : null, h("small", { class: "mut" }, esTest ? tAmb("Importes de la factura certificada en TEST. NO tiene valor fiscal.", "Importes de la factura certificada.") : "IVA 12 % incluido en el precio (estimado). El importe definitivo lo fija el certificador. NO es una factura ni un DTE."), h("div", { class: "tk-banda tk-pie" }, h("strong", {}, enProduccion() ? (esTest ? "CERTIFICADO · SAT" : "AÚN NO CERTIFICADA") : "SIN VALOR FISCAL")));
   }
   return h("div", { class: `papel papel-carta${formato === "a4" ? " papel-a4" : ""}${anu ? " papel-" + anu : ""}`, "data-vista": "previa", "data-formato": formato },
     h("div", { class: "marca-agua", "aria-hidden": "true" }, rotulo), selloAnu, bandaAnu,
@@ -86,7 +87,7 @@ export function papel({ ctx, doc, f, calc, det, formato = "carta" }) {
       h("div", { class: "pp-obs" }, h("strong", {}, "Observaciones:"), h("p", {}, observaciones || "—")),
       h("div", { class: "papel-tot" }, c ? [h("div", {}, h("span", {}, "Subtotal"), h("strong", { class: "num" }, quetzales(c.subtotal))), h("div", {}, h("span", {}, "Descuentos"), h("strong", { class: "num" }, quetzales(c.descuento_total))), ...(iva.sinIva ? [] : [h("div", {}, h("span", {}, iva.exento ? "Monto exento" : "Base gravable"), h("strong", { class: "num" }, quetzales(iva.gravable))), h("div", {}, h("span", {}, iva.exento ? "IVA (exento)" : "IVA 12 % (incluido en el precio)"), h("strong", { class: "num" }, quetzales(iva.iva)))]), h("div", { class: "papel-base" }, h("span", {}, "TOTAL"), h("strong", { class: "num" }, quetzales(iva.total)))] : h("p", { class: "mut" }, "Completa los importes para ver los totales."),
         c && iva.exento ? h("p", { class: "mut" }, h("strong", {}, iva.exento)) : null, c ? h("p", { class: "mut" }, esTest ? "Importes de la factura certificada en el ambiente de PRUEBAS de Digifact." : "IVA 12 % incluido en el precio (estimado para régimen general). El importe definitivo lo fija el certificador.") : null)),
-    h("p", { class: "papel-pie" }, esTest ? "Documento de PRUEBA certificado en el ambiente TEST de Digifact. No es una factura real, no fue enviado a SAT y no tiene validez fiscal." : "Documento de demostración. No es una factura, no fue enviado a SAT ni a ningún certificador y no tiene validez fiscal."));
+    h("p", { class: "papel-pie" }, esTest ? tAmb("Documento de PRUEBA certificado en el ambiente TEST de Digifact. No es una factura real, no fue enviado a SAT y no tiene validez fiscal.", "Documento tributario electrónico certificado por Digifact ante la SAT.") : "Documento de demostración. No es una factura, no fue enviado a SAT ni a ningún certificador y no tiene validez fiscal."));
 }
 
 // El ticket es de ancho fijo (80 o 58 mm) y ALTO VARIABLE: los navegadores no admiten «size: 80mm auto», así que justo antes de imprimir se inserta (por CSSOM) una regla @page con el alto real del contenido.

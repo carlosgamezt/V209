@@ -1,5 +1,6 @@
 // Arranque de la demostración: estructura (menú lateral + barra superior), persona de la demostración, rutas y aviso permanente de simulación.
 // Rutas: #/ (facturas), #/nueva, #/f/<id>, #/clientes, #/conceptos, #/config
+import { tAmb, enProduccion } from "./ambiente.js";
 import { h, poner, toast, mensajeError } from "/app/js/ui.js";
 import { icono } from "/app/js/icons.js";
 import { api, cambiarUsuario, usuarioActual, escrituras, fijarModoAuth, suponerModoAuth, modoConocido } from "./api.js";
@@ -182,7 +183,7 @@ async function iniciar(estadoInicial) {
         cuentaWrap),
       h("div", { class: "banda-simulado", role: "status" }, icono("lock"), h("strong", {}, "SIMULADO - SIN VALOR FISCAL"), h("span", { class: "tag-demo" }, estado.persistente ? "DEMO · datos persistentes de prueba" : "DEMO · datos NO persistentes"), h("span", { class: "banda-det" }, "No se conecta a SAT ni a ningún certificador; nada de lo que ves se emite de verdad.")));
     // ambiente de pruebas con Digifact TEST: el rótulo lo dice así («TEST · SIN VALOR FISCAL»); sin Digifact TEST sigue siendo «SIMULADO»
-    { const dgP = api.digifactEstado(); iniciarAlEntrar(dgP, ctx.tiene); dgP.then((dg) => { if (dg?.habilitado) globalThis.__felAmbienteDigifact = dg.ambiente; if (dg?.habilitado && dg.ambiente === "PRODUCCION") { cab.querySelector(".banda-simulado")?.remove(); return; } if (dg?.habilitado) { const b = cab.querySelector(".banda-simulado strong"); if (b) b.textContent = "TEST · SIN VALOR FISCAL"; const det = cab.querySelector(".banda-simulado .banda-det"); if (det) det.textContent = "Conectado a Digifact TEST (ambiente de pruebas): certifica de verdad en TEST; no es una factura real ni se envía a SAT."; const tg = cab.querySelector(".banda-simulado .tag-demo"); if (tg) tg.textContent = "TEST · datos de prueba"; } }).catch(() => {}); }
+    { const dgP = api.digifactEstado(); iniciarAlEntrar(dgP, ctx.tiene); dgP.then((dg) => { if (dg?.habilitado) globalThis.__felAmbienteDigifact = dg.ambiente; if (dg?.habilitado && dg.ambiente === "PRODUCCION") { cab.querySelector(".banda-simulado")?.remove(); const pie = document.querySelector(".pie-demo"); if (pie?.firstChild?.nodeType === 3) pie.firstChild.textContent = "Nexa FEL · facturación electrónica"; return; } if (dg?.habilitado) { const b = cab.querySelector(".banda-simulado strong"); if (b) b.textContent = "TEST · SIN VALOR FISCAL"; const det = cab.querySelector(".banda-simulado .banda-det"); if (det) det.textContent = "Conectado a Digifact TEST (ambiente de pruebas): certifica de verdad en TEST; no es una factura real ni se envía a SAT."; const tg = cab.querySelector(".banda-simulado .tag-demo"); if (tg) tg.textContent = "TEST · datos de prueba"; } }).catch(() => {}); }
   }
   let estadoViejo = false, catalogosP = null;
   globalThis.__felCtx = null;   // el estado general (catálogos) solo se vuelve a pedir si algo lo dejó desactualizado Y se entra a una pantalla que lo usa
@@ -212,7 +213,7 @@ async function iniciar(estadoInicial) {
   }
   async function pintarTodo() { pintarCab(); pintar(); }
   pintarCab();
-  poner(raiz, h("div", { class: "shell" }, lateral, h("main", { class: "principal" }, cab, contenido, h("footer", { class: "pie-demo" }, estado.persistente ? "Empresa y personas ficticias. Datos de prueba persistentes." : "Empresa y personas ficticias. Los datos viven solo en la memoria de este programa y se pierden al cerrarlo.", " · ", h("button", { type: "button", class: "enlace-btn", id: "reportar-problema", onclick: reportar }, "Reportar un problema"), ` · ${VERSION_DEMO}`))), movil);
+  poner(raiz, h("div", { class: "shell" }, lateral, h("main", { class: "principal" }, cab, contenido, h("footer", { class: "pie-demo" }, enProduccion() ? "Nexa FEL · facturación electrónica" : estado.persistente ? "Empresa y personas ficticias. Datos de prueba persistentes." : "Empresa y personas ficticias. Los datos viven solo en la memoria de este programa y se pierden al cerrarlo.", " · ", h("button", { type: "button", class: "enlace-btn", id: "reportar-problema", onclick: reportar }, "Reportar un problema"), ` · ${VERSION_DEMO}`))), movil);
   if (alCambiarRuta) window.removeEventListener("hashchange", alCambiarRuta);
   alCambiarRuta = () => { pintar(); contenido.focus({ preventScroll: true }); }; window.addEventListener("hashchange", alCambiarRuta);
   pintar();

@@ -1,5 +1,6 @@
 // Crear, editar, revisar y procesar UNA factura simulada. El cálculo local es solo una vista previa: el servidor recalcula siempre.
 // UNA sola pantalla: receptor y establecimiento, ítems como filas compactas (se editan en una hoja, ver item_editor.js), resumen y una barra con la acción principal + «Más acciones».
+import { tAmb, enProduccion } from "./ambiente.js";
 import { h, boton, insignia, campo, toast, quetzales, mensajeError, pedirMotivo, poner, modal } from "/app/js/ui.js";
 import { icono } from "/app/js/icons.js";
 import { calcular, aInterno } from "/app/js/calculo.js";
@@ -77,7 +78,7 @@ const CONFIRMACION_TEST = "CERTIFICAR-TEST";
 export function pantallaFactura(ctx, id) {
   const raiz = h("section", { class: "pantalla" }, h("p", { class: "mut" }, "Cargando…"));
   (async () => {
-    try { const [tipos, ventana, dg, detalle] = await Promise.all([api.tiposDocumento(), api.ventanaFecha().catch(() => null), api.digifactEstado().catch(() => null), id ? (detallePrecargado?.documento?.id === id ? Promise.resolve(detallePrecargado) : api.documento(id)) : Promise.resolve(null)]); detallePrecargado = null; ctx.tiposDoc = tipos; poner(raiz, construir(detalle, tipos, ventana, dg)); if (!id) globalThis.__felNuevaListo?.(); }
+    try { const [tipos, ventana, dg, detalle] = await Promise.all([api.tiposDocumento(), api.ventanaFecha().catch(() => null), api.digifactEstado().then((x) => { if (x?.habilitado) globalThis.__felAmbienteDigifact = x.ambiente; return x; }).catch(() => null), id ? (detallePrecargado?.documento?.id === id ? Promise.resolve(detallePrecargado) : api.documento(id)) : Promise.resolve(null)]); detallePrecargado = null; ctx.tiposDoc = tipos; poner(raiz, construir(detalle, tipos, ventana, dg)); if (!id) globalThis.__felNuevaListo?.(); }
     catch (e) { poner(raiz, h("p", { class: "err", role: "alert" }, mensajeError(e)), boton("Volver", { tipo: "sec", onclick: () => ctx.ir("/") })); }
   })();
   return raiz;
@@ -287,7 +288,7 @@ export function pantallaFactura(ctx, id) {
         poner(nit.sug, ...lista.map((c) => h("button", { type: "button", role: "option", class: "sg sg-ex", onmousedown: (e) => e.preventDefault(), onclick: () => elegirExistente(c) },
             h("span", { class: "sg-t" }, h("strong", {}, c.nombre), h("small", {}, `${c.tipo_identificacion} ${c.numero_identificacion}`)), h("span", { class: "tg t-ex" }, "Existente"))),
           crear ? h("button", { type: "button", role: "option", class: "sg sg-nu", id: "receptor-crear", onmousedown: (e) => e.preventDefault(), onclick: () => { ocultarSugerencias(); asegurarCtrl(); f.nuevo = true; ctrl.alConfirmarIdentificacion(); nit.nombre?.focus(); } },
-            h("span", { class: "sg-t" }, h("strong", {}, f.tipo === "EXT" ? `Crear con «${q}»` : `Consultar «${q}» y crear nuevo`), h("small", {}, f.tipo === "EXT" ? "El nombre se escribe a mano" : "Se busca el nombre en Digifact TEST al confirmar")), h("span", { class: "tg t-nu" }, "Nuevo")) : null);
+            h("span", { class: "sg-t" }, h("strong", {}, f.tipo === "EXT" ? `Crear con «${q}»` : `Consultar «${q}» y crear nuevo`), h("small", {}, f.tipo === "EXT" ? "El nombre se escribe a mano" : tAmb("Se busca el nombre en Digifact TEST al confirmar", "Se busca el nombre en Digifact al confirmar"))), h("span", { class: "tg t-nu" }, "Nuevo")) : null);
         nit.sug.hidden = false; nit.numero.setAttribute("aria-expanded", "true");
       }
       function ocultarSugerencias() { if (!nit.sug) return; nit.sug.hidden = true; nit.numero.setAttribute("aria-expanded", "false"); }
@@ -534,9 +535,9 @@ export function pantallaFactura(ctx, id) {
         }
         const op = r.operacion?.estado;
         if (r.error) err.textContent = `No se envió a Digifact: ${r.error.mensaje} El documento quedó guardado.`;
-        else if (op === "certificada") { if (r.reutilizada) toast("Este documento ya estaba certificado en TEST."); avisoLimite(r.uso_mes); }   // la confirmación se muestra dentro de la pantalla (tarjeta «Documento emitido»), sin avisos ni ventanas
-        else if (op === "rechazada") err.textContent = `Digifact TEST rechazó el documento: ${r.operacion?.resultado?.mensaje ?? ""} El documento quedó guardado.`;
-        else err.textContent = "No se sabe si Digifact TEST lo certificó. El documento quedó guardado y BLOQUEADO para no duplicarlo: usa «Consultar a Digifact» en el panel de abajo.";
+        else if (op === "certificada") { if (r.reutilizada) toast(tAmb("Este documento ya estaba certificado en TEST.", "Este documento ya estaba certificado.")); avisoLimite(r.uso_mes); }   // la confirmación se muestra dentro de la pantalla (tarjeta «Documento emitido»), sin avisos ni ventanas
+        else if (op === "rechazada") err.textContent = `${tAmb("Digifact TEST", "Digifact")} rechazó el documento: ${r.operacion?.resultado?.mensaje ?? ""} El documento quedó guardado.`;
+        else err.textContent = tAmb("No se sabe si Digifact TEST lo certificó. El documento quedó guardado y BLOQUEADO para no duplicarlo: usa «Consultar a Digifact» en el panel de abajo.", "No se sabe si Digifact lo certificó. El documento quedó guardado y BLOQUEADO para no duplicarlo: usa «Consultar a Digifact» en el panel de abajo.");
       } catch (e) {
         const dg = e?.detalle?.documento_guardado;   // la solicitud unificada guardó el documento y la certificación falló: se recupera el guardado desde la respuesta (sin otra lectura)
         if (e?.status > 0) limpiarSolicitud();   // respuesta definitiva del servidor: no se reutiliza la solicitud (sin respuesta —conexión perdida— se conserva para el reintento)
@@ -583,10 +584,10 @@ export function pantallaFactura(ctx, id) {
       let principal;
       let secundaria = null;
       if (ed && (sucio || !doc.id) && puedeCertificarAhora()) {   // dos acciones claras: guardar solo, o guardar y certificar en TEST
-        principal = boton("Certificar en TEST", { icon: "shield", id: "guardar-certificar", disabled: consBloquea(), onclick: guardarYCertificar });
+        principal = boton(tAmb("Certificar en TEST", "Certificar"), { icon: "shield", id: "guardar-certificar", disabled: consBloquea(), onclick: guardarYCertificar });
         secundaria = boton("Guardar", { tipo: "sec", id: "guardar", onclick: () => guardar() });
       } else if (ed && (sucio || !doc.id)) principal = boton(doc.id ? "Guardar cambios" : "Guardar borrador", { icon: "check", id: "guardar", onclick: () => guardar() });
-      else if (doc.id && !sucio && puedeCertificarAhora() && ["borrador", "revisado"].includes(prep)) principal = boton("Certificar en TEST", { icon: "shield", id: "certificar-test", disabled: consBloquea(), onclick: () => certificarEnTest() });
+      else if (doc.id && !sucio && puedeCertificarAhora() && ["borrador", "revisado"].includes(prep)) principal = boton(tAmb("Certificar en TEST", "Certificar"), { icon: "shield", id: "certificar-test", disabled: consBloquea(), onclick: () => certificarEnTest() });
       else if (puedeRevisar) principal = boton("Marcar como revisado", { icon: "circleCheck", id: "revisar", onclick: () => cambiar("revisado") });
       else principal = boton("Vista previa e impresión", { icon: "eye", id: "ver-previa", onclick: abrirPrevia });
       // Sin menú «Más»: acción principal a todo el ancho, debajo las secundarias (Guardar borrador · Vista previa) y, en texto discreto, las acciones propias del documento.
@@ -605,7 +606,7 @@ export function pantallaFactura(ctx, id) {
     // Solo el texto del indicador «Datos completos…»: se llama en cada cambio (cada tecla), así que NO reconstruye el panel de proceso ni hace lecturas de red.
     function pintarIndicador() {
       const el = document.getElementById("estado-cert"); if (!el) return;
-      const n = problemas().length, t = n ? `${n} dato${n > 1 ? "s" : ""} por completar` : "Datos completos · Listo para certificar (prueba en Digifact TEST, sin valor fiscal)";
+      const n = problemas().length, t = n ? `${n} dato${n > 1 ? "s" : ""} por completar` : tAmb("Datos completos · Listo para certificar (prueba en Digifact TEST, sin valor fiscal)", "Datos completos · Listo para certificar ante la SAT");
       if (el.textContent !== t) { el.textContent = t; el.className = `estado-cert-compacto ${n ? "mut" : "ok-val"}`; }
     }
     function pintarProceso() {
@@ -617,7 +618,7 @@ export function pantallaFactura(ctx, id) {
         poner(proceso, tarjeta, panelProceso(comun));   // el detalle fiscal sigue visible debajo: anular, conciliar y enviar por correo no quedan ocultos
         return;
       }
-      poner(proceso, puedeCertificarAhora() ? (() => { const n = problemas().length; return h("p", { class: `estado-cert-compacto ${n ? "mut" : "ok-val"}`, id: "estado-cert", role: "status" }, n ? `${n} dato${n > 1 ? "s" : ""} por completar` : "Datos completos · Listo para certificar (prueba en Digifact TEST, sin valor fiscal)"); })() : doc.id ? panelProceso({ ctx, det: d, sucio: () => sucio, recargar, avisar: (t, tipo) => toast(t, tipo), mostrarError: (e) => { err.textContent = mensajeError(e); } }) : h("div", { class: "card" }, h("h2", { class: "card-t" }, "Proceso"), h("p", { class: "mut" }, "Guarda el borrador para poder validarlo, revisarlo y enviarlo a la certificación simulada.")));
+      poner(proceso, puedeCertificarAhora() ? (() => { const n = problemas().length; return h("p", { class: `estado-cert-compacto ${n ? "mut" : "ok-val"}`, id: "estado-cert", role: "status" }, n ? `${n} dato${n > 1 ? "s" : ""} por completar` : tAmb("Datos completos · Listo para certificar (prueba en Digifact TEST, sin valor fiscal)", "Datos completos · Listo para certificar ante la SAT")); })() : doc.id ? panelProceso({ ctx, det: d, sucio: () => sucio, recargar, avisar: (t, tipo) => toast(t, tipo), mostrarError: (e) => { err.textContent = mensajeError(e); } }) : h("div", { class: "card" }, h("h2", { class: "card-t" }, "Proceso"), h("p", { class: "mut" }, "Guarda el borrador para poder validarlo, revisarlo y enviarlo a la certificación simulada.")));
     }
 
     // ---------------------------------------------------------------- acciones

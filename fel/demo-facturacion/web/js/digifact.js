@@ -1,5 +1,6 @@
 // Panel «Digifact TEST» de una factura. El navegador SOLO habla con la API de NEXA (misma sesión); jamás con Digifact, y nunca recibe credenciales ni tokens.
 // Certificar exige tres pasos manuales: Validar → Preparar (muestra referencia y huella) → escribir la confirmación y repetir referencia y huella.
+import { tAmb, enProduccion } from "./ambiente.js";
 import { h, boton, insignia, campo, mensajeError, poner, modal, toast } from "/app/js/ui.js";
 import { icono } from "/app/js/icons.js";
 import { api } from "./api.js";
@@ -10,11 +11,11 @@ import { bloquePlazo, confirmarAnulacion, plazoBloquea } from "./anular.js";
 
 const MOTIVO_POST = { http_503: "Digifact no respondió a tiempo.", tiempo_agotado: "Digifact no respondió a tiempo.", red: "No hubo conexión con Digifact.", direccion_invalida: "Digifact no aceptó la dirección." };
 const TONO = { preparada: "azul", enviando: "ambar", certificada: "verde", rechazada: "rojo", desconocida: "ambar", no_enviada: "gris" };
-const NOMBRE = { preparada: "Preparada (nada enviado)", enviando: "Enviando", certificada: "Certificada en TEST", rechazada: "Rechazada (confirmado)", desconocida: "Por verificar", no_enviada: "No enviada" };
+const NOMBRE = { preparada: "Preparada (nada enviado)", enviando: "Enviando", get certificada() { return tAmb("Certificada en TEST", "Certificada"); }, rechazada: "Rechazada (confirmado)", desconocida: "Por verificar", no_enviada: "No enviada" };
 
 export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
   const cuerpo = h("div", {});
-  const tarjeta = h("div", { class: "card", "data-panel": "digifact-test" }, h("h2", { class: "card-t" }, "Digifact TEST · certificación real de pruebas"), cuerpo);
+  const tarjeta = h("div", { class: "card", "data-panel": "digifact-test" }, h("h2", { class: "card-t" }, tAmb("Digifact TEST · certificación real de pruebas", "Digifact · certificación ante la SAT")), cuerpo);
   const puedeVer = ctx.tiene("fiscal.ver"), puedeCert = ctx.tiene("fiscal.certificar");
   let ocupado = false, preparacion = null, resultadoValidar = null, aviso = "", info = "", temporizador = null;
   const conf = { texto: "", referencia: "", huella: "" };
@@ -95,7 +96,7 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
 
   async function pintar() {
     let est, ops = [], anuls = [], plazoAn = null;
-    try { est = await api.digifactEstado(); if (est.habilitado && puedeVer) { const dd = await api.digifactDocumento(doc.id); ops = dd.operaciones; anuls = dd.anulaciones ?? []; plazoAn = dd.plazoAnulacion ?? null; } }   // plazoAn: lo calcula el SERVIDOR (su reloj, hora de Guatemala); aquí solo se muestra
+    try { est = await api.digifactEstado(); if (est?.habilitado) globalThis.__felAmbienteDigifact = est.ambiente; if (est.habilitado && puedeVer) { const dd = await api.digifactDocumento(doc.id); ops = dd.operaciones; anuls = dd.anulaciones ?? []; plazoAn = dd.plazoAnulacion ?? null; } }   // plazoAn: lo calcula el SERVIDOR (su reloj, hora de Guatemala); aquí solo se muestra
     catch (e) { poner(cuerpo, h("p", { class: "err", role: "alert" }, mensajeError(e))); return; }
     if (!est.habilitado) { poner(cuerpo, h("p", { class: "mut", id: "digifact-no-habilitado" }, "Digifact TEST no está habilitado en este servidor. Las llamadas a Digifact solo ocurren en el servidor y requieren habilitarlo y autorizar cada prueba.")); return; }
     const activa = ops.find((o) => ["enviando", "certificada", "desconocida"].includes(o.estado));
@@ -172,11 +173,11 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
     // preparar / certificar (solo si no hay operación que bloquee)
     if (!activa && puedeCert) {
       if (!prep) { const regla = () => ocupado || doc.estado_preparacion !== "revisado" || (puedeElegirCorreo && sinCorreoValido());
-        const bp = boton("Preparar certificación en TEST", { id: "digifact-preparar", disabled: regla(), title: doc.estado_preparacion !== "revisado" ? "Primero marca el documento como revisado" : null,
+        const bp = boton(tAmb("Preparar certificación en TEST", "Preparar certificación"), { id: "digifact-preparar", disabled: regla(), title: doc.estado_preparacion !== "revisado" ? "Primero marca el documento como revisado" : null,
           onclick: correr(async () => { preparacion = conVigencia({ ...(await api.digifactPreparar(doc.id, puedeElegirCorreo ? extraCorreo() : {})), _correo: correo.activo ? correo.texto.trim().toLowerCase() : "" }); resultadoValidar = null; conf.texto = conf.referencia = conf.huella = ""; info = infoPrep(preparacion); }) });
         reglas.push([bp, regla]); partes.push(h("div", { class: "acciones-fila" }, bp)); }
       else {
-        const btn = boton("Certificar en TEST (una sola vez)", { tipo: "peligro", id: "digifact-certificar", disabled: true, onclick: correr(async () => {
+        const btn = boton(tAmb("Certificar en TEST (una sola vez)", "Certificar (una sola vez)"), { tipo: "peligro", id: "digifact-certificar", disabled: true, onclick: correr(async () => {
           const r = await api.digifactCertificar(doc.id, { operacionId: prep.operacionId ?? prep.id, confirmacion: conf.texto, referencia: conf.referencia, huellaEmisor: conf.huella }, puedeElegirCorreo ? { ...extraCorreo(), ...(correo.activo ? { correo_ref: prep.correoRef } : {}) } : {});
           preparacion = null; if (r.reutilizada) info = "Ya había una operación: no se envió nada nuevo."; else if (r.error) aviso = `No se envió: ${r.error.mensaje}`; else if (r.aviso) info = r.aviso; await recargar?.();
         }) });
@@ -190,12 +191,12 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
         const ddCorreo = h("dd", { id: "digifact-correo-resumen" }); const pintarResumen = () => { ddCorreo.textContent = correo.activo ? (!correoOk() ? "Correo no válido" : !prepCorreoOk() ? "Correo distinto al preparado: actualiza la preparación" : `Digifact enviará a ${mascara(correo.texto.trim())} al certificar`) : "No se enviará correo"; }; pintarResumen(); textos.push(pintarResumen); bloqueRep.hidden = prepCorreoOk();
         partes.push(h("div", { class: "form", id: "digifact-preparada" },
           h("dl", { class: "datos-sim" }, h("dt", {}, "Referencia"), h("dd", { class: "mono" }, prep.referencia), h("dt", {}, "Total"), h("dd", {}, `Q${prep.total}`), h("dt", {}, "Fecha de emisión"), h("dd", { class: "mono" }, prep.fechaEmision), h("dt", {}, "Huella del emisor"), h("dd", { class: "mono" }, prep.huellaEmisor), h("dt", {}, "Vigente hasta"), h("dd", { id: "digifact-vigencia" }, vigenciaTexto(prep)), ...(puedeElegirCorreo ? [h("dt", {}, "Correo"), ddCorreo] : [])),
-          h("p", { class: "mut" }, "Revisa lo anterior. Para enviar UNA vez a Digifact TEST escribe CERTIFICAR-TEST y repite la referencia y la huella. Renovar la vigencia no autoriza nada: sigue haciendo falta la autorización expresa de esta referencia."), ...(vencida(prep) ? [h("div", { class: "form", id: "digifact-vencida" }, h("p", { class: "err", role: "status" }, "La preparación venció. Renuévala (misma referencia y huella; no se envía nada)."), boton("Renovar la preparación", { tipo: "sec", id: "digifact-renovar", disabled: ocupado || (puedeElegirCorreo && sinCorreoValido()), onclick: correr(async () => { preparacion = conVigencia({ ...(await api.digifactPreparar(doc.id, puedeElegirCorreo ? extraCorreo() : {})), _correo: correo.activo ? correo.texto.trim().toLowerCase() : "" }); conf.texto = conf.referencia = conf.huella = ""; info = infoPrep(preparacion); }) }))] : []), ...(puedeElegirCorreo ? [bloqueRep] : []),
+          h("p", { class: "mut" }, tAmb("Revisa lo anterior. Para enviar UNA vez a Digifact TEST escribe CERTIFICAR-TEST y repite la referencia y la huella. Renovar la vigencia no autoriza nada: sigue haciendo falta la autorización expresa de esta referencia.", "Revisa lo anterior. Para enviar UNA vez a Digifact escribe CERTIFICAR-TEST y repite la referencia y la huella. Renovar la vigencia no autoriza nada: sigue haciendo falta la autorización expresa de esta referencia.")), ...(vencida(prep) ? [h("div", { class: "form", id: "digifact-vencida" }, h("p", { class: "err", role: "status" }, "La preparación venció. Renuévala (misma referencia y huella; no se envía nada)."), boton("Renovar la preparación", { tipo: "sec", id: "digifact-renovar", disabled: ocupado || (puedeElegirCorreo && sinCorreoValido()), onclick: correr(async () => { preparacion = conVigencia({ ...(await api.digifactPreparar(doc.id, puedeElegirCorreo ? extraCorreo() : {})), _correo: correo.activo ? correo.texto.trim().toLowerCase() : "" }); conf.texto = conf.referencia = conf.huella = ""; info = infoPrep(preparacion); }) }))] : []), ...(puedeElegirCorreo ? [bloqueRep] : []),
           campo("Confirmación", inp("texto", "Confirmación escrita", "CERTIFICAR-TEST")), campo("Referencia", inp("referencia", "Referencia repetida", "pega la referencia")), campo("Huella del emisor", inp("huella", "Huella repetida", "pega la huella")), btn));
         habilitar();
       }
     }
-    if (!puedeCert && !puedeVer) partes.push(h("p", { class: "mut" }, "Tu rol no puede usar Digifact TEST."));
+    if (!puedeCert && !puedeVer) partes.push(h("p", { class: "mut" }, tAmb("Tu rol no puede usar Digifact TEST.", "Tu rol no puede certificar.")));
     partes.push(h("small", { class: "campo-ayuda", id: "digifact-pie" }, persistente ? "Al certificar, NEXA guarda en el documento el estado fiscal, la serie, el número y la autorización que entregó Digifact, y conserva el XML y el PDF reales (solo de tu empresa, con su SHA-256). Es el ambiente de pruebas: no tiene valor fiscal." : "Sin almacén persistente no se guarda ni se envía nada real."));
     if (temporizador) clearTimeout(temporizador); const pr = preparacion ?? ops.find((o) => o.estado === "preparada") ?? null;   // al vencer la preparación se repinta sola (se ofrece renovarla)
     if (pr?.vigenteHasta && !vencida(pr)) temporizador = setTimeout(() => { if (tarjeta.isConnected) pintar(); }, Math.min(2_147_000_000, pr.vigenteHasta - Date.now() + 500));
