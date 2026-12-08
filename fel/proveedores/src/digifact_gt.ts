@@ -44,11 +44,15 @@ export interface ConfigDigifactGt {
   esquemaAutorizacion?: "raw" | "bearer";
   permitirAnulacion?: boolean; permitirNotaCredito?: boolean;   // operaciones fiscales: cerradas salvo habilitación explícita
 }
-export interface OpcionesFabrica { ambiente: "test" | "produccion"; nit: string; usuario: string; obtenerClave: () => string; tiempoMaximoMs?: number; fetchImpl?: typeof fetch; esquemaAutorizacion?: "raw" | "bearer"; permitirAnulacion?: boolean; permitirNotaCredito?: boolean }
+export interface OpcionesFabrica { ambiente: "test" | "produccion"; nit: string; usuario: string; obtenerClave: () => string; tiempoMaximoMs?: number; fetchImpl?: typeof fetch; esquemaAutorizacion?: "raw" | "bearer"; permitirAnulacion?: boolean; permitirNotaCredito?: boolean;
+  /** CANDADO DE PRODUCCIÓN: solo el valor literal exacto abre el ambiente de producción (lo pone únicamente la fábrica de producción del despliegue, con su interruptor y su empresa). Cualquier otro valor, o su ausencia, lo deja cerrado. */
+  produccion?: typeof PRODUCCION_AUTORIZADA }
+/** Valor literal que abre producción en la fábrica (ver «produccion»). No es un secreto: el candado real son el interruptor del despliegue, la empresa autorizada en la base (emision_real_habilitada) y las credenciales propias de cada emisor. */
+export const PRODUCCION_AUTORIZADA = "PRODUCCION-AUTORIZADA-POR-LA-PLATAFORMA" as const;
 
 export function crearDigifactGt(o: OpcionesFabrica): DigifactGt {
-  if (o.ambiente !== "test") throw new ErrorDigifact("no_permitido", "Producción está bloqueada en esta versión: requiere autorización expresa y credenciales productivas propias de cada emisor");
-  const transporte = crearTransporteHttp({ baseUrl: URL_BASE.test, tiempoMaximoMs: o.tiempoMaximoMs ?? 30_000, maxBytesRespuesta: 20_000_000, fetchImpl: o.fetchImpl });
+  if (o.ambiente !== "test" && !(o.ambiente === "produccion" && o.produccion === PRODUCCION_AUTORIZADA)) throw new ErrorDigifact("no_permitido", "Producción está cerrada: requiere el interruptor de producción del despliegue, la empresa autorizada y credenciales productivas propias de cada emisor");
+  const transporte = crearTransporteHttp({ baseUrl: URL_BASE[o.ambiente], tiempoMaximoMs: o.tiempoMaximoMs ?? 30_000, maxBytesRespuesta: 20_000_000, fetchImpl: o.fetchImpl });
   return new DigifactGt({ ambiente: o.ambiente, nit: o.nit, usuario: o.usuario, obtenerClave: o.obtenerClave, transporte, esquemaAutorizacion: o.esquemaAutorizacion, permitirAnulacion: o.permitirAnulacion, permitirNotaCredito: o.permitirNotaCredito });
 }
 

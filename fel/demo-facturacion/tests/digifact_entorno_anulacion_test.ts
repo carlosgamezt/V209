@@ -33,5 +33,29 @@ Deno.test("apagado: ni siquiera se llama a Digifact; encendido pero ambiente de 
   // variables que un despliegue descuidado podría intentar usar para producción: no existen en el código, el ambiente es solo TEST
   const prod = await base({ FEL_DIGIFACT_ANULACION: "test", DIGIFACT_AMBIENTE: "produccion", FEL_DIGIFACT_AMBIENTE: "produccion", FEL_DIGIFACT_PRODUCCION: "habilitado", DIGIFACT_URL: "https://nucgt.digifact.com/gt.com.apinuc/api" });
   const sp = sim(); const rp = await crearDigifactDesdeEntorno((k) => prod[k], { almacen: AlmacenGtMemoria.persistenteSimulado(), almacenAnulacion: AlmacenAnulacionMemoria.persistenteSimulado(), fetchImpl: sp.f });
-  await rp.servicio!.consultarNit(ctx, "44653948").catch(() => {}); assert.ok(sp.hosts.length > 0); assert.ok(sp.hosts.every((h) => h === "testnucgt.digifact.com"), `todas las peticiones a TEST: ${sp.hosts.join()}`);
+  assert.equal(rp.servicio, undefined, "TEST y PRODUCCIÓN encendidos a la vez: no se habilita ninguno"); assert.match(rp.motivo, /mismo despliegue/); assert.equal(sp.hosts.length, 0);
+  // variables sueltas que no son las de producción (ambiente, URL): no existen en el código, todo sigue yendo SOLO a TEST
+  const suelto = await base({ DIGIFACT_AMBIENTE: "produccion", FEL_DIGIFACT_AMBIENTE: "produccion", DIGIFACT_URL: "https://nucgt.digifact.com/gt.com.apinuc/api" });
+  const ss = sim(); const rs = await crearDigifactDesdeEntorno((k) => suelto[k], { almacen: AlmacenGtMemoria.persistenteSimulado(), fetchImpl: ss.f });
+  await rs.servicio!.consultarNit(ctx, "44653948").catch(() => {}); assert.ok(ss.hosts.length > 0); assert.ok(ss.hosts.every((h) => h === "testnucgt.digifact.com"), `todas las peticiones a TEST: ${ss.hosts.join()}`);
+});
+
+// PRODUCCIÓN: despliegue propio con sus variables; solo con almacén persistente; va a nucgt.digifact.com; la empresa y la autorización son las suyas.
+const PROD_EMP = "10000000-0000-0000-0000-0000000000e0";
+const baseProd = async (extra: Record<string, string> = {}) => ({ FEL_DIGIFACT_PRODUCCION: "habilitado", FEL_DIGIFACT_PROD_EMPRESA: PROD_EMP, DIGIFACT_PROD_USERNAME: "USUARIO_PROD", DIGIFACT_PROD_PASSWORD: "clave-inventada-prod", DIGIFACT_PROD_NIT: "5888492",
+  FEL_DIGIFACT_PROD_EMISOR: JSON.stringify(D), FEL_DIGIFACT_PROD_HUELLA: await huellaEmisor(D), ...extra }) as Record<string, string>;
+Deno.test("producción: cerrada sin su interruptor exacto, sin almacén persistente o con la huella equivocada; abierta va SOLO a nucgt.digifact.com y solo para su empresa", async () => {
+  for (const v of ["", "si", "test", "HABILITADO", " habilitado", "produccion"]) { const m = await baseProd({ FEL_DIGIFACT_PRODUCCION: v }); assert.equal((await crearDigifactDesdeEntorno((k) => m[k], { almacen: AlmacenGtMemoria.persistenteSimulado() })).servicio, undefined, `«${v}» no abre producción`); }
+  const m = await baseProd();
+  const sinAlm = await crearDigifactDesdeEntorno((k) => m[k], {}); assert.equal(sinAlm.servicio, undefined); assert.match(sinAlm.motivo, /persistente/);
+  assert.equal((await crearDigifactDesdeEntorno((k) => m[k], { almacen: new AlmacenGtMemoria() })).servicio, undefined, "almacén en memoria: producción no se habilita");
+  const mal = await baseProd({ FEL_DIGIFACT_PROD_HUELLA: "ffffffffffffffff" }); assert.equal((await crearDigifactDesdeEntorno((k) => mal[k], { almacen: AlmacenGtMemoria.persistenteSimulado() })).servicio, undefined, "huella equivocada");
+  const s = sim(); const r = await crearDigifactDesdeEntorno((k) => m[k], { almacen: AlmacenGtMemoria.persistenteSimulado(), fetchImpl: s.f }); assert.ok(r.servicio, r.motivo); assert.match(r.motivo, /PRODUCCIÓN habilitado/);
+  const ctx = { empresaId: PROD_EMP, actorId: "u", permisos: ["fiscal.ver", "clientes.ver"] };
+  await r.servicio!.consultarNit(ctx, "44653948").catch(() => {}); assert.ok(s.hosts.length > 0); assert.ok(s.hosts.every((h) => h === "nucgt.digifact.com"), `todas las peticiones a PRODUCCIÓN: ${s.hosts.join()}`);
+  assert.equal(r.servicio!.anulacionHabilitada(PROD_EMP), false, "anulación en producción apagada por omisión");
+  const an = await baseProd({ FEL_DIGIFACT_PROD_ANULACION: "habilitado" }); const ra = await crearDigifactDesdeEntorno((k) => an[k], { almacen: AlmacenGtMemoria.persistenteSimulado(), almacenAnulacion: AlmacenAnulacionMemoria.persistenteSimulado() });
+  assert.equal(ra.servicio!.anulacionHabilitada(PROD_EMP), true); assert.equal(ra.servicio!.anulacionHabilitada(EMPRESA), false, "solo su empresa");
+  const t = await base({ FEL_DIGIFACT_ANULACION: "test" }); const rt = await crearDigifactDesdeEntorno((k) => t[k], { almacen: AlmacenGtMemoria.persistenteSimulado(), almacenAnulacion: AlmacenAnulacionMemoria.persistenteSimulado() });
+  assert.equal(rt.servicio!.anulacionHabilitada(PROD_EMP), false, "TEST no conoce la empresa de producción");
 });

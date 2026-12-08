@@ -302,6 +302,7 @@ cp_M_Z18() { prueba "M-Z18: no se anula con nota vigente o en vuelo; una nota no
 cp_M_Z19() { prueba "M-Z19: control de facturación (sin bloqueo por omisión, bloqueo opcional, anulaciones cuentan, exceso) y RECI certificable en TEST" "PRUEBAS DE M-Z19 OK" PSQL $DATOS -f $D/prueba-control-facturacion.sql || return 1; }
 cp_M_Z21() { prueba "M-Z21: NDEB certificable en TEST (nunca «de verdad»); los pendientes siguen bloqueados" "PRUEBAS DE M-Z21 OK" PSQL $DATOS -f $D/prueba-nota-debito-test.sql || return 1; }
 cp_M_Z22() { prueba "M-Z22: FPEQ certificable en TEST (nunca «de verdad»); FCAM y FESP siguen bloqueados" "PRUEBAS DE M-Z22 OK" PSQL $DATOS -f $D/prueba-pequeno-contribuyente-test.sql || return 1; }
+cp_M_Z23() { prueba "M-Z23: candado de producción (empresa habilitada por la plataforma y tipo habilitado de verdad; TEST igual)" "PRUEBAS DE M-Z23 OK" PSQL $DATOS -f $D/prueba-candado-produccion.sql || return 1; }
 cp_M_Z20() { prueba "M-Z20: el recibo se revisa sin el tipo de Digifact; con tipo, solo valores válidos" "PRUEBAS DE M-Z20 OK" PSQL $DATOS -f $D/prueba-recibo-sin-tipo.sql || return 1; }
 cp_M_Z4() { regresion_limites $DATOS || return 1
   mutaciones_limites || return 1

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { crearDigifactGt, DigifactGt, ErrorDigifact, nit12, soloUsuario, usuarioLogin, URL_BASE } from "../src/digifact_gt.ts";
+import { crearDigifactGt, DigifactGt, ErrorDigifact, nit12, soloUsuario, usuarioLogin, URL_BASE, PRODUCCION_AUTORIZADA } from "../src/digifact_gt.ts";
 import type { PeticionHttp, RespuestaHttp, Transporte } from "../src/digifact.ts";
 import { construirNuc } from "../src/nuc_gt.ts";
 import { facturaPrueba, REF_PRUEBA } from "./digifact_gt_fixture.ts";
@@ -43,6 +43,14 @@ Deno.test("Digifact: producción está BLOQUEADA y las credenciales de TEST no p
   assert.throws(() => crearDigifactGt({ ambiente: "produccion", nit: "5888492", usuario: "U_TEST", obtenerClave: () => CLAVE }), (e: unknown) => e instanceof ErrorDigifact && e.tipo === "no_permitido");
   const c = crearDigifactGt({ ambiente: "test", nit: "5888492", usuario: "U_TEST", obtenerClave: () => CLAVE, fetchImpl: ((_u: string) => { throw new Error("no debe llamarse en esta prueba"); }) as unknown as typeof fetch });
   assert.ok(c instanceof DigifactGt);
+  // el candado de producción solo se abre con el valor literal exacto (lo pone la fábrica de producción del despliegue)
+  for (const v of [undefined, "", "si", "PRODUCCION", PRODUCCION_AUTORIZADA.toLowerCase(), ` ${PRODUCCION_AUTORIZADA}`]) assert.throws(() => crearDigifactGt({ ambiente: "produccion", nit: "5888492", usuario: "U", obtenerClave: () => CLAVE, produccion: v as typeof PRODUCCION_AUTORIZADA }), (e: unknown) => e instanceof ErrorDigifact && e.tipo === "no_permitido", `«${v}» no abre producción`);
+  const hosts: string[] = []; const p = crearDigifactGt({ ambiente: "produccion", produccion: PRODUCCION_AUTORIZADA, nit: "5888492", usuario: "U_PROD", obtenerClave: () => CLAVE, fetchImpl: ((u: string) => { hosts.push(new URL(String(u)).hostname); return Promise.resolve(new Response("{}", { status: 500 })); }) as unknown as typeof fetch });
+  assert.equal(p.ambiente, "produccion");
+});
+Deno.test("Digifact: con el candado abierto, producción va SOLO a nucgt.digifact.com/gt.com.apinuc/api", async () => {
+  const urls: string[] = []; const p = crearDigifactGt({ ambiente: "produccion", produccion: PRODUCCION_AUTORIZADA, nit: "5888492", usuario: "U_PROD", obtenerClave: () => CLAVE, fetchImpl: ((u: string) => { urls.push(String(u)); return Promise.resolve(new Response("{}", { status: 500 })); }) as unknown as typeof fetch });
+  await p.token().catch(() => {}); assert.ok(urls.length > 0); for (const u of urls) assert.ok(u.startsWith("https://nucgt.digifact.com/gt.com.apinuc/api/"), u);
 });
 
 Deno.test("Digifact: autenticación — cuerpo exacto de la documentación, token solo en memoria y sin exponer secretos", async () => {
