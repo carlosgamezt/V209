@@ -184,7 +184,7 @@ const normM=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase
 const marcaDe=h=>{const ns=[h&&h.nombre,h&&h.empNombre,S.me&&S.me.empresa].map(normM);return MARCAS.find(m=>ns.some(n=>n.includes(m.clave)))||null};
 function aplicarMarca(m){document.body.classList.toggle('con-marca',!!m);[['#cabLogo','logo'],['#brandHotel','logo']].forEach(([q,k])=>{const i=$(q);if(!i)return;if(m){i.src=m[k];i.alt=m.nombre}i.hidden=!m});
   ['#nxFirma','#pieIso'].forEach(q=>{const e=$(q);if(e)e.hidden=!m});const t=document.querySelector('link[rel=icon]');if(t&&m)t.href=m.icono;document.title=m?m.nombre+' · Nexa Hotel':'NEXA Hotel'}
-async function elegirHotel(id){S.hotel=id;if(!S.demo){const hh=D().hoteles.find(x=>x.id===id);S.rol=hh.rol}try{localStorage.setItem('hot.hotel',id)}catch(e){}
+async function elegirHotel(id){window.__NXV=[];S.hotel=id;if(!S.demo){const hh=D().hoteles.find(x=>x.id===id);S.rol=hh.rol}try{localStorage.setItem('hot.hotel',id)}catch(e){}
   const h=D().hoteles.find(x=>x.id===id);$('#hotBtn').textContent=h.nombre+' ⌄';const mk=marcaDe(h);aplicarMarca(mk);$('#cabHotel').textContent=(mk?'':' / ')+h.nombre;
   if(!S.demo){try{await cargarReal()}catch(e){S.real.err=msgErr(e)}}
   cuenta();if(!puedeAlguno((SECC.find(s=>s[0]===S.vista)||SECC[0])[3]))S.vista=S.rol==='limpieza'?'tareas':'inicio';ir(S.vista)}
@@ -200,7 +200,7 @@ function menus(){const vis=SECC.filter(s=>secOn(s)&&puedeAlguno(s[3])&&s[0]!=='c
   $('#nav').innerHTML='<div class="group">HOTEL</div>'+vis.map(([k,n,d])=>`<button type="button" class="${S.vista===k?'active':''}" data-ir="${k}" ${S.vista===k?'aria-current="page"':''}>${ico(d)}${n}</button>`).join('')+`<div class="group">CUENTA</div><button type="button" class="${S.vista==='cuenta'?'active':''}" data-ir="cuenta">${ico(SECC[8][2])}Mi cuenta</button>`;
   const b=barra().map(k=>SECC.find(s=>s[0]===k));
   $('#mobile').innerHTML=b.map(([k,n,d])=>`<button type="button" class="${S.vista===k?'active':''}" data-ir="${k}" ${S.vista===k?'aria-current="page"':''}>${ico(d)}<span>${n}</span></button>`).join('')+`<button type="button" data-act="mas">${ico('M5 12h.01 M12 12h.01 M19 12h.01')}<span>Más</span></button>`}
-function ir(v,tab){if(v==='tareas'&&!TAREAS_ON){v=S.rol==='limpieza'?'habitaciones':'inicio';if(v==='habitaciones'&&!tab&&!S.tab[v])tab='limpieza'}S.vista=v;if(tab)S.tab[v]=tab;menus();const m=$('#main');const V=VISTAS[v]||VISTAS.inicio;
+function ir(v,tab){if(v==='tareas'&&!TAREAS_ON){v=S.rol==='limpieza'?'habitaciones':'inicio';if(v==='habitaciones'&&!tab&&!S.tab[v])tab='limpieza'}try{if(!window.__NXR&&S.vista&&(v!==S.vista||(tab&&tab!==S.tab[v]))){const P=window.__NXV||(window.__NXV=[]);P.push({v:S.vista,t:S.tab[S.vista]||''});if(P.length>20)P.shift()}}catch(e){}S.vista=v;if(tab)S.tab[v]=tab;menus();const m=$('#main');const V=VISTAS[v]||VISTAS.inicio;
   if(!S.demo&&!['inicio','habitaciones','cuenta','gestion','tareas','reservaciones','estadias','caja','cierre','reportes'].includes(v)){m.innerHTML=pendienteReal(v);return}
   if(!S.demo&&S.real.err&&v!=='cuenta'){m.innerHTML=`<div class="card empty">${ico('M12 9v4 M12 17h.01')}<h2>No se pudieron cargar los datos del hotel</h2><p>${esc(S.real.err)}</p></div>`;return}
   m.innerHTML=V();const post=POST[v];if(post)post();window.scrollTo(0,0)}
@@ -1030,5 +1030,21 @@ document.addEventListener('input',e=>{const id=e.target.id,f=e.target.form;
 document.addEventListener('input',e=>{const t=e.target;if(!t.matches||!t.matches('[data-pinauto]'))return;const v=t.value.replace(/\D/g,'').slice(0,8);if(v!==t.value)t.value=v;const f=t.form,bt=f&&f.querySelector('[type=submit]');if(!f||!bt||bt.disabled||!/^(\d{4}|\d{6}|\d{8})$/.test(v)||f._pinUlt===v)return;f._pinUlt=v;f.requestSubmit(bt)});
 document.addEventListener('submit',e=>{if(e.target&&['fIn','fCob'].includes(e.target.id))S.tToque=performance.now()},true);document.addEventListener('submit',e=>{const f=e.target;if(SUB[f.id]){e.preventDefault();SUB[f.id](f)}});
 boot();
+window.__NXB={ok:()=>!!(S&&S.hotel&&S.me),
+ cerrar:()=>{const d=document.getElementById('dlg');if(d&&d.open){d.close();return true}return false},
+ atras:()=>{const P=window.__NXV||[];while(P.length){const x=P.pop();const sc=SECC.find(z=>z[0]===x.v);if(sc&&!puedeAlguno(sc[3]))continue;if(x.v!==S.vista||(x.t&&x.t!==S.tab[x.v])){window.__NXR=1;try{ir(x.v,x.t)}finally{window.__NXR=0}scrollTo(0,0);return true}}const home=S.rol==='limpieza'?'habitaciones':'inicio';if(S.vista!==home){window.__NXR=1;try{ir(home)}finally{window.__NXR=0}scrollTo(0,0);return true}return false}};
+/* v584 · Botón ATRÁS del teléfono y flecha del navegador: cierra la ventana abierta, vuelve a la pantalla anterior, luego al Inicio y al final a Apps */
+(function(){if(!history.pushState||!window.__NXB)return;const K=3,C=window.__NXB;let armed=false,lt=0;
+ const N=s=>s&&s.nxa?s.n:(s&&s.nxb?0:-1);
+ const arm=()=>{try{const s=history.state;if(N(s)===K){armed=true;return}history.replaceState({nxb:1},'');for(let i=1;i<=K;i++)history.pushState({nxa:1,n:i},'')}catch(e){}armed=true};
+ const top=n=>{if(Date.now()-lt<600)return;lt=Date.now();try{if(n>=0&&n<K)history.go(K-n);else if(n<0)history.pushState({nxa:1,n:K},'')}catch(e){}};
+ ['pointerup','touchend','keyup','click'].forEach(ev=>addEventListener(ev,()=>{try{if(!C.ok())return}catch(e){return}if(!armed)arm();else{const n=N(history.state);if(n<K)top(n)}},{capture:true,passive:true}));
+ addEventListener('popstate',e=>{if(!armed)return;const n=N(e.state);if(n===K)return;let h=false;
+  try{h=C.ok()&&(C.cerrar()||C.atras())}catch(x){h=false}
+  if(h){top(n);return}
+  armed=false;let ap=false;try{ap=sessionStorage.getItem('nx_desde_apps')==='1'}catch(x){}
+  if(ap){location.replace('./#apps');return}
+  try{history.go(-(Math.max(n,0)+1))}catch(x){}})
+})();
 </script>
 </body></html>

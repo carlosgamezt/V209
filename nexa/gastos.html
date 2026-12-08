@@ -367,6 +367,22 @@ function revisarImportacion(){const l=leerImportacion();if(!l)return;
     if(saldos.length&&d.querySelector('#impQuitar').checked)for(const m of saldos){const x=await sb.schema('api').rpc('gastos_borrar',{p_id:m.id});if(!x.error)movs=movs.filter(y=>y.id!==m.id)}
     olvidarImp();guardarLocal();d.remove();pintar();toast('Importados '+nuevos.length+' movimientos')}}
 boot();
+window.__NXB={ok:()=>!!uid,
+ cerrar:()=>{const v=document.getElementById('velo');if(v&&v.classList.contains('on')){cerrar();return true}return false},
+ atras:()=>{if(vista!=='inicio'){ir('inicio');return true}return false}};
+/* v584 · Botón ATRÁS del teléfono y flecha del navegador: cierra la ventana abierta, vuelve a la pantalla anterior, luego al Inicio y al final a Apps */
+(function(){if(!history.pushState||!window.__NXB)return;const K=3,C=window.__NXB;let armed=false,lt=0;
+ const N=s=>s&&s.nxa?s.n:(s&&s.nxb?0:-1);
+ const arm=()=>{try{const s=history.state;if(N(s)===K){armed=true;return}history.replaceState({nxb:1},'');for(let i=1;i<=K;i++)history.pushState({nxa:1,n:i},'')}catch(e){}armed=true};
+ const top=n=>{if(Date.now()-lt<600)return;lt=Date.now();try{if(n>=0&&n<K)history.go(K-n);else if(n<0)history.pushState({nxa:1,n:K},'')}catch(e){}};
+ ['pointerup','touchend','keyup','click'].forEach(ev=>addEventListener(ev,()=>{try{if(!C.ok())return}catch(e){return}if(!armed)arm();else{const n=N(history.state);if(n<K)top(n)}},{capture:true,passive:true}));
+ addEventListener('popstate',e=>{if(!armed)return;const n=N(e.state);if(n===K)return;let h=false;
+  try{h=C.ok()&&(C.cerrar()||C.atras())}catch(x){h=false}
+  if(h){top(n);return}
+  armed=false;let ap=false;try{ap=sessionStorage.getItem('nx_desde_apps')==='1'}catch(x){}
+  if(ap){location.replace('./#apps');return}
+  try{history.go(-(Math.max(n,0)+1))}catch(x){}})
+})();
 </script>
 </body>
 </html>
