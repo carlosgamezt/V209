@@ -523,7 +523,7 @@ function bloqueFactura(hu,s,tid,checkin){const id=tid==='CF'?'':String(hu.nit||'
   ${checkin?`<div class="fac-cuando" role="radiogroup" aria-label="Cuándo facturar"><label><input type="radio" name="fcu" value="ahora" ${cuando==='ahora'?'checked':''}><span>Ahora<small>por lo que paga</small></span></label><label><input type="radio" name="fcu" value="salida" ${cuando==='salida'?'checked':''}><span>Al check-out<small>todo junto</small></span></label></div>`:''}
   <p class="fac-nota" id="facNota"></p>
   <label class="fac-correo">Correo para enviar la factura (opcional)<input type="email" name="fco" maxlength="160" autocomplete="email" placeholder="nombre@correo.com" value="${esc(hu.correo||'')}"></label></div>`}
-/* v577 · si la factura llega con NIT/DPI de la reservación pero sin nombre guardado, busca el nombre una vez sola (antes solo buscaba al escribir) */
+/* v579 · si la factura llega con NIT/DPI de la reservación pero sin nombre guardado, busca el nombre una vez sola (antes solo buscaba al escribir) */
 function facAutoNom(f){if(!f||S.demo||!f.fid||!f.fno||(f.fno.value||'').trim())return;const b=f.querySelector('[data-act=cobNit]'),v=(f.fid.value||'').replace(/[\s-]/g,'').toUpperCase(),t=facTipo(v);if(!b||b.disabled||t==='CF'||f.fid.dataset.buscado===v)return;
   if(!(t==='CUI'?/^[0-9]{13}$/.test(v):/^[0-9]{1,12}K?$/.test(v)))return;f.fid.dataset.buscado=v;ACT.cobNit(b)}
 /* repinta «a quién», «cuándo», la nota de la SAT y el resumen del botón, sin llamadas al servidor */
