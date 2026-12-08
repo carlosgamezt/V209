@@ -18,8 +18,6 @@ gen() { head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 20; }
 export A_PASS=$(gen) B_PASS=$(gen) ADM_PASS=$(gen) C_PASS=$(gen)
 sed "s/__PASS_A__/$A_PASS/; s/__PASS_B__/$B_PASS/; s/__PASS_ADM__/$ADM_PASS/; s/__PASS_C__/$C_PASS/" $PR/validacion_cuentas.sql | Q -At >/dev/null; Q -At -f $PR/validacion_datos.sql >/dev/null
 Q -c "grant usage on schema auth to anon, authenticated" >/dev/null
-# v578 · C22: si el cliente tiene la verificación en dos pasos en pausa, el servidor también (como core_mfa_pausa.sql en producción)
-if grep -q "const MFA_OBLIGATORIA=false" nexa/core.html; then Q -c "update core.parametros set valor = 0 where clave = 'plataforma_mfa_obligatoria'" >/dev/null; fi
 export PGSOCK=/tmp PGPORT=$PORT PGUSER=postgres PGDB=nexa_core
 mkfifo $D/in; ( deno run -A pruebas/core/servidor_falso_main.ts < $D/in > $D/falso.txt 2>&1 ) & FP=$!; exec 9> $D/in
 for i in $(seq 1 60); do grep -q "^URL=" $D/falso.txt 2>/dev/null && break; sleep 0.5; done

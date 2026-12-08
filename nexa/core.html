@@ -53,12 +53,10 @@ async function boot(){verNexa(()=>{const v=$('#nxVer');if(v)v.textContent=' · N
   if(!session)return gate('Inicia sesión en NEXA','Este panel usa tu misma sesión de NEXA. <a href="./">Ir a NEXA</a> y vuelve aquí.');
   try{S.me=await rpc('mi_contexto',{},{fresh:true})}catch(e){return gate('No se pudo validar tu acceso',esc(msgErr(e)))}
   if(!S.me.plataforma)return gate('Sin acceso','Tu cuenta no es administradora de la plataforma NEXA CORE. <a href="./">Volver a NEXA</a>');
-  await nivel();if(MFA_OBLIGATORIA&&S.aal!=='aal2')return mfaGate();
+  await nivel();if(S.aal!=='aal2')return mfaGate();
   window.addEventListener('hashchange',ruta);ruta()
 }
 const gate=(t,h)=>{$('#app').innerHTML=`<div style="max-width:440px;margin:60px auto;padding:0 14px"><div class="card"><div class="row"><img src="icon-192.png?v=424" alt="" style="width:34px;border-radius:10px"><h2 style="margin:0">${esc(t)}</h2></div><p>${h}</p></div></div>`};
-/* v578 · C22: verificación en dos pasos en pausa (el servidor tampoco la exige: plataforma_mfa_obligatoria = 0). Reactivar: true + reversion_C22.sql. */
-const MFA_OBLIGATORIA=false;
 async function nivel(){try{const r=await S.sb.auth.mfa.getAuthenticatorAssuranceLevel();S.aal=r.data&&r.data.currentLevel}catch(e){S.aal=null}}
 async function mfaGate(){
   let fs;try{fs=(await S.sb.auth.mfa.listFactors()).data}catch(e){return gate('No se pudo consultar el segundo factor',esc(msgErr(e)))}
