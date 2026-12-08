@@ -45,7 +45,7 @@ const net=p=>p.evaluate(()=>__EG.api.net.log.filter(e=>e.table==='pa_epp').lengt
  T(await p.evaluate(()=>PERMS.sucursal.views.includes('epp')),'la matriz PERMS da la pantalla EPP a la sucursal');
  await p.evaluate(()=>go('epp'));await p.clock.runFor(1500);
  T(await p.evaluate(()=>/Solicitudes de EPP/.test(document.querySelector('main').textContent)&&!!document.querySelector('.epbig')),'abre «Solicitudes de EPP» con el botón «Nueva solicitud»');
- T(await p.evaluate(()=>(document.querySelector('main .ph')||{}).textContent.includes('151')),'muestra el código de sucursal 151 (Sacapulas)');
+ T(await p.evaluate(()=>(document.querySelector('main .ph')||{}).textContent.includes('10')),'muestra el código de sucursal 10 (Sacapulas)');
  const n0=await net(p);T(n0===2,`al abrir la pantalla: ${n0} consultas a pa_epp (pendientes + cerradas recientes)`);
  await shot(p,'1-cel-sucursal-inicio');
  await p.click('.epbig');await p.clock.runFor(300);
@@ -63,7 +63,7 @@ const net=p=>p.evaluate(()=>__EG.api.net.log.filter(e=>e.table==='pa_epp').lengt
  await p.click('.epadd');await p.clock.runFor(300);T(await p.evaluate(()=>!!document.querySelector('.eppov')),'se abre la ventana «Agregar colaborador»');
  await p.goBack();await p.clock.runFor(400);T(await p.evaluate(()=>!document.querySelector('.eppov')&&EPP.sub&&EPP.sub.v==='nueva'),'ATRÁS cierra la ventana y deja el formulario');
  await p.click('main .epfoot .epbtn');await p.clock.runFor(1200);
- const row=STORE.rows[0];T(row&&row.estado==='por'&&row.branch===suc.b&&row.lineas.length===5&&row.suc_cod==='151','se guarda en pa_epp: estado por aprobar, sucursal, código 151 y 5 líneas');
+ const row=STORE.rows[0];T(row&&row.estado==='por'&&row.branch===suc.b&&row.lineas.length===5&&row.suc_cod==='10','se guarda en pa_epp: estado por aprobar, sucursal, código 10 y 5 líneas');
  T(await p.evaluate(S=>db.notifs.some(n=>/pidió 6 piezas de EPP/.test(n.text)&&n.to.includes(S)),SUP),'aviso al supervisor de la región');
  T(await p.evaluate(()=>!EPP.sub&&document.querySelectorAll('main .epit').length===1),'vuelve a «Mis solicitudes» con la nueva solicitud');
  T(!p.__errs.length,'sin errores de JavaScript (sucursal) '+p.__errs.join(' | '));await p.context().close();

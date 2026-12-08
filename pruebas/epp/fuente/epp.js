@@ -14,7 +14,8 @@ const EPP_IC={playera:'<path d="M8 3l-5 3 2 4 2-1v12h10V9l2 1 2-4-5-3a4 4 0 01-8
 const eppIc=k=>`<svg class="epi" viewBox="0 0 24 24">${EPP_IC[k]||''}</svg>`;
 const eppP=n=>EPP_PRD.find(p=>p[0]===n)||[n,String(n||'').toLowerCase(),'playera',null];
 /* Códigos de sucursal: hoja «Sucursales» de supervisión (región 2). El administrador completa los demás en «Códigos» (se guardan en la configuración). */
-const EPP_COD0=[[/^SAN JUAN/,'136'],[/JOCOTENANGO/,'128'],[/CHIMALTENANGO/,'13'],[/SOLOLA/,'131'],[/QUICHE/,'21'],[/HUEHUETENANGO/,'18'],[/^(XELA|QUETZALTENANGO)( 1)?$/,'3'],[/TOTONICAPAN/,'146'],[/SACAPULAS/,'151']];
+/* Códigos de sucursal = número de la hoja de personal de la región («DATOS PARA EDITAR», columna SUCURSAL: «1 SAN JUAN SACATEPÉQUEZ»…). El 8 no aparece en la hoja; las demás sucursales se cargan en EPP → Códigos (cfg.eppCod manda). */
+const EPP_COD0=[[/^SAN JUAN/,'1'],[/JOCOTENANGO/,'2'],[/CHIMALTENANGO/,'3'],[/SOLOLA/,'4'],[/QUICHE/,'5'],[/HUEHUETENANGO/,'6'],[/^(XELA|QUETZALTENANGO)( 1)?$/,'7'],[/TOTONICAPAN/,'9'],[/SACAPULAS/,'10'],[/NEBAJ/,'11']];
 const eppNorm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
 const eppCod=b=>{const c=db&&db.cfg&&db.cfg.eppCod;if(c&&c[b])return String(c[b]);const n=eppNorm(b),m=EPP_COD0.find(x=>x[0].test(n));return m?m[1]:''};
 const EPP_ST={por:['Por aprobar','eps-por'],apr:['Por enviar','eps-apr'],env:['En camino','eps-env'],rec:['Recibida','eps-rec'],rch:['Rechazada','eps-rch']};
