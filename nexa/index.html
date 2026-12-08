@@ -1806,7 +1806,8 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v587 · Hotel: mejoras de la auditoría de operación (habitaciones con dos estados, caja por urgencia y arqueo, check-out desglosado, cierre del día, tablero de inicio, semana en el celular, canal y hora de llegada, reportes con comparación). */
 /* v590 · Solicitudes de EPP: la sucursal pide equipo de protección (varios EPP por colaborador, con talla y cantidad), el supervisor aprueba o rechaza, «Envío por sucursal» resume qué mandar y la sucursal confirma recibido. Tabla pa_epp con reglas por rol (epp_solicitudes.sql). Interruptor: localStorage nx_epp=0. */
 /* v591 · Solicitudes de EPP: códigos de sucursal según la hoja de personal de la región (1 San Juan … 11 Nebaj), pedido de Carlos. */
-const APP_VER='v591';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+/* v592 · Hotel: Estadías → Facturas con número y serie de la SAT; la ficha de la estadía muestra todas sus facturas con su correlativo. */
+const APP_VER='v592';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};

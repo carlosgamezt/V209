@@ -79,7 +79,7 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
       await p.evaluate(() => { S.felRegion = null; S.felSondeo = 0; try { localStorage.removeItem('nexa_fel_region3') } catch (_) {} }); }
     // la factura a la mano en la estadía: serie-número, cliente, total e imprimir/enviar sin ir a Caja
     await p.evaluate(() => { dlg.close(); fichaEst(D().reservas.find(r => r.estado === 'en_casa').id) }); await p.waitForSelector('#estFel [data-act=efImp]', { timeout: 4000 }).catch(() => {});
-    { const t = await p.innerText('#estFel').catch(() => ''); ok(t.includes('A1B2C3D4-1001') && t.includes('Certificada') && await p.locator('#estFel [data-act=efImp][data-k=ticket]').count() === 1 && await p.locator('#estFel [data-act=efImp][data-k=carta]').count() === 1 && await p.locator('#estFel [data-act=efEnviar]').count() === 1, `${D}: la estadía muestra la factura (serie-número, estado) con Ticket, Carta y Enviar`); }
+    { const t = await p.innerText('#estFel').catch(() => ''); ok(/No\. 1001/.test(t) && /Serie A1B2C3D4/.test(t) && t.includes('Certificada') && await p.locator('#estFel [data-act=efImp][data-k=ticket]').count() === 1 && await p.locator('#estFel [data-act=efImp][data-k=carta]').count() === 1 && await p.locator('#estFel [data-act=efEnviar]').count() === 1, `${D}: la estadía muestra la factura (serie-número, estado) con Ticket, Carta y Enviar`); }
     if (movil) { const [d4] = await Promise.all([p.waitForEvent('download'), p.locator('#estFel [data-act=efImp][data-k=ticket]').click()]); ok(d4.suggestedFilename().endsWith('TICKET.pdf'), `${D}: «Ticket» desde la estadía entrega el ticket`); }
     else { const n = await p.evaluate(() => (window.__fel.tipos || []).length); await p.locator('#estFel [data-act=efImp][data-k=carta]').click(); await p.waitForFunction(n => (window.__fel.tipos || []).length > n, n, { timeout: 4000 }).catch(() => {}); ok(await p.evaluate(() => window.__fel.tipos[window.__fel.tipos.length - 1]) === 'carta', `${D}: «Carta» desde la estadía manda a imprimir la carta`); }
     // WhatsApp: el PDF de la factura con un saludo según la hora (teléfono: compartir el PDF; PC: descarga el PDF y abre el chat del huésped por wa.me)
@@ -105,7 +105,9 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
     // facturas guardadas: Caja → Facturas
     await p.evaluate(() => { window.__fel.doc = { estadoFiscal: 'certificado', total: '500.00', receptor: { tipoId: 'NIT', id: '1234567', nombre: 'CLIENTE DE PRUEBA, S.A.' }, serie: 'A1B2C3D4', numero: '1001', autorizacion: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE' }; dlg.close(); }); await p.evaluate(() => { ir('caja') }); await p.waitForTimeout(150);
     await p.locator('[data-tab="caja:fel"]').first().click(); await p.waitForSelector('[data-act=felAbrir]');
-    ok((await p.locator('main, body').first().innerText()).includes('A1B2C3D4-1001'), `${D}: Caja → Facturas lista la factura guardada (serie-número, cliente, total)`);
+    { const tx = await p.locator('main, body').first().innerText(); ok(/No\. 1001/.test(tx) && /Serie A1B2C3D4/.test(tx), `${D}: Caja → Facturas lista la factura guardada (número y serie de la SAT, cliente, total)`) }
+    await p.evaluate(() => ir('estadias', 'facturas')); await p.waitForTimeout(400);
+    { const tx = await p.locator('main').first().innerText(); ok(/No\. 1001/.test(tx) && /Serie A1B2C3D4/.test(tx), `${D}: Estadías → Facturas lista la misma factura con su número y serie de la SAT`) }
     await p.locator('[data-act=felAbrir]').first().click(); await p.waitForSelector('#dlg[open]');
     ok(await p.evaluate(() => window.__fel.llamadas[window.__fel.llamadas.length - 1] === 'estado'), `${D}: tocar la factura la abre (con PDF y XML)`);
     await p.evaluate(() => { dlg.close(); S.rol = 'recepcion'; fichaEst(D().reservas.find(r => r.estado === 'en_casa').id) }); await p.waitForTimeout(150);
