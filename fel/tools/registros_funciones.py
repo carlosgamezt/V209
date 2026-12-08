@@ -22,3 +22,8 @@ for f in q(f"select timestamp, log_attributes['request.method'] as m, {ruta} as 
     print("REQ  ", hora(f.get("timestamp")), f.get("m"), oc(re.sub(r"[?#].*", "", str(f.get("p") or ""))), f.get("s"), oc(f.get("fn"))[:12], str(f.get("ex") or "")[:8])
 for f in q("select timestamp, log_attributes['execution_id'] as ex, event_message from logs where source = 'function_logs' and event_message not like 'booted%' and event_message not like 'shutdown%' order by timestamp desc limit 80"):
     print("LOG  ", hora(f.get("timestamp")), str(f.get("ex") or "")[:8], oc(f.get("event_message", "")).replace("\n", " ")[:300])
+# Data API (PostgREST) que la función llama por dentro: estado y ruta (sin consulta), y errores de Postgres (texto con datos ocultos).
+for f in q("select timestamp, log_attributes['request.method'] as m, log_attributes['request.path'] as p, log_attributes['response.status_code'] as s from logs where source = 'edge_logs' and log_attributes['request.path'] like '/rest/v1/%' and toInt32OrZero(log_attributes['response.status_code']) >= 400 order by timestamp desc limit 30"):
+    print("REST ", hora(f.get("timestamp")), f.get("m"), oc(re.sub(r"[?#].*", "", str(f.get("p") or ""))), f.get("s"))
+for f in q("select timestamp, log_attributes['error_severity'] as sev, event_message from logs where source = 'postgres_logs' and log_attributes['error_severity'] in ('ERROR', 'FATAL') order by timestamp desc limit 30"):
+    print("PG   ", hora(f.get("timestamp")), f.get("sev"), oc(f.get("event_message", "")).replace("\n", " ")[:220])
