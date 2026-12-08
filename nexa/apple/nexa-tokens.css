@@ -1,0 +1,17 @@
+/* NEXA · colores compartidos (claro y oscuro). Para apps nuevas: usar estas variables en lugar de colores fijos
+   y el modo oscuro sale solo. Valores con contraste AA (4.5:1) comprobado en ambos temas. */
+:root{
+  --nx-fondo:#f5f5f7; --nx-tarjeta:#ffffff; --nx-elevado:#ffffff; --nx-campo:#f2f2f7;
+  --nx-texto:#1d1d1f; --nx-texto-2:#6e6e73; --nx-linea:#d2d2d7;
+  --nx-azul:#0066cc; --nx-azul-boton:#0071e3; --nx-sobre-color:#ffffff;
+  --nx-verde:#1f7a35; --nx-naranja:#c93400; --nx-rojo:#d70015; --nx-morado:#7d3fb8;
+  --nx-rojo-boton:#d70015; --nx-vidrio:rgba(255,255,255,.72);
+}
+html[data-tema=oscuro]{
+  --nx-fondo:#000000; --nx-tarjeta:#1c1c1e; --nx-elevado:#2c2c2e; --nx-campo:#2c2c2e;
+  --nx-texto:#f5f5f7; --nx-texto-2:#98989d; --nx-linea:#38383a;
+  --nx-azul:#5daeff; --nx-azul-boton:#0071e3; --nx-sobre-color:#ffffff;
+  --nx-verde:#30d158; --nx-naranja:#ff9f0a; --nx-rojo:#ff8179; --nx-morado:#d38ff6;
+  --nx-rojo-boton:#d70015; --nx-vidrio:rgba(22,22,24,.72);
+}
+@media print{html[data-tema=oscuro]{--nx-fondo:#fff;--nx-tarjeta:#fff;--nx-elevado:#fff;--nx-campo:#fff;--nx-texto:#000;--nx-texto-2:#444;--nx-linea:#ccc}}

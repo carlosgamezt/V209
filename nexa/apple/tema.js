@@ -1,4 +1,4 @@
-/* NEXA · tema Claro / Oscuro / Automático (v580). Solo presentación: no toca datos, permisos ni Supabase.
+/* NEXA · tema Claro / Oscuro / Automático (v580, contraste AA v588). Solo presentación: no toca datos, permisos ni Supabase.
    - Se carga en el <head> de cada app: <script src="apple/tema.js" data-oscuro="apple/oscuro-xxx.css"></script>
    - Automático por omisión (sigue al teléfono o a la computadora). La elección se guarda en este dispositivo (localStorage nexa_tema)
      y vale para todas las apps de Nexa (mismo dominio).
@@ -15,12 +15,15 @@
   var cargada = false;
   function hoja(sincrono) {
     if (cargada || !HOJA) return; cargada = true;
-    var href = HOJA + (HOJA.indexOf('?') < 0 ? '?v=580' : '');
+    var href = HOJA + (HOJA.indexOf('?') < 0 ? '?v=588' : '');
     if (sincrono && document.readyState === 'loading') document.write('<link rel="stylesheet" id="nx-oscuro" href="' + href + '">');
     else { var l = document.createElement('link'); l.rel = 'stylesheet'; l.id = 'nx-oscuro'; l.href = href; document.head.appendChild(l) }
   }
   /* Colores que la app pone por código (estilos en línea y gráficas SVG): se traducen al pasar a oscuro y se restauran al volver. */
-  var PAL = [[3, [255, 69, 58]], [36, [255, 159, 10]], [52, [255, 214, 10]], [135, [48, 209, 88]], [178, [102, 212, 207]], [192, [64, 200, 224]], [218, [10, 132, 255]], [252, [94, 92, 230]], [280, [191, 90, 242]], [345, [255, 55, 95]]];
+  var PAL = [[3, [255, 69, 58]], [25, [255, 159, 10]], [52, [255, 214, 10]], [135, [48, 209, 88]], [178, [102, 212, 207]], [192, [64, 200, 224]], [218, [10, 132, 255]], [252, [94, 92, 230]], [280, [191, 90, 242]], [345, [255, 55, 95]]];
+  /* Contraste AA: texto de color más claro; fondo sólido (con letra blanca) más profundo. */
+  var TXT = { '255,69,58': [255, 129, 121], '10,132,255': [93, 174, 255], '94,92,230': [158, 157, 240], '255,55,95': [255, 123, 149], '191,90,242': [211, 143, 246] };
+  var FON = { '255,69,58': [215, 0, 21], '10,132,255': [0, 113, 227], '94,92,230': [88, 86, 214], '255,55,95': [211, 15, 69], '191,90,242': [154, 69, 200] };
   function rgb(c) {
     c = String(c || '').trim().toLowerCase(); if (c === 'white') c = '#fff'; if (c === 'black') c = '#000';
     var m = c.match(/^#([0-9a-f]{3,8})$/), h;
@@ -34,14 +37,18 @@
     var x = rgb(c); if (!x) return null;
     var r = x[0] / 255, g = x[1] / 255, b = x[2] / 255, M = Math.max(r, g, b), n = Math.min(r, g, b), l = (M + n) / 2, d = M - n, h = 0, a = x[3];
     if (d) { h = M === r ? ((g - b) / d) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360 }
-    if (Math.max(x[0], x[1], x[2]) - Math.min(x[0], x[1], x[2]) >= 20) {
+    var sat = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+    if (Math.max(x[0], x[1], x[2]) - Math.min(x[0], x[1], x[2]) >= 20 && !(l < .5 && sat < .25)) {
       if (soloGris) return null;
+      if (papel === 'texto' && l > .85) return null;
       var v = PAL.reduce(function (m, p) { var dd = Math.min(Math.abs(p[0] - h), 360 - Math.abs(p[0] - h)); return dd < m[0] ? [dd, p[1]] : m }, [999, null])[1];
-      if (papel === 'texto') return v[0] === 10 && v[2] === 255 ? sal(64, 156, 255, a) : sal(v[0], v[1], v[2], a);
+      if (papel === 'texto') { v = TXT[v.join()] || v; return sal(v[0], v[1], v[2], a) }
       if (papel === 'linea') return sal(v[0], v[1], v[2], l > .8 ? a * .45 : a);
-      return l > .82 ? sal(v[0], v[1], v[2], a * .2) : sal(v[0], v[1], v[2], a);
+      if (l > .82) return sal(v[0], v[1], v[2], a * .2);
+      if (a >= .5) v = FON[v.join()] || v;
+      return sal(v[0], v[1], v[2], a);
     }
-    if (papel === 'texto') { if (l > .97) return null; return gris(Math.round(l <= .13 ? 245 : l <= .5 ? 245 - (l - .13) / .37 * 93 : l <= .75 ? 152 - (l - .5) / .25 * 53 : 99), a) }
+    if (papel === 'texto') { if (l > .97) return null; return gris(Math.round(l <= .13 ? 245 : l <= .5 ? 245 - (l - .13) / .37 * 93 : l <= .75 ? 152 - (l - .5) / .25 * 10 : 142), a < 1 ? Math.max(a, .85) : a) }
     if (papel === 'linea') return l > .97 ? '#1c1c1e' : gris(l >= .9 ? 56 : l >= .8 ? 72 : 99, a);
     if (a < .5 && l < .3) return sal(255, 255, 255, Math.min(1, a * 1.6));
     return gris(l >= .985 ? 28 : l >= .94 ? 44 : l >= .88 ? 58 : l >= .75 ? 72 : l >= .45 ? 99 : 58, a);

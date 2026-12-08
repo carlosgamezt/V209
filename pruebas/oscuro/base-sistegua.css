@@ -11,3 +11,10 @@ html[data-tema=oscuro] body svg.kr circle:first-child{stroke:#3a3a3c!important}
 html[data-tema=oscuro] body .nxseg{background:#2c2c2e!important}
 html[data-tema=oscuro] body .nxseg button{background:transparent!important;color:#98989d!important;border:0!important;box-shadow:none!important;min-height:0!important}
 html[data-tema=oscuro] body .nxseg button.selected{background:#636366!important;color:#fff!important}
+/* Pasos del plan: los pendientes se atenúan con gris, no con transparencia (se leía mal en oscuro). */
+html[data-tema=oscuro] .etp>div{opacity:1!important;color:#8e8e93}
+html[data-tema=oscuro] .etp .ok,html[data-tema=oscuro] .etp .on{color:#f5f5f7}
+html[data-tema=oscuro] .etp .ok small{color:#c7c7cc}
+/* Contadores de las pestañas de sucursal: tinte sólido (el translúcido se mezclaba con el azul al tocar). */
+html[data-tema=oscuro] .sqtab i{background:#49212b!important}
+html[data-tema=oscuro] .sqtab i.z{background:#1f3d27!important}
