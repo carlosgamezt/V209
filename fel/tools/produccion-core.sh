@@ -97,8 +97,8 @@ print("" if "fel_api" in s else ", ".join(s + ["fel_api"]))' <<< "$cfg") || fall
     fijar_claves_roles || fallo "no se fijaron las claves de nexa_app/nexa_sys"   # las mismas derivadas que van en los secretos (si el token cambió, base y funciones se actualizan juntas)
     if simulado; then ok "(simulado) env-file verificado ($(wc -l < "$T/todo.env") variables); no se llama a la CLI"; return 0; fi
     command -v supabase >/dev/null || fallo "falta la CLI de Supabase"; export SUPABASE_ACCESS_TOKEN="$FEL_PROD_ACCESS_TOKEN"
-    supabase secrets set --env-file "$T/todo.env" --project-ref "$FEL_PROD_REF" >/dev/null || fallo "no se fijaron los secretos"; ok "secretos fijados (solo nombres: $(cut -d= -f1 "$T/todo.env" | tr '\n' ' '))"
-    for f in nexa-sys nexa-api; do supabase functions deploy "$f" --project-ref "$FEL_PROD_REF" --no-verify-jwt --workdir "$COPIA/fel/dist/hospedado" >/dev/null || fallo "no se desplegó $f"; ok "función $f desplegada en CORE"; done
+    supabase secrets set --env-file "$T/todo.env" --remote="$FEL_PROD_REF" --yes >/dev/null || fallo "no se fijaron los secretos"; ok "secretos fijados (solo nombres: $(cut -d= -f1 "$T/todo.env" | tr '\n' ' '))"
+    for f in nexa-sys nexa-api; do supabase functions deploy "$f" --remote="$FEL_PROD_REF" --yes --no-verify-jwt --workdir "$COPIA/fel/dist/hospedado" >/dev/null || fallo "no se desplegó $f"; ok "función $f desplegada en CORE"; done
     ejecutar pagina;;
   pagina) guardas_destino; preparar_copia; HOST=$(pagina_host) || return 1
     (cd "$COPIA/fel/demo-facturacion" && deno run -A nube/construir_pagina_test.ts >/dev/null) || fallo "no se construyó la página"
