@@ -72,6 +72,7 @@ if [ "$MODO" = remoto ]; then
     source tools/produccion-comun.sh; guardas_destino
     grep -q "^set search_path = fel" supabase/migrations/20261110000100_fel_base.sql || fallo "producción en CORE solo desde la copia transformada (tools/servidor-core.sh): se niega"
     RP() { python3 tools/psql_gestion.py "$@"; }; RPIN() { python3 tools/psql_gestion.py "$@"; }   # por la API de gestión (rol postgres), sin contraseña de la base
+    RP -c "create schema if not exists fel" >/dev/null || fallo "no se pudo crear el esquema fel"   # el registro de la cadena vive en fel (en CORE no existe hasta la base)
   else source tools/hospedado-comun.sh; guardas_destino; URL_ADMIN=$FEL_TEST_URL_ADMIN
     RP() { psql "$URL_ADMIN" -v ON_ERROR_STOP=1 -q -X "$@"; }; RPIN() { psql "$URL_ADMIN" "$@"; }; fi
   RP -c "create table if not exists public.zz_cadena_registro (id text primary key, aplicado_en timestamptz not null default now()); alter table public.zz_cadena_registro enable row level security; revoke all on public.zz_cadena_registro from public, anon, authenticated" >/dev/null || fallo "no se pudo preparar el registro de la cadena"
