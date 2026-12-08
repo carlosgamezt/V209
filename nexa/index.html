@@ -1560,7 +1560,67 @@ window.nxPerfil=function(btn){cerrar('nxpf');const d=document.createElement('div
 window.nxAppsAuto=function(){try{if(!nxAppsVarias()||typeof me==='undefined'||!me)return;const h=location.hash==='#apps';if(h)history.replaceState(null,'',location.pathname+location.search);
  if(!h&&(sessionStorage.getItem('nx_apps')===String(me.id)||view!=='dash'||(typeof cur!=='undefined'&&cur)))return;sessionStorage.setItem('nx_apps',String(me.id));if(!document.getElementById('nxap'))nxApps('full')}catch(_){}};
 })();
-</script><style></style></head><body><script>/* v530: tras «Salir» (Hotel u otra app) se borra cualquier sesión guardada antes de arrancar, para no volver a entrar sola */try{const t=+localStorage.getItem('nx_salio');if(t){localStorage.removeItem('nx_salio');if(Date.now()-t<300000)Object.keys(localStorage).filter(k=>/^sb-.*-auth-token/.test(k)).forEach(k=>localStorage.removeItem(k))}}catch(_){}
+</script><style></style><style id="mejoras-auditoria">/* v575 · Mejoras de la auditoría (estilo Apple fijo: Inter, #0071e3, punto de color + texto, sin píldoras) */
+html:root body.mj .mjhoy{max-width:640px}
+html:root body.mj .mjh1 h1{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:4px 2px 2px}
+html:root body.mj .mjh1 p{color:#6e6e73;margin:0 2px 14px;font-size:15px}
+html:root body.mj .mjhero{background:#0071e3;color:#fff;border-radius:20px;padding:16px 16px 14px;margin:0 0 12px;display:flex;flex-direction:column;gap:2px}
+html:root body.mj .mjhero b{font-size:20px;letter-spacing:-.01em}
+html:root body.mj .mjhero span{font-size:14px;opacity:.92}
+html:root body.mj .mjhero .mjbig{margin-top:10px;background:#fff;color:#0071e3;border:0;border-radius:999px;padding:13px;font:600 16px Inter,system-ui,sans-serif;width:100%;cursor:pointer}
+html:root body.mj .mjhero .mjbig.sec{background:rgba(255,255,255,.18);color:#fff}
+html:root body.mj .mjhd{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:#6e6e73;margin:16px 4px 8px}
+html:root body.mj .card.mjc{padding:6px 14px;margin:0 0 10px}
+html:root body.mj .mjr{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid #f0f0f2}
+html:root body.mj .mjr:first-of-type{border-top:0}
+html:root body.mj .mjt{flex:1;min-width:0;cursor:pointer;line-height:1.3}
+html:root body.mj .mjt b{display:block;font-size:15px;font-weight:600;color:#1d1d1f}
+html:root body.mj .mjt small{display:block;color:#6e6e73;font-size:13px;margin-top:2px}
+html:root body.mj .mjd{flex:none;display:inline-block;width:9px;height:9px;border-radius:50%;background:#8e8e93}
+html:root body.mj .mjd.k-r{background:#d70015}html:root body.mj .mjd.k-o{background:#c93400}html:root body.mj .mjd.k-g{background:#248a3d}html:root body.mj .mjd.k-b{background:#0071e3}html:root body.mj .mjd.k-m{background:#8e8e93}
+html:root body.mj label.mjb.mjb{color:#fff!important;flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border-radius:999px;background:#0071e3;color:#fff;font:600 14px Inter,system-ui,sans-serif;cursor:pointer;margin:0;white-space:nowrap}
+html:root body.mj label.mjb.mjb.red{background:#fff;color:#d70015!important;border:1px solid #f2c4c4}
+html:root body.mj .mjok b{display:block;font-size:16px;padding-top:8px}html:root body.mj .mjok small{display:block;color:#6e6e73;padding-bottom:10px}
+html:root body.mj .mjpz{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px}
+html:root body.mj .mjpz b{display:block;font-size:16px}html:root body.mj .mjpz small{color:#6e6e73;font-size:13px}
+html:root body.mj .mjbar{flex:none;width:110px;height:6px;border-radius:99px;background:#e5e5ea;overflow:hidden}html:root body.mj .mjbar i{display:block;height:100%;background:#248a3d;border-radius:99px}
+html:root body.mj .mjlink{display:block;margin:6px auto 0;width:auto}
+/* Qué atender hoy */
+html:root body.mj .card.mjat.mjat{padding:10px 16px 4px;margin-bottom:12px}
+html:root body.mj .mjat .mjr{padding:6px 0}html:root body.mj .mjat .mjt b{font-size:14px;font-weight:500}html:root body.mj .mjat .mjs{min-height:32px;padding:4px 14px}
+html:root body.mj .card.mjat>b{display:block;font-size:16px;margin-bottom:2px}
+html:root body.mj .mjs{width:auto;padding:7px 14px;font-size:13px}
+html:root body.mj .kp em.mjsub.mjsub{position:static!important;display:inline!important;inset:auto!important;font-style:normal;color:#6e6e73!important;font-weight:500;font-size:inherit!important;background:none!important;padding:0!important}
+/* Detalle */
+html:root body.mj .card.mjsig.mjsig{box-shadow:inset 0 0 0 1.5px #0071e3!important;border:1.5px solid #0071e3;padding:12px 16px;margin:10px 0}
+html:root body.mj .mjsig small{display:block;font-size:12px;font-weight:700;color:#0071e3;letter-spacing:.02em}
+html:root body.mj .mjsig b{display:block;font-size:17px;margin:2px 0}html:root body.mj .mjsig span{color:#6e6e73;font-size:14px}
+html:root body.mj .mjst{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500;color:#1d1d1f;white-space:nowrap}
+html:root body.mj details.mjmas{position:relative;display:inline-block}
+html:root body.mj details.mjmas>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid #d2d2d7;background:#fff;font-weight:600;font-size:14px}
+html:root body.mj details.mjmas>summary::-webkit-details-marker{display:none}
+html:root body.mj details.mjmas[open]>button{position:absolute;z-index:30;top:46px;left:0;white-space:nowrap;width:auto;box-shadow:0 10px 30px rgba(0,0,0,.15)}
+/* Revisión */
+html:root body.mj .mjrvp{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:#6e6e73;margin:-4px 0 12px}
+html:root body.mj .mjrvp b{color:#1d1d1f}
+html:root body.mj kbd{font:600 11px Inter,system-ui,sans-serif;border:1px solid #d2d2d7;border-radius:5px;padding:1px 5px;background:#fff;color:#1d1d1f}
+@media(max-width:820px){html:root body.mj .mjk{display:none}}
+html:root body.mj textarea[style*="none"]+.mjmot{display:none}
+html:root body.mj .mjmot{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+html:root body.mj .mjmot small{width:100%;font-size:12px;font-weight:700;color:#6e6e73}
+html:root body.mj .mjmot button.on{background:#e8f0fe!important;color:#0071e3!important;border-color:#0071e3!important}
+html:root body.mj .mjmot button{width:auto;padding:6px 12px;font-size:13px;border-radius:999px}
+/* Nuevo plan */
+html:root body.mj .mjfq{margin:6px 0 10px}html:root body.mj .mjfq small{display:block;font-size:12px;font-weight:700;color:#6e6e73;margin-bottom:6px}
+html:root body.mj .mjfq div{display:flex;flex-wrap:wrap;gap:6px}
+html:root body.mj .mjfq button{width:auto;padding:7px 12px;font-size:13px;border-radius:999px;text-align:left}
+html:root body.mj .mjfq button.on{background:#e8f0fe;color:#0071e3;border-color:#0071e3}
+html:root body.mj .mjcp{background:#e8f0fe;color:#0059b3;border-radius:14px;padding:10px 14px;margin:6px 0 10px;font-size:14px}
+html:root body.mj .mjcp button{width:auto;padding:6px 12px;font-size:13px;margin-left:6px}
+@media(max-width:640px){html:root body.mj .kp em.mjsub.mjsub{display:none!important}}
+</style><style id="mejoras-oscuro" data-oscuro="propio">/* Ajustes oscuros propios de las mejoras (el generador del oscuro no los transforma: data-oscuro="propio"). */
+html[data-tema=oscuro]:root body.mj .mjhero .mjbig:not(.sec){background:#fff!important;color:#0a84ff!important;border:0!important}html[data-tema=oscuro]:root body.mj .mjhero{background:#0a84ff!important}
+</style></head><body><script>/* v530: tras «Salir» (Hotel u otra app) se borra cualquier sesión guardada antes de arrancar, para no volver a entrar sola */try{const t=+localStorage.getItem('nx_salio');if(t){localStorage.removeItem('nx_salio');if(Date.now()-t<300000)Object.keys(localStorage).filter(k=>/^sb-.*-auth-token/.test(k)).forEach(k=>localStorage.removeItem(k))}}catch(_){}
 /* Fechas visibles siempre como dd/mm/aaaa */
 (function(){const re=/\b(\d{4})-(\d{2})-(\d{2})\b/g,fix=n=>{if(n.nodeType===3){const v=n.nodeValue;re.lastIndex=0;if(re.test(v)){re.lastIndex=0;n.nodeValue=v.replace(re,'$3/$2/$1')}re.lastIndex=0;return}if(n.nodeType!==1)return;const t=n.tagName;if(t==='SCRIPT'||t==='STYLE'||t==='TEXTAREA'||t==='INPUT')return;n.childNodes.forEach(fix)};
 new MutationObserver(ms=>{ms.forEach(m=>{m.addedNodes.forEach(fix);if(m.type==='characterData')fix(m.target)})}).observe(document.documentElement,{childList:true,subtree:true,characterData:true});fix(document.body)})();</script>
@@ -1578,6 +1638,7 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v580 · Modo oscuro con Automático por omisión (apple/tema.js + apple/oscuro-sistegua.css, solo se descarga en oscuro). Apariencia en Mi cuenta. Sin consultas nuevas. */
 /* v581 · Hotel: «Hacer check-in» se queda en la hoja con «Haciendo check-in…» y pasa directo a «Check-in listo» (sin volver al listado); el cajero recibe el NIT de la reservación para la factura. */
 /* v584 · Botón ATRÁS en todo Nexa: cierra el menú «Más», hojas de Apps/Mi cuenta y ventanas; vuelve a la pantalla anterior (no siempre al Inicio); desde el Inicio abre Apps (2+ apps); Hotel, Gastos y Panel CORE igual. C22: verificación en dos pasos en pausa. */
+/* v586 · Planes de Acción: mejoras de la auditoría (inicio «Hoy» de la sucursal, revisión rápida, «Qué atender hoy», siguiente paso del plan, actividades frecuentes). Interruptor: PA_CONFIG.mejoras=false. */
 const APP_VER='v587';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
@@ -2533,8 +2594,8 @@ const KPI_DEF=[['','Total de planes','#19191D'],['plazo','En plazo','#16a34a'],[
 const KSH={'':'Total',plazo:'En plazo',proximo:'Próximos',atrasado:'Atrasados',revisar:'Por revisar',concluido:'Concluidos'};
 const kpiRow=(ps,act)=>`<div class="kpr">${KPI_DEF.map(([k,l,c])=>`<button class="kp kx_${k||'tot'} ${act===k?'on':''}" style="--c:${c}" onclick="kpGo('${k}')"><b>${ps.filter(p=>kmatch(p,k)).length}</b><span>${KSH[k]||l}</span></button>`).join('')}</div>`;
 const SCOL={concluido:'#16a34a',plazo:'#4654F5',proximo:'#f59e0b',atrasado:'#e53935'},SLBL={concluido:'Concluidos',plazo:'En plazo',proximo:'Próximos a vencer',atrasado:'Atrasados'};
-const kpiDash=ps=>{const ev=ps.reduce((t,p)=>t+p.acts.filter(a=>a.st==='Enviada').length,0),N=ps.length,c=k=>ps.filter(p=>tst(p)===k).length,pc=n=>N?Math.round(n*100/N)+'%':'',D=[['','Total de planes','#4654F5',N,'',(window.IC2?'cok':'cok')],['concluido','Concluidos','#16a34a',c('concluido'),pc(c('concluido')),'cok'],['plazo','En plazo','#4654F5',c('plazo'),pc(c('plazo')),'clk'],['proximo','Próximos a vencer','#f59e0b',c('proximo'),pc(c('proximo')),'clk'],['atrasado','Atrasados','#e53935',c('atrasado'),pc(c('atrasado')),'alr'],['ev','Evidencias por revisar','#7c3aed',ev,'','eye']];
- return `<div class="kpr kd">${D.map(([k,l,col,n,p,ic])=>`<button class="kp" style="--c:${col}" onclick="kpGo('${k}')"><i class="kpi2">${ic2(ic)}</i><b>${n}</b><span>${l}</span>${p?`<svg class="kr" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="4"/><circle cx="18" cy="18" r="14" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(88*parseInt(p)/100).toFixed(1)} 88" transform="rotate(-90 18 18)"/><text x="18" y="21.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="${col}">${parseInt(p)}%</text></svg>`:''}</button>`).join('')}</div>`};
+const kpiDash=ps=>{const SUBK=(()=>{if(!(window.MJ&&MJ.on()))return{};const np=ps.filter(p=>p.acts.some(a=>a.st==='Enviada')).length,w=ps.filter(p=>tst(p)==='atrasado'&&!p.acts.some(a=>['Pendiente','Rechazada'].includes(a.st)&&!a.dr)).length;return{ev:np?'en '+np+' plan'+(np>1?'es':''):'',atrasado:w?w+' espera'+(w>1?'n':'')+' revisión':''}})();const ev=ps.reduce((t,p)=>t+p.acts.filter(a=>a.st==='Enviada').length,0),N=ps.length,c=k=>ps.filter(p=>tst(p)===k).length,pc=n=>N?Math.round(n*100/N)+'%':'',D=[['','Total de planes','#4654F5',N,'',(window.IC2?'cok':'cok')],['concluido','Concluidos','#16a34a',c('concluido'),pc(c('concluido')),'cok'],['plazo','En plazo','#4654F5',c('plazo'),pc(c('plazo')),'clk'],['proximo','Próximos a vencer','#f59e0b',c('proximo'),pc(c('proximo')),'clk'],['atrasado','Atrasados','#e53935',c('atrasado'),pc(c('atrasado')),'alr'],['ev','Evidencias por revisar','#7c3aed',ev,'','eye']];
+ return `<div class="kpr kd">${D.map(([k,l,col,n,p,ic])=>`<button class="kp" style="--c:${col}" onclick="kpGo('${k}')"><i class="kpi2">${ic2(ic)}</i><b>${n}</b><span>${l}${SUBK[k]?` <em class="mjsub">· ${SUBK[k]}</em>`:''}</span>${p?`<svg class="kr" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="4"/><circle cx="18" cy="18" r="14" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(88*parseInt(p)/100).toFixed(1)} 88" transform="rotate(-90 18 18)"/><text x="18" y="21.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="${col}">${parseInt(p)}%</text></svg>`:''}</button>`).join('')}</div>`};
 window.DPG=0;window.DEXP='xlsx';window.DMORE=false;
 window.dkRev=(id,i,ok)=>{window.RVSEL=rk(id,i);go('review');toast(ok===1?'Elige la eficacia y pulsa "Aprobar y concluir"':ok===0?'Elige la eficacia, escribe el motivo y pulsa "Solicitar corrección"':'Revisa la evidencia')};
 const TCOLS={Operaciones:'#4654D9',Inventarios:'#167D72',Externos:'#A66328',Otro:'#B64F69'};
@@ -2559,7 +2620,7 @@ const dashDesk=(ps,G)=>{const N=ps.length,t0=today(),pill=(txt,c)=>`<span class=
  const L=G.list.map(x=>({l:x.label,s:stat(x.ps)})).filter(y=>y.s.cum!=null).sort((a,b)=>b.s.cum-a.s.cum).slice(0,9);
  const cum=`<div class="card"><h4 class="dkh">Cumplimiento por ${G.kind==='Región'?'región':'sucursal'}</h4>${L.map(y=>`<div class="dkcb"><span title="${esc(y.l)}">${esc(y.l)}</span><div><i style="width:${y.s.cum}%"></i></div><b>${y.s.cum}%</b></div>`).join('')||'<p class="mt">Sin datos en el período.</p>'}</div>`;
  // tipo
- const TY=['Operaciones','Inventarios','Externos','Otro'].map(k=>({k,n:ps.filter(p=>p.type===k).length})).filter(x=>x.n),R=40,C=2*Math.PI*R;let off=0;
+ const TY=['Operaciones','Inventarios','Externos','Otro'].map(k=>({k,n:ps.filter(p=>k==='Otro'?!['Operaciones','Inventarios','Externos'].includes(p.type):p.type===k).length})).filter(x=>x.n),R=40,C=2*Math.PI*R;let off=0;
  const arcs=TY.map(x=>{const len=C*x.n/N,e=`<circle cx="60" cy="60" r="${R}" fill="none" stroke="${TCOLS[x.k]}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 60 60)"/>`;off+=len;return e}).join('');
  const tipo=`<div class="card"><h4 class="dkh">Planes por tipo</h4><div class="dkd"><svg viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="${R}" fill="none" stroke="#e5e7eb" stroke-width="18"/>${arcs}${donutSeps(TY.map(x=>x.n/N))}<text x="60" y="58" text-anchor="middle" font-size="20" font-weight="800" fill="#19191D">${N}</text><text x="60" y="73" text-anchor="middle" font-size="9" fill="#475569">Planes</text></svg><div class="dkl">${TY.map(x=>`<div><i style="background:${TCOLS[x.k]}"></i><span>${x.k}</span><b>${x.n} (${Math.round(x.n*100/N)}%)</b></div>`).join('')}</div></div></div>`;
  // estados
@@ -2652,9 +2713,9 @@ const fechasPlan=p=>{const t=today(),hecho=p.status==='Completado',trans=p.visit
  const lleva=trans==null?'':trans<0?'Visita en '+(-trans)+(trans===-1?' día':' días'):trans===0?'Visita hoy':'Lleva '+trans+(trans===1?' día':' días')+' desde la creación';
  return gestStrip(p)+`<div class="dts"><div><small>Creación (visita)</small><b>${esc(p.visit||'—')}</b><em>${lleva}</em></div><div><small>Fecha límite</small><b>${esc(p.deadline||'—')}</b>${pill}</div>${(()=>{const c=cumplP(p);return c?`<div><small>Cumplimiento de la sucursal</small><b>${esc(c.f)}</b><span class="tm ${c.d==null||c.d<=0?'tg':'tr'}">${c.d==null?'Entregado':c.d<0?'✅ '+dPl(-c.d)+' antes del límite':c.d===0?'✅ A tiempo (día límite)':'⚠ '+dPl(c.d)+' de atraso'}</span></div>`:''})()}</div>`};
 const detail=p=>{const xm=xMode(p),xb=xm==='ver'?`<div class="card" style="background:#eef2ff"><b>👁 Solo lectura</b> · Región ${esc(p.region)}: puedes ver y descargar, no modificar.</div>`:xm==='editar'?`<div class="card" style="background:#ecfdf5"><b>✏️ Acceso extra</b> · Región ${esc(p.region)}: puedes revisar y editar este plan.</div>`:'';const done=p.status==='Completado',op=PERMS[me.role].operate&&p.status==='En proceso',dr=p.acts.filter(a=>a.dr).length,pct=effPct(p.acts);
- return xb+`<button class="sec bk" onclick="atras()">← Atrás</button><h2>${esc(p.id)} · ${esc(p.branch)} ${typeTag(p.type)}${p.invNum?` <span class="tag">📦 Inv. ${esc(p.invNum)}</span>`:''}${apTag(p)} <span class="tag ${cls(stl(p))}">${stl(p)}</span>${dlTag(p)}${mailTag(p)}${pct!==null?` <span class="tag">Eficacia ${pct}%</span>`:''}</h2>${progBar(p)}${etapas(p)}${p.resumen?`<div class="card" style="padding:8px 12px"><small style="color:var(--mut)">Resumen de la visita</small><div>${esc(p.resumen)}</div></div>`:''}${fechasPlan(p)}${mailBanner(p)}${me.role!=='sucursal'&&p.readAt?`<p><small>Leído por sucursal: ${new Date(p.readAt).toLocaleString()}</small></p>`:''}
-<div class="row">${p.status==='Pendiente de autorización'&&canAuthz(p)&&!ropl(p)?`<button onclick="authorize('${p.id}')">Autorizar plan</button>`:''}${canEditPlan(p)?`<button class="sec" onclick="editPlan('${p.id}')">✏ Editar plan</button>`:''}${op?(allReady(p)?`<button onclick="confirmPlan('${p.id}')">Enviar a revisión</button>`:'<small>Al subir la última foto se te pedirá confirmar el envío.</small>'):''}${done&&(hasInf()||invLike(me.role))?`<button class="sec" onclick="report('${p.id}')">Ver informe</button>`:''}${canMail(p)?`<button onclick="sendReport('${p.id}')">${p.sent?'Enviar de nuevo por correo':'Enviar informe por correo'}</button><button class="sec" onclick="window.__mailAfter=null;window.__lastMail=null;mailChoose()">Cambiar app de correo</button>`:''}${canConf(p)?`<button onclick="confExt('${p.id}')">Confirmar cumplimiento</button>`:''}${canFin(p)?`<button onclick="finExt('${p.id}')">Finalizar plan</button>`:''}${done&&needsExt(p)&&p.conf?`<small>Cumplimiento confirmado${p.confBy?' por '+esc(p.confBy):''} el ${new Date(p.confAt).toLocaleString()}</small>`:''}${canDl(p)?`<button class="sec" onclick="downloadPlan('${p.id}')">⬇ Descargar plan</button>`:''}${canMarkDl(p)?`<button class="sec" onclick="markDl('${p.id}')">Marcar como descargado por Inventarios</button>`:''}${done&&hasInf()&&needsInf(p)&&p.sent&&p.sentAt?`<small>Informe enviado el ${new Date(p.sentAt).toLocaleString()}</small>`:''}${canDelPlan(p)?`<button class="no" onclick="delPlan('${p.id}')">Eliminar plan</button>`:''}</div>
-${actList(p,op).map(({a,i})=>`<div class="card actc" id="act_${i}"><div class="row"><b style="flex:1">${i+1}. ${esc(a.text)}</b>${a.st!=='Aprobada'&&a.deadline<today()?'<span class="tag Rechazada">Vencida</span>':''}${a.eff?`<span class="tag ${effCls[a.eff]}">${a.eff}</span>`:''}${a.dr?'<span class="tag Pendiente">Foto lista</span>':''}<span class="tag ${a.st}">${a.st}</span></div><div>Vence ${a.deadline}${a.enc?` · <small>Encargado: <b>${esc(a.enc)}</b></small>`:''}${canEditPlan(p)&&a.st!=='Aprobada'?` <button class="sec" style="padding:2px 8px;width:auto;font-size:11px" onclick="encEdit('${p.id}',${i})">✎ Encargado</button>`:''}${canClose(p)&&['Pendiente','Rechazada'].includes(a.st)?` <button class="sec" style="padding:2px 8px;width:auto;font-size:11px" onclick="cerrarAct('${p.id}',${i})">Finalizar sin evidencia</button>`:''}</div>${gestAct(p,i)}${a.obs?`<div class="bad" style="padding:6px;border:1px solid">Corrección solicitada: ${esc(a.obs)}</div>`:''}${a.note&&!(op&&['Pendiente','Rechazada'].includes(a.st))?`<div><small>Nota de la sucursal: ${esc(a.note)}</small></div>`:''}${pair(a,i,p,!PERMS[me.role].operate&&!!a.dr)}${op&&['Pendiente','Rechazada'].includes(a.st)?`<label>Observación (opcional, antes de subir la foto)</label><input value="${esc(a.note||'')}" onchange="setNote('${p.id}',${i},this.value)"><label>${a.dr?'Cambiar foto':'Evidencia (foto)'}</label>${picker(`prepEv('${p.id}',${i},@)`)}${a.dr?`<button class="sec" onclick="dropEv('${p.id}',${i})">Quitar foto</button>`:''}`:''}</div>`).join('')}`};
+ return xb+`<button class="sec bk" onclick="atras()">← Atrás</button><h2>${esc(p.id)} · ${esc(p.branch)} ${typeTag(p.type)}${p.invNum?` <span class="tag">📦 Inv. ${esc(p.invNum)}</span>`:''}${apTag(p)} <span class="tag ${cls(stl(p))}">${stl(p)}</span>${dlTag(p)}${mailTag(p)}${pct!==null?` <span class="tag">Eficacia ${pct}%</span>`:''}</h2>${progBar(p)}${etapas(p)}${window.mjSig?mjSig(p):''}${p.resumen?`<div class="card" style="padding:8px 12px"><small style="color:var(--mut)">Resumen de la visita</small><div>${esc(p.resumen)}</div></div>`:''}${fechasPlan(p)}${mailBanner(p)}${me.role!=='sucursal'&&p.readAt?`<p><small>Leído por sucursal: ${new Date(p.readAt).toLocaleString()}</small></p>`:''}
+<div class="row">${p.status==='Pendiente de autorización'&&canAuthz(p)&&!ropl(p)?`<button onclick="authorize('${p.id}')">Autorizar plan</button>`:''}${canEditPlan(p)?`<button class="sec" onclick="editPlan('${p.id}')">✏ Editar plan</button>`:''}${op?(allReady(p)?`<button onclick="confirmPlan('${p.id}')">Enviar a revisión</button>`:'<small>Al subir la última foto se te pedirá confirmar el envío.</small>'):''}${done&&(hasInf()||invLike(me.role))?`<button class="sec" onclick="report('${p.id}')">Ver informe</button>`:''}${canMail(p)?`<button onclick="sendReport('${p.id}')">${p.sent?'Enviar de nuevo por correo':'Enviar informe por correo'}</button><button class="sec" onclick="window.__mailAfter=null;window.__lastMail=null;mailChoose()">Cambiar app de correo</button>`:''}${canConf(p)?`<button onclick="confExt('${p.id}')">Confirmar cumplimiento</button>`:''}${canFin(p)?`<button onclick="finExt('${p.id}')">Finalizar plan</button>`:''}${done&&needsExt(p)&&p.conf?`<small>Cumplimiento confirmado${p.confBy?' por '+esc(p.confBy):''} el ${new Date(p.confAt).toLocaleString()}</small>`:''}${canDl(p)?`<button class="sec" onclick="downloadPlan('${p.id}')">⬇ Descargar plan</button>`:''}${canMarkDl(p)?`<button class="sec" onclick="markDl('${p.id}')">Marcar como descargado por Inventarios</button>`:''}${done&&hasInf()&&needsInf(p)&&p.sent&&p.sentAt?`<small>Informe enviado el ${new Date(p.sentAt).toLocaleString()}</small>`:''}${canDelPlan(p)?(window.MJ&&MJ.on()?`<details class="mjmas"><summary>Más</summary><button class="no" onclick="delPlan('${p.id}')">Eliminar plan</button></details>`:`<button class="no" onclick="delPlan('${p.id}')">Eliminar plan</button>`):''}</div>
+${actList(p,op).map(({a,i})=>`<div class="card actc" id="act_${i}"><div class="row"><b style="flex:1">${i+1}. ${esc(a.text)}</b>${window.MJ&&MJ.on()?mjEstado(p,a):`${a.st!=='Aprobada'&&a.deadline<today()?'<span class="tag Rechazada">Vencida</span>':''}${a.eff?`<span class="tag ${effCls[a.eff]}">${a.eff}</span>`:''}${a.dr?'<span class="tag Pendiente">Foto lista</span>':''}<span class="tag ${a.st}">${a.st}</span>`}</div><div>Vence ${a.deadline}${a.enc?` · <small>Encargado: <b>${esc(a.enc)}</b></small>`:''}${canEditPlan(p)&&a.st!=='Aprobada'?` <button class="sec" style="padding:2px 8px;width:auto;font-size:11px" onclick="encEdit('${p.id}',${i})">✎ Encargado</button>`:''}${canClose(p)&&['Pendiente','Rechazada'].includes(a.st)?` <button class="sec" style="padding:2px 8px;width:auto;font-size:11px" onclick="cerrarAct('${p.id}',${i})">Finalizar sin evidencia</button>`:''}</div>${gestAct(p,i)}${a.obs?`<div class="bad" style="padding:6px;border:1px solid">Corrección solicitada: ${esc(a.obs)}</div>`:''}${a.note&&!(op&&['Pendiente','Rechazada'].includes(a.st))?`<div><small>Nota de la sucursal: ${esc(a.note)}</small></div>`:''}${pair(a,i,p,!PERMS[me.role].operate&&!!a.dr)}${op&&['Pendiente','Rechazada'].includes(a.st)?`<label>Observación (opcional, antes de subir la foto)</label><input value="${esc(a.note||'')}" onchange="setNote('${p.id}',${i},this.value)"><label>${a.dr?'Cambiar foto':'Evidencia (foto)'}</label>${picker(`prepEv('${p.id}',${i},@)`)}${a.dr?`<button class="sec" onclick="dropEv('${p.id}',${i})">Quitar foto</button>`:''}`:''}</div>`).join('')}`};
 const panel=()=>{if(Push.on===undefined){Push.on=false;Push.check()}const l=db.notifs.filter(n=>n.to.includes(me.id)).slice(0,30);return `<div id="pn"><div class="row"><b style="flex:1">Notificaciones</b><button class="sec" onclick="readAll()">Marcar leídas</button></div>${['analista','gerencia'].includes(me.role)?`<div class="row" style="margin:6px 0"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" ${pendPref()?'checked':''} onchange="pendToggle()" style="width:auto"> Aviso fijo de pendientes en el teléfono</label></div>`:''}${Push.ok()?`<div class="row" style="margin:6px 0"><button class="${Push.on?'sec':''}" onclick="Push.${Push.on?'disable':'enable'}()">${Push.on?'Desactivar avisos en este teléfono':'Activar avisos en este teléfono'}</button></div>`:''}${l.map(n=>`<div class="${n.read.includes(me.id)?'':'un'}${n.urgent?' urg':''}" ${n.pid?`onclick="goNotif('${n.id}')" style="cursor:pointer"`:''}>${esc(n.text)}<br><small>${new Date(n.ts).toLocaleString()}</small></div>`).join('')||'<div>Sin notificaciones</div>'}</div>`};
 function render(){if(me&&me.role==='admin'&&!window.__TP){window.__TP=1;if(Supa.on)Fn.call({action:'trash_purge_expired'}).catch(()=>{});else if(db)trashPurgeLocal()}if(me&&Supa.on&&!Up.resumed)setTimeout(()=>Up.resume(),500);if(NOCONN)return noconnView();if(CHG&&Supa.on&&me)return chgView();if(!me||!db)return loginView();const P=PERMS[me.role],VW=P.views.concat(me.role==='sucursal'&&autoOn()?['nuevo']:[]).filter(v=>(v!=='users'||me.role==='admin'||Supa.on)&&(v!=='roles'||me.role==='admin'));if(!VW.includes(view))view='dash';
  const RKEY=[me.id,me.role,me.name,Supa.on,VW.join(),Push.on,!!window.__pwaEv,!!window.__HOTEL,!!window.__PLAT].join('|'),mm=document.querySelector('#app > .app main');
@@ -3645,4 +3706,101 @@ const IDLE_MIN={admin:120,supervisor:120,def:30},UPD_CHECK_MIN=0.25,UPD_IDLE_SEG
 setInterval(sync,1500);window.__navSync=sync})();</script>
 <script>(()=>{const cv=document.createElement('canvas').getContext('2d');const fit=()=>{try{if(!matchMedia('(max-width:820px)').matches){document.querySelectorAll('header.top #fcs,header.top .hwho').forEach(e=>e.style.removeProperty('font-size'));return}document.querySelectorAll('header.top #fcs,header.top .hwho,header.top select[onchange^="swap"]').forEach(e=>{const t=e.tagName==='SELECT'?((e.options[e.selectedIndex]||{}).text||''):e.textContent,av=e.clientWidth-(e.tagName==='SELECT'?56:18);if(av<=0)return;const cs=getComputedStyle(e),ff=cs.fontFamily,fw=cs.fontWeight;let f=12;for(;f>6.5;f-=.5){cv.font=fw+' '+f+'px '+ff;if(cv.measureText(t).width<=av)break}e.style.setProperty('font-size',f+'px','important')})}catch(x){}};setInterval(fit,700);addEventListener('resize',fit);addEventListener('orientationchange',fit);new MutationObserver(fit).observe(document.body,{childList:true,subtree:true})})();</script>
 <script>(function(){const T=()=>{try{if(Supa.on&&me)Supa.refresh()}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(T,150)});addEventListener('pageshow',()=>setTimeout(T,150));addEventListener('focus',()=>setTimeout(T,150));addEventListener('online',()=>setTimeout(()=>{try{Supa.refresh(true)}catch(e){}},500));setInterval(()=>{try{if(document.hidden||!Supa.on||!me)return;const gap=(Supa.rt&&Supa.rt.ok)?300000:60000;if(Date.now()-(Supa.rlt||0)<gap-1000)return;if(!Poll.gate('refresh',gap-2000))return;T()}catch(e){}},20000)})();</script>
-</body></html>
+<script id="mejoras-auditoria">/* v577 · Mejoras de la auditoría de Planes de Acción (8-dic-2026).
+   Sin consultas nuevas a Supabase: todo se calcula con los planes que la app ya tiene cargados y usa las mismas
+   funciones de siempre para guardar (prepEv, confirmPlan, setEff, decide, corr, addAct). No cambia datos ni permisos.
+   Interruptor: PA_CONFIG.mejoras=false (todos) o localStorage nx_mj='0' (este equipo) vuelve a las pantallas anteriores. */
+(()=>{
+const MJ=window.MJ={rv:0,
+ on(){try{if((window.PA_CONFIG||{}).mejoras===false)return false;return localStorage.getItem('nx_mj')!=='0'}catch(_){return true}},
+ full:false};
+const T=()=>today(),dd=d=>d?diasEntre(d,T()):null;
+const opP=p=>PERMS[me.role].operate&&p.status==='En proceso'&&!ropl(p);
+const venTxt=n=>n==null?'':n<0?'Venció hace '+dPl(-n):n===0?'Vence hoy':n===1?'Vence mañana':'Vence en '+dPl(n);
+const dotC=n=>n==null?'m':n<0?'r':n<=3?'o':'g';
+const btnFoto=(p,i,lab,cls)=>`<label class="mjb ${cls||''}">${lab}<input type="file" accept="image/*" hidden onchange="prepEv('${esc(p.id)}',${i},this.files[0])"></label>`;
+
+/* ---------- 1. Inicio «Hoy» de la sucursal ---------- */
+function hoyView(){
+ const ps=myPlans(),items=[];
+ ps.filter(opP).forEach(p=>p.acts.forEach((a,i)=>{if(['Pendiente','Rechazada'].includes(a.st)&&!a.dr)items.push({p,a,i,d:dd(a.deadline||p.deadline)})}));
+ const corr=items.filter(x=>x.a.st==='Rechazada').sort((x,y)=>(x.d??1e9)-(y.d??1e9)),por=items.filter(x=>x.a.st!=='Rechazada').sort((x,y)=>(x.d??1e9)-(y.d??1e9));
+ const listos=ps.filter(p=>opP(p)&&p.acts.some(a=>a.dr)),enRev=ps.filter(p=>p.acts.some(a=>a.st==='Enviada')).length,porAut=ps.filter(p=>p.status==='Pendiente de autorización').length;
+ const L=ps.map(cumplP).filter(Boolean),ok=L.filter(c=>c.d==null||c.d<=0).length,pct=L.length?Math.round(ok*100/L.length):null;
+ const fecha=new Date().toLocaleDateString('es-GT',{weekday:'long',day:'numeric',month:'long'});
+ const row=(x,corr_)=>`<div class="mjr"><span class="mjd k-${corr_?'r':dotC(x.d)}"></span><div class="mjt" onclick="verPlan('${esc(x.p.id)}')"><b>${esc(x.a.text)}</b><small>${corr_?'«'+esc(x.a.obs||'Corrección solicitada')+'»':venTxt(x.d)} · ${esc(x.p.id)}</small></div>${btnFoto(x.p,x.i,corr_?'Repetir foto':'Foto',corr_?'red':'')}</div>`;
+ const hero=listos.map(p=>{const n=p.acts.filter(a=>a.dr).length,falt=p.acts.filter(a=>['Pendiente','Rechazada'].includes(a.st)&&!a.dr).length;return `<div class="mjhero"><b>${n} foto${n>1?'s':''} lista${n>1?'s':''} para enviar</b><span>${esc(p.id)}${falt?' · faltan '+falt+' actividad'+(falt>1?'es':'')+' de este plan':' · ya puedes enviarlo'}</span>${falt?`<button class="mjbig sec" onclick="verPlan('${esc(p.id)}')">Ver plan</button>`:`<button class="mjbig" onclick="confirmPlan('${esc(p.id)}')">Enviar a revisión</button>`}</div>`}).join('');
+ return `<div class="mjhoy"><div class="mjh1"><h1>Hoy</h1><p>${esc(fecha.charAt(0).toUpperCase()+fecha.slice(1))} · ${items.length?items.length+' actividad'+(items.length>1?'es':'')+' por hacer':'sin actividades pendientes'}</p></div>
+ ${hero}
+ ${corr.length?`<div class="mjhd">Corregir (${corr.length})</div><div class="card mjc">${corr.map(x=>row(x,1)).join('')}</div>`:''}
+ ${por.length?`<div class="mjhd"><span>Por hacer (${por.length})</span><span>por fecha límite</span></div><div class="card mjc">${por.map(x=>row(x,0)).join('')}</div>`:''}
+ ${!items.length&&!listos.length?`<div class="card mjc mjok"><b>Todo al día</b><small>No tienes actividades pendientes${enRev?'. '+enRev+' plan'+(enRev>1?'es están':' está')+' en revisión.':'.'}</small></div>`:''}
+ <div class="card mjc mjpz"><div><b>${pct==null?'Puntualidad':pct+' % a tiempo'}</b><small>${L.length?ok+' de '+L.length+' planes entregados a tiempo':'Aún no hay entregas para medir tu puntualidad'}${enRev?' · '+enRev+' en revisión':''}${porAut?' · '+porAut+' por autorizar':''}</small></div>${pct==null?'':`<div class="mjbar"><i style="width:${pct}%"></i></div>`}</div>
+ <button class="sec mjlink" onclick="MJ.full=true;render()">Ver resumen completo</button></div>`}
+
+/* ---------- 3. Qué atender hoy (dashboard de quien revisa) ---------- */
+function atender(){
+ if(!PERMS[me.role].views.includes('review')&&!PERMS[me.role].views.includes('nuevo'))return '';
+ const base=(window.__DBASE||myPlans()).filter(p=>!ropl(p)),L=[];
+ const ev=[];base.forEach(p=>p.acts.forEach(a=>{if(a.st==='Enviada')ev.push({p,t:sentT(a)})}));
+ if(ev.length&&PERMS[me.role].views.includes('review')){const pl=new Set(ev.map(x=>x.p.id)).size,old=Math.min(...ev.map(x=>x.t||Date.now())),dias=Math.max(0,diasEntre(T(),localIso(old)));L.push(['r',`Revisar ${ev.length} evidencia${ev.length>1?'s':''} de ${pl} plan${pl>1?'es':''}${dias?`; la más antigua lleva ${dPl(dias)} esperando`:''}`,'review','Revisar'])}
+ const inf=base.filter(p=>canMail(p)&&!p.sent).length;if(inf)L.push(['r',`${inf} informe${inf>1?'s':''} de Inventarios sin enviar al departamento`,'review','Enviar']);
+ const m=new Map();base.forEach(p=>p.acts.forEach(a=>{if(['Pendiente','Rechazada'].includes(a.st)&&!a.dr&&(a.deadline||p.deadline)<T())m.set(p.branch,(m.get(p.branch)||0)+1)}));
+ const top=[...m].sort((x,y)=>y[1]-x[1]).slice(0,3);if(top.length)L.push(['o',top.map(([b,n])=>`${esc(b)} (${n})`).join(', ')+': actividades vencidas sin foto de la sucursal','plans','Ver']);
+ const aut=base.filter(p=>p.status==='Pendiente de autorización'&&typeof canAuthz==='function'&&canAuthz(p)).length;if(aut)L.push(['o',`${aut} plan${aut>1?'es':''} esperando tu autorización`,'plans','Ver']);
+ if(!L.length)return `<div class="card mjat"><b>Qué atender hoy</b><div class="mjr"><span class="mjd k-g"></span><div class="mjt"><b>Sin pendientes por atender</b></div></div></div>`;
+ return `<div class="card mjat"><b>Qué atender hoy</b>${L.map(([c,t,v,b])=>`<div class="mjr"><span class="mjd k-${c}"></span><div class="mjt"><b>${t}</b></div><button class="sec mjs" onclick="go('${v}')">${b}</button></div>`).join('')}</div>`}
+
+/* ---------- 4. Detalle: siguiente paso y estado único por actividad ---------- */
+window.mjEstado=(p,a)=>{const d=dd(a.deadline||p.deadline);let c,t;
+ if(a.st==='Aprobada'){c='g';t='Aprobada'+(a.eff?' · '+a.eff:'')}
+ else if(a.dr){c='b';t='Foto lista, sin enviar'}
+ else if(a.st==='Enviada'){c='o';const s=sentT(a);t='En revisión'+(s?' desde el '+fdi(localIso(s)):'')}
+ else if(a.st==='Rechazada'){c='r';t='Corrección solicitada'}
+ else{c=dotC(d);t='Falta foto'+(d==null?'':' · '+venTxt(d).toLowerCase())}
+ return `<span class="mjst"><span class="mjd k-${c}"></span>${t}</span>`};
+window.mjSig=p=>{if(!MJ.on())return '';const pend=p.acts.filter(a=>['Pendiente','Rechazada'].includes(a.st)&&!a.dr),dr=p.acts.filter(a=>a.dr),rev=p.acts.filter(a=>a.st==='Enviada'),ap=p.acts.filter(a=>a.st==='Aprobada').length,N=p.acts.length;let t,s;
+ if(p.status==='Pendiente de autorización'){t='Falta autorizar el plan';s='La sucursal aún no lo ve. Lo autoriza el supervisor de la región.'}
+ else if(p.status==='Completado'){t=typeof stl==='function'&&/envío/.test(stl(p))?'Falta enviar el informe a Inventarios':'Plan cerrado';s=`${ap} de ${N} actividades aprobadas.`}
+ else if(pend.length){const v=pend.filter(a=>(a.deadline||p.deadline)<T()).length;t=`Falta${pend.length>1?'n':''} ${pend.length} foto${pend.length>1?'s':''} de la sucursal`;s=(v?v+' ya vencida'+(v>1?'s':'')+'. ':'')+(rev.length?rev.length+' en revisión. ':'')+(ap?ap+' aprobada'+(ap>1?'s':'')+'.':'')}
+ else if(dr.length){t='La sucursal tiene fotos listas sin enviar';s=me.role==='sucursal'?'Revisa las fotos y envíalas a revisión.':'Aún no las envía a revisión.'}
+ else if(rev.length){t=`Falta revisar ${rev.length} evidencia${rev.length>1?'s':''}`;s='La sucursal ya cumplió su parte; el plan espera la revisión.'}
+ else return '';
+ return `<div class="card mjsig"><small>Siguiente paso</small><b>${t}</b>${s?`<span>${s}</span>`:''}</div>`};
+
+/* ---------- Envolturas (solo si el interruptor está encendido) ---------- */
+const _dash=V.dash;V.dash=function(){if(MJ.on()&&me.role==='sucursal'&&!MJ.full)return hoyView();return _dash.apply(this,arguments)};
+const _dn=dashNew;dashNew=function(){const h=_dn.apply(this,arguments);if(!MJ.on()||DS.pres||DS.vis||DS.cmp)return h;const i=h.indexOf('<div class="dcx pbi">');return i<0?h:h.slice(0,i)+atender()+h.slice(i)};
+const _dec=decide;decide=function(id,i,ok){const p=db.plans.find(x=>x.id===id),a=p&&p.acts[i],b=a&&a.st;const r=_dec.apply(this,arguments);if(a&&a.st!==b)MJ.rv++;return r};
+
+/* ---------- 2. Revisión rápida: motivos, avance y teclas ---------- */
+const MOT=['Foto borrosa u oscura','No corresponde a la actividad','No se ve el área completa','Trabajo incompleto','Falta la foto del después'];
+function revPost(){
+ document.querySelectorAll('textarea[id^="mo-"]').forEach(t=>{if(t.dataset.mj)return;t.dataset.mj=1;const k=t.id.slice(3),c=document.createElement('div');c.className='mjmot';c.innerHTML='<small>Motivo rápido de corrección</small>'+MOT.map(m=>`<button type="button" class="sec">${m}</button>`).join('')+'<button type="button" class="sec">Otro…</button>';
+  c.onclick=e=>{const b=e.target.closest('button');if(!b)return;t.style.display='block';if(b.textContent!=='Otro…'){t.value=b.textContent;RVOBS[k]=t.value;c.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));t.blur()}else t.focus()};t.parentNode.insertBefore(c,t.nextSibling)});
+ const h=document.querySelector('main .ph');if(h&&!document.getElementById('mjrvp')){const n=document.querySelectorAll('.rvc').length;h.insertAdjacentHTML('afterend',`<div id="mjrvp" class="mjrvp"><span><b>${MJ.rv}</b> revisada${MJ.rv===1?'':'s'} en esta sesión · <b>${navCount('review')}</b> pendiente${navCount('review')===1?'':'s'}</span><span class="mjk">Teclas: <kbd>1</kbd>–<kbd>4</kbd> eficacia · <kbd>A</kbd> aprobar · <kbd>C</kbd> corrección · <kbd>J</kbd>/<kbd>K</kbd> siguiente/anterior</span></div>`)}}
+document.addEventListener('keydown',e=>{if(!MJ.on()||!me||view!=='review'||e.ctrlKey||e.metaKey||e.altKey)return;const tg=e.target;if(tg&&(/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)||tg.isContentEditable))return;if(document.querySelector('.ov'))return;
+ const card=document.querySelector('.rvc.sel')||document.querySelector('.rvc');if(!card)return;const k=e.key.toLowerCase();
+ if(/^[1-4]$/.test(k)){const b=card.querySelectorAll('.rve button')[+k-1];if(b){b.click();e.preventDefault()}}
+ else if(k==='a'){const b=card.querySelector('.rva button:not(.no)');if(b){b.click();e.preventDefault()}}
+ else if(k==='c'){const b=card.querySelector('.rva button.no');if(b){b.click();e.preventDefault()}}
+ else if(k==='j'||k==='k'){const it=[...document.querySelectorAll('.rvl .rli')];const i=it.findIndex(x=>x.classList.contains('on'));const n=it[i+(k==='j'?1:-1)];if(n){n.click();e.preventDefault()}}});
+
+/* ---------- 5. Nuevo plan: actividades frecuentes y copiar pendientes ---------- */
+const norm=s=>String(s||'').trim().replace(/\s+/g,' ');
+function frecuentes(){const m=new Map();myPlans().slice(-300).forEach(p=>p.acts.forEach(a=>{const t=norm(a.text);if(t.length<6||t.length>90)return;const k=t.toLowerCase();const o=m.get(k)||{t,n:0};o.n++;m.set(k,o)}));return [...m.values()].filter(x=>x.n>=2).sort((a,b)=>b.n-a.n).slice(0,8).map(x=>x.t)}
+function ponAct(t){let r=[...document.querySelectorAll('#na .arow')].find(x=>!x.querySelector('.at').value.trim());if(!r){addAct();const l=document.querySelectorAll('#na .arow');r=l[l.length-1]}const i=r.querySelector('.at');i.value=t;i.dispatchEvent(new Event('input',{bubbles:true}));try{Draft.save()}catch(_){}}
+window.mjAdd=b=>{ponAct(b.dataset.t);b.classList.add('on');b.disabled=true};
+window.mjCopy=()=>{const p=mjPrev();if(!p)return;p.acts.filter(a=>['Pendiente','Rechazada'].includes(a.st)).forEach(a=>ponAct(norm(a.text)));const e=document.getElementById('mjcp');if(e)e.remove();toast('Actividades copiadas del plan '+p.id)};
+const mjPrev=()=>{const r=($('#nr')||{}).value,b=($('#nb')||{}).value;if(!b)return null;return myPlans().filter(p=>p.branch===b&&String(p.region)===String(r)&&p.acts.some(a=>['Pendiente','Rechazada'].includes(a.st))).sort((x,y)=>String(y.visit).localeCompare(String(x.visit)))[0]||null};
+function cpBanner(){const old=document.getElementById('mjcp');if(old)old.remove();const p=mjPrev(),na=document.getElementById('na');if(!p||!na)return;const n=p.acts.filter(a=>['Pendiente','Rechazada'].includes(a.st)).length;
+ na.insertAdjacentHTML('beforebegin',`<div id="mjcp" class="mjcp">${esc(p.branch)} tiene ${n} actividad${n>1?'es':''} sin cerrar del plan ${esc(p.id)}. <button type="button" class="sec" onclick="mjCopy()">Copiarla${n>1?'s':''} a este plan</button></div>`)}
+function nuevoPost(){const na=document.getElementById('na');if(!na||document.getElementById('mjfq'))return;const f=frecuentes();
+ if(f.length)na.insertAdjacentHTML('beforebegin',`<div id="mjfq" class="mjfq"><small>Actividades frecuentes (toca para agregar)</small><div>${f.map(t=>`<button type="button" class="sec" data-t="${esc(t)}" onclick="mjAdd(this)">+ ${esc(t)}</button>`).join('')}</div></div>`);
+ const nb=document.getElementById('nb');if(nb&&!nb.dataset.mj){nb.dataset.mj=1;nb.addEventListener('change',cpBanner)}cpBanner()}
+
+/* ---------- Después de cada pintado ---------- */
+const _r=render;render=function(){if(view!=='dash')MJ.full=false;const r=_r.apply(this,arguments);if(!MJ.on()||!me||!db)return r;try{document.body.classList.add('mj');if(view==='review')revPost();if(view==='nuevo')nuevoPost()}catch(e){try{nxLog('mejoras: '+(e&&e.message||e))}catch(_){}}return r};
+if(typeof me!=='undefined'&&me&&typeof db!=='undefined'&&db)try{render()}catch(_){}
+})();
+</script></body></html>
