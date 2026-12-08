@@ -50,3 +50,14 @@ Deno.test("lo que no es un DTE certificado legible NO se usa (null): sin autoriz
   assert.equal(leerDteCertificado(""), null); assert.equal(analizarXml("<a><b></a>"), null);
   assert.equal(textoFrase(99, 1), null, "una frase que la SAT no publica no se inventa");
 });
+
+Deno.test("XML certificado: dirección del emisor y del receptor (para la representación impresa)", () => {
+  const x = `<dte:GTDocumento xmlns:dte="http://www.sat.gob.gt/dte/fel/0.2.0"><dte:SAT><dte:DTE><dte:DatosEmision><dte:DatosGenerales Tipo="FPEQ" FechaHoraEmision="2026-12-08T10:15:00-06:00" CodigoMoneda="GTQ"/>
+  <dte:Emisor NITEmisor="1234567" NombreEmisor="EMISOR" NombreComercial="COMERCIAL" CodigoEstablecimiento="1" AfiliacionIVA="PEQ"><dte:DireccionEmisor><dte:Direccion>4a calle 2-15</dte:Direccion><dte:CodigoPostal>01001</dte:CodigoPostal><dte:Municipio>Santa Cruz del Quiché</dte:Municipio><dte:Departamento>Quiché</dte:Departamento><dte:Pais>GT</dte:Pais></dte:DireccionEmisor></dte:Emisor>
+  <dte:Receptor IDReceptor="CF" NombreReceptor="CONSUMIDOR FINAL"><dte:DireccionReceptor><dte:Direccion>Ciudad</dte:Direccion></dte:DireccionReceptor></dte:Receptor>
+  <dte:Items><dte:Item NumeroLinea="1" BienOServicio="B"><dte:Cantidad>1</dte:Cantidad><dte:Descripcion>X</dte:Descripcion><dte:PrecioUnitario>1</dte:PrecioUnitario><dte:Precio>1</dte:Precio><dte:Descuento>0</dte:Descuento><dte:Total>1</dte:Total></dte:Item></dte:Items>
+  <dte:Totales><dte:GranTotal>1.00</dte:GranTotal></dte:Totales></dte:DatosEmision></dte:DTE><dte:Certificacion><dte:NITCertificador>77454820</dte:NITCertificador><dte:NombreCertificador>CERT</dte:NombreCertificador><dte:NumeroAutorizacion Serie="A1" Numero="2">A1B2C3D4-0BCF-4C35-9661-6791E5ADF2DC</dte:NumeroAutorizacion><dte:FechaHoraCertificacion>2026-12-08T10:15:30-06:00</dte:FechaHoraCertificacion></dte:Certificacion></dte:SAT></dte:GTDocumento>`;
+  const d = leerDteCertificado(x)!;
+  if (d.emisor.direccion !== "4a calle 2-15, Santa Cruz del Quiché, Quiché") throw new Error(`emisor: ${d.emisor.direccion}`);
+  if (d.receptor.direccion !== "Ciudad") throw new Error(`receptor: ${d.receptor.direccion}`);
+});

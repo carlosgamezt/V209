@@ -25,3 +25,11 @@ Deno.test("PDF oficial (producción): contenido del XML, sin rótulos de prueba,
   assert.throws(() => pdfDemo({ ...base, formato: "carta", modo: "oficial", serie: null }), /oficial necesita/);
   assert.throws(() => pdfDemo({ ...base, formato: "carta", modo: "oficial", autorizacion: "SIM-123" }), /simulada/);
 });
+
+Deno.test("PDF oficial carta: diseño «H · Corporativa» (Carlos, 8-dic-2026) con los datos del XML, total en letras y B/S", () => {
+  const xml = { comercial: "HERRERÍA DE PRUEBA", establecimiento: "1", direccion: "Ciudad, Santa Cruz del Quiché, Quiché", receptorDireccion: "Ciudad", fechaEmision: "2026-12-08T10:15:00-06:00", moneda: "GTQ" };
+  const t = texto(pdfDemo({ ...base, formato: "carta", modo: "oficial", xml, receptorId: "NIT CF", tipo: { codigo: "FPEQ", titulo: "Factura Pequeño Contribuyente" }, lineas: [{ ...base.lineas[0], bs: "B", descuento: "0" }] }));
+  assert.match(t, /FACTURA PEQUE/); assert.match(t, /Total en letras/); assert.match(t, /UN QUETZAL CON 00\/100/); assert.match(t, /B\/S/);
+  assert.match(t, /Quich/, "dirección del emisor del XML"); assert.match(t, /NIT CF/); assert.match(t, /Moneda GTQ/); assert.match(t, /Procesado por/);
+  assert.doesNotMatch(t, /PRUEBAS|SIN VALOR FISCAL|DEMOSTRACI|TEST/);
+});

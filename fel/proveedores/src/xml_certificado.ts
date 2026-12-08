@@ -40,8 +40,8 @@ export interface ItemDte { linea: string; bienOServicio: string; cantidad: strin
 export interface FraseDte { tipo: number; escenario: number; resolucion?: string; fechaResolucion?: string; /** Texto oficial del catálogo de la SAT (con la resolución si la lleva). null si la SAT no publica esa combinación en el catálogo vigente. */ texto: string | null }
 export interface DteCertificado {
   tipo: string; fechaEmision: string; moneda: string;
-  emisor: { nit: string; nombre: string; nombreComercial: string; establecimiento: string; afiliacionIva: string };
-  receptor: { id: string; nombre: string };
+  emisor: { nit: string; nombre: string; nombreComercial: string; establecimiento: string; afiliacionIva: string; /** Dirección del establecimiento según el XML (Dirección, municipio, departamento). */ direccion?: string };
+  receptor: { id: string; nombre: string; direccion?: string };
   frases: FraseDte[]; items: ItemDte[];
   totales: { impuestos: { nombre: string; monto: string }[]; granTotal: string };
   certificacion: { nit: string; nombre: string; autorizacion: string; serie: string; numero: string; fecha: string };
@@ -76,6 +76,8 @@ export function leerDteCertificado(xml: string): DteCertificado | null {
     totales: { impuestos: hijos(hijo(tot, "TotalImpuestos"), "TotalImpuesto").map((x) => ({ nombre: x.attrs.NombreCorto ?? "", monto: x.attrs.TotalMontoImpuesto ?? "0" })), granTotal: txt(tot, "GranTotal") },
     certificacion: { nit: txt(cert, "NITCertificador"), nombre: txt(cert, "NombreCertificador"), autorizacion: aut.texto.trim(), serie: aut.attrs.Serie ?? "", numero: aut.attrs.Numero ?? "", fecha: txt(cert, "FechaHoraCertificacion") },
   };
+  const dir = (n: Nodo | undefined) => n ? [txt(n, "Direccion"), txt(n, "Municipio"), txt(n, "Departamento")].map((x) => x.trim()).filter(Boolean).join(", ") : "";
+  const de = dir(hijo(emi, "DireccionEmisor")), dr = dir(hijo(rec, "DireccionReceptor")); if (de) r.emisor.direccion = de; if (dr) r.receptor.direccion = dr;
   const ref = buscar(emision, "ReferenciasNota");
   if (ref) r.referenciaNota = { autorizacion: ref.attrs.NumeroAutorizacionDocumentoOrigen ?? "", serie: ref.attrs.SerieDocumentoOrigen ?? "", numero: ref.attrs.NumeroDocumentoOrigen ?? "", fechaEmision: ref.attrs.FechaEmisionDocumentoOrigen ?? "", motivo: ref.attrs.MotivoAjuste ?? "" };
   const ab = buscar(emision, "AbonosFacturaCambiaria");
