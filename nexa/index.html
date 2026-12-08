@@ -13,7 +13,8 @@ window.PA_CONFIG = {
   cache: true,            /* copia local de planes (modo sesión: se borra al cerrar sesión) */
   cacheRoles: ['admin'],  /* la copia solo para este rol */
   /* v518: pantalla «Seguridad de la cuenta» (verificación en dos pasos). 'admin' = piloto; 'all' = todos; false = oculta. Reversión: false. */
-  mfaUi: 'admin'
+  /* v578 · C22: verificación en dos pasos EN PAUSA (Carlos 8-dic-2026); se reemplazará por un PIN de 4 dígitos. Reactivar: 'admin'. */
+  mfaUi: false
 };
 </script><title>Nexa v566</title>
 <style>
@@ -1511,7 +1512,7 @@ html:root body header.top:has(.nxav) #fcs{font-size:15px!important;height:40px!i
 
 /* v580 · Apariencia (Claro / Oscuro / Automático) en Mi cuenta */
 .nxtema{cursor:default}.nxseg{display:flex;margin-left:auto;background:#ececf0;border-radius:9px;padding:2px;gap:2px;flex:none}.nxseg button{all:unset;padding:6px 10px;border-radius:7px;font-size:12.5px;font-weight:600;color:#6e6e73;cursor:pointer;line-height:1.2}.nxseg button.selected{background:#fff;color:#1d1d1f;box-shadow:0 1px 3px rgba(0,0,0,.14)}.nxseg button:focus-visible{outline:2px solid #0071e3;outline-offset:1px}
-</style><script id="nx-apps-js">/* v575 · Apps estilo lanzador + menú Perfil. Usa solo datos ya cargados (window.__HOTEL/__PLAT de mi_contexto, navCount): sin consultas nuevas. */
+</style><script id="nx-apps-js">/* v578 · el botón ATRÁS del teléfono cierra Apps y Mi cuenta (estilo en línea que reconoce el manejador v387). v575 · Apps estilo lanzador + menú Perfil. Usa solo datos ya cargados (window.__HOTEL/__PLAT de mi_contexto, navCount): sin consultas nuevas. */
 (function(){
 const IC={
 sg:'<svg viewBox="0 0 48 48"><rect x="10" y="8" width="28" height="34" rx="6" fill="var(--nxb2)"/><rect x="17" y="5" width="14" height="7" rx="3.5" fill="var(--nxb1)"/><path d="M17 26l5 5 9-10" fill="none" stroke="var(--nxb1)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -1533,14 +1534,14 @@ window.nxIni=ini;
 function cerrar(id){const d=document.getElementById(id);if(d)d.remove();document.removeEventListener('keydown',esc)}
 function esc(e){if(e.key==='Escape'){cerrar('nxap');cerrar('nxpf')}}
 function posicion(box,btn){if(!btn||innerWidth<761)return;const r=btn.getBoundingClientRect();box.style.setProperty('--nxy',(r.bottom+8)+'px');box.style.setProperty('--nxx',Math.max(12,Math.min(r.left,innerWidth-452))+'px')}
-window.nxApps=function(modo,btn){cerrar('nxpf');cerrar('nxap');const full=modo==='full';const d=document.createElement('div');d.id='nxap';d.className=full?'full':'menu';d.setAttribute('role','dialog');d.setAttribute('aria-label','Apps');
+window.nxApps=function(modo,btn){cerrar('nxpf');cerrar('nxap');const full=modo==='full';const d=document.createElement('div');d.id='nxap';d.style.cssText='position:fixed;inset:0';d.className=full?'full':'menu';d.setAttribute('role','dialog');d.setAttribute('aria-label','Apps');
  const nom=String((typeof me!=='undefined'&&me&&me.name)||'').trim().split(/\s+/)[0]||'';
  d.innerHTML=full?`<div class="nxapbox"><div class="nxtop"><img src="icon-192.png?v=473" alt=""><b>Nexa</b><button type="button" class="nxav" data-pf aria-label="Mi cuenta">${ini()}</button></div><h1>Apps</h1><p class="nxhi">${nom?'Hola, '+E(nom)+'. ':''}Elige con qué quieres trabajar.</p><div class="nxgrid">${tiles(false)}</div></div>`
   :`<div class="nxdim"></div><div class="nxapbox"><div class="nxgrab"></div><h3 class="nxh3">Tus apps</h3><div class="nxgrid">${tiles(true)}</div></div>`;
  document.body.appendChild(d);posicion(d,btn);
- d.addEventListener('click',ev=>{const t=ev.target;if(t.closest('[data-pf]')){nxPerfil(t.closest('[data-pf]'));return}const a=t.closest('.nxapp');if(a){const x=lista().find(z=>z.k===a.dataset.k);if(x&&x.u){location.href=x.u;return}cerrar('nxap');return}if(t.classList.contains('nxdim'))cerrar('nxap')});
+ d.addEventListener('click',ev=>{const t=ev.target;if(t.closest('[data-pf]')){nxPerfil(t.closest('[data-pf]'));return}const a=t.closest('.nxapp');if(a){const x=lista().find(z=>z.k===a.dataset.k);if(x&&x.u){try{sessionStorage.setItem('nx_desde_apps','1')}catch(_){}location.href=x.u;return}cerrar('nxap');return}if(t.classList.contains('nxdim'))cerrar('nxap')});
  document.addEventListener('keydown',esc);const f=d.querySelector('.nxapp');if(f&&!full)try{f.focus({preventScroll:true})}catch(_){}};
-window.nxPerfil=function(btn){cerrar('nxpf');const d=document.createElement('div');d.id='nxpf';d.setAttribute('role','dialog');d.setAttribute('aria-label','Mi cuenta');
+window.nxPerfil=function(btn){cerrar('nxpf');const d=document.createElement('div');d.id='nxpf';d.style.cssText='position:fixed;inset:0';d.setAttribute('role','dialog');d.setAttribute('aria-label','Mi cuenta');
  const st=matchMedia('(display-mode: standalone)').matches||navigator.standalone;const pon=typeof Push!=='undefined'&&!!Push.on;const mfa=typeof MFA!=='undefined'&&!!(MFA.ok&&MFA.ok());
  const rol=(typeof ROLES!=='undefined'&&me&&ROLES[me.role])||'';const ver=(typeof VER_LBL!=='undefined'&&typeof APP_VER!=='undefined')?VER_LBL(APP_VER):'';
  const sub=me&&me.role==='sucursal'&&me.branch?me.branch:rol;
@@ -1576,7 +1577,8 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v579 · Hotel: la factura del check-in/cobro busca sola el nombre del NIT/DPI de la reservación cuando no está guardado (antes decía «Falta el nombre»). */
 /* v580 · Modo oscuro con Automático por omisión (apple/tema.js + apple/oscuro-sistegua.css, solo se descarga en oscuro). Apariencia en Mi cuenta. Sin consultas nuevas. */
 /* v581 · Hotel: «Hacer check-in» se queda en la hoja con «Haciendo check-in…» y pasa directo a «Check-in listo» (sin volver al listado); el cajero recibe el NIT de la reservación para la factura. */
-const APP_VER='v581';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+/* v584 · Botón ATRÁS en todo Nexa: cierra el menú «Más», hojas de Apps/Mi cuenta y ventanas; vuelve a la pantalla anterior (no siempre al Inicio); desde el Inicio abre Apps (2+ apps); Hotel, Gastos y Panel CORE igual. C22: verificación en dos pasos en pausa. */
+const APP_VER='v584';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
@@ -2710,7 +2712,7 @@ async function mfaVerify(quitar){const c=await mfaCode();if(!c)return;if(quitar&
 function logout(){window.__lo=1;window.VH&&(VH.length=0);pendSend(false,true);if(Supa.on){const fin=()=>{if(!me)return;Up.resumed=false;Supa.cleanup();me=null;db=null;view='dash';cur=null;pnOpen=false;render()};
   Promise.resolve().then(()=>Supa.sb.auth.signOut({scope:'local'})).catch(()=>Supa.sb.auth.signOut({scope:'local'})).catch(()=>{}).finally(()=>nxSinSesion());setTimeout(()=>{nxSinSesion();fin()},1500);return}sessionStorage.removeItem('pa_me');me=null;render()}
 window.BACKV=null;const verPlan=id=>{try{if(me&&me.role==='sucursal'&&db){let ch=0;db.notifs.forEach(n=>{if(n.pid===id&&n.to.includes(me.id)&&!n.read.includes(me.id)){n.read.push(me.id);ch=1}});if(ch)save()}}catch(e){}window.BACKV=view!=='plans'?view:null;view='plans';open_(id)},backPlan=()=>{if(window.BACKV){view=window.BACKV;window.BACKV=null}open_(null)},atras=()=>{backPlan()};
-window.VH=[];const go=v=>{VH.length=0;try{document.querySelectorAll('aside.open').forEach(x=>x.classList.remove('open'))}catch(e){}window.PKALL=0;window.BACKV=null;window.PQ='';window.PK='';const _chg=v!==view;view=v;cur=null;pnOpen=false;if(_chg){try{window.scrollTo(0,0)}catch(e){}}render();if(_chg){try{window.scrollTo(0,0)}catch(e){}}try{window.__navSync&&__navSync()}catch(e){}},navTo=v=>{try{window.__mv=null;document.querySelectorAll('aside.open').forEach(x=>x.classList.remove('open'))}catch(e){}if(v===view&&!cur&&!pnOpen&&me){const up=e=>{try{e.scrollTo({top:0,behavior:'smooth'})}catch(_){e.scrollTop=0}};up(window);document.querySelectorAll('main,#app').forEach(e=>{if(e.scrollTop>0)up(e)});return}go(v)},open_=id=>{cur=id;const p=id&&db.plans.find(x=>x.id===id);if(p&&me.role==='sucursal'&&!p.readAt){p.readAt=Date.now();p.readBy=me.name;save()}render()};
+window.VH=[];const go=v=>{VH.length=0;try{document.querySelectorAll('aside.open').forEach(x=>x.classList.remove('open'))}catch(e){}window.PKALL=0;window.BACKV=null;window.PQ='';window.PK='';const _chg=v!==view;view=v;cur=null;pnOpen=false;if(_chg){try{window.scrollTo(0,0)}catch(e){}}render();if(_chg){try{window.scrollTo(0,0)}catch(e){}}try{window.__navSync&&__navSync()}catch(e){}},navTo=v=>{window.__nxApB=0;try{if(me&&v!==view&&VIEWS[view]){const S=window.__VS||(window.__VS=[]);if(S[S.length-1]!==view)S.push(view);if(S.length>20)S.shift()}}catch(e){}try{window.__mv=null;document.querySelectorAll('aside.open').forEach(x=>x.classList.remove('open'))}catch(e){}if(v===view&&!cur&&!pnOpen&&me){const up=e=>{try{e.scrollTo({top:0,behavior:'smooth'})}catch(_){e.scrollTop=0}};up(window);document.querySelectorAll('main,#app').forEach(e=>{if(e.scrollTop>0)up(e)});return}go(v)},open_=id=>{cur=id;const p=id&&db.plans.find(x=>x.id===id);if(p&&me.role==='sucursal'&&!p.readAt){p.readAt=Date.now();p.readBy=me.name;save()}render()};
 const readAll=()=>{unread().forEach(n=>n.read.push(me.id));save();render()};
 window.updTT=()=>{const e=$('#ntt');if(e){const n=[...document.querySelectorAll('#na .at')].filter(x=>x.value.trim()).length;if(e.textContent!=n)e.textContent=n}};setInterval(()=>{try{updTT()}catch(e){}},400);document.addEventListener('input',()=>updTT(),true);document.addEventListener('change',()=>updTT(),true);
 const invBranches=r=>branchesOf(r).filter(b=>invCan(me,{region:String(r),branch:b}));
@@ -3147,7 +3149,8 @@ addEventListener('storage',async e=>{if(Supa.on||e.key!==Local.key)return;db=awa
   const ov2=ov||[...document.querySelectorAll('.ov')].pop();
   const done=()=>toTop(n);
   try{
-  if(ov2){ov2.remove();done();return}
+  const asd=document.querySelector('aside.open');if(asd&&!ov2){asd.classList.remove('open');window.__mv=null;try{window.__navSync&&__navSync()}catch(x){}done();return}
+  if(ov2){if(ov2.id==='nxap')window.__nxApB=1;ov2.remove();done();return}
   if(cur){backPlan();done();return}
   if(view==='arqueos'&&ARQ.d){arqBack();done();return}
   if(UED){UED=null;render();done();return}
@@ -3155,7 +3158,8 @@ addEventListener('storage',async e=>{if(Supa.on||e.key!==Local.key)return;db=awa
   if(RE){RE=null;render();done();return}
   if(typeof TRASH!=='undefined'&&TRASH){TRASH=null;render();done();return}
   if(pnOpen){pnOpen=false;render();done();return}
-  if(view!=='dash'){go('dash');top0();done();return}
+  if(view!=='dash'){let S=window.__VS||[],pv='dash';while(S.length){const x=S.pop();if(x!==view&&VIEWS[x]&&(typeof VW==='undefined'||!Array.isArray(VW)||VW.includes(x))){pv=x;break}}go(pv);top0();done();return}
+  if(document.getElementById('nxap')==null&&typeof nxAppsVarias==='function'&&nxAppsVarias()&&typeof nxApps==='function'&&!window.__nxApB){nxApps('full');done();return}
   if((window.scrollY||document.documentElement.scrollTop)>80){try{window.scrollTo({top:0,behavior:'smooth'})}catch(x){window.scrollTo(0,0)}done();return}
   }catch(x){done();return}
   /* ya en Inicio y sin nada que cerrar: aviso; una segunda pulsación sale de la app */

@@ -26,6 +26,20 @@ for(const [dev,mob] of [['pc',false],['cel',true]]){
  await p.screenshot({path:`${OUT}/${dev}-4-perfil.png`});
  await p.evaluate(()=>{window.__lgo=0;const o=window.logout;window.logout=()=>{window.__lgo=1}});await p.click('#nxpf [data-a=salir]');ok(await p.evaluate(()=>window.__lgo===1),dev+': Salir llama a logout');
  await p.evaluate(()=>{window.__push=0;Push.enable=()=>{window.__push=1};Push.disableSafe=()=>{window.__push=2}});await p.click('header .nxav');await p.click('#nxpf [data-a=push]');ok(await p.evaluate(()=>window.__push>0),dev+': Avisos activa/desactiva');
+ /* v578: botón ATRÁS del teléfono */
+ await p.click('header .nxav');await p.waitForTimeout(300);await p.evaluate(()=>history.back());await p.waitForTimeout(600);ok(!(await p.$('#nxpf')),dev+': ATRÁS cierra Mi cuenta');
+ await p.click('header .nxapb');await p.waitForTimeout(300);await p.evaluate(()=>history.back());await p.waitForTimeout(600);ok(!(await p.$('#nxap')),dev+': ATRÁS cierra Tus apps');
+ await p.evaluate(()=>nxApps('full'));await p.click('#nxap h1');await p.evaluate(()=>history.back());await p.waitForTimeout(600);ok(!(await p.$('#nxap'))&&await p.evaluate(()=>!!me),dev+': ATRÁS cierra la pantalla Apps y deja Planes');
+ /* v584: pantalla anterior, menú Más y Apps desde el Inicio */
+ const vw=()=>p.evaluate(()=>view);const bk=async()=>{await p.evaluate(()=>history.back());await p.waitForTimeout(500)};const tap=()=>p.mouse.click(5,300);
+ await p.evaluate(()=>{navTo('dash')});await tap();await p.evaluate(()=>navTo('plans'));await tap();await p.evaluate(()=>navTo('users'));await tap();
+ await bk();ok(await vw()==='plans',dev+': ATRÁS desde Usuarios vuelve a Planes (pantalla anterior), no al Inicio');
+ await tap();await bk();ok(await vw()==='dash',dev+': ATRÁS otra vez vuelve al Inicio');
+ await p.evaluate(()=>{const a=document.querySelector('aside');if(a)a.classList.add('open')});await tap();await p.evaluate(()=>{const a=document.querySelector('aside');if(a)a.classList.add('open')});
+ if(await p.$('aside.open')){await bk();ok(!(await p.$('aside.open'))&&await vw()==='dash',dev+': ATRÁS cierra el menú Más')}
+ await tap();await bk();ok(!!(await p.$('#nxap.full')),dev+': ATRÁS desde el Inicio abre Apps');
+ await p.click('#nxap h1');await bk();ok(!(await p.$('#nxap')),dev+': ATRÁS cierra Apps');
+ await tap();await bk();ok(!(await p.$('#nxap'))&&await p.evaluate(()=>/otra vez para salir/.test(document.body.innerText)),dev+': y luego avisa «Presiona atrás otra vez para salir»');
  await p.evaluate(()=>{location.hash='apps'});await p.evaluate(()=>nxAppsAuto());ok(!!(await p.$('#nxap.full')),dev+': volver con #apps abre la pantalla Apps');
  ok(p.__errs.length===0,dev+': sin errores '+p.__errs.join(' '));await p.context().close()}
 for(const rol of ['sucursal','supervisor']){const u=us.find(x=>x.role===rol);if(!u)continue;const p=await abrir(b,port,u.id,true);await quitarAviso(p);

@@ -24,13 +24,18 @@ async function abrir(browser, port, sesion, { movil = false } = {}) {
   // --- puertas de acceso ---
   let p = await abrir(browser, port, null); await p.waitForSelector('.card'); ok((await p.innerText('body')).includes('Inicia sesión en NEXA'), 'sin sesión: pide entrar a NEXA'); await p.context().close();
   p = await abrir(browser, port, a1); await p.waitForFunction(() => document.body.innerText.includes('Sin acceso')); ok(!(await p.innerText('body')).includes('Resumen'), 'una persona que no es administradora de plataforma ve «Sin acceso» y ningún dato'); await p.context().close();
-  p = await abrir(browser, port, adm1); await p.waitForFunction(() => document.body.innerText.includes('Falta activar tu segundo factor')); ok(true, 'administrador sin segundo factor: se le pide activarlo (no ve datos)'); await p.context().close();
+  /* v578 · C22: con la verificación en dos pasos en pausa (core.html MFA_OBLIGATORIA=false y plataforma_mfa_obligatoria=0) el administrador entra solo con contraseña */
+  const PAUSA = /const MFA_OBLIGATORIA=false/.test(fs.readFileSync(path.join(__dirname, '../../nexa/core.html'), 'utf8'));
+  if (PAUSA) { p = await abrir(browser, port, adm1); await p.waitForSelector('.top'); await p.waitForFunction(() => document.querySelector('#vista') && document.querySelector('#vista').innerText.includes('Empresas'), null, { timeout: 15000 }); ok(!(await p.innerText('body')).includes('Verificación en dos pasos') && !(await p.locator('.msg.mal').count()), 'C22 en pausa: el administrador sin segundo factor entra al panel sin código y sin errores'); await p.context().close() }
+  else {
+    p = await abrir(browser, port, adm1); await p.waitForFunction(() => document.body.innerText.includes('Falta activar tu segundo factor')); ok(true, 'administrador sin segundo factor: se le pide activarlo (no ve datos)'); await p.context().close();
+    // sesión nueva (aal1) con factor ya inscrito → puerta de código
+    const adm1b = await login('core.prueba.adm@example.com', process.env.ADM_PASS);
+    p = await abrir(browser, port, adm1b); await p.waitForSelector('#cod'); ok((await p.innerText('body')).includes('Verificación en dos pasos'), 'administrador con factor y sesión nivel 1: pide el código de 6 dígitos');
+    await p.fill('#cod', '000000'); await p.click('[data-act=verif]'); await p.waitForFunction(() => document.querySelector('#er').textContent.length > 0); ok((await p.innerText('#er')).includes('incorrecto'), 'un código incorrecto no da acceso');
+    await p.fill('#cod', totp(secret)); await Promise.all([p.waitForNavigation({ timeout: 15000 }).catch(() => { }), p.click('[data-act=verif]')]); await p.waitForTimeout(3000); if (!(await p.locator('.top').count())) console.log('DEBUG', (await p.innerText('body')).slice(0, 400).replace(/\n/g, ' / '), (await p.locator('#er').count()) ? await p.innerText('#er') : '-', p.__errs.join(';')); await p.waitForSelector('.top', { timeout: 15000 }); ok((await p.innerText('body')).includes('Resumen'), 'con el código correcto entra al panel (sesión nivel 2)'); await p.context().close();
+  }
   const { sesion, secret } = await aal2('core.prueba.adm@example.com', process.env.ADM_PASS);
-  // sesión nueva (aal1) con factor ya inscrito → puerta de código
-  const adm1b = await login('core.prueba.adm@example.com', process.env.ADM_PASS);
-  p = await abrir(browser, port, adm1b); await p.waitForSelector('#cod'); ok((await p.innerText('body')).includes('Verificación en dos pasos'), 'administrador con factor y sesión nivel 1: pide el código de 6 dígitos');
-  await p.fill('#cod', '000000'); await p.click('[data-act=verif]'); await p.waitForFunction(() => document.querySelector('#er').textContent.length > 0); ok((await p.innerText('#er')).includes('incorrecto'), 'un código incorrecto no da acceso');
-  await p.fill('#cod', totp(secret)); await Promise.all([p.waitForNavigation({ timeout: 15000 }).catch(() => { }), p.click('[data-act=verif]')]); await p.waitForTimeout(3000); if (!(await p.locator('.top').count())) console.log('DEBUG', (await p.innerText('body')).slice(0, 400).replace(/\n/g, ' / '), (await p.locator('#er').count()) ? await p.innerText('#er') : '-', p.__errs.join(';')); await p.waitForSelector('.top', { timeout: 15000 }); ok((await p.innerText('body')).includes('Resumen'), 'con el código correcto entra al panel (sesión nivel 2)'); await p.context().close();
   // --- panel con sesión aal2, PC ---
   p = await abrir(browser, port, sesion); await p.waitForSelector('.top');
   const txt = async () => (await p.innerText('#vista')), esperar = async (t, ms = 15000) => p.waitForFunction(x => document.querySelector('#vista') && document.querySelector('#vista').innerText.includes(x), t, { timeout: ms });
