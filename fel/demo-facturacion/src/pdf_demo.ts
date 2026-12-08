@@ -17,6 +17,8 @@ export interface DatosPdf { empresa: string; nit: string; receptor: string; rece
   fiscal?: { impuestos: { nombre: string; monto: string }[]; total: string; frases: string[]; abonos?: { numero: string; vencimiento: string; monto: string }[] };
   /** Enlace del verificador público de la SAT para el QR (armado con datos del XML certificado: ver qr.ts · urlVerificadorSat). Sin él no se dibuja QR. */
   qr?: string;
+  /** Certificador que firmó el DTE (del XML certificado): en la representación impresa OFICIAL se muestran su nombre, su NIT y la fecha de certificación. */
+  certificador?: { nombre: string; nit: string; fecha: string };
   /** Marca de anulación: «anulado» (hecho confirmado, definitivo) o «solicitada» (pendiente de conciliar). `fechaAnulacion` ya viene formateada dd/mm/aaaa. */
   anulacion?: "anulado" | "solicitada"; fechaAnulacion?: string;
   /** Tipo de documento (catálogo central). Sin él se rotula «Factura» como siempre. `enPruebas`: el tipo se puede elaborar y ver, pero NO se certifica todavía. */
@@ -81,7 +83,7 @@ function ensamblarN(W: number, H: number, paginas: Cmd[][]): Uint8Array {
 function rotulos(d: DatosPdf) {
   const modo = d.modo ?? "simulado", sim = String(d.autorizacion ?? "").toUpperCase().startsWith("SIM-");
   if (modo === "oficial") {
-    if (!d.serie || !d.numero || !d.autorizacion || !d.total) throw new Error("Un documento oficial necesita serie, número, autorización e importes del certificador: no se genera ninguno.");
+    if (!d.serie || !d.numero || !d.autorizacion || !(d.total || d.fiscal?.total)) throw new Error("Un documento oficial necesita serie, número, autorización e importes del certificador: no se genera ninguno.");
     if (sim) throw new Error("Una autorización simulada (SIM-) nunca puede presentarse como oficial.");
   }
   return { modo, sim };
@@ -95,6 +97,9 @@ export function pdfDemo(d: DatosPdf): Uint8Array {
 }
 
 const BANDA: Record<ModoPdf, string> = { simulado: "DOCUMENTO NO FISCAL · DEMOSTRACIÓN · SIN VALOR FISCAL", prueba: "DOCUMENTO DE PRUEBAS (TEST) · SIN VALOR FISCAL", oficial: "" };
+/** Representación impresa OFICIAL (documento certificado en producción): sin bandas ni marcas de prueba; certificador, NIT y fecha salen del XML certificado. */
+const PIE_OFICIAL = "Representación impresa de un Documento Tributario Electrónico (FEL) certificado · NEXA FEL";
+const certificadorTxt = (c: { nombre: string; nit: string; fecha: string }) => `Certificador: ${c.nombre}${c.nit ? ` · NIT ${c.nit}` : ""}${c.fecha ? ` · Certificado el ${c.fecha.slice(0, 10).split("-").reverse().join("/")} ${c.fecha.slice(11, 19)}` : ""}`;
 const ROT_AUT = (modo: ModoPdf, sim: boolean) => (modo === "oficial" ? "Autorización" : sim ? "Autorización simulada" : "Autorización (pruebas)");
 
 function carta(d: DatosPdf, modo: ModoPdf, sim: boolean, dim: { w: number; h: number }): Uint8Array {
@@ -106,7 +111,7 @@ function carta(d: DatosPdf, modo: ModoPdf, sim: boolean, dim: { w: number; h: nu
   }
   if (d.anulacion) {   // marca de anulación: sello diagonal tenue (detrás del contenido) y una línea explícita junto al receptor
     c.push(TC(d.anulacion === "anulado" ? 70 : 60, d.anulacion === "anulado" ? 560 : 540, d.anulacion === "anulado" ? "ANULADO" : "ANULACION PENDIENTE", d.anulacion === "anulado" ? 96 : 44, d.anulacion === "anulado" ? ROJO_CLARO : AMBAR_CLARO, 28));
-    c.push(TC(48, 168, d.anulacion === "anulado" ? `DOCUMENTO ANULADO${d.fechaAnulacion ? ` el ${d.fechaAnulacion}` : ""} (${modo === "prueba" ? "prueba TEST" : "simulación"})` : "ANULACIÓN SOLICITADA · pendiente de conciliar", 10, d.anulacion === "anulado" ? ROJO : AMBAR));
+    c.push(TC(48, 168, d.anulacion === "anulado" ? `DOCUMENTO ANULADO${d.fechaAnulacion ? ` el ${d.fechaAnulacion}` : ""}${modo === "oficial" ? "" : modo === "prueba" ? " (prueba TEST)" : " (simulación)"}` : "ANULACIÓN SOLICITADA · pendiente de conciliar", 10, d.anulacion === "anulado" ? ROJO : AMBAR));
   }
   c.push(T(48, 77, d.empresa, 14, true), T(48, 92, `NIT ${d.nit}`, 10), T(380, 77, oficial ? "Documento tributario electrónico" : `Borrador ${d.numeroBorrador}`, 10, true), T(380, 92, `Fecha: ${d.fecha}`, 10));
   c.push(T(48, 120, "Receptor", 9, true, 0.4), T(48, 134, d.receptor, 11, true), T(48, 148, d.receptorId, 10), T(380, 120, "Estado", 9, true, 0.4), T(380, 134, d.estado, 11, true));
@@ -138,7 +143,7 @@ function carta(d: DatosPdf, modo: ModoPdf, sim: boolean, dim: { w: number; h: nu
   if (t + 130 + (d.fiscal ? (d.fiscal.impuestos.length + d.fiscal.frases.length * 2 + (d.fiscal.abonos?.length ?? 0)) * 12 : 0) + (d.qr ? 110 : 0) > H - 70) hojaNueva(false);   // los totales (y su nota) nunca se parten: si no caben, van completos a una hoja nueva
   t += 8; c.push(L(40, 555, t - 12));
   c.push(T(380, t + 4, "Subtotal", 10), TD(555, t + 4, q(d.subtotal), 10), T(380, t + 20, "Descuentos", 10), TD(555, t + 20, q(d.descuento), 10));
-  if (oficial) c.push(T(380, t + 38, "Impuestos", 10), TD(555, t + 38, q(d.impuestos ?? "0"), 10), T(380, t + 56, "Total", 11, true), TD(555, t + 56, q(d.total!), 11, true), ...(d.qr ? [qrCmd(d.qr, 48, t + 4, 96, false).cmd, T(160, t + 34, "Verifica este documento", 10, true), T(160, t + 48, "Escanea el código para abrirlo en el portal de la SAT.", 8.5, false, 0.35)] : []));
+  if (oficial && !d.fiscal) c.push(T(380, t + 38, "Impuestos", 10), TD(555, t + 38, q(d.impuestos ?? "0"), 10), T(380, t + 56, "Total", 11, true), TD(555, t + 56, q(d.total!), 11, true), ...(d.qr ? [qrCmd(d.qr, 48, t + 4, 96, false).cmd, T(160, t + 34, "Verifica este documento", 10, true), T(160, t + 48, "Escanea el código para abrirlo en el portal de la SAT.", 8.5, false, 0.35)] : []));
   else if (d.fiscal) {   // importes y frases del documento certificado, tal cual
     let y = t + 38; for (const x of d.fiscal.impuestos) { c.push(T(380, y, x.nombre.length > 18 ? x.nombre.slice(0, 18) : x.nombre, 9.5), TD(555, y, q(a2(x.monto)), 10)); y += 16; }
     c.push(T(380, y + 2, "TOTAL", 11, true), TD(555, y + 2, q(a2(d.fiscal.total)), 11, true));
@@ -151,7 +156,7 @@ function carta(d: DatosPdf, modo: ModoPdf, sim: boolean, dim: { w: number; h: nu
   else if (d.iva) c.push(...(d.sinIva ? [] : [T(380, t + 38, d.exento ? "Monto exento" : "Base gravable", 10), TD(555, t + 38, q(d.iva.gravable), 10), T(380, t + 54, d.exento ? "IVA (exento)" : "IVA 12 % (incluido)", 10), TD(555, t + 54, q(d.iva.iva), 10)]), T(380, t + 72, "TOTAL", 11, true), TD(555, t + 72, q(d.iva.total), 11, true), ...(d.exento ?? []).flatMap((x, k) => envolver(x, 62).map((y, j) => T(48, t + 4 + (k * 2 + j) * 11, y, 8, true, 0.3))), T(48, t + 92, modo === "prueba" ? `Importes de ${d.exento ? "un documento certificado" : "una factura certificada"} en el ambiente de PRUEBAS.` : "IVA 12 % incluido en el precio (estimado). El importe definitivo lo fija el certificador.", 8.5, false, 0.35), T(48, t + 104, modo === "prueba" ? "Este documento NO tiene valor fiscal." : "Este documento NO es una factura ni un DTE.", 8.5, false, 0.35));
   else c.push(T(380, t + 38, "Base imponible", 11, true), TD(555, t + 38, q(d.base), 11, true), T(48, t + 64, "Impuestos y total: pendientes (régimen fiscal sin verificar). Este documento NO es una factura ni un DTE.", 8.5, false, 0.35));
   const textoPie = modo === "simulado" ? "Generado por NEXA FEL en modo demostración. Sin firma electrónica, sin autorización de SAT, sin certificador. No lo uses como comprobante." : "Representación generada por NEXA FEL de un documento certificado en el ambiente de PRUEBAS. Sin valor fiscal. El PDF original del certificador se descarga desde el panel de Digifact.";
-  const pie: Cmd[] = oficial ? [] : envolver(textoPie, 100).map((x, k) => (h: number) => T(48, h - 52 + k * 11, x, 8, false, 0.45)(h));
+  const pie: Cmd[] = (oficial ? [PIE_OFICIAL, ...(d.certificador ? [certificadorTxt(d.certificador)] : [])].flatMap((x) => envolver(x, 100)) : envolver(textoPie, 100)).map((x, k) => (h: number) => T(48, h - 52 + k * 11, x, 8, false, 0.45)(h));
   const n = paginas.length, num = (k: number): Cmd => (h) => T(W - 110, h - 24, `Hoja ${k + 1} de ${n}`, 8, false, 0.45)(h);
   return ensamblarN(W, H, paginas.map((cm, k) => [...cm, ...pie, ...(n > 1 ? [num(k)] : [])]));
 }
@@ -164,7 +169,7 @@ function ticket(d: DatosPdf, modo: ModoPdf, sim: boolean, W: number): Uint8Array
     c.push(R(M, t, W - 2 * M, 34, "1 0.93 0.75"), T(M + 6, t + 14, modo === "simulado" ? "DOCUMENTO NO FISCAL" : "DOCUMENTO DE PRUEBAS", 10, true, 0.3), T(M + 6, t + 27, modo === "simulado" ? "DEMOSTRACIÓN · SIN VALOR FISCAL" : "AMBIENTE TEST · SIN VALOR FISCAL", chico ? 6.5 : 7.5, true, 0.4)); t += 42;
   }
   if (d.anulacion) { c.push(R(M, t, W - 2 * M, 22, d.anulacion === "anulado" ? "1 0.88 0.9" : "0.99 0.93 0.8"), TC(M + 6, t + 15, d.anulacion === "anulado" ? "DOCUMENTO ANULADO" : "ANULACION PENDIENTE", 10, d.anulacion === "anulado" ? ROJO : AMBAR)); t += 30;
-    if (d.fechaAnulacion && d.anulacion === "anulado") { c.push(T(M, t + 4, `Anulado el ${d.fechaAnulacion} (${modo === "prueba" ? "prueba TEST" : "simulación"})`, 8, true, 0.3)); t += 14; } }
+    if (d.fechaAnulacion && d.anulacion === "anulado") { c.push(T(M, t + 4, `Anulado el ${d.fechaAnulacion}${modo === "oficial" ? "" : modo === "prueba" ? " (prueba TEST)" : " (simulación)"}`, 8, true, 0.3)); t += 14; } }
   lineas(d.empresa, S(34), 10, true, 0, 13); lineas(`NIT ${d.nit}`, N); lineas(oficial ? "Documento tributario electrónico" : `Borrador ${d.numeroBorrador}`, N, 8, true); lineas(`Fecha: ${d.fecha}`, N);
   lineas(`Estado: ${d.estado}`, N);
   if (d.tipo && d.tipo.codigo !== "FACT") {
@@ -187,18 +192,19 @@ function ticket(d: DatosPdf, modo: ModoPdf, sim: boolean, W: number): Uint8Array
   t += 0; c.push(L(M, X2, t, 0.6)); t += 10;
   const fila = (et: string, v: string, neg = false) => { c.push(T(M, t + 9, et, neg ? 9 : 8, neg), TD(X2, t + 9, v, neg ? 9 : 8, neg)); t += neg ? 15 : 12; };
   fila("Subtotal", q(d.subtotal)); fila("Descuentos", q(d.descuento));
-  if (oficial) { fila("Impuestos", q(d.impuestos ?? "0")); fila("Total", q(d.total!), true); } else if (d.fiscal) { for (const x of d.fiscal.impuestos) fila(x.nombre, q(a2(x.monto))); fila("TOTAL", q(a2(d.fiscal.total)), true); } else if (d.iva) { if (!d.sinIva) { fila(d.exento ? "Monto exento" : "Base gravable", q(d.iva.gravable)); fila(d.exento ? "IVA (exento)" : "IVA 12 % (incluido)", q(d.iva.iva)); } fila("TOTAL", q(d.iva.total), true); } else fila("Base imponible", q(d.base), true);
+  if (oficial && !d.fiscal) { fila("Impuestos", q(d.impuestos ?? "0")); fila("Total", q(d.total!), true); } else if (d.fiscal) { for (const x of d.fiscal.impuestos) fila(x.nombre, q(a2(x.monto))); fila("TOTAL", q(a2(d.fiscal.total)), true); } else if (d.iva) { if (!d.sinIva) { fila(d.exento ? "Monto exento" : "Base gravable", q(d.iva.gravable)); fila(d.exento ? "IVA (exento)" : "IVA 12 % (incluido)", q(d.iva.iva)); } fila("TOTAL", q(d.iva.total), true); } else fila("Base imponible", q(d.base), true);
   t += 4;
   const centro = (txt: string, tam: number, neg = false, gris = 0) => { c.push(T(Math.max(M, (W - txt.length * tam * 0.5) / 2), t + tam, txt, tam, neg, gris)); t += tam + 3; };
   const qrTicket = () => {   // grande y centrado al final, fácil de escanear (pedido de Carlos, 7-dic-2026): ~85 % del ancho útil, hasta 140 pt (≈ 49 mm)
     t += 10; const lado = Math.min(140, (W - 2 * M) * 0.85), g0 = qrCmd(d.qr!, 0, 0, lado, true), x = (W - g0.lado) / 2, g = qrCmd(d.qr!, x, t, lado, true);
     c.push(g.cmd); t += g.lado + 8; centro("Verifica en el portal de la SAT", chico ? 7.5 : 8.5, true); if (modo === "prueba") centro("(en PRUEBAS no lo encuentra)", chico ? 6.5 : 7, false, 0.4); t += 2; };
-  if (oficial && d.qr) qrTicket();
-  if (!oficial && d.fiscal) { for (const x of d.fiscal.frases) lineas(x, S(50), 7, true, 0.3, 9); for (const a of d.fiscal.abonos ?? []) lineas(`Abono ${a.numero}: ${q(a.monto)} · vence ${a.vencimiento.split("-").reverse().join("/")}`, S(50), 7, false, 0.3, 9);
+  if (oficial && !d.fiscal && d.qr) qrTicket();
+  if (d.fiscal) { for (const x of d.fiscal.frases) lineas(x, S(50), 7, true, 0.3, 9); for (const a of d.fiscal.abonos ?? []) lineas(`Abono ${a.numero}: ${q(a.monto)} · vence ${a.vencimiento.split("-").reverse().join("/")}`, S(50), 7, false, 0.3, 9);
     lineas(modo === "prueba" ? "Importes y frases del documento certificado en el ambiente de PRUEBAS." : "Importes y frases del documento certificado.", S(50), 7, false, 0.35, 9); if (modo === "prueba") lineas("NO tiene valor fiscal.", S(50), 7, false, 0.35, 9); t += 2;
-    lineas("Representación generada por NEXA de un documento certificado en PRUEBAS. Sin valor fiscal. El PDF original está en el panel de Digifact.", S(54), 6.5, false, 0.45, 8);
+    if (oficial) { lineas(PIE_OFICIAL, S(54), 6.5, false, 0.45, 8); if (d.certificador) lineas(certificadorTxt(d.certificador), S(54), 6.5, false, 0.45, 8); }
+    else lineas("Representación generada por NEXA de un documento certificado en PRUEBAS. Sin valor fiscal. El PDF original está en el panel de Digifact.", S(54), 6.5, false, 0.45, 8);
     if (d.qr) qrTicket();
-    t += 4; c.push(R(M, t, W - 2 * M, 16, "1 0.93 0.75"), T(M + 6, t + 11, "SIN VALOR FISCAL", 8.5, true, 0.3)); t += 16; }
+    if (!oficial) { t += 4; c.push(R(M, t, W - 2 * M, 16, "1 0.93 0.75"), T(M + 6, t + 11, "SIN VALOR FISCAL", 8.5, true, 0.3)); t += 16; } }
   else if (!oficial) { for (const x of d.exento ?? []) lineas(x, S(50), 7, true, 0.3, 9); lineas(d.iva ? (modo === "prueba" ? `Importes de ${d.exento ? "un documento certificado" : "una factura certificada"} en el ambiente de PRUEBAS.` : "IVA 12 % incluido en el precio (estimado). El importe definitivo lo fija el certificador.") : "Impuestos y total: pendientes (régimen fiscal sin verificar).", S(50), 7, false, 0.35, 9); lineas("NO es una factura ni un DTE.", S(50), 7, false, 0.35, 9); t += 2;
     lineas(modo === "simulado" ? "Generado por NEXA FEL en modo demostración. Sin firma electrónica, sin autorización de SAT, sin certificador. No lo uses como comprobante." : "Representación generada por NEXA de un documento certificado en PRUEBAS. Sin valor fiscal. El PDF original está en el panel de Digifact.", S(54), 6.5, false, 0.45, 8);
     t += 4; c.push(R(M, t, W - 2 * M, 16, "1 0.93 0.75"), T(M + 6, t + 11, "SIN VALOR FISCAL", 8.5, true, 0.3)); t += 16; }

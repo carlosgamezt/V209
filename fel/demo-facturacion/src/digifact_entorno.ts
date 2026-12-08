@@ -59,6 +59,9 @@ export async function crearDigifactDesdeEntorno(env: Entorno, o: OpcionesEntorno
   return desdeEntorno(env, o, VARIABLES_TEST);
 }
 
+/** Ambiente REAL de cada servicio armado aquí (lo fija la configuración del despliegue, nunca el navegador): la interfaz y el PDF dejan de rotular «PRUEBAS» solo con «produccion». */
+export const ambienteDeServicio = new WeakMap<object, "test" | "produccion">();
+
 async function desdeEntorno(env: Entorno, o: OpcionesEntorno, v: Variables): Promise<ResultadoEntorno> {
   const empresa = env(v.empresa) ?? ""; if (!UUID.test(empresa)) return { motivo: `Falta ${v.empresa} (UUID de la única empresa que usa las credenciales de ${v.nombre}).` };
   const usuario = env(v.usuario), nit = env(v.nit); if (!usuario || !env(v.clave) || !nit) return { motivo: `Faltan las credenciales de ${v.nombre} (usuario, contraseña o NIT).` };
@@ -84,6 +87,7 @@ async function desdeEntorno(env: Entorno, o: OpcionesEntorno, v: Variables): Pro
     ...(anulacion ? { anulacionHabilitada: (e: string) => e === empresa.toLowerCase(), ...(o.almacenAnulacion ? { almacenAnulacion: o.almacenAnulacion } : {}) } : {}), ...(o.esperaAnulacionMs !== undefined ? { esperaAnulacionMs: o.esperaAnulacionMs } : {}),
     parametrosPlazoAnulacion: async () => ({ ...(o.parametrosPlazoAnulacion ? await o.parametrosPlazoAnulacion() : {}), ...feriadosDeEntorno(env) }),   // el plazo de anulación se lee en CADA petición
   });
+  ambienteDeServicio.set(servicio, v.ambiente);
   const sufijo = v.ambiente === "test" ? "anulación en TEST habilitada" : "anulación en PRODUCCIÓN habilitada";
   return { servicio, motivo: anulacion ? `${v.nombre} habilitado (${sufijo})` : `${v.nombre} habilitado` };
 }

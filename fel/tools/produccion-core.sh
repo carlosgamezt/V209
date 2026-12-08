@@ -19,6 +19,27 @@ COPIA=${FEL_PROD_COPIA:-/tmp/fel-prod-copia}
 preparar_copia() { [ -f "$COPIA/fel/tools/cadena-migraciones.sh" ] && grep -q '^let esquemaPorOmision = "fel_api";' "$COPIA/fel/demo-facturacion/src/puerto_datos.ts" && return 0
   FEL_CORE_TMP=$COPIA FEL_CORE_SOLO_PREPARAR=1 bash tools/servidor-core.sh >/dev/null || fallo "no se preparó la copia transformada"; ok "copia transformada (fel/fel_api) lista"; }
 sql_uno() { psql_admin -At -c "$1"; }
+emp() { python3 -c 'import sys,json; d=json.load(open(sys.argv[1])); 
+for k in sys.argv[2].split("."): d=d[k]
+print(d if isinstance(d,str) else json.dumps(d, ensure_ascii=False))' "$ARCH_EMP" "$1"; }
+PAGES_PROD="nexa-fel"   # proyecto de Cloudflare Pages de PRODUCCIÓN (nombre FIJO; nunca nexa, nexacorp, nexa-fel-demo ni nexa-fel-test-web)
+cf() { local m=$1 r=$2 base=${CLOUDFLARE_API_BASE:-https://api.cloudflare.com/client/v4} tmp code; tmp=$(mktemp)   # cf METHOD /ruta: el token viaja por stdin de curl; solo rutas de Pages de la cuenta
+  [[ "$r" == "/accounts/$FEL_PROD_CF_ACCOUNT_ID/pages/projects"* ]] || fallo "ruta de Cloudflare no permitida"
+  code=$(printf 'header = "Authorization: Bearer %s"\n' "$FEL_PROD_CF_API_TOKEN" | curl -sS -K - -o "$tmp" -w '%{http_code}' --max-time 60 -X "$m" "$base$r") || code=000
+  echo "$code"; cat "$tmp" >&3; rm -f "$tmp"; }
+pagina_host() {   # crea o reutiliza el proyecto de Pages de producción e imprime su subdominio; se NIEGA a reutilizar un proyecto con ese nombre que no sea de NEXA FEL
+  requerir FEL_PROD_CF_API_TOKEN FEL_PROD_CF_ACCOUNT_ID; [[ "$FEL_PROD_CF_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]] || fallo "FEL_PROD_CF_ACCOUNT_ID no tiene la forma esperada"
+  local c t; t=$(mktemp); c=$(cf GET "/accounts/$FEL_PROD_CF_ACCOUNT_ID/pages/projects/$PAGES_PROD" 3>"$t")
+  if [ "$c" = 404 ]; then read -r -a WR <<< "${WRANGLER_CMD:-npx --yes wrangler@4}"
+    CLOUDFLARE_ACCOUNT_ID="$FEL_PROD_CF_ACCOUNT_ID" CLOUDFLARE_API_TOKEN="$FEL_PROD_CF_API_TOKEN" "${WR[@]}" pages project create "$PAGES_PROD" --production-branch main >/dev/null 2>&1 || fallo "no se creó el proyecto de Pages $PAGES_PROD"
+    c=$(cf GET "/accounts/$FEL_PROD_CF_ACCOUNT_ID/pages/projects/$PAGES_PROD" 3>"$t"); echo "OK    proyecto de Pages $PAGES_PROD creado" >&2
+  elif [ "$c" = 200 ]; then python3 -c 'import sys,json; r=json.load(open(sys.argv[1]))["result"]; ev=((r.get("deployment_configs") or {}).get("production") or {}).get("env_vars") or {}
+sys.exit(0 if ("FUNCION_URL" in ev or not r.get("latest_deployment")) else 1)' "$t" || { rm -f "$t"; fallo "ya existe un proyecto de Pages «$PAGES_PROD» que no es de NEXA FEL: se niega a reutilizarlo"; }
+  else rm -f "$t"; fallo "Cloudflare respondió HTTP $c al consultar el proyecto de Pages"; fi
+  [ "$c" = 200 ] || { rm -f "$t"; fallo "el proyecto de Pages no aparece"; }
+  python3 -c 'import sys,json,re; s=json.load(open(sys.argv[1]))["result"].get("subdomain",""); assert re.fullmatch(r"[a-z0-9-]+\.pages\.dev", s); print(s)' "$t" || { rm -f "$t"; fallo "Cloudflare no devolvió un subdominio válido"; }; rm -f "$t"; }
+empresa_id() { local nit; nit=$(emp nit) || return 1; [[ "$nit" =~ ^[0-9]{4,12}K?$ ]] || fallo "NIT no válido en $ARCH_EMP"
+  sql_uno "select coalesce((select id::text from fel.empresas where nit = '$nit' and estado = 'habilitada' and emision_real_habilitada), '')"; }
 ejecutar() { echo; echo "######## FASE: $1"; case "$1" in
   preflight) guardas_destino
     for v in FEL_PROD_REF FEL_PROD_ACCESS_TOKEN; do [ -n "${!v:-}" ] && ok "existe $v" || fallo "falta $v"; done
@@ -40,6 +61,66 @@ ejecutar() { echo; echo "######## FASE: $1"; case "$1" in
     # lo que en un proyecto propio resolvía «public» ahora resuelve «fel» (el SQL del servidor que no califica el esquema)
     psql_admin -c "alter role nexa_app set search_path = fel, extensions; alter role nexa_sys set search_path = fel, extensions" >/dev/null && ok "search_path de nexa_app y nexa_sys = fel, extensions"
     s=$(sql_uno "select (select count(*) from pg_tables where schemaname = 'fel')::text || ' tablas en fel · ' || (select count(*) from pg_proc where pronamespace = 'fel_api'::regnamespace)::text || ' funciones en fel_api · objetos de FEL en public: ' || (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relname in ('empresas','documentos','miembros','digifact_operaciones'))::text") && ok "$s";;
+  datos-api) guardas_destino
+    cfg=$(api GET "/v1/projects/$FEL_PROD_REF/postgrest") || return 1
+    nuevo=$(python3 -c 'import sys,json; d=json.load(sys.stdin); s=[x.strip() for x in d.get("db_schema","").split(",") if x.strip()]
+print("" if "fel_api" in s else ", ".join(s + ["fel_api"]))' <<< "$cfg") || fallo "no se leyó la configuración de la Data API"
+    if [ -z "$nuevo" ]; then ok "la Data API ya expone fel_api"; else
+      [[ "$nuevo" =~ ^[a-z_0-9,\ ]+$ ]] || fallo "lista de esquemas inesperada"
+      api PATCH "/v1/projects/$FEL_PROD_REF/postgrest" "{\"db_schema\": \"$nuevo\"}" >/dev/null || return 1; ok "Data API: fel_api AGREGADO (ninguno quitado) → $nuevo"; fi
+    api GET "/v1/projects/$FEL_PROD_REF/postgrest" | python3 -c 'import sys,json; s=[x.strip() for x in json.load(sys.stdin).get("db_schema","").split(",")]; assert "fel_api" in s and "api" in s and "public" in s; print("OK    Data API expone:", ", ".join(s))' || fallo "la Data API no quedó con fel_api (y api, public)";;
+  empresa) guardas_destino; [ -n "$EMP" ] && [ -f "$ARCH_EMP" ] || fallo "faltan los datos de la empresa ($ARCH_EMP)"
+    [ "$(python3 -c 'import sys,json; print(len(json.load(open(sys.argv[1]))["tipos"]))' "$ARCH_EMP")" = 1 ] || fallo "por ahora la fase empresa admite un solo tipo de documento"
+    psql_admin -1 -v nit="$(emp nit)" -v razon="$(emp razon_social)" -v comercial="$(emp nombre_comercial)" -v regimen="$(emp regimen)" -v est_codigo="$(emp establecimiento.codigo)" \
+      -v est_nombre="$(emp establecimiento.nombre)" -v est_direccion="$(emp establecimiento.direccion)" -v tipo="$(python3 -c 'import sys,json; print(json.load(open(sys.argv[1]))["tipos"][0]["tipo"])' "$ARCH_EMP")" \
+      -v base="$(python3 -c 'import sys,json; print(json.load(open(sys.argv[1]))["tipos"][0].get("base",""))' "$ARCH_EMP")" -f produccion/empresa.sql >/dev/null || fallo "no se completó el alta de $EMP (nada quedó a medias: una sola transacción)"
+    id=$(empresa_id); [[ "$id" =~ ^[0-9a-f-]{36}$ ]] || fallo "la empresa no quedó habilitada con emisión real"
+    s=$(sql_uno "select e.estado || ' · régimen ' || r.codigo || ' ' || r.estado || ' · emisión real ' || e.emision_real_habilitada::text || ' · plataforma ' || (select valor::text from fel.plataforma_config where clave = 'emision_real_disponible') || ' · establecimientos ' || (select count(*) from fel.establecimientos s where s.empresa_id = e.id)::text || ' · predeterminado ' || coalesce((select tipo_dte from fel.empresa_tipos_documento t where t.empresa_id = e.id and t.predeterminado), '-') || ' · propietarios ' || (select count(*) from fel.miembros m where m.empresa_id = e.id and m.rol = 'propietario' and m.activo)::text from fel.empresas e join fel.regimenes_fiscales r on r.id = e.regimen_id where e.id = '$id'") || return 1
+    ok "empresa $EMP ($id): $s";;
+  desplegar) guardas_destino; preparar_copia; requerir DIGIFACT_PROD_USERNAME DIGIFACT_PROD_PASSWORD; [ -n "$EMP" ] && [ -f "$ARCH_EMP" ] || fallo "faltan los datos de la empresa ($ARCH_EMP)"
+    EMPID=$(empresa_id); [[ "$EMPID" =~ ^[0-9a-f-]{36}$ ]] || fallo "la empresa $EMP no está dada de alta con emisión real: primero la fase empresa"
+    HOST=$(pagina_host) || return 1; ok "dirección de la página: https://$HOST"
+    nombres=$(api GET "/v1/projects/$FEL_PROD_REF/secrets" | python3 -c 'import sys,json; print("\n".join(s["name"] for s in json.load(sys.stdin)))') || return 1
+    for n in FEL_DIGIFACT_TEST FEL_DIGIFACT_NIT FEL_DIGIFACT_CUI FEL_DIGIFACT_CORREO FEL_WHATSAPP; do grep -qx "$n" <<< "$nombres" && fallo "CORE ya tiene el secreto $n (TEST u otra integración): no se mezcla con producción"; done
+    (cd "$COPIA/fel/demo-facturacion" && deno run -A nube/construir_hospedado.ts >/dev/null) || fallo "no se construyeron las funciones"; ok "funciones construidas desde la copia fel/fel_api"
+    PUB="https://$FEL_PROD_REF.supabase.co"
+    ANON=$(api GET "/v1/projects/$FEL_PROD_REF/api-keys" | python3 -c 'import sys,json; print(next(k["api_key"] for k in json.load(sys.stdin) if k["name"]=="anon"))') || fallo "no se leyó la llave pública de CORE"
+    NIT=$(emp nit); HUELLA=$(emp huella_emisor); EMISOR=$(python3 -c 'import sys,json,base64; print(base64.b64encode(json.dumps(json.load(open(sys.argv[1]))["emisor"], ensure_ascii=False).encode()).decode())' "$ARCH_EMP")
+    T=$(mktemp -d); trap 'rm -rf "$T"' RETURN; ( umask 077
+    { echo "FEL_DATA_API_ESQUEMA=fel_api"; echo "FEL_DATA_API_URL=$PUB"; echo "FEL_DATA_API_KEY=$ANON"; echo "FEL_JWKS_URL=$PUB/auth/v1/.well-known/jwks.json"; echo "FEL_JWT_EMISOR=$PUB/auth/v1"
+      echo "FEL_DATOS=dataapi"; echo "FEL_IDENTIDAD_SESION=1"; echo "FEL_AUTH=supabase"; echo "FEL_DEMO_BD_URL=$(url_de_rol nexa_app 6543 nexa_app)"; echo "FEL_SISTEMA_URL=$PUB/functions/v1/nexa-sys"
+      echo "FEL_PROXY_SECRETO=$(derivar proxy)"; echo "FEL_DEMO_HOSTS=$HOST"; echo "FEL_AUTH_APP_URL=https://$HOST"
+      echo "FEL_SYS_BD_URL=$(url_de_rol nexa_sys 6543 nexa_sys)"; echo "FEL_SYS_SECRETO=$(derivar tick)"; echo "FEL_SYS_FISCAL=1"; echo "FEL_AGENTE_EN_SISTEMA=1"
+      printf "FEL_DIGIFACT_PRODUCCION='habilitado'\nFEL_DIGIFACT_PROD_EMPRESA='%s'\nDIGIFACT_PROD_NIT='%s'\nFEL_DIGIFACT_PROD_EMISOR='%s'\nFEL_DIGIFACT_PROD_HUELLA='%s'\nFEL_DIGIFACT_PROD_AUTORIZA='OPERACION'\n" "$EMPID" "$NIT" "$EMISOR" "$HUELLA"
+      printf "DIGIFACT_PROD_USERNAME='%s'\nDIGIFACT_PROD_PASSWORD='%s'\n" "$DIGIFACT_PROD_USERNAME" "$DIGIFACT_PROD_PASSWORD"; } > "$T/todo.env" ) || return 1
+    grep -q "postgres://nexa_app\.$FEL_PROD_REF:" "$T/todo.env" && grep -q "postgres://nexa_sys\.$FEL_PROD_REF:" "$T/todo.env" || simulado || fallo "cadenas de nexa_app/nexa_sys mal formadas"
+    fijar_claves_roles || fallo "no se fijaron las claves de nexa_app/nexa_sys"   # las mismas derivadas que van en los secretos (si el token cambió, base y funciones se actualizan juntas)
+    if simulado; then ok "(simulado) env-file verificado ($(wc -l < "$T/todo.env") variables); no se llama a la CLI"; return 0; fi
+    command -v supabase >/dev/null || fallo "falta la CLI de Supabase"; export SUPABASE_ACCESS_TOKEN="$FEL_PROD_ACCESS_TOKEN"
+    supabase secrets set --env-file "$T/todo.env" --project-ref "$FEL_PROD_REF" >/dev/null || fallo "no se fijaron los secretos"; ok "secretos fijados (solo nombres: $(cut -d= -f1 "$T/todo.env" | tr '\n' ' '))"
+    for f in nexa-sys nexa-api; do supabase functions deploy "$f" --project-ref "$FEL_PROD_REF" --no-verify-jwt --workdir "$COPIA/fel/dist/hospedado" >/dev/null || fallo "no se desplegó $f"; ok "función $f desplegada en CORE"; done
+    ejecutar pagina;;
+  pagina) guardas_destino; preparar_copia; HOST=$(pagina_host) || return 1
+    (cd "$COPIA/fel/demo-facturacion" && deno run -A nube/construir_pagina_test.ts >/dev/null) || fallo "no se construyó la página"
+    read -r -a WR <<< "${WRANGLER_CMD:-npx --yes wrangler@4}"; export CLOUDFLARE_ACCOUNT_ID="$FEL_PROD_CF_ACCOUNT_ID" CLOUDFLARE_API_TOKEN="$FEL_PROD_CF_API_TOKEN"
+    PUB="https://$FEL_PROD_REF.supabase.co"
+    printf '%s' "$PUB/functions/v1/nexa-api" | "${WR[@]}" pages secret put FUNCION_URL --project-name "$PAGES_PROD" >/dev/null 2>&1 || fallo "no se fijó FUNCION_URL en Pages"
+    derivar proxy | "${WR[@]}" pages secret put PROXY_SECRETO --project-name "$PAGES_PROD" >/dev/null 2>&1 || fallo "no se fijó PROXY_SECRETO en Pages"
+    REGION=$( (api GET "/v1/projects/$FEL_PROD_REF") 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin).get("region",""))' 2>/dev/null)
+    if [[ "$REGION" =~ ^[a-z]{2}-[a-z]+-[0-9]$ ]]; then printf '%s' "$REGION" | "${WR[@]}" pages secret put FUNCION_REGION --project-name "$PAGES_PROD" >/dev/null 2>&1 && ok "región de la función = la de CORE ($REGION)"; else aviso "sin la región de CORE: la función corre donde decida Supabase"; fi
+    "${WR[@]}" pages deploy "$COPIA/fel/dist/hospedado/pagina" --project-name "$PAGES_PROD" --branch main --commit-dirty=true >/dev/null 2>&1 || fallo "no se desplegó la página"; ok "página publicada en https://$HOST"
+    ejecutar validar;;
+  validar) guardas_destino; PUB="https://$FEL_PROD_REF.supabase.co"
+    code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 60 "$PUB/functions/v1/nexa-api/api/sesion") || code=000; [ "$code" = 403 ] && ok "nexa-api sin el intermediario responde 403" || fallo "nexa-api sin intermediario respondió HTTP $code"
+    code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST "$PUB/functions/v1/nexa-sys/otra") || code=000; [ "$code" = 404 ] && ok "nexa-sys: una ruta ajena responde 404" || fallo "nexa-sys ruta ajena HTTP $code"
+    for _n in 1 2 3 4; do code=$(printf 'header = "x-nexa-sys-secreto: %s"\n' "$(derivar tick)" | curl -sS -K - -o /dev/null -w '%{http_code}' --max-time 60 -X POST "$PUB/functions/v1/nexa-sys/tick") || code=000; [ "$code" = 200 ] && break; sleep 8; done
+    [ "$code" = 200 ] && ok "nexa-sys /tick con su secreto responde 200 (conecta a CORE como nexa_sys)" || fallo "nexa-sys /tick HTTP $code"
+    if [ -n "${FEL_PROD_CF_API_TOKEN:-}" ]; then HOST=$(pagina_host) || return 1
+      code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "https://$HOST/") || code=000; [ "$code" = 200 ] && ok "la página https://$HOST responde 200" || fallo "la página respondió HTTP $code"
+      B=$(mktemp); for _n in 1 2 3; do code=$(curl -sS -o "$B" -w '%{http_code}' --max-time 60 -H 'x-demo: 1' "https://$HOST/api/sesion") || code=000; [ "$code" = 200 ] && break; sleep 8; done
+      [ "$code" = 200 ] && ok "página → intermediario → nexa-api: /api/sesion 200 (sin iniciar sesión)" || { head -c 300 "$B" | sed -E 's/(eyJ[\w.-]+|postgres\S+)/<oculto>/g'; rm -f "$B"; fallo "intermediario → nexa-api HTTP $code"; }
+      python3 -c 'import sys,json; j=json.load(open(sys.argv[1])); print("OK    sesión pública:", ", ".join(f"{k}={j[k]}" for k in ("autenticado","modo","ambiente","digifact") if k in j))' "$B" 2>/dev/null; rm -f "$B"; fi
+    echo "PENDIENTE (lo hace Carlos): entrar con su cuenta de CORE (contraseña + código TOTP), elegir a $EMP y emitir la FPEQ de prueba de Q1.00 a CF.";;
   *) echo "fase desconocida o aún no disponible: $1"; return 2;;
 esac; }
 [ -n "$FASE" ] || { sed -n 2,13p "$0"; exit 2; }

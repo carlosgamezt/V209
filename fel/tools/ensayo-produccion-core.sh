@@ -25,6 +25,13 @@ n=$(grep -c ' aplicado$' /tmp/ens-prod-2.log); [ "$n" = 0 ] && echo "OK    segun
 Q -c "delete from fel.zz_cadena_registro where id = 'M-F'"
 (cd $T/fel && bash tools/cadena-migraciones.sh remoto) > /tmp/ens-prod-3.log 2>&1 || { tail -15 /tmp/ens-prod-3.log; echo "FALLO tercera pasada (adopción)"; exit 1; }
 grep -q "M-F ya estaba completo en el destino sin registro: adoptado" /tmp/ens-prod-3.log && [ "$(grep -c ' aplicado$' /tmp/ens-prod-3.log)" = 0 ] && echo "OK    tercera pasada: M-F sin registro se adopta (no se reaplica)" || { grep -E "M-F|aplicado" /tmp/ens-prod-3.log | head; echo "FALLO adopción de M-F"; exit 1; }
+# fase empresa (alta de Damián y emisión real) contra el mismo ensayo: un maestro de CORE ficticio con correo confirmado y TOTP verificado; dos pasadas (idempotente)
+Q -c "insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000a001', 'maestro.ensayo@ejemplo.com', now()) on conflict do nothing;
+      insert into auth.mfa_factors (user_id, factor_type, status) values ('00000000-0000-0000-0000-00000000a001', 'totp', 'verified');
+      insert into core.plataforma_admins (user_id) values ('00000000-0000-0000-0000-00000000a001') on conflict do nothing" >/dev/null
+for pasada in 1 2; do FEL_PROD_EMPRESA_CLAVE=DAMIAN bash "$RAIZ/tools/produccion-core.sh" empresa > /tmp/ens-prod-emp.log 2>&1 || { tail -8 /tmp/ens-prod-emp.log; echo "FALLO fase empresa (pasada $pasada)"; exit 1; }; done
+grep -E "^OK +empresa DAMIAN" /tmp/ens-prod-emp.log | sed -E 's/\([0-9a-f-]{36}\)/(<id>)/'
+[ "$(Q -At -c "select count(*) from fel.empresas")" = 1 ] && [ "$(Q -At -c "select count(*) from fel.auditoria where accion = 'empresa.emision_habilitada'")" = 1 ] && echo "OK    fase empresa idempotente (una empresa, una sola habilitación auditada)" || { echo "FALLO la segunda pasada de la fase empresa duplicó algo"; exit 1; }
 Q -At -c "select 'esquemas: ' || string_agg(nspname, ', ' order by nspname) from pg_namespace where nspname in ('fel','fel_api','api','core','public')"
 Q -At -c "select 'objetos de FEL que cayeron en public: ' || count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relname !~ '^(pa_|supervision_|nexa_cron|zz_orig)'"
 Q -At -c "select 'roles: ' || string_agg(rolname || case when rolcanlogin then '(login)' else '' end, ', ') from pg_roles where rolname in ('nexa_app','nexa_sys')"

@@ -6,12 +6,13 @@ import { api } from "./api.js";
 import { descargarArchivo } from "./descarga.js";
 import { codigoBorrador } from "/app/js/formato.js";
 
-export const ambienteDe = (doc) => (String(doc.autorizacion_sat ?? "").toUpperCase().startsWith("SIM-") || !doc.autorizacion_sat ? "SIMULADO" : "TEST");
+// PRODUCCION: certificado por el despliegue de producción (el servidor lo informa en /api/digifact/estado → globalThis.__felAmbienteDigifact) o con canal de producción registrado.
+export const ambienteDe = (doc) => (String(doc.autorizacion_sat ?? "").toUpperCase().startsWith("SIM-") || !doc.autorizacion_sat ? "SIMULADO" : doc.canal_ambiente === "produccion" || globalThis.__felAmbienteDigifact === "PRODUCCION" ? "PRODUCCION" : "TEST");
 
 export function tarjetaEmitido({ ctx, doc, abrirPrevia, nueva, volver }) {
   if (doc.estado_fiscal !== "certificado") return null;
-  const amb = ambienteDe(doc), esTest = amb === "TEST";
-  const nombre = (f) => `${esTest ? "PRUEBA-TEST-NEXA" : "NO-FISCAL-DEMO"}-${f.toUpperCase()}-${doc.serie ?? ""}-${doc.numero_fiscal ?? codigoBorrador(doc.numero_borrador)}.pdf`.replace(/[^A-Za-z0-9._-]/g, "_");
+  const amb = ambienteDe(doc), esTest = amb === "TEST", esReal = amb === "PRODUCCION";
+  const nombre = (f) => `${esReal ? "FACTURA-NEXA" : esTest ? "PRUEBA-TEST-NEXA" : "NO-FISCAL-DEMO"}-${f.toUpperCase()}-${doc.serie ?? ""}-${doc.numero_fiscal ?? codigoBorrador(doc.numero_borrador)}.pdf`.replace(/[^A-Za-z0-9._-]/g, "_");
   const ruta = (f) => `/api/documentos/${doc.id}/pdf-demo?formato=${f}`;
   const aviso = h("p", { class: "mut emitido-aviso", role: "status", "aria-live": "polite" });
   const descargar = (f) => async () => { try { aviso.textContent = ""; await descargarArchivo(ruta(f), nombre(f)); } catch (e) { aviso.textContent = e.message; } };
@@ -30,7 +31,7 @@ export function tarjetaEmitido({ ctx, doc, abrirPrevia, nueva, volver }) {
   const dato = (et, v, clase = "") => h("div", { class: `em-dato ${clase}` }, h("span", { class: "mut" }, et), h("strong", { class: "mono" }, v ?? "—"));
   (globalThis.__felPanel ??= {}).emitido ??= performance.now();   // medición: instante en que se arma la tarjeta con PDF/XML
   return h("div", { class: "card card-emitido", "data-panel": "emitido" },
-    h("div", { class: "em-cab" }, h("span", { class: "em-ok", "aria-hidden": "true" }, icono("circleCheck")), h("div", {}, h("h2", { class: "card-t" }, "Documento emitido"), h("span", { class: `tag ${esTest ? "tag-test" : "tag-sim"}`, "data-ambiente": amb, title: "Sin valor fiscal" }, esTest ? "TEST · sin valor fiscal" : "SIMULADO · sin valor fiscal"))),
+    h("div", { class: "em-cab" }, h("span", { class: "em-ok", "aria-hidden": "true" }, icono("circleCheck")), h("div", {}, h("h2", { class: "card-t" }, "Documento emitido"), h("span", { class: `tag ${esReal || esTest ? "tag-test" : "tag-sim"}`, "data-ambiente": amb, title: esReal ? "Certificado ante la SAT" : "Sin valor fiscal" }, esReal ? "Certificado · SAT" : esTest ? "TEST · sin valor fiscal" : "SIMULADO · sin valor fiscal"))),
     h("div", { class: "em-total" }, h("span", { class: "mut" }, "Total"), h("strong", { class: "num" }, quetzales(doc.total ?? doc.base_imponible))),
     h("div", { class: "em-datos" }, dato("Serie", doc.serie), dato("Número fiscal", doc.numero_fiscal)),
     h("div", { class: "em-uuid" }, h("span", { class: "mut" }, "UUID (autorización)"), h("div", { class: "em-uuid-fila" }, h("strong", { class: "mono", id: "emitido-uuid" }, doc.autorizacion_sat ?? "—"), h("button", { type: "button", class: "icon-btn", "aria-label": "Copiar UUID", title: "Copiar UUID", id: "emitido-copiar", onclick: copiar }, icono("copy")))),

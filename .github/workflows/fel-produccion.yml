@@ -62,8 +62,8 @@ jobs:
           FEL_PROD_REF_TEST: ${{ secrets.FEL_TEST_REF }}
           DIGIFACT_PROD_USERNAME: ${{ contains(fromJSON('["preflight","digifact-login","desplegar"]'), inputs.fase) && secrets[format('FEL_PROD_{0}_USUARIO', inputs.empresa)] || '' }}
           DIGIFACT_PROD_PASSWORD: ${{ contains(fromJSON('["preflight","digifact-login","desplegar"]'), inputs.fase) && secrets[format('FEL_PROD_{0}_CLAVE', inputs.empresa)] || '' }}
-          FEL_PROD_CF_API_TOKEN: ${{ inputs.fase == 'pagina' && (secrets.FEL_PROD_CF_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN) || '' }}
-          FEL_PROD_CF_ACCOUNT_ID: ${{ inputs.fase == 'pagina' && (secrets.FEL_PROD_CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID) || '' }}
+          FEL_PROD_CF_API_TOKEN: ${{ contains(fromJSON('["desplegar","pagina","validar"]'), inputs.fase) && (secrets.FEL_PROD_CF_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN) || '' }}
+          FEL_PROD_CF_ACCOUNT_ID: ${{ contains(fromJSON('["desplegar","pagina","validar"]'), inputs.fase) && (secrets.FEL_PROD_CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID) || '' }}
         run: |
           for e in nexa_app nexa_sys tick proxy; do echo "::add-mask::$(bash -c "source fel/tools/produccion-comun.sh; derivar $e" 2>/dev/null)"; done
           bash fel/tools/produccion-core.sh "$FASE"

@@ -41,7 +41,7 @@ export function pantallaLogin(raiz, sesion, alEntrar) {
   const b = boton("Entrar", { id: "login-entrar", icon: "lock", onclick: entrar });
   poner(raiz, h("main", { class: "login-pagina" }, h("form", { class: "login-tarjeta", onsubmit: entrar, "aria-labelledby": "login-titulo" },
     h("div", { class: "login-marca" }, h("span", { class: "marca-logo" }, "N"), h("div", {}, h("h1", { id: "login-titulo" }, "Nexa FEL"), h("p", { class: "mut" }, "Facturación electrónica"))),
-    h("div", { class: "banda-simulado login-banda", role: "status" }, icono("lock"), h("strong", {}, "SIMULADO - SIN VALOR FISCAL"), h("span", {}, "Demostración: no se conecta a SAT ni a ningún certificador.")),
+    supa ? null : h("div", { class: "banda-simulado login-banda", role: "status" }, icono("lock"), h("strong", {}, "SIMULADO - SIN VALOR FISCAL"), h("span", {}, "Demostración: no se conecta a SAT ni a ningún certificador.")),   // con Supabase Auth (TEST u producción) el ambiente real se rotula al entrar (cabecera), no aquí
     campoUsuario, ayuda, campoClave, campoCodigo,
     supa ? null : h("label", { class: "login-recordar" }, recordar, h("span", {}, "Recordar este dispositivo"), h("small", { class: "mut" }, "Mantiene la sesión hasta 7 días sin actividad (14 como máximo). No lo uses en equipos compartidos.")),
     err, b,
