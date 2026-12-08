@@ -71,6 +71,12 @@ export function panelTipo({ tipos, f, editable, cambio, aplicarOrigen, ctx }) {
   return h("div", { class: "card card-tipo", "data-tipo": t.codigo }, h("h2", { class: "card-t" }, t.nombre), ...hijos);
 }
 
+/** Motivos frecuentes por tipo de nota (máx. 50 caracteres, como el campo). Nota de crédito: baja lo facturado; nota de débito: suma un cargo. */
+export const MOTIVOS = {
+  NCRE: ["Devolución de mercadería", "Descuento posterior a la venta", "Error en el precio (se cobró de más)", "Error en la cantidad (se cobró de más)", "Bonificación al cliente", "Servicio no prestado o cancelado", "Ajuste por garantía"],
+  NDEB: ["Cargo por servicio adicional", "Intereses por pago tardío", "Flete no incluido", "Error en el precio (se cobró de menos)", "Error en la cantidad (se cobró de menos)", "Gastos de cobranza", "Ajuste por tipo de cambio"],
+};
+
 function origenCampos({ t, f, editable, cambio, aplicarOrigen, ctx }) {
   const res = h("div", { class: "origen-res", id: "origen-res" }), lista = h("select", { id: "origen-lista", "aria-label": "Documento de origen", disabled: !editable }, h("option", { value: "" }, "Cargando documentos certificados…"));
   const buscar = h("input", { id: "origen-buscar", type: "search", placeholder: "Buscar por serie, número o cliente…", "aria-label": "Buscar el documento de origen", disabled: !editable, autocomplete: "off" });
@@ -94,7 +100,12 @@ function origenCampos({ t, f, editable, cambio, aplicarOrigen, ctx }) {
   };
   lista.onchange = (e) => { const c = candidatos.find((x) => x.id === e.target.value); f.documento_origen_id = c ? c.id : ""; f.origen = c ? { serie: c.serie, numero: c.numero_fiscal, fecha_emision: c.fecha_emision, total: c.total, acreditado: c.acreditado, tipo: c.tipo_dte, receptor_id: c.receptor_id } : null; aplicarOrigen(c ?? null); resumen(); cambio(); };
   buscar.oninput = () => { clearTimeout(reloj); reloj = setTimeout(cargar, 250); };
-  const motivo = h("input", { id: "motivo-ajuste", maxlength: 50, value: f.motivo_ajuste, placeholder: "Ej.: devolución de mercadería", "aria-label": "Motivo del ajuste", disabled: !editable, oninput: (e) => { f.motivo_ajuste = e.target.value; cambio(); } });
+  const sugeridos = MOTIVOS[t.codigo] ?? [];
+  const marcar = () => { for (const x of chips?.children ?? []) x.setAttribute("aria-pressed", String(x.textContent === (f.motivo_ajuste ?? "").trim())); };
+  const motivo = h("input", { id: "motivo-ajuste", maxlength: 50, value: f.motivo_ajuste, placeholder: sugeridos.length ? "Elige uno de abajo o escríbelo" : "Ej.: devolución de mercadería", "aria-label": "Motivo del ajuste", disabled: !editable, oninput: (e) => { f.motivo_ajuste = e.target.value; marcar(); cambio(); } });
+  // Motivos frecuentes (Carlos, 7-dic-2026): se eligen con un toque; el campo sigue abierto para escribir otro.
+  const chips = editable && sugeridos.length ? h("div", { class: "motivos", role: "group", "aria-label": "Motivos frecuentes" }, ...sugeridos.map((m) => h("button", { type: "button", class: "motivo-sug", "aria-pressed": "false", onclick: () => { f.motivo_ajuste = m; motivo.value = m; marcar(); cambio(); } }, m))) : null;
+  marcar();
   resumen(); if (editable) cargar(); else pintarLista();
-  return h("div", { class: "tipo-origen" }, h("label", { class: "rc-mini" }, h("span", {}, "Documento de origen (certificado)"), lista), editable ? buscar : null, res, h("label", { class: "rc-mini" }, h("span", {}, "Motivo del ajuste"), motivo));
+  return h("div", { class: "tipo-origen" }, h("label", { class: "rc-mini" }, h("span", {}, "Documento de origen (certificado)"), lista), editable ? buscar : null, res, h("label", { class: "rc-mini" }, h("span", {}, "Motivo del ajuste"), motivo), chips);
 }

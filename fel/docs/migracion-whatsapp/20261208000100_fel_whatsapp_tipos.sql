@@ -1,4 +1,4 @@
--- Paso 55 · WhatsApp por TIPO de documento y aviso de ANULACIÓN (Carlos, 8-dic: «una plantilla por tipo»). Aditiva; solo nexa_sys. Reversión: reversion-whatsapp-tipos.sql.
+-- Paso 56 · WhatsApp por TIPO de documento y aviso de ANULACIÓN (Carlos, 8-dic: «una plantilla por tipo»). Aditiva; solo nexa_sys. Reversión: reversion-whatsapp-tipos.sql.
 -- · fel_sys_doc_whatsapp devuelve también tipo_dte (factura, recibo, nota de crédito…): el servidor elige la plantilla aprobada de ese tipo.
 -- · origen «anulacion»: al anular una factura que ya salió por WhatsApp se avisa al mismo teléfono (una vez por teléfono). Solo se registra si el documento está ANULADO.
 alter table public.envios_whatsapp drop constraint if exists envios_whatsapp_origen_check;

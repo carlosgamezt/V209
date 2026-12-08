@@ -5,7 +5,7 @@
 //   FEL_WHATSAPP_AMBIENTE                  PRUEBAS (por defecto) | PRODUCCION. En PRUEBAS solo se envía a FEL_WHATSAPP_TELEFONOS.
 //   FEL_WHATSAPP_TELEFONOS                 lista cerrada de teléfonos de prueba, separados por coma (8 dígitos = Guatemala, o con código de país). Obligatoria en PRUEBAS con «habilitado».
 //   FEL_WHATSAPP_PLANTILLA / _IDIOMA       plantilla aprobada (Utilidad) con el PDF de encabezado y 5 parámetros, y su idioma (por defecto «es»). Sin plantilla: documento libre (solo si el cliente escribió en las últimas 24 h).
-//   FEL_WHATSAPP_PLANTILLA_RECIBO / _NOTA_CREDITO / _ANULACION   plantillas aprobadas de recibo, nota de crédito y aviso de anulación (mismo idioma y mismos 5 parámetros). Sin la de anulación no se avisa al anular.
+//   FEL_WHATSAPP_PLANTILLA_RECIBO / _NOTA_CREDITO / _NOTA_DEBITO / _ANULACION   plantillas aprobadas de recibo, nota de crédito y aviso de anulación (mismo idioma y mismos 5 parámetros). Sin la de anulación no se avisa al anular.
 //   FEL_WHATSAPP_TOPE_DIARIO               máximo de envíos por empresa y por día con «habilitado» (1–5000; por defecto 50).
 //   FEL_WHATSAPP_AUTOMATICO=habilitado     ofrece la casilla «Enviar por WhatsApp» al certificar. APAGADO por defecto.
 import type { BdDemo } from "../bd.ts";
@@ -27,7 +27,7 @@ export function crearWhatsAppDesdeEntorno(env: Entorno, bd: BdDemo, o: { fetchIm
   if (nombre && (!/^[a-z0-9_]{1,512}$/.test(nombre) || !/^[a-z]{2}(_[A-Z]{2})?$/.test(idioma))) return { motivo: "FEL_WHATSAPP_PLANTILLA o FEL_WHATSAPP_IDIOMA no tienen un formato válido." };
   const plantilla = nombre ? { nombre, idioma } : undefined;
   const plantillas: NonNullable<ConfigWhatsApp["plantillas"]> = {};
-  for (const [k, v] of [["recibo", "FEL_WHATSAPP_PLANTILLA_RECIBO"], ["nota_credito", "FEL_WHATSAPP_PLANTILLA_NOTA_CREDITO"], ["anulacion", "FEL_WHATSAPP_PLANTILLA_ANULACION"]] as const) {
+  for (const [k, v] of [["recibo", "FEL_WHATSAPP_PLANTILLA_RECIBO"], ["nota_credito", "FEL_WHATSAPP_PLANTILLA_NOTA_CREDITO"], ["nota_debito", "FEL_WHATSAPP_PLANTILLA_NOTA_DEBITO"], ["anulacion", "FEL_WHATSAPP_PLANTILLA_ANULACION"]] as const) {
     const n = env(v); if (!n) continue; if (!/^[a-z0-9_]{1,512}$/.test(n)) return { motivo: `${v} no tiene un formato válido.` }; plantillas[k] = { nombre: n, idioma };
   }
   if (modo === "simulado") return { servicio: new ServicioWhatsApp(bd, o.proveedor ?? new WhatsAppSimulado(), { telefonoPermitido: () => true, plantilla, plantillas, automatico, ambiente: "PRUEBAS", limites: o.limites, programar: o.programar }), motivo: "WhatsApp SIMULADO: no se envía nada real." };

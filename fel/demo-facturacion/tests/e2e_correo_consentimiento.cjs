@@ -68,7 +68,7 @@ const hasta = async (cond, msg) => { for (let i = 0; i < 80; i++) { if (await co
     const nueva = async (p, correo) => {
       await p.goto(srv.url + "/#/nueva"); await esperarNueva(p); await elegirReceptor(p);
       { await agregarConcepto(p); }
-      await p.waitForSelector("#correo-fac", { state: "visible" }); await p.locator(".chk-correo").first().click(); await p.fill("#correo-fac-texto", correo);
+      await p.waitForSelector("#correo-fac", { state: "visible" }); await p.locator(".chk-correo", { hasText: "por correo" }).first().click(); await p.fill("#correo-fac-texto", correo);
     };
     const tactil = async (p, sel, w, donde) => { const b = await p.locator(sel).first().boundingBox(); assert.ok(b && b.x >= 0 && b.x + b.width <= w + 0.5, `${donde}: ${sel} dentro del ancho (${JSON.stringify(b)})`); if (w < 900) assert.ok(b.height >= 44 - 0.5, `${donde}: ${sel} táctil ≥ 44 px (${b.height})`); };
 

@@ -77,7 +77,11 @@ async function arrancar() {
       await p.locator("#origen-lista option", { hasText: o.serie }).first().waitFor({ state: "attached", timeout: 8000 });
       await p.selectOption("#origen-lista", o.id); await p.waitForSelector('[data-origen="1"]'); assert.match(await p.locator('[data-origen="1"]').innerText(), new RegExp(o.serie));
       assert.match(await p.locator(NOMBRE).inputValue(), new RegExp(o.cliente.slice(0, 8)), "el receptor se toma del documento de origen");
-      await agregarConcepto(p); await p.fill("#motivo-ajuste", "Devolución de mercadería"); await p.click("#guardar"); await toast(p, "guardado"); await p.waitForSelector(".doc-tit h1.mono");
+      await agregarConcepto(p);
+      assert.ok(await p.locator(".motivo-sug").count() >= 5, "motivos frecuentes de la nota de crédito");
+      await p.locator(".motivo-sug", { hasText: "Devolución de mercadería" }).click(); assert.equal(await p.inputValue("#motivo-ajuste"), "Devolución de mercadería", "un toque llena el motivo");
+      assert.equal(await p.locator('.motivo-sug[aria-pressed="true"]').count(), 1, "el motivo elegido queda marcado"); if (process.env.CAPTURAS) await p.locator(".card-tipo").screenshot({ path: process.env.CAPTURAS + "/motivos-" + (p.viewportSize().width) + ".png" });
+      await p.click("#guardar"); await toast(p, "guardado"); await p.waitForSelector(".doc-tit h1.mono");
       assert.equal(await p.inputValue("#tipo-documento"), "NCRE"); assert.match(await p.locator('[data-origen="1"]').innerText(), new RegExp(o.numero));
       await p.click("#mi-previa"); await p.waitForSelector('.papel[data-vista="previa"]');
       const pn = await p.locator('.papel[data-vista="previa"]').innerText(); assert.match(pn, /Nota de crédito/); assert.match(pn, new RegExp(`serie ${o.serie}`)); assert.match(pn, /Devolución de mercadería/);

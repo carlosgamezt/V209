@@ -72,7 +72,7 @@ async function arrancar() {
     await B.p.fill(IN, "x".repeat(45) + "@ejemplo.com"); assert.equal(await B.p.locator("#digifact-preparar").isDisabled(), true, "más de 50 caracteres");
     await B.p.fill(IN, "cliente.prueba@ejemplo.com"); assert.equal(await B.p.locator("#digifact-preparar").isDisabled(), false); assert.match(await B.p.locator("#digifact-correo-nota").innerText(), /escrito por ti/);
     for (const sel of [CHK, IN, "#digifact-preparar", "#digifact-validar"]) { const b = await B.p.locator(sel).boundingBox(); assert.ok(b.height >= 20 && b.x >= 0 && b.x + b.width <= 390.5, `${sel} dentro del ancho`); } for (const sel of [IN, "#digifact-preparar"]) assert.ok((await B.p.locator(sel).boundingBox()).height >= 40, `${sel} ≥ 40 px`);
-    assert.ok((await B.p.locator(".chk-correo").boundingBox()).height >= 40, "la casilla completa mide ≥ 40 px"); await sinDesborde(B.p, "casilla de correo");
+    assert.ok((await B.p.locator(".chk-correo", { hasText: "por correo" }).boundingBox()).height >= 40, "la casilla completa mide ≥ 40 px"); await sinDesborde(B.p, "casilla de correo");
     await B.p.click("#digifact-validar"); await B.p.waitForSelector("#digifact-validacion"); assert.deepEqual(envB.cuerpos.validar[0], { enviar_correo: true, correo: "cliente.prueba@ejemplo.com" });
     await B.p.click("#digifact-preparar"); await B.p.waitForSelector("#digifact-preparada"); assert.deepEqual(envB.cuerpos.preparar[0], { enviar_correo: true, correo: "cliente.prueba@ejemplo.com" });
     assert.match(await B.p.locator("#digifact-correo-resumen").innerText(), /Digifact enviará a c\*\*\*@ejemplo\.com al certificar/, "el resumen lo muestra enmascarado, antes de confirmar");
@@ -143,7 +143,7 @@ async function arrancar() {
     for (const w of [320, 360, 390, 430]) {
       const m = await ctxMovil(w, 740); await entrar(m.p, "ana"); const id = await revisado(m.p); await simular(m.p, { correoHabilitado: true });
       await m.p.goto(`${srv.url}/#/f/${id}`); await m.p.waitForSelector(CHK); await m.p.check(CHK); await m.p.fill(IN, "una.direccion.larga.de.prueba@ejemplo.com"); await sinDesborde(m.p, `${w}px casilla y correo`);
-      const c = await m.p.locator(".chk-correo").boundingBox(), i = await m.p.locator(IN).boundingBox(); assert.ok(c.x >= 0 && c.x + c.width <= w + 0.5 && i.x >= 0 && i.x + i.width <= w + 0.5, `${w}px: caben`); assert.ok(c.height >= 40 && i.height >= 40, `${w}px: ≥ 40 px`);
+      const c = await m.p.locator(".chk-correo", { hasText: "por correo" }).boundingBox(), i = await m.p.locator(IN).boundingBox(); assert.ok(c.x >= 0 && c.x + c.width <= w + 0.5 && i.x >= 0 && i.x + i.width <= w + 0.5, `${w}px: caben`); assert.ok(c.height >= 40 && i.height >= 40, `${w}px: ≥ 40 px`);
       await m.p.click("#digifact-preparar"); await m.p.waitForSelector("#digifact-preparada"); await sinDesborde(m.p, `${w}px preparada`); await m.c.close();
     }
     assert.deepEqual(errores, [], `errores de página: ${errores.join(" | ")}`);

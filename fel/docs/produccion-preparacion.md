@@ -34,3 +34,12 @@ Nombres previstos (sin valores): `DIGIFACT_USUARIO`, `DIGIFACT_CLAVE`, `DIGIFACT
 
 ## 5. Cambiar de certificador sin reconstruir
 Un certificador nuevo implementa `EmissionProvider` (+ `ProveedorAnulacion` si anula) y se registra con un `id` en `proveedores_emision`; el orquestador, la cobertura (bolsón + monedero), la conciliación de estados desconocidos y la interfaz no cambian. `ProveedorEnrutado` ya concilia cada operación con SU proveedor.
+
+## 6. Estado al 7-dic-2026 (publicado en FEL TEST, commit 9a71d6d)
+
+- Probado de verdad en Digifact TEST: FACT, NCRE, RECI, anulación, correo al emitir, WhatsApp. El reenvío de correo después de emitir NO lo permite Digifact (cerrado; se usa Compartir o WhatsApp).
+- Nuevo hoy: NDEB certificable en TEST (M-Z21, paso 55 de la cadena); plazo de anulación con asuetos de Guatemala (`proveedores/src/feriados_gt.ts`); PDF de NEXA con impuestos, total, frases (texto del catálogo SAT 0.6.0) y QR del verificador de la SAT leídos del XML certificado (`proveedores/src/xml_certificado.ts`, `demo-facturacion/src/qr.ts`).
+- QR: URL `felpub.c.sat.gob.gt/verificador-web/publico/vistas/verificacionDte.jsf?tipo=autorizacion&numero=&emisor=&receptor=&monto=`; formato de parámetros tomado de la práctica habitual de los certificadores (no se pudo abrir el portal desde la nube): confirmarlo escaneando la primera factura REAL.
+- FCAM: falta pantalla de abonos (prototipo primero). FPEQ y FESP: solo cuando un cliente los necesite.
+- Plan completo para producción (Claude Doc «NEXA FEL · Paso a producción»). Pendiente de Carlos: contrato y credenciales de Digifact, base de producción (proyecto propio ≈ +10 USD/mes o dentro de CORE), verificación de Meta, pruebas de impresión y teléfono.
+- Siguiente tarea exacta: candado de producción por empresa en `digifact_gt.ts` + flujo de publicación a producción con entorno protegido; luego prototipo FCAM.

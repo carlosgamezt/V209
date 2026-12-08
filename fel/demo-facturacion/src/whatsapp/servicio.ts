@@ -37,7 +37,7 @@ export interface ConfigWhatsApp {
   /** Plantilla aprobada (Utilidad) con el PDF como encabezado y 5 parámetros: cliente, emisor, serie, número, total. Sin ella: documento libre (solo dentro de la ventana de 24 h). */
   plantilla?: { nombre: string; idioma: string };
   /** Plantillas por TIPO de documento (Carlos, 8-dic). Las facturas usan `plantilla`. Un tipo sin plantilla propia sale como documento libre (ventana de 24 h), nunca con el texto de otro tipo. */
-  plantillas?: Partial<Record<"recibo" | "nota_credito" | "anulacion", { nombre: string; idioma: string }>>;
+  plantillas?: Partial<Record<"recibo" | "nota_credito" | "nota_debito" | "anulacion", { nombre: string; idioma: string }>>;
   /** Envío automático tras certificar (además de la casilla de quien certifica). */
   automatico: boolean;
   ambiente: "PRUEBAS" | "PRODUCCION";
@@ -59,16 +59,17 @@ const ISO = (v: unknown) => v instanceof Date ? v.toISOString() : v == null ? nu
 /** Texto de un parámetro de plantilla: una línea, sin espacios repetidos, máximo 60 caracteres. */
 const param = (v: unknown, defecto: string) => { const t = String(v ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s{2,}/g, " ").trim().slice(0, 60); return t || defecto; };
 
-type ClaseWa = "factura" | "recibo" | "nota_credito" | "anulacion";
-const claseDe = (tipo: unknown, origen: string): ClaseWa => origen === "anulacion" ? "anulacion" : tipo === "RECI" ? "recibo" : tipo === "NCRE" ? "nota_credito" : "factura";
+type ClaseWa = "factura" | "recibo" | "nota_credito" | "nota_debito" | "anulacion";
+const claseDe = (tipo: unknown, origen: string): ClaseWa => origen === "anulacion" ? "anulacion" : tipo === "RECI" ? "recibo" : tipo === "NCRE" ? "nota_credito" : tipo === "NDEB" ? "nota_debito" : "factura";
 /** Texto del documento libre (sin plantilla): el mismo de cada plantilla aprobada. */
 const LEYENDA: Record<ClaseWa, (c: string, e: string, s: string, n: string, t: string) => string> = {
   factura: (c, e, s, n, t) => `Hola ${c}, gracias por su compra en ${e}. Adjuntamos su factura electrónica serie ${s} número ${n}, por ${t}. Conserve este documento para sus registros.`,
   recibo: (c, e, s, n, t) => `Hola ${c}, gracias por su pago en ${e}. Adjuntamos su recibo electrónico serie ${s} número ${n}, por ${t}. Conserve este documento para sus registros.`,
   nota_credito: (c, e, s, n, t) => `Hola ${c}, ${e} emitió una nota de crédito a su favor, serie ${s} número ${n}, por ${t}. Adjuntamos el documento para sus registros.`,
+  nota_debito: (c, e, s, n, t) => `Hola ${c}, ${e} emitió una nota de débito, serie ${s} número ${n}, por ${t}. Adjuntamos el documento para sus registros.`,
   anulacion: (c, e, s, n, t) => `Hola ${c}, le informamos que ${e} anuló la factura serie ${s} número ${n}, por ${t}. Adjuntamos el documento anulado para sus registros.`,
 };
-const NOMBRE_PDF: Record<ClaseWa, string> = { factura: "Factura", recibo: "Recibo", nota_credito: "NotaCredito", anulacion: "Factura_ANULADA" };
+const NOMBRE_PDF: Record<ClaseWa, string> = { factura: "Factura", recibo: "Recibo", nota_credito: "NotaCredito", nota_debito: "NotaDebito", anulacion: "Factura_ANULADA" };
 
 export class ServicioWhatsApp {
   readonly #limEmpresa: LimiteTasaPg; readonly #limPersona: LimiteTasaPg; readonly #limDia: LimiteTasaPg | null;

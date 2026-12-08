@@ -1,4 +1,4 @@
--- Reversión del paso 55. Se NIEGA si ya hay avisos de anulación. Devuelve exactamente las definiciones de los pasos 52-53.
+-- Reversión del paso 56. Se NIEGA si ya hay avisos de anulación. Devuelve exactamente las definiciones de los pasos 52-53.
 begin;
 do $$ begin
   if exists (select 1 from public.envios_whatsapp where origen = 'anulacion') then raise exception 'FEL_REVERSION: hay avisos de anulación por WhatsApp; respáldalos antes de revertir'; end if;

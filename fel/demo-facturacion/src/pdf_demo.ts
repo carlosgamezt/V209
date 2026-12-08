@@ -12,6 +12,10 @@ export interface DatosPdf { empresa: string; nit: string; receptor: string; rece
   formato?: FormatoPdf; modo?: ModoPdf; impuestos?: string; total?: string;
   /** Solo vista de demostración o prueba: IVA 12 % INCLUIDO en el precio (estimado, misma política que el documento enviado a Digifact). Si falta, se indica que los impuestos están pendientes. */ iva?: { gravable: string; iva: string; total: string };
   /** Documento exento del IVA (p. ej. recibo de colegio): leyendas de las frases de la SAT; el IVA se muestra en 0. */ exento?: string[];
+  /** Contenido fiscal LEÍDO DEL XML CERTIFICADO (regla de Carlos, 7-dic-2026): impuestos por nombre y total tal como vienen, frases con el texto oficial de la SAT, abonos de la cambiaria. Si está, manda sobre `iva` y `exento`. */
+  fiscal?: { impuestos: { nombre: string; monto: string }[]; total: string; frases: string[]; abonos?: { numero: string; vencimiento: string; monto: string }[] };
+  /** Enlace del verificador público de la SAT para el QR (armado con datos del XML certificado: ver qr.ts · urlVerificadorSat). Sin él no se dibuja QR. */
+  qr?: string;
   /** Marca de anulación: «anulado» (hecho confirmado, definitivo) o «solicitada» (pendiente de conciliar). `fechaAnulacion` ya viene formateada dd/mm/aaaa. */
   anulacion?: "anulado" | "solicitada"; fechaAnulacion?: string;
   /** Tipo de documento (catálogo central). Sin él se rotula «Factura» como siempre. `enPruebas`: el tipo se puede elaborar y ver, pero NO se certifica todavía. */
@@ -19,11 +23,14 @@ export interface DatosPdf { empresa: string; nit: string; receptor: string; rece
     /** Solo notas: referencia al documento certificado de origen (copiada por la base) y motivo del ajuste. */ origen?: { serie: string; numero: string; fecha: string; tipo: string; motivo?: string };
     /** Solo recibos. */ tipoRecibo?: string } }
 
+import { codigoQr } from "./qr.ts";
 export const ANCHO_TICKET = 226;   // 80 mm ≈ 226,8 pt
 export const ANCHO_TICKET58 = 164.4;   // 58 mm ≈ 164,4 pt
 export const CARTA = { w: 612, h: 792 };
 export const A4 = { w: 595, h: 842 };
 const latin1 = (s: string) => { let o = ""; for (const ch of s) { const c = ch.codePointAt(0)!; const b = c < 256 ? c : 63; o += b === 40 || b === 41 || b === 92 ? "\\" + String.fromCharCode(b) : b < 32 || b > 126 ? `\\${b.toString(8).padStart(3, "0")}` : ch; } return o; };
+/** Monto a 2 decimales para impuestos y totales (el XML certificado puede traer hasta 6: 9.857143 → 9.86). Aritmética exacta sobre el texto. */
+export function a2(t: string): string { const m = /^(-?)(\d+)(?:\.(\d*))?$/.exec(String(t).trim()); if (!m) return String(t); const d = (m[3] ?? "").padEnd(3, "0"); let c = BigInt(m[2] + d.slice(0, 2)); if (Number(d[2]) >= 5) c += 1n; const z = c.toString().padStart(3, "0"); return `${m[1] && c > 0n ? "-" : ""}${z.slice(0, -2)}.${z.slice(-2)}`; }
 const q = (t: string) => { const [e, d = ""] = String(t).split("."); return `Q ${e.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${d.replace(/0+$/, "").padEnd(2, "0")}`; };
 /** Ancho aproximado (Helvetica) de un texto de cifras, para alinear a la derecha. */
 const ancho = (t: string, tam: number) => { let w = 0; for (const c of t) w += c >= "0" && c <= "9" ? 556 : c === "." || c === "," || c === " " ? 278 : c === "Q" ? 778 : c === "-" ? 333 : 556; return (w * tam) / 1000; };
@@ -48,6 +55,14 @@ const L = (x1: number, x2: number, top: number, g = 0.5, color = 0.8): Cmd => (H
 const TC = (x: number, top: number, t: string, tam: number, rgb: string, rot = 0): Cmd => (H) => { const a = (rot * Math.PI) / 180, co = Math.cos(a).toFixed(4), si = Math.sin(a).toFixed(4); return `q BT /F2 ${tam} Tf ${rgb} rg ${co} ${si} ${(-Math.sin(a)).toFixed(4)} ${co} ${x} ${(H - top).toFixed(2)} Tm (${latin1(t)}) Tj ET Q`; };
 const ROJO = "0.85 0.12 0.18", ROJO_CLARO = "0.97 0.72 0.74", AMBAR = "0.7 0.33 0.04", AMBAR_CLARO = "0.98 0.84 0.6";
 const R = (x: number, top: number, w: number, h: number, rgb: string): Cmd => (H) => `q ${rgb} rg ${x} ${(H - top - h).toFixed(2)} ${w} ${h} re f Q`;
+
+/** QR con módulos de `mod` pt (esquina superior izquierda en x, top); tramos oscuros de cada fila en un solo rectángulo. Devuelve el lado dibujado. */
+const PUNTO_TERMICA = 72 / 203;   // un punto de una impresora térmica de 203 ppp, en pt
+function qrCmd(url: string, x: number, top: number, lado: number, termica: boolean): { cmd: Cmd; lado: number } {
+  const m = codigoQr(url), n = m.length; let mod = lado / n; if (termica) mod = Math.max(2, Math.round(mod / PUNTO_TERMICA)) * PUNTO_TERMICA;   // en ticket, cada módulo es un número entero de puntos de la impresora: bordes nítidos
+  const rs: string[] = []; for (let y = 0; y < n; y++) for (let i = 0; i < n; ) { if (!m[y][i]) { i++; continue; } let j = i; while (j < n && m[y][j]) j++; rs.push(`${(x + i * mod).toFixed(3)} {Y${y}} ${((j - i) * mod).toFixed(3)} ${mod.toFixed(3)} re`); i = j; }
+  return { lado: n * mod, cmd: (H) => `q 0 g ${rs.map((r) => r.replace(/\{Y(\d+)\}/, (_, y) => (H - top - (Number(y) + 1) * mod).toFixed(3))).join(" ")} f Q` };
+}
 
 function ensamblar(W: number, H: number, cmds: Cmd[], pie: Cmd[] = []): Uint8Array { return ensamblarN(W, H, [[...cmds, ...pie]]); }
 /** PDF de una o varias páginas del mismo tamaño (objetos: 1 catálogo, 2 páginas, 3 y 4 fuentes; luego, por página, su objeto y su contenido). */
@@ -102,7 +117,8 @@ function carta(d: DatosPdf, modo: ModoPdf, sim: boolean, dim: { w: number; h: nu
   }
   if (d.serie || d.numero) c.push(T(380, 148, `Serie ${d.serie ?? "-"} · Número ${d.numero ?? "-"}`, 10));
   if (d.autorizacion) c.push(T(380, 160, `${ROT_AUT(modo, sim)}:`, 7, false, 0.3), T(380, 169, d.autorizacion.slice(0, 40), 7, false, 0.3));   // en dos renglones: el UUID completo no cabía en la columna
-  let t = 206; c.push(L(40, 555, 188), T(48, 180, "Descripción", 9, true, 0.4), T(330, 180, "Cant.", 9, true, 0.4), TD(440, 180, "Precio", 9, true, 0.4), TD(555, 180, "Neto", 9, true, 0.4));
+  const dy = d.tipo && d.tipo.codigo !== "FACT" && d.tipo.origen ? (d.tipo.origen.motivo ? 20 : 8) : 0;   // nota: referencia (162) y motivo (174) arriba de la tabla
+  let t = 206 + dy; c.push(L(40, 555, 188 + dy), T(48, 180 + dy, "Descripción", 9, true, 0.4), T(330, 180 + dy, "Cant.", 9, true, 0.4), TD(440, 180 + dy, "Precio", 9, true, 0.4), TD(555, 180 + dy, "Neto", 9, true, 0.4));
   const limite = H - 100;   // las descripciones largas ocupan varias líneas; lo que no cabe pasa a la hoja siguiente
   const hojaNueva = (conTabla: boolean) => {
     c = []; paginas.push(c);
@@ -118,10 +134,19 @@ function carta(d: DatosPdf, modo: ModoPdf, sim: boolean, dim: { w: number; h: nu
     partes.forEach((x, k) => c.push(T(48, t + k * 13, x, 10)));
     c.push(T(330, t, l.cantidad.replace(/\.?0+$/, ""), 10), TD(440, t, q(l.precio), 10), TD(555, t, q(l.neto), 10)); t += alto;
   });
-  if (t + 130 > H - 70) hojaNueva(false);   // los totales (y su nota) nunca se parten: si no caben, van completos a una hoja nueva
+  if (t + 130 + (d.fiscal ? (d.fiscal.impuestos.length + d.fiscal.frases.length * 2 + (d.fiscal.abonos?.length ?? 0)) * 12 : 0) + (d.qr ? 110 : 0) > H - 70) hojaNueva(false);   // los totales (y su nota) nunca se parten: si no caben, van completos a una hoja nueva
   t += 8; c.push(L(40, 555, t - 12));
   c.push(T(380, t + 4, "Subtotal", 10), TD(555, t + 4, q(d.subtotal), 10), T(380, t + 20, "Descuentos", 10), TD(555, t + 20, q(d.descuento), 10));
-  if (oficial) c.push(T(380, t + 38, "Impuestos", 10), TD(555, t + 38, q(d.impuestos ?? "0"), 10), T(380, t + 56, "Total", 11, true), TD(555, t + 56, q(d.total!), 11, true));
+  if (oficial) c.push(T(380, t + 38, "Impuestos", 10), TD(555, t + 38, q(d.impuestos ?? "0"), 10), T(380, t + 56, "Total", 11, true), TD(555, t + 56, q(d.total!), 11, true), ...(d.qr ? [qrCmd(d.qr, 48, t + 4, 96, false).cmd, T(160, t + 34, "Verifica este documento", 10, true), T(160, t + 48, "Escanea el código para abrirlo en el portal de la SAT.", 8.5, false, 0.35)] : []));
+  else if (d.fiscal) {   // importes y frases del documento certificado, tal cual
+    let y = t + 38; for (const x of d.fiscal.impuestos) { c.push(T(380, y, x.nombre.length > 18 ? x.nombre.slice(0, 18) : x.nombre, 9.5), TD(555, y, q(a2(x.monto)), 10)); y += 16; }
+    c.push(T(380, y + 2, "TOTAL", 11, true), TD(555, y + 2, q(a2(d.fiscal.total)), 11, true));
+    let yi = t + 4; for (const fr of d.fiscal.frases) for (const s of envolver(fr, 62)) { c.push(T(48, yi, s, 8, true, 0.3)); yi += 11; }
+    for (const a of d.fiscal.abonos ?? []) { c.push(T(48, yi, `Abono ${a.numero}: ${q(a.monto)} · vence ${a.vencimiento.split("-").reverse().join("/")}`, 8, false, 0.3)); yi += 11; }
+    const yn = Math.max(y + 22, yi + 6); c.push(T(48, yn, modo === "prueba" ? "Importes y frases del documento certificado en el ambiente de PRUEBAS." : "Importes y frases del documento certificado.", 8.5, false, 0.35), ...(modo === "prueba" ? [T(48, yn + 12, "Este documento NO tiene valor fiscal.", 8.5, false, 0.35)] : []));
+    if (d.qr) { const yq = yn + (modo === "prueba" ? 26 : 14), g = qrCmd(d.qr, 48, yq, 96, false); c.push(g.cmd, T(160, yq + 30, "Verifica este documento", 10, true), T(160, yq + 44, "Escanea el código para abrirlo en el portal de la SAT.", 8.5, false, 0.35),
+      ...(modo === "prueba" ? [T(160, yq + 56, "En PRUEBAS el portal de la SAT no lo encuentra.", 8.5, false, 0.35)] : [])); }
+  }
   else if (d.iva) c.push(T(380, t + 38, d.exento ? "Monto exento" : "Base gravable", 10), TD(555, t + 38, q(d.iva.gravable), 10), T(380, t + 54, d.exento ? "IVA (exento)" : "IVA 12 % (incluido)", 10), TD(555, t + 54, q(d.iva.iva), 10), T(380, t + 72, "TOTAL", 11, true), TD(555, t + 72, q(d.iva.total), 11, true), ...(d.exento ?? []).flatMap((x, k) => envolver(x, 62).map((y, j) => T(48, t + 4 + (k * 2 + j) * 11, y, 8, true, 0.3))), T(48, t + 92, modo === "prueba" ? `Importes de ${d.exento ? "un documento certificado" : "una factura certificada"} en el ambiente de PRUEBAS.` : "IVA 12 % incluido en el precio (estimado). El importe definitivo lo fija el certificador.", 8.5, false, 0.35), T(48, t + 104, modo === "prueba" ? "Este documento NO tiene valor fiscal." : "Este documento NO es una factura ni un DTE.", 8.5, false, 0.35));
   else c.push(T(380, t + 38, "Base imponible", 11, true), TD(555, t + 38, q(d.base), 11, true), T(48, t + 64, "Impuestos y total: pendientes (régimen fiscal sin verificar). Este documento NO es una factura ni un DTE.", 8.5, false, 0.35));
   const textoPie = modo === "simulado" ? "Generado por NEXA FEL en modo demostración. Sin firma electrónica, sin autorización de SAT, sin certificador. No lo uses como comprobante." : "Representación generada por NEXA FEL de un documento certificado en el ambiente de PRUEBAS. Sin valor fiscal. El PDF original del certificador se descarga desde el panel de Digifact.";
@@ -161,9 +186,19 @@ function ticket(d: DatosPdf, modo: ModoPdf, sim: boolean, W: number): Uint8Array
   t += 0; c.push(L(M, X2, t, 0.6)); t += 10;
   const fila = (et: string, v: string, neg = false) => { c.push(T(M, t + 9, et, neg ? 9 : 8, neg), TD(X2, t + 9, v, neg ? 9 : 8, neg)); t += neg ? 15 : 12; };
   fila("Subtotal", q(d.subtotal)); fila("Descuentos", q(d.descuento));
-  if (oficial) { fila("Impuestos", q(d.impuestos ?? "0")); fila("Total", q(d.total!), true); } else if (d.iva) { fila(d.exento ? "Monto exento" : "Base gravable", q(d.iva.gravable)); fila(d.exento ? "IVA (exento)" : "IVA 12 % (incluido)", q(d.iva.iva)); fila("TOTAL", q(d.iva.total), true); } else fila("Base imponible", q(d.base), true);
+  if (oficial) { fila("Impuestos", q(d.impuestos ?? "0")); fila("Total", q(d.total!), true); } else if (d.fiscal) { for (const x of d.fiscal.impuestos) fila(x.nombre, q(a2(x.monto))); fila("TOTAL", q(a2(d.fiscal.total)), true); } else if (d.iva) { fila(d.exento ? "Monto exento" : "Base gravable", q(d.iva.gravable)); fila(d.exento ? "IVA (exento)" : "IVA 12 % (incluido)", q(d.iva.iva)); fila("TOTAL", q(d.iva.total), true); } else fila("Base imponible", q(d.base), true);
   t += 4;
-  if (!oficial) { for (const x of d.exento ?? []) lineas(x, S(50), 7, true, 0.3, 9); lineas(d.iva ? (modo === "prueba" ? `Importes de ${d.exento ? "un documento certificado" : "una factura certificada"} en el ambiente de PRUEBAS.` : "IVA 12 % incluido en el precio (estimado). El importe definitivo lo fija el certificador.") : "Impuestos y total: pendientes (régimen fiscal sin verificar).", S(50), 7, false, 0.35, 9); lineas("NO es una factura ni un DTE.", S(50), 7, false, 0.35, 9); t += 2;
+  const centro = (txt: string, tam: number, neg = false, gris = 0) => { c.push(T(Math.max(M, (W - txt.length * tam * 0.5) / 2), t + tam, txt, tam, neg, gris)); t += tam + 3; };
+  const qrTicket = () => {   // grande y centrado al final, fácil de escanear (pedido de Carlos, 7-dic-2026): ~85 % del ancho útil, hasta 140 pt (≈ 49 mm)
+    t += 10; const lado = Math.min(140, (W - 2 * M) * 0.85), g0 = qrCmd(d.qr!, 0, 0, lado, true), x = (W - g0.lado) / 2, g = qrCmd(d.qr!, x, t, lado, true);
+    c.push(g.cmd); t += g.lado + 8; centro("Verifica en el portal de la SAT", chico ? 7.5 : 8.5, true); if (modo === "prueba") centro("(en PRUEBAS no lo encuentra)", chico ? 6.5 : 7, false, 0.4); t += 2; };
+  if (oficial && d.qr) qrTicket();
+  if (!oficial && d.fiscal) { for (const x of d.fiscal.frases) lineas(x, S(50), 7, true, 0.3, 9); for (const a of d.fiscal.abonos ?? []) lineas(`Abono ${a.numero}: ${q(a.monto)} · vence ${a.vencimiento.split("-").reverse().join("/")}`, S(50), 7, false, 0.3, 9);
+    lineas(modo === "prueba" ? "Importes y frases del documento certificado en el ambiente de PRUEBAS." : "Importes y frases del documento certificado.", S(50), 7, false, 0.35, 9); if (modo === "prueba") lineas("NO tiene valor fiscal.", S(50), 7, false, 0.35, 9); t += 2;
+    lineas("Representación generada por NEXA de un documento certificado en PRUEBAS. Sin valor fiscal. El PDF original está en el panel de Digifact.", S(54), 6.5, false, 0.45, 8);
+    if (d.qr) qrTicket();
+    t += 4; c.push(R(M, t, W - 2 * M, 16, "1 0.93 0.75"), T(M + 6, t + 11, "SIN VALOR FISCAL", 8.5, true, 0.3)); t += 16; }
+  else if (!oficial) { for (const x of d.exento ?? []) lineas(x, S(50), 7, true, 0.3, 9); lineas(d.iva ? (modo === "prueba" ? `Importes de ${d.exento ? "un documento certificado" : "una factura certificada"} en el ambiente de PRUEBAS.` : "IVA 12 % incluido en el precio (estimado). El importe definitivo lo fija el certificador.") : "Impuestos y total: pendientes (régimen fiscal sin verificar).", S(50), 7, false, 0.35, 9); lineas("NO es una factura ni un DTE.", S(50), 7, false, 0.35, 9); t += 2;
     lineas(modo === "simulado" ? "Generado por NEXA FEL en modo demostración. Sin firma electrónica, sin autorización de SAT, sin certificador. No lo uses como comprobante." : "Representación generada por NEXA de un documento certificado en PRUEBAS. Sin valor fiscal. El PDF original está en el panel de Digifact.", S(54), 6.5, false, 0.45, 8);
     t += 4; c.push(R(M, t, W - 2 * M, 16, "1 0.93 0.75"), T(M + 6, t + 11, "SIN VALOR FISCAL", 8.5, true, 0.3)); t += 16; }
   t += 10;
