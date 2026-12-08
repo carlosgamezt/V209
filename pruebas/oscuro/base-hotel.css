@@ -3,3 +3,7 @@ html[data-tema=oscuro]:root body aside{background:#161618!important;box-shadow:0
 html[data-tema=oscuro] header{background:rgba(22,22,24,.78)!important;-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
 html[data-tema=oscuro] .rol-sel button.selected{background:#636366!important;color:#fff!important}
 html[data-tema=oscuro] .action-danger:disabled{opacity:.75!important}
+/* Calendario: barras «en casa» sin transparencia del texto; números de noches a color pleno. */
+html[data-tema=oscuro] .rp-ocu.r-en_casa{opacity:1!important;background:#0a4f99!important;color:#fff!important}
+html[data-tema=oscuro] .cal-bnum{opacity:1!important}
+html[data-tema=oscuro] .cal-d.hoy small,html[data-tema=oscuro] .rp-d.hoy small{color:#fff}
