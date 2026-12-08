@@ -5,7 +5,7 @@ ref, tok = os.environ["FEL_PROD_REF"], os.environ["FEL_PROD_ACCESS_TOKEN"]
 fin = datetime.datetime.now(datetime.timezone.utc); ini = fin - datetime.timedelta(minutes=int(os.environ.get("FEL_REG_MIN", "40")))
 oc = lambda t: re.sub(r"\b\d{6,}\b", "<num>", re.sub(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "<uuid>", re.sub(r"eyJ[\w.-]+", "<jwt>", re.sub(r"[\w.+-]+@[\w-]+\.[\w.-]+", "<correo>", str(t)))), flags=re.I)
 def q(sql):
-    u = f"https://api.supabase.com/v1/projects/{ref}/analytics/endpoints/logs?" + urllib.parse.urlencode({"sql": sql, "iso_timestamp_start": ini.isoformat(), "iso_timestamp_end": fin.isoformat()})
+    u = f"https://api.supabase.com/v1/projects/{ref}/analytics/endpoints/logs?" + urllib.parse.urlencode({"sql": sql, "iso_timestamp_start": ini.strftime("%Y-%m-%dT%H:%M:%SZ"), "iso_timestamp_end": fin.strftime("%Y-%m-%dT%H:%M:%SZ")})
     r = urllib.request.Request(u, headers={"Authorization": f"Bearer {tok}", "User-Agent": "nexa-fel-cadena"})
     try:
         with urllib.request.urlopen(r, timeout=60) as x: d = json.load(x)
