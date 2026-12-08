@@ -1,4 +1,4 @@
-/* NEXA · tema Claro / Oscuro / Automático (v580). Solo presentación: no toca datos, permisos ni Supabase.
+/* NEXA · tema Claro / Oscuro / Automático (v580, contraste AA v587). Solo presentación: no toca datos, permisos ni Supabase.
    - Se carga en el <head> de cada app: <script src="apple/tema.js" data-oscuro="apple/oscuro-xxx.css"></script>
    - Automático por omisión (sigue al teléfono o a la computadora). La elección se guarda en este dispositivo (localStorage nexa_tema)
      y vale para todas las apps de Nexa (mismo dominio).
@@ -15,7 +15,7 @@
   var cargada = false;
   function hoja(sincrono) {
     if (cargada || !HOJA) return; cargada = true;
-    var href = HOJA + (HOJA.indexOf('?') < 0 ? '?v=580' : '');
+    var href = HOJA + (HOJA.indexOf('?') < 0 ? '?v=587' : '');
     if (sincrono && document.readyState === 'loading') document.write('<link rel="stylesheet" id="nx-oscuro" href="' + href + '">');
     else { var l = document.createElement('link'); l.rel = 'stylesheet'; l.id = 'nx-oscuro'; l.href = href; document.head.appendChild(l) }
   }
