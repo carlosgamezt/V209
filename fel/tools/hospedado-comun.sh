@@ -74,12 +74,12 @@ cargar_ids_whatsapp() {   # solo líneas CLAVE=dígitos (y PLANTILLA=nombre en m
   local f=tools/whatsapp-fel-test.ids k v; [ -f "$f" ] || return 0
   while IFS='=' read -r k v; do case "$k" in
     NUMERO_ID|WABA_ID|APP_ID) [[ "$v" =~ ^[0-9]{5,30}$ ]] || continue; local n="FEL_TEST_WHATSAPP_$k"; [ -n "${!n:-}" ] || export "$n=$v";;
-    PLANTILLA) [[ "$v" =~ ^[a-z0-9_]{1,100}$ ]] || continue; [ -n "${FEL_TEST_WHATSAPP_PLANTILLA:-}" ] || export "FEL_TEST_WHATSAPP_PLANTILLA=$v";;   # nombre de la plantilla APROBADA en Meta (no es secreto)
+    PLANTILLA|PLANTILLA_RECIBO|PLANTILLA_NOTA_CREDITO|PLANTILLA_NOTA_DEBITO|PLANTILLA_ANULACION) [[ "$v" =~ ^[a-z0-9_]{1,100}$ ]] || continue; local p="FEL_TEST_WHATSAPP_$k"; [ -n "${!p:-}" ] || export "$p=$v";;   # nombres de plantillas APROBADAS en Meta (no son secretos)
   esac; done < "$f"
 }
 cargar_ids_whatsapp
 wa_verificar() { if [ -n "${FEL_TEST_WHATSAPP_VERIFICAR:-}" ]; then echo "$FEL_TEST_WHATSAPP_VERIFICAR"; else derivar whatsapp-verificar | cut -c1-40; fi; }
-WHATSAPP_NOMBRES_FUNCION=(FEL_WHATSAPP FEL_WHATSAPP_TOKEN FEL_WHATSAPP_NUMERO_ID FEL_WHATSAPP_AMBIENTE FEL_WHATSAPP_TELEFONOS FEL_WHATSAPP_PLANTILLA FEL_WHATSAPP_AUTOMATICO FEL_WHATSAPP_APP_SECRET FEL_WHATSAPP_VERIFICAR)
+WHATSAPP_NOMBRES_FUNCION=(FEL_WHATSAPP FEL_WHATSAPP_TOKEN FEL_WHATSAPP_NUMERO_ID FEL_WHATSAPP_AMBIENTE FEL_WHATSAPP_TELEFONOS FEL_WHATSAPP_PLANTILLA FEL_WHATSAPP_PLANTILLA_RECIBO FEL_WHATSAPP_PLANTILLA_NOTA_CREDITO FEL_WHATSAPP_PLANTILLA_NOTA_DEBITO FEL_WHATSAPP_PLANTILLA_ANULACION FEL_WHATSAPP_AUTOMATICO FEL_WHATSAPP_APP_SECRET FEL_WHATSAPP_VERIFICAR)
 whatsapp_pedido() { [ "${FEL_TEST_WHATSAPP:-}" = habilitado ]; }
 # Forma (nunca valores): una línea por problema. Todo o nada.
 whatsapp_problemas() {

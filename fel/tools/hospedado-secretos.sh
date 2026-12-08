@@ -33,7 +33,7 @@ FEL_JWT_EMISOR=$PUB/auth/v1"
     if whatsapp_pedido; then   # WhatsApp (Cloud API oficial): token y número SOLO en nexa-api; secreto de la app y verificación del webhook SOLO en nexa-sys. Siempre PRUEBAS aquí (lista cerrada de teléfonos).
       p=$(whatsapp_problemas); [ -z "$p" ] || { printf 'FALLO WhatsApp: %s\n' "$p" >&2; exit 1; }
       { printf "FEL_WHATSAPP='habilitado'\n"; printf "FEL_WHATSAPP_TOKEN='%s'\n" "$FEL_TEST_WHATSAPP_TOKEN"; printf "FEL_WHATSAPP_NUMERO_ID='%s'\n" "$FEL_TEST_WHATSAPP_NUMERO_ID"; printf "FEL_WHATSAPP_AMBIENTE='PRUEBAS'\n"
-        printf "FEL_WHATSAPP_TELEFONOS='%s'\n" "$FEL_TEST_WHATSAPP_TELEFONOS"; printf "FEL_WHATSAPP_AUTOMATICO='habilitado'\n"; [ -z "${FEL_TEST_WHATSAPP_PLANTILLA:-}" ] || printf "FEL_WHATSAPP_PLANTILLA='%s'\n" "$FEL_TEST_WHATSAPP_PLANTILLA"; } >> "$out"
+        printf "FEL_WHATSAPP_TELEFONOS='%s'\n" "$FEL_TEST_WHATSAPP_TELEFONOS"; printf "FEL_WHATSAPP_AUTOMATICO='habilitado'\n"; for _k in PLANTILLA PLANTILLA_RECIBO PLANTILLA_NOTA_CREDITO PLANTILLA_NOTA_DEBITO PLANTILLA_ANULACION; do _v="FEL_TEST_WHATSAPP_$_k"; [ -z "${!_v:-}" ] || printf "FEL_WHATSAPP_%s='%s'\n" "$_k" "${!_v}"; done; } >> "$out"
       { printf "FEL_WHATSAPP_APP_SECRET='%s'\n" "$FEL_TEST_WHATSAPP_APP_SECRET"; printf "FEL_WHATSAPP_VERIFICAR='%s'\n" "$(wa_verificar)"; } >> "$out.sys"
       ok "WhatsApp (Cloud API oficial, PRUEBAS) incluido: envío en nexa-api y webhook en nexa-sys (valores no impresos)$([ -n "${FEL_TEST_WHATSAPP_PLANTILLA:-}" ] && echo '; con plantilla aprobada' || echo '; sin plantilla: solo dentro de las 24 h en que el cliente escribió')"
     fi

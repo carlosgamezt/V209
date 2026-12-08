@@ -36,6 +36,8 @@ export interface ConfigWhatsApp {
   telefonoPermitido: (telefono: string) => boolean;
   /** Plantilla aprobada (Utilidad) con el PDF como encabezado y 5 parámetros: cliente, emisor, serie, número, total. Sin ella: documento libre (solo dentro de la ventana de 24 h). */
   plantilla?: { nombre: string; idioma: string };
+  /** Plantillas por TIPO de documento (Carlos, 8-dic). Las facturas usan `plantilla`. Un tipo sin plantilla propia sale como documento libre (ventana de 24 h), nunca con el texto de otro tipo. */
+  plantillas?: Partial<Record<"recibo" | "nota_credito" | "nota_debito" | "anulacion", { nombre: string; idioma: string }>>;
   /** Envío automático tras certificar (además de la casilla de quien certifica). */
   automatico: boolean;
   ambiente: "PRUEBAS" | "PRODUCCION";
@@ -45,7 +47,7 @@ export interface ConfigWhatsApp {
   programar?: (p: Promise<unknown>) => void;
 }
 export interface CtxWhatsApp { empresaId: string; actorId: string; permisos: string[] }
-export interface PeticionWhatsApp { documentoId: string; telefono?: string; clave: string; reenvio?: boolean; origen?: "manual" | "automatico"; /** El PDF con formato de NEXA (carta), armado por el servidor en el momento; con él se envía la identidad de NEXA y no el PDF del certificador. Nunca viene del navegador. */ pdfNexa?: () => Promise<Uint8Array> }
+export interface PeticionWhatsApp { documentoId: string; telefono?: string; clave: string; reenvio?: boolean; origen?: "manual" | "automatico" | "anulacion"; /** El PDF con formato de NEXA (carta), armado por el servidor en el momento; con él se envía la identidad de NEXA y no el PDF del certificador. Nunca viene del navegador. */ pdfNexa?: () => Promise<Uint8Array> }
 export interface EnvioWhatsAppPublico { id: string; telefono: string; origen: string; estado: string; proveedor: string; error_codigo: string | null; creado_en: string; resuelto_en: string | null; estado_en: string | null }
 
 const ESTADOS_NO_ENVIABLES: Record<string, string> = {
@@ -56,6 +58,18 @@ const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16)
 const ISO = (v: unknown) => v instanceof Date ? v.toISOString() : v == null ? null : String(v);
 /** Texto de un parámetro de plantilla: una línea, sin espacios repetidos, máximo 60 caracteres. */
 const param = (v: unknown, defecto: string) => { const t = String(v ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s{2,}/g, " ").trim().slice(0, 60); return t || defecto; };
+
+type ClaseWa = "factura" | "recibo" | "nota_credito" | "nota_debito" | "anulacion";
+const claseDe = (tipo: unknown, origen: string): ClaseWa => origen === "anulacion" ? "anulacion" : tipo === "RECI" ? "recibo" : tipo === "NCRE" ? "nota_credito" : tipo === "NDEB" ? "nota_debito" : "factura";
+/** Texto del documento libre (sin plantilla): el mismo de cada plantilla aprobada. */
+const LEYENDA: Record<ClaseWa, (c: string, e: string, s: string, n: string, t: string) => string> = {
+  factura: (c, e, s, n, t) => `Hola ${c}, gracias por su compra en ${e}. Adjuntamos su factura electrónica serie ${s} número ${n}, por ${t}. Conserve este documento para sus registros.`,
+  recibo: (c, e, s, n, t) => `Hola ${c}, gracias por su pago en ${e}. Adjuntamos su recibo electrónico serie ${s} número ${n}, por ${t}. Conserve este documento para sus registros.`,
+  nota_credito: (c, e, s, n, t) => `Hola ${c}, ${e} emitió una nota de crédito a su favor, serie ${s} número ${n}, por ${t}. Adjuntamos el documento para sus registros.`,
+  nota_debito: (c, e, s, n, t) => `Hola ${c}, ${e} emitió una nota de débito, serie ${s} número ${n}, por ${t}. Adjuntamos el documento para sus registros.`,
+  anulacion: (c, e, s, n, t) => `Hola ${c}, le informamos que ${e} anuló la factura serie ${s} número ${n}, por ${t}. Adjuntamos el documento anulado para sus registros.`,
+};
+const NOMBRE_PDF: Record<ClaseWa, string> = { factura: "Factura", recibo: "Recibo", nota_credito: "NotaCredito", nota_debito: "NotaDebito", anulacion: "Factura_ANULADA" };
 
 export class ServicioWhatsApp {
   readonly #limEmpresa: LimiteTasaPg; readonly #limPersona: LimiteTasaPg; readonly #limDia: LimiteTasaPg | null;
@@ -86,11 +100,27 @@ export class ServicioWhatsApp {
     if (this.cfg.programar) this.cfg.programar(tarea);
   }
 
+  /** Tras ANULAR: avisa a cada teléfono al que ya salió el documento (una vez por teléfono). En segundo plano y sin lanzar; sin envíos previos o sin plantilla no hace nada. */
+  avisarAnulacion(ctx: CtxWhatsApp, documentoId: string, pdfNexa?: () => Promise<Uint8Array>): void {
+    if (!this.cfg.plantillas?.anulacion) return;
+    const tarea = (async () => {
+      if (!(await this.disponible())) return;
+      const filas = await this.bd.rpc("fel_sys_whatsapp_historial", { p_empresa: ctx.empresaId, p_doc: documentoId }) as Obj[] | null;
+      const tels = [...new Set((filas ?? []).filter((f) => f.origen !== "anulacion" && ["aceptado", "enviado", "entregado", "leido"].includes(String(f.estado))).map((f) => String(f.telefono)))];
+      for (const t of tels) {
+        try { await this.enviar(ctx, { documentoId, telefono: t, clave: `anul:${documentoId}:${t}`, origen: "anulacion", pdfNexa }); }
+        catch (e) { try { await this.bd.rpc("fel_auditar", { p_empresa: ctx.empresaId, p_actor: ctx.actorId, p_accion: "whatsapp.no_enviado", p_entidad: "documento", p_entidad_id: documentoId, p_origen: "fel-whatsapp", p_datos: { origen: "anulacion", codigo: e instanceof ErrorWhatsApp ? e.codigo : "error_interno" } }); } catch { /* nada */ } }
+      }
+    })().catch(() => {});
+    if (this.cfg.programar) this.cfg.programar(tarea);
+  }
+
   async enviar(ctx: CtxWhatsApp, p: PeticionWhatsApp): Promise<{ envio: EnvioWhatsAppPublico; repetido: boolean }> {
     const origen = p.origen ?? "manual", reenvio = !!p.reenvio;
     if (!(await this.disponible())) throw new ErrorWhatsApp(503, "whatsapp_no_disponible", "El envío por WhatsApp no está disponible en esta base de datos.");
     // 1) permisos (antes de tocar nada)
     if (origen === "manual" && !ctx.permisos.includes(reenvio ? "whatsapp.reenviar" : "whatsapp.enviar")) throw new ErrorWhatsApp(403, "no_autorizado", reenvio ? "No tienes permiso para reenviar facturas por WhatsApp." : "No tienes permiso para enviar facturas por WhatsApp.");
+    if (origen === "anulacion" && !this.cfg.plantillas?.anulacion) throw new ErrorWhatsApp(409, "sin_plantilla_anulacion", "El aviso de anulación necesita su plantilla aprobada.");   // fuera de la ventana de 24 h no llegaría
     if (origen === "automatico" && !this.cfg.automatico) throw new ErrorWhatsApp(409, "automatico_apagado", "El envío automático por WhatsApp está apagado.");
     if (typeof p.clave !== "string" || p.clave.length < 8 || p.clave.length > 120 || !/^[A-Za-z0-9_.:-]+$/.test(p.clave)) throw new ErrorWhatsApp(400, "entrada_invalida", "Falta la clave de la solicitud.");
     // 2) límites de frecuencia
@@ -99,7 +129,8 @@ export class ServicioWhatsApp {
     // 3) la factura, SIEMPRE de la empresa de la sesión
     const d = await this.bd.rpc("fel_sys_doc_whatsapp", { p_empresa: ctx.empresaId, p_doc: p.documentoId }) as Obj | null;
     if (!d) throw new ErrorWhatsApp(404, "no_encontrado", "Documento no encontrado.");
-    if (d.estado_fiscal !== "certificado") throw new ErrorWhatsApp(409, "no_certificada", ESTADOS_NO_ENVIABLES[String(d.estado_fiscal)] ?? "La factura no está certificada.");
+    if (origen === "anulacion" ? d.estado_fiscal !== "anulado" : d.estado_fiscal !== "certificado") throw new ErrorWhatsApp(409, "no_certificada", origen === "anulacion" ? "La factura no está anulada." : ESTADOS_NO_ENVIABLES[String(d.estado_fiscal)] ?? "La factura no está certificada.");
+    const clase = claseDe(d.tipo_dte, origen);
     // el PDF de la certificación VIGENTE (Digifact TEST o simulada) y su operación, en UNA lectura
     // con pdfNexa: solo la certificación vigente (el PDF lo arma NEXA en el paso 7); sin él, el PDF guardado de la certificación
     const pdfCert = await this.bd.rpc(p.pdfNexa ? "fel_sys_whatsapp_certificacion" : "fel_sys_whatsapp_pdf", { p_empresa: ctx.empresaId, p_doc: p.documentoId }) as { operacion_id: string; sha256?: string; contenido_b64?: string } | null;
@@ -139,10 +170,11 @@ export class ServicioWhatsApp {
     // 9) el mensaje: plantilla aprobada (cliente, emisor, serie, número, total) con el PDF de encabezado
     const emisor = param(d.nombre_comercial || d.razon_social, "su proveedor"), serie = param(d.serie, "—"), numero = param(d.numero_fiscal, "—"), total = formatoQuetzales(d.total, String(d.moneda ?? "GTQ"));
     const cliente = param(d.cliente_nombre, "cliente"), prueba = this.cfg.ambiente !== "PRODUCCION";
-    const nombrePdf = `Factura_${serie}-${numero}${prueba ? "_PRUEBA" : ""}.pdf`.replace(/[^A-Za-z0-9._-]/g, "_");
+    const plantilla = clase === "factura" ? this.cfg.plantilla : this.cfg.plantillas?.[clase];
+    const nombrePdf = `${NOMBRE_PDF[clase]}_${serie}-${numero}${prueba ? "_PRUEBA" : ""}.pdf`.replace(/[^A-Za-z0-9._-]/g, "_");
     const msg: MensajeWhatsApp = { telefono, pdf: { nombre: nombrePdf, contenido: pdf }, clave: `${ctx.empresaId}:${String(previa?.clave_idempotencia ?? p.clave)}`,
-      ...(this.cfg.plantilla ? { plantilla: { ...this.cfg.plantilla, parametros: [cliente, emisor, serie, numero, total] } } : {}),
-      leyenda: `Hola ${cliente}, gracias por su compra en ${emisor}. Adjuntamos su factura electrónica serie ${serie} número ${numero}, por ${total}.${prueba ? " DOCUMENTO DE PRUEBA, SIN VALOR FISCAL." : ""}` };
+      ...(plantilla ? { plantilla: { ...plantilla, parametros: [cliente, emisor, serie, numero, total] } } : {}),
+      leyenda: LEYENDA[clase](cliente, emisor, serie, numero, total) + (prueba ? " DOCUMENTO DE PRUEBA, SIN VALOR FISCAL." : "") };
     let res: ResultadoWhatsApp; try { res = await this.proveedor.enviar(msg); } catch { res = { estado: "fallido", codigo: "error_interno" }; }
     // 10) resultado y auditoría (sin contenido ni token)
     const fin = await this.bd.rpc("fel_sys_whatsapp_resultado", { p_empresa: ctx.empresaId, p_id: envioId, p_estado: res.estado, p_mensaje_id: res.estado === "aceptado" ? res.mensajeId : null, p_error: res.estado === "aceptado" ? null : res.codigo }) as Obj;
