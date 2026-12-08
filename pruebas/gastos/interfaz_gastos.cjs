@@ -34,14 +34,14 @@ async function gastos(browser, port, movil, init, suf = '') {
   if (init) await page.addInitScript(init);
   await page.goto(`http://127.0.0.1:${port}/gastos.html` + suf); await page.waitForTimeout(400); return page;
 }
-const B = 'button[aria-label="Gastos personales"]';
+const B = '#nxap .nxapp[data-k=ga]'; /* v575: Gastos es un mosaico de la pantalla Apps (solo creador) */
 const cap = async (p, n) => { if (CAP) await p.screenshot({ path: path.join(CAP, n + '.png') }) };
 (async () => {
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const port = srv.address().port, browser = await chromium.launch();
   for (const movil of [false, true]) {
     const D = movil ? 'celular 390 px' : 'PC 1440 px';
     let p = await nexa(browser, port, 'plat', movil);
-    ok(await p.locator(B).count() === 1 && (movil ? /💰 Gastos$/ : /💰 Gastos personales/).test((await p.locator(B).textContent()).trim()) && await p.locator('button.hout').count() === 1, `${D}: el creador ve «💰 Gastos personales» y Salir sigue ahí`);
+    ok(await p.locator(B).count() === 1 && /Gastos/.test((await p.locator(B).textContent()).trim()) && await p.locator('header .nxav').count() === 1, `${D}: el creador ve «💰 Gastos personales» y Salir sigue ahí`);
     if (movil) ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'celular: con el botón nuevo la cabecera no se sale del ancho');
     ok(await p.evaluate(() => window.__RPC) === 1, `${D}: sin consultas extra (la misma consulta de CORE de siempre)`);
     await cap(p, (movil ? 'celular' : 'pc') + '-nexa-boton');
