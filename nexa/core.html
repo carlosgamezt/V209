@@ -220,7 +220,10 @@ document.addEventListener('change',async e=>{if(e.target.id!=='himpf')return;con
     if(r.err.length){out.innerHTML=`<div class="msg mal"><b>Corrige ${r.err.length} detalle(s) en el Excel:</b><ul style="margin:6px 0 0 18px">${r.err.slice(0,30).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${r.err.length>30?`<p>…y ${r.err.length-30} más.</p>`:''}</div>`;return}
     HIMP.datos=r.datos;out.innerHTML=`<p class="mut">Leído: ${esc(r.datos.hotel.nombre)} · ${r.datos.habitaciones.length} habitaciones. Toca «Revisar archivo».</p>`;b.disabled=false}
   catch(x){out.innerHTML=`<div class="msg mal">${esc(x.message||String(x))}</div>`}});
-const modal=h=>{$('#modal').innerHTML=h?`<div class="ov"><div class="card">${h}</div></div>`:''};
+const modal=h=>{const was=!!$('#modal').innerHTML;$('#modal').innerHTML=h?`<div class="ov"><div class="card">${h}</div></div>`:'';
+ /* v584 · ATRÁS cierra la ventana abierta en vez de salir de la sección */
+ try{if(h&&!was&&!(history.state&&history.state.nxm))history.pushState({nxm:1},'');else if(!h&&was&&history.state&&history.state.nxm&&!modal._pop)history.back()}catch(e){}};
+addEventListener('popstate',()=>{if($('#modal')&&$('#modal').innerHTML){modal._pop=1;try{modal('')}finally{modal._pop=0}}});
 const A={
   ir:b=>{location.hash='#/'+b.dataset.k},
   refrescar:()=>{S.cache.clear();vista()},
