@@ -101,7 +101,8 @@ def consultar(sql: str):
     if base != "https://api.supabase.com" and not re.match(r"^http://(127\.0\.0\.1|localhost)(:\d+)?$", base): fallar("API de gestión no permitida")
     req = urllib.request.Request(f"{base}/v1/projects/{ref}/database/query", data=json.dumps({"query": sql}).encode(), method="POST",
                                  headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json", "User-Agent": "nexa-fel-cadena"})
-    for intento in range(4):
+    import time
+    for intento in range(10):
         try:
             with urllib.request.urlopen(req, timeout=300) as r: cuerpo = r.read().decode("utf-8", "replace")
             break
@@ -109,7 +110,10 @@ def consultar(sql: str):
             txt = e.read().decode("utf-8", "replace")
             try: msg = json.loads(txt).get("message") or txt
             except Exception: msg = txt
-            if e.code in (502, 503, 504, 429) and intento < 3: import time; time.sleep(6); continue
+            # límite de la API de gestión (429) o pasarela (5xx): la petición NO se ejecutó; se espera (Retry-After o creciente) y se repite
+            if e.code in (502, 503, 504, 429) and intento < 9:
+                ra = e.headers.get("retry-after"); espera = int(ra) if ra and ra.isdigit() else min(60, 5 * (intento + 1))
+                print(f"(API de gestión HTTP {e.code}: espera {espera} s)", file=sys.stderr); time.sleep(espera); continue
             fallar(f"HTTP {e.code}: {str(msg)[:600]}")
         except (urllib.error.URLError, TimeoutError) as e:
             if intento < 3: import time; time.sleep(6); continue
@@ -140,9 +144,14 @@ def main():
         return
     malas = [p.split(None, 1)[0] for p in partes if not LECTURA.match(re.sub(r"^(?:\s*(?:--[^\n]*\n|/\*.*?\*/))*\s*", "", p, flags=re.S))]
     if malas: fallar(f"con salida pedida y varias sentencias solo se admiten lecturas (encontrado: {', '.join(sorted(set(malas)))})")
-    for p in partes:
-        if re.match(r"^(?:begin|start\s+transaction|rollback|commit|end)\b", p, re.I): continue
-        imprimir(consultar(p))
+    # varias lecturas: se juntan en UNA llamada cuando todas devuelven una sola columna de texto (p. ej. la auditoría DEFINER): menos peticiones a la API
+    lect = [p for p in partes if not re.match(r"^(?:begin|start\s+transaction|rollback|commit|end|set|reset)\b", p, re.I)]
+    if lect and all(re.match(r"^select\b", p, re.I) and " from " in p.lower() and "union" not in p.lower() for p in lect):
+        filas = consultar("select r from (" + " union all ".join(f"(select ({i})::int as o, (select string_agg(coalesce(v.value, ''), '|') from jsonb_each_text(to_jsonb(x)) v) as r from ({p}) x)" for i, p in enumerate(lect)) + ") t order by o")
+        if isinstance(filas, list) and all(isinstance(f, dict) for f in filas):
+            for f in filas: v = f.get("r"); print("" if v is None else str(v))
+            return
+    for p in lect: imprimir(consultar(p))
 
 if __name__ == "__main__":
     main()
