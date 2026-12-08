@@ -1440,7 +1440,7 @@ html:root body header.top button.nxapb .nxmini{width:30px;height:30px;border-rad
 html:root body header.top button.nxapb .nxmini svg{width:20px;height:20px}
 html:root body header.top button.nxapb i{font-style:normal;color:#86868b;font-size:11px}
 html:root body header.top button.nxav{width:40px!important;height:40px!important;min-height:40px!important;min-width:40px!important;padding:0!important;border-radius:50%!important;background:var(--nxb2)!important;color:var(--nxb1)!important;border:0!important;font:700 14px/40px Inter,system-ui,sans-serif!important;text-align:center!important;box-shadow:none!important;flex:none!important;margin:0 0 0 6px!important;cursor:pointer}
-#nxap,#nxpf{position:fixed;inset:0;z-index:2147483000;font-family:Inter,system-ui,sans-serif;color:#1d1d1f;-webkit-font-smoothing:antialiased}
+#nxap,#nxpf{position:fixed;inset:0;z-index:99990;font-family:Inter,system-ui,sans-serif;color:#1d1d1f;-webkit-font-smoothing:antialiased}
 #nxap .nxdim,#nxpf .nxdim{position:absolute;inset:0;background:rgba(0,0,0,.3);animation:nxf .18s ease-out}
 @keyframes nxf{from{opacity:0}}
 @keyframes nxu{from{transform:translateY(24px);opacity:0}}
@@ -1507,6 +1507,7 @@ html:root body header.top > button.nxapb,html:root body header.top > button.nxav
 html:root body header.top:has(.nxav) #fcs{font-size:15px!important;height:40px!important}
 #nxap .nxtop button.nxav{width:40px!important;height:40px!important;min-height:40px!important;padding:0!important;border-radius:50%!important;background:var(--nxb2)!important;color:var(--nxb1)!important;border:0!important;font:700 14px/40px Inter,system-ui,sans-serif!important;box-shadow:none!important;margin:0!important}
 @media (max-width:760px){html:root body header.top .nxapt{display:none}html:root body header.top button.nxapb{padding:4px 8px 4px 4px!important;gap:4px!important}}
+#nxap.menu,#nxpf{z-index:100001}
 </style><script id="nx-apps-js">/* v575 · Apps estilo lanzador + menú Perfil. Usa solo datos ya cargados (window.__HOTEL/__PLAT de mi_contexto, navCount): sin consultas nuevas. */
 (function(){
 const IC={
