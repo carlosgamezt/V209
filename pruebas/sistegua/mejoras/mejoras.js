@@ -69,7 +69,7 @@ const _dec=decide;decide=function(id,i,ok){const p=db.plans.find(x=>x.id===id),a
 const MOT=['Foto borrosa u oscura','No corresponde a la actividad','No se ve el área completa','Trabajo incompleto','Falta la foto del después'];
 function revPost(){
  document.querySelectorAll('textarea[id^="mo-"]').forEach(t=>{if(t.dataset.mj)return;t.dataset.mj=1;const k=t.id.slice(3),c=document.createElement('div');c.className='mjmot';c.innerHTML='<small>Motivo rápido de corrección</small>'+MOT.map(m=>`<button type="button" class="sec">${m}</button>`).join('')+'<button type="button" class="sec">Otro…</button>';
-  c.onclick=e=>{const b=e.target.closest('button');if(!b)return;t.style.display='block';if(b.textContent!=='Otro…'){t.value=b.textContent;RVOBS[k]=t.value}t.focus()};t.parentNode.insertBefore(c,t.nextSibling)});
+  c.onclick=e=>{const b=e.target.closest('button');if(!b)return;t.style.display='block';if(b.textContent!=='Otro…'){t.value=b.textContent;RVOBS[k]=t.value;c.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));t.blur()}else t.focus()};t.parentNode.insertBefore(c,t.nextSibling)});
  const h=document.querySelector('main .ph');if(h&&!document.getElementById('mjrvp')){const n=document.querySelectorAll('.rvc').length;h.insertAdjacentHTML('afterend',`<div id="mjrvp" class="mjrvp"><span><b>${MJ.rv}</b> revisada${MJ.rv===1?'':'s'} en esta sesión · <b>${navCount('review')}</b> pendiente${navCount('review')===1?'':'s'}</span><span class="mjk">Teclas: <kbd>1</kbd>–<kbd>4</kbd> eficacia · <kbd>A</kbd> aprobar · <kbd>C</kbd> corrección · <kbd>J</kbd>/<kbd>K</kbd> siguiente/anterior</span></div>`)}}
 document.addEventListener('keydown',e=>{if(!MJ.on()||!me||view!=='review'||e.ctrlKey||e.metaKey||e.altKey)return;const tg=e.target;if(tg&&(/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)||tg.isContentEditable))return;if(document.querySelector('.ov'))return;
  const card=document.querySelector('.rvc.sel')||document.querySelector('.rvc');if(!card)return;const k=e.key.toLowerCase();
@@ -100,4 +100,5 @@ function cuentaPost(){const h=document.querySelector('#app header.top');if(!h||h
 
 /* ---------- Después de cada pintado ---------- */
 const _r=render;render=function(){if(view!=='dash')MJ.full=false;const r=_r.apply(this,arguments);if(!MJ.on()||!me||!db)return r;try{document.body.classList.add('mj');if(view==='review')revPost();if(view==='nuevo')nuevoPost();cuentaPost()}catch(e){try{nxLog('mejoras: '+(e&&e.message||e))}catch(_){}}return r};
+if(typeof me!=='undefined'&&me&&typeof db!=='undefined'&&db)try{render()}catch(_){}
 })();

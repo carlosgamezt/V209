@@ -46,6 +46,7 @@ html:root body.mj kbd{font:600 11px Inter,system-ui,sans-serif;border:1px solid 
 html:root body.mj textarea[style*="none"]+.mjmot{display:none}
 html:root body.mj .mjmot{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 html:root body.mj .mjmot small{width:100%;font-size:12px;font-weight:700;color:#6e6e73}
+html:root body.mj .mjmot button.on{background:#e8f0fe!important;color:#0071e3!important;border-color:#0071e3!important}
 html:root body.mj .mjmot button{width:auto;padding:6px 12px;font-size:13px;border-radius:999px}
 /* Nuevo plan */
 html:root body.mj .mjfq{margin:6px 0 10px}html:root body.mj .mjfq small{display:block;font-size:12px;font-weight:700;color:#6e6e73;margin-bottom:6px}
