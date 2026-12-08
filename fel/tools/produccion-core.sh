@@ -34,6 +34,12 @@ ejecutar() { echo; echo "######## FASE: $1"; case "$1" in
   digifact-login) [ -n "$EMP" ] || fallo "indica la empresa"; [ -f "$ARCH_EMP" ] || fallo "faltan los datos de la empresa ($ARCH_EMP)"
     export DIGIFACT_PROD_NIT; DIGIFACT_PROD_NIT=$(python3 -c 'import sys,json; print(json.load(open(sys.argv[1]))["nit"])' "$ARCH_EMP")
     (cd demo-facturacion && deno run --allow-env --allow-net=nucgt.digifact.com nube/verificar_login_produccion.ts);;
+  migraciones) guardas_destino; preparar_copia
+    # misma selección que nexa-fel-test: todos los pasos, con la política de autenticación (M-Z2…M-Z4); sin los cortes del modo demostración (M-P, M-W)
+    (cd "$COPIA/fel" && FEL_DESTINO=produccion-core FEL_CADENA_REMOTO_POLITICA=1 bash tools/cadena-migraciones.sh remoto) || return 1
+    # lo que en un proyecto propio resolvía «public» ahora resuelve «fel» (el SQL del servidor que no califica el esquema)
+    psql_admin -c "alter role nexa_app set search_path = fel, extensions; alter role nexa_sys set search_path = fel, extensions" >/dev/null && ok "search_path de nexa_app y nexa_sys = fel, extensions"
+    s=$(sql_uno "select (select count(*) from pg_tables where schemaname = 'fel')::text || ' tablas en fel · ' || (select count(*) from pg_proc where pronamespace = 'fel_api'::regnamespace)::text || ' funciones en fel_api · objetos de FEL en public: ' || (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relname in ('empresas','documentos','miembros','digifact_operaciones'))::text") && ok "$s";;
   *) echo "fase desconocida o aún no disponible: $1"; return 2;;
 esac; }
 [ -n "$FASE" ] || { sed -n 2,13p "$0"; exit 2; }

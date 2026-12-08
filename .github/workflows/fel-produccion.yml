@@ -57,7 +57,7 @@ jobs:
           FEL_PROD_CONFIRMO: PRODUCCION-NEXA-CORE
           FEL_PROD_EMPRESA_CLAVE: ${{ inputs.empresa }}
           FEL_PROD_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-          FEL_PROD_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          FEL_PROD_ACCESS_TOKEN: ${{ secrets.FEL_PROD_ACCESS_TOKEN || secrets.SUPABASE_ACCESS_TOKEN }}
           FEL_PROD_SEMILLA: ${{ secrets.FEL_PROD_SEMILLA }}
           FEL_PROD_REF_TEST: ${{ secrets.FEL_TEST_REF }}
           DIGIFACT_PROD_USERNAME: ${{ contains(fromJSON('["preflight","digifact-login","desplegar"]'), inputs.fase) && secrets[format('FEL_PROD_{0}_USUARIO', inputs.empresa)] || '' }}

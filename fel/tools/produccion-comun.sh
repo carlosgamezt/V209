@@ -43,3 +43,16 @@ api() {   # api METHOD /ruta [cuerpo-json]: solo rutas del proyecto CORE; el tok
   code=$(printf 'header = "Authorization: Bearer %s"\nheader = "Content-Type: application/json"\n' "${FEL_PROD_ACCESS_TOKEN:-simulado}" | curl -sS -K - -o "$tmp" -w '%{http_code}' --max-time 60 -X "$m" "$base$r" ${cuerpo:+--data "$cuerpo"}) || code=000
   if [ "$code" -ge 400 ] || [ "$code" = 000 ]; then rm -f "$tmp"; fallo "la API de gestión respondió HTTP $code (${m} ${r//$FEL_PROD_REF/<ref>})"; fi
   cat "$tmp"; rm -f "$tmp"; }
+# Verificador SCRAM-SHA-256 calculado aquí: la contraseña en claro NUNCA viaja en el SQL (ni queda en registros de la base); la base solo recibe el verificador.
+scram() { printf '%s' "$1" | python3 -c '
+import sys, os, hashlib, hmac, base64
+pw = sys.stdin.read().encode(); salt = os.urandom(16); it = 4096
+sp = hashlib.pbkdf2_hmac("sha256", pw, salt, it)
+ck = hmac.new(sp, b"Client Key", "sha256").digest(); sk = hmac.new(sp, b"Server Key", "sha256").digest()
+b = lambda x: base64.b64encode(x).decode()
+print(f"SCRAM-SHA-256${it}:{b(salt)}${b(hashlib.sha256(ck).digest())}:{b(sk)}")'; }
+fijar_claves_roles() {   # nexa_app y nexa_sys con login y la clave derivada (idempotente: rehace el verificador cada vez)
+  local r; for r in nexa_app nexa_sys; do
+    [ "$(psql_admin -At -c "select count(*) from pg_roles where rolname = '$r'")" = 1 ] || { aviso "$r no existe todavía"; continue; }
+    psql_admin -c "alter role $r login password '$(scram "$(derivar "$r")")'" >/dev/null && ok "$r habilitado (clave derivada; a la base solo llega su verificador SCRAM)" || return 1
+  done; }

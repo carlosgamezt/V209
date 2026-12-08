@@ -95,7 +95,8 @@ if [ "$MODO" = remoto ]; then
       M-C) printf '%s\n' '\set ON_ERROR_STOP on' 'begin transaction read only;' "\\i $PWD/$D/verificacion.sql" 'rollback;' | RPIN -X -q -At 2>"$REMLOG" | grep -Eq '\|f *$' && fallo "verificacion.sql tiene filas ok = f" || ok "verificación de M-A…M-D (solo lectura)";;
     esac
   done
-  if [ -n "${FEL_TEST_SEMILLA:-}" ] || [ "${FEL_DESTINO:-}" = produccion-core ]; then   # claves de los roles de la aplicación derivadas de la semilla (idempotente; sin imprimirlas)
+  if [ "${FEL_DESTINO:-}" = produccion-core ]; then fijar_claves_roles || fallo "no se fijaron las claves de nexa_app/nexa_sys"
+  elif [ -n "${FEL_TEST_SEMILLA:-}" ]; then   # claves de los roles de la aplicación derivadas de la semilla (idempotente; sin imprimirlas)
     for r in nexa_app nexa_sys; do if [ "$(RP -At -c "select count(*) from pg_roles where rolname='$r'")" = 1 ]; then RP -c "alter role $r login password '$(derivar $r)'" >/dev/null && ok "$r habilitado con la clave derivada de la semilla"; fi; done; fi
   echo "CADENA REMOTA OK · pasos registrados: $(RP -At -c 'select count(*) from public.zz_cadena_registro')"; exit 0
 fi
