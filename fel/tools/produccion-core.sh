@@ -123,6 +123,7 @@ print("" if "fel_api" in s else ", ".join(s + ["fel_api"]))' <<< "$cfg") || fall
       [ "$code" = 200 ] && ok "página → intermediario → nexa-api: /api/sesion 200 (sin iniciar sesión)" || { head -c 300 "$B" | sed -E 's/(eyJ[\w.-]+|postgres\S+)/<oculto>/g'; rm -f "$B"; fallo "intermediario → nexa-api HTTP $code"; }
       python3 -c 'import sys,json; j=json.load(open(sys.argv[1])); print("OK    sesión pública:", ", ".join(f"{k}={j[k]}" for k in ("autenticado","modo","ambiente","digifact") if k in j))' "$B" 2>/dev/null; rm -f "$B"; fi
     echo "PENDIENTE (lo hace Carlos): entrar con su cuenta de CORE (contraseña + código TOTP), elegir a $EMP y emitir la FPEQ de prueba de Q1.00 a CF.";;
+  registros) guardas_destino; python3 tools/registros_funciones.py;;   # solo lectura: últimas solicitudes y mensajes de nexa-api/nexa-sys, sin datos sensibles
   *) echo "fase desconocida o aún no disponible: $1"; return 2;;
 esac; }
 [ -n "$FASE" ] || { sed -n 2,13p "$0"; exit 2; }

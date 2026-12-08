@@ -13,7 +13,7 @@ on:
         description: "Fase"
         type: choice
         default: preflight
-        options: [preflight, digifact-login, migraciones, datos-api, desplegar, pagina, empresa, validar]
+        options: [preflight, digifact-login, migraciones, datos-api, desplegar, pagina, empresa, validar, registros]
       empresa:
         description: "Clave de la empresa (mayúsculas), p. ej. DAMIAN: usa fel/produccion/empresas/<clave>.json y los secretos FEL_PROD_<CLAVE>_USUARIO / _CLAVE"
         type: string
@@ -41,7 +41,7 @@ jobs:
           EMPRESA: ${{ inputs.empresa }}
         run: |
           [[ "$EMPRESA" =~ ^[A-Z0-9]{2,30}$ ]] || { echo "empresa no válida"; exit 2; }
-          case "$FASE" in preflight|digifact-login|validar) ;; migraciones|datos-api|desplegar|pagina|empresa) [ "$CONFIRMAR" = "PRODUCCION-NEXA-CORE" ] || { echo "Esta fase escribe en PRODUCCIÓN: escribe PRODUCCION-NEXA-CORE en «confirmar»"; exit 2; };; *) echo "Fase no válida"; exit 2;; esac
+          case "$FASE" in preflight|digifact-login|validar|registros) ;; migraciones|datos-api|desplegar|pagina|empresa) [ "$CONFIRMAR" = "PRODUCCION-NEXA-CORE" ] || { echo "Esta fase escribe en PRODUCCIÓN: escribe PRODUCCION-NEXA-CORE en «confirmar»"; exit 2; };; *) echo "Fase no válida"; exit 2;; esac
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
