@@ -54,5 +54,7 @@ print(f"SCRAM-SHA-256${it}:{b(salt)}${b(hashlib.sha256(ck).digest())}:{b(sk)}")'
 fijar_claves_roles() {   # nexa_app y nexa_sys con login y la clave derivada (idempotente: rehace el verificador cada vez)
   local r; for r in nexa_app nexa_sys; do
     [ "$(psql_admin -At -c "select count(*) from pg_roles where rolname = '$r'")" = 1 ] || { aviso "$r no existe todavía"; continue; }
+    # si la clave derivada YA entra por el pooler, no se rehace el verificador: rehacerlo (aunque sea la misma clave) invalida el caché del pooler y la app da 503 unos minutos
+    if command -v psql >/dev/null && PGCONNECT_TIMEOUT=10 psql "$(url_de_rol "$r" 6543 "$r")" -Atc "select 1" >/dev/null 2>&1; then ok "$r ya entra con su clave derivada (sin cambios)"; continue; fi
     psql_admin -c "alter role $r login password '$(scram "$(derivar "$r")")'" >/dev/null && ok "$r habilitado (clave derivada; a la base solo llega su verificador SCRAM)" || return 1
   done; }
