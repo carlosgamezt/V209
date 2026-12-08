@@ -1639,7 +1639,8 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v581 · Hotel: «Hacer check-in» se queda en la hoja con «Haciendo check-in…» y pasa directo a «Check-in listo» (sin volver al listado); el cajero recibe el NIT de la reservación para la factura. */
 /* v584 · Botón ATRÁS en todo Nexa: cierra el menú «Más», hojas de Apps/Mi cuenta y ventanas; vuelve a la pantalla anterior (no siempre al Inicio); desde el Inicio abre Apps (2+ apps); Hotel, Gastos y Panel CORE igual. C22: verificación en dos pasos en pausa. */
 /* v586 · Planes de Acción: mejoras de la auditoría (inicio «Hoy» de la sucursal, revisión rápida, «Qué atender hoy», siguiente paso del plan, actividades frecuentes). Interruptor: PA_CONFIG.mejoras=false. */
-const APP_VER='v586';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+/* v587 · Hotel: mejoras de la auditoría de operación (habitaciones con dos estados, caja por urgencia y arqueo, check-out desglosado, cierre del día, tablero de inicio, semana en el celular, canal y hora de llegada, reportes con comparación). */
+const APP_VER='v587';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
