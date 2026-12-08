@@ -8,7 +8,6 @@ const {abrir,start}=require('../lib.cjs');let ok=0,bad=0;const T=(c,m)=>{if(c){o
  T(await p.evaluate(()=>document.querySelectorAll('.mjhoy label.mjb input[type=file]').length>0),'cada actividad pendiente tiene su botón de foto');
  await p.evaluate(()=>{MJ.full=true;render()});T(await p.evaluate(()=>!document.querySelector('.mjhoy')&&!!document.querySelector('main .card')),'«Ver resumen completo» muestra el dashboard anterior');
  await p.evaluate(()=>go('plans'));await p.evaluate(()=>go('dash'));T(await p.evaluate(()=>!!document.querySelector('.mjhoy')),'al volver al inicio aparece «Hoy» otra vez');
- T(await p.evaluate(()=>{const m=document.querySelector('.mjmenu');return !!m&&!!m.querySelector('.hout')}),'celular: Salir dentro del menú Cuenta');
  await p.evaluate(()=>{localStorage.setItem('nx_mj','0');render()});T(await p.evaluate(()=>!document.querySelector('.mjhoy')),'interruptor nx_mj=0: vuelve el dashboard anterior');
  T(!p.__errs.length,'sin errores de JavaScript (sucursal) '+p.__errs.join(' '));await p.context().close();
  // admin: revisión con teclado

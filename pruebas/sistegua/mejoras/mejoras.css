@@ -55,15 +55,4 @@ html:root body.mj .mjfq button{width:auto;padding:7px 12px;font-size:13px;border
 html:root body.mj .mjfq button.on{background:#e8f0fe;color:#0071e3;border-color:#0071e3}
 html:root body.mj .mjcp{background:#e8f0fe;color:#0059b3;border-radius:14px;padding:10px 14px;margin:6px 0 10px;font-size:14px}
 html:root body.mj .mjcp button{width:auto;padding:6px 12px;font-size:13px;margin-left:6px}
-/* Cuenta (solo celular) */
-html:root body.mj .mjcta{position:relative}
-@media(max-width:640px){
- html:root body.mj header.top .mjcta{display:block;margin-left:auto}
- html:root body.mj .mjav{width:36px;height:36px;min-height:36px;border-radius:50%;padding:0;background:#e8f0fe;color:#0071e3;font-weight:700;font-size:13px;border:0}
- html:root body.mj .mjmenu{display:none;position:absolute;right:0;top:44px;z-index:60;min-width:220px;background:#fff;border-radius:16px;padding:8px;box-shadow:0 12px 36px rgba(0,0,0,.18);flex-direction:column;gap:6px}
- html:root body.mj .mjcta.open .mjmenu{display:flex}
- html:root body.mj .mjmenu>button{width:100%;justify-content:flex-start}
- html:root body.mj .mjwho{padding:6px 8px 8px;border-bottom:1px solid #f0f0f2}html:root body.mj .mjwho b{display:block;font-size:14px}html:root body.mj .mjwho small{color:#6e6e73;font-size:12px}
-}
-@media(min-width:641px){html:root body.mj .mjcta,html:root body.mj .mjmenu{display:contents}html:root body.mj .mjav,html:root body.mj .mjwho{display:none}}
 @media(max-width:640px){html:root body.mj .kp em.mjsub.mjsub{display:none!important}}

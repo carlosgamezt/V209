@@ -35,7 +35,7 @@ rep("const TY=['Operaciones','Inventarios','Externos','Otro'].map(k=>({k,n:ps.fi
     "const TY=['Operaciones','Inventarios','Externos','Otro'].map(k=>({k,n:ps.filter(p=>k==='Otro'?!['Operaciones','Inventarios','Externos'].includes(p.type):p.type===k).length}))")
 # versión
 s = re.sub(r"const APP_VER='v\d+'", f"const APP_VER='{VER}'", s)
-nota = f"/* {VER} · Planes de Acción: mejoras de la auditoría (inicio «Hoy» de la sucursal, revisión rápida, «Qué atender hoy», siguiente paso del plan, actividades frecuentes, menú Cuenta en celular). Interruptor: PA_CONFIG.mejoras=false. */\n"
+nota = f"/* {VER} · Planes de Acción: mejoras de la auditoría (inicio «Hoy» de la sucursal, revisión rápida, «Qué atender hoy», siguiente paso del plan, actividades frecuentes). Interruptor: PA_CONFIG.mejoras=false. */\n"
 if nota not in s: s = s.replace(f"const APP_VER='{VER}'", nota + f"const APP_VER='{VER}'", 1)
 H.write_text(s, encoding='utf-8')
 for f, pat in [('nexa/sw.js', r'v\d{3}'), ('nexa/manifest.webmanifest', r'v\d{3}')]:

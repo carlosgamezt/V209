@@ -1612,17 +1612,6 @@ html:root body.mj .mjfq button{width:auto;padding:7px 12px;font-size:13px;border
 html:root body.mj .mjfq button.on{background:#e8f0fe;color:#0071e3;border-color:#0071e3}
 html:root body.mj .mjcp{background:#e8f0fe;color:#0059b3;border-radius:14px;padding:10px 14px;margin:6px 0 10px;font-size:14px}
 html:root body.mj .mjcp button{width:auto;padding:6px 12px;font-size:13px;margin-left:6px}
-/* Cuenta (solo celular) */
-html:root body.mj .mjcta{position:relative}
-@media(max-width:640px){
- html:root body.mj header.top .mjcta{display:block;margin-left:auto}
- html:root body.mj .mjav{width:36px;height:36px;min-height:36px;border-radius:50%;padding:0;background:#e8f0fe;color:#0071e3;font-weight:700;font-size:13px;border:0}
- html:root body.mj .mjmenu{display:none;position:absolute;right:0;top:44px;z-index:60;min-width:220px;background:#fff;border-radius:16px;padding:8px;box-shadow:0 12px 36px rgba(0,0,0,.18);flex-direction:column;gap:6px}
- html:root body.mj .mjcta.open .mjmenu{display:flex}
- html:root body.mj .mjmenu>button{width:100%;justify-content:flex-start}
- html:root body.mj .mjwho{padding:6px 8px 8px;border-bottom:1px solid #f0f0f2}html:root body.mj .mjwho b{display:block;font-size:14px}html:root body.mj .mjwho small{color:#6e6e73;font-size:12px}
-}
-@media(min-width:641px){html:root body.mj .mjcta,html:root body.mj .mjmenu{display:contents}html:root body.mj .mjav,html:root body.mj .mjwho{display:none}}
 @media(max-width:640px){html:root body.mj .kp em.mjsub.mjsub{display:none!important}}
 </style></head><body><script>/* v530: tras «Salir» (Hotel u otra app) se borra cualquier sesión guardada antes de arrancar, para no volver a entrar sola */try{const t=+localStorage.getItem('nx_salio');if(t){localStorage.removeItem('nx_salio');if(Date.now()-t<300000)Object.keys(localStorage).filter(k=>/^sb-.*-auth-token/.test(k)).forEach(k=>localStorage.removeItem(k))}}catch(_){}
 /* Fechas visibles siempre como dd/mm/aaaa */
@@ -1638,7 +1627,7 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v573 · Hotel: check-in práctico (NIT/DPI de la reservación, cobro por noches, mixto, una factura por cada pago; requiere H20 + hotel-fel). */
 /* v574 · Hotel: «Mis tareas» en pausa (oculta, reactivable con TAREAS_ON; sin borrar datos). Limpieza trabaja desde Habitaciones → Limpieza. */
 /* v575 · Apps estilo lanzador: pantalla «Apps» con mosaicos (2+ apps; Gastos, Dar acceso y Panel CORE solo creador), botón «Planes ▾» para cambiar de app y menú Perfil (Avisos, Instalar, Seguridad, Salir). Sin consultas nuevas. */
-/* v577 · Planes de Acción: mejoras de la auditoría (inicio «Hoy» de la sucursal, revisión rápida, «Qué atender hoy», siguiente paso del plan, actividades frecuentes, menú Cuenta en celular). Interruptor: PA_CONFIG.mejoras=false. */
+/* v577 · Planes de Acción: mejoras de la auditoría (inicio «Hoy» de la sucursal, revisión rápida, «Qué atender hoy», siguiente paso del plan, actividades frecuentes). Interruptor: PA_CONFIG.mejoras=false. */
 const APP_VER='v577';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
@@ -3797,15 +3786,8 @@ function nuevoPost(){const na=document.getElementById('na');if(!na||document.get
  if(f.length)na.insertAdjacentHTML('beforebegin',`<div id="mjfq" class="mjfq"><small>Actividades frecuentes (toca para agregar)</small><div>${f.map(t=>`<button type="button" class="sec" data-t="${esc(t)}" onclick="mjAdd(this)">+ ${esc(t)}</button>`).join('')}</div></div>`);
  const nb=document.getElementById('nb');if(nb&&!nb.dataset.mj){nb.dataset.mj=1;nb.addEventListener('change',cpBanner)}cpBanner()}
 
-/* ---------- 7. Celular: Salir y seguridad dentro de «Cuenta» ---------- */
-function cuentaPost(){const h=document.querySelector('#app header.top');if(!h||h.dataset.mj)return;h.dataset.mj=1;const out=h.querySelector('.hout'),sec=[...h.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||'')==='Seguridad de la cuenta');if(!out)return;
- const w=document.createElement('div');w.className='mjcta';const ini=String(me.role==='sucursal'?me.branch:me.name||'').split(/\s+/).map(x=>x[0]||'').join('').slice(0,2).toUpperCase()||'•';
- w.innerHTML=`<button class="sec mjav" aria-label="Cuenta" aria-expanded="false">${esc(ini)}</button><div class="mjmenu" role="menu"><div class="mjwho"><b>${esc(me.name||'')}</b><small>${esc(ROLES[me.role]||'')}${me.role==='sucursal'?' · '+esc(me.branch):''}</small></div></div>`;
- const m=w.querySelector('.mjmenu');if(sec)m.appendChild(sec);m.appendChild(out);h.appendChild(w);const av=w.querySelector('.mjav');
- av.onclick=e=>{e.stopPropagation();const o=w.classList.toggle('open');av.setAttribute('aria-expanded',o)};document.addEventListener('click',e=>{if(!w.contains(e.target))w.classList.remove('open')})}
-
 /* ---------- Después de cada pintado ---------- */
-const _r=render;render=function(){if(view!=='dash')MJ.full=false;const r=_r.apply(this,arguments);if(!MJ.on()||!me||!db)return r;try{document.body.classList.add('mj');if(view==='review')revPost();if(view==='nuevo')nuevoPost();cuentaPost()}catch(e){try{nxLog('mejoras: '+(e&&e.message||e))}catch(_){}}return r};
+const _r=render;render=function(){if(view!=='dash')MJ.full=false;const r=_r.apply(this,arguments);if(!MJ.on()||!me||!db)return r;try{document.body.classList.add('mj');if(view==='review')revPost();if(view==='nuevo')nuevoPost()}catch(e){try{nxLog('mejoras: '+(e&&e.message||e))}catch(_){}}return r};
 if(typeof me!=='undefined'&&me&&typeof db!=='undefined'&&db)try{render()}catch(_){}
 })();
 </script></body></html>

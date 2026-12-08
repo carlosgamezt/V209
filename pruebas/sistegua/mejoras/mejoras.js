@@ -91,14 +91,7 @@ function nuevoPost(){const na=document.getElementById('na');if(!na||document.get
  if(f.length)na.insertAdjacentHTML('beforebegin',`<div id="mjfq" class="mjfq"><small>Actividades frecuentes (toca para agregar)</small><div>${f.map(t=>`<button type="button" class="sec" data-t="${esc(t)}" onclick="mjAdd(this)">+ ${esc(t)}</button>`).join('')}</div></div>`);
  const nb=document.getElementById('nb');if(nb&&!nb.dataset.mj){nb.dataset.mj=1;nb.addEventListener('change',cpBanner)}cpBanner()}
 
-/* ---------- 7. Celular: Salir y seguridad dentro de «Cuenta» ---------- */
-function cuentaPost(){const h=document.querySelector('#app header.top');if(!h||h.dataset.mj)return;h.dataset.mj=1;const out=h.querySelector('.hout'),sec=[...h.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||'')==='Seguridad de la cuenta');if(!out)return;
- const w=document.createElement('div');w.className='mjcta';const ini=String(me.role==='sucursal'?me.branch:me.name||'').split(/\s+/).map(x=>x[0]||'').join('').slice(0,2).toUpperCase()||'•';
- w.innerHTML=`<button class="sec mjav" aria-label="Cuenta" aria-expanded="false">${esc(ini)}</button><div class="mjmenu" role="menu"><div class="mjwho"><b>${esc(me.name||'')}</b><small>${esc(ROLES[me.role]||'')}${me.role==='sucursal'?' · '+esc(me.branch):''}</small></div></div>`;
- const m=w.querySelector('.mjmenu');if(sec)m.appendChild(sec);m.appendChild(out);h.appendChild(w);const av=w.querySelector('.mjav');
- av.onclick=e=>{e.stopPropagation();const o=w.classList.toggle('open');av.setAttribute('aria-expanded',o)};document.addEventListener('click',e=>{if(!w.contains(e.target))w.classList.remove('open')})}
-
 /* ---------- Después de cada pintado ---------- */
-const _r=render;render=function(){if(view!=='dash')MJ.full=false;const r=_r.apply(this,arguments);if(!MJ.on()||!me||!db)return r;try{document.body.classList.add('mj');if(view==='review')revPost();if(view==='nuevo')nuevoPost();cuentaPost()}catch(e){try{nxLog('mejoras: '+(e&&e.message||e))}catch(_){}}return r};
+const _r=render;render=function(){if(view!=='dash')MJ.full=false;const r=_r.apply(this,arguments);if(!MJ.on()||!me||!db)return r;try{document.body.classList.add('mj');if(view==='review')revPost();if(view==='nuevo')nuevoPost()}catch(e){try{nxLog('mejoras: '+(e&&e.message||e))}catch(_){}}return r};
 if(typeof me!=='undefined'&&me&&typeof db!=='undefined'&&db)try{render()}catch(_){}
 })();
