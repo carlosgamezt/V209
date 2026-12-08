@@ -13,7 +13,7 @@ on:
         description: "Fase"
         type: choice
         default: preflight
-        options: [preflight, digifact-login, migraciones, datos-api, desplegar, pagina, empresa, validar, registros]
+        options: [preflight, digifact-login, migraciones, datos-api, desplegar, pagina, empresa, validar, registros, whatsapp]
       empresa:
         description: "Clave de la empresa (mayúsculas), p. ej. DAMIAN: usa fel/produccion/empresas/<clave>.json y los secretos FEL_PROD_<CLAVE>_USUARIO / _CLAVE"
         type: string
@@ -31,7 +31,7 @@ jobs:
   fase:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    environment: fel-produccion
+    environment: ${{ inputs.fase == 'whatsapp' && 'fel-test' || 'fel-produccion' }}   # «whatsapp»: el token de Meta del número Nexa FEL vive en fel-test; esa fase solo fija los secretos de WhatsApp de CORE
     timeout-minutes: 45
     steps:
       - name: Comprobar la entrada
@@ -41,7 +41,7 @@ jobs:
           EMPRESA: ${{ inputs.empresa }}
         run: |
           [[ "$EMPRESA" =~ ^[A-Z0-9]{2,30}$ ]] || { echo "empresa no válida"; exit 2; }
-          case "$FASE" in preflight|digifact-login|validar|registros) ;; migraciones|datos-api|desplegar|pagina|empresa) [ "$CONFIRMAR" = "PRODUCCION-NEXA-CORE" ] || { echo "Esta fase escribe en PRODUCCIÓN: escribe PRODUCCION-NEXA-CORE en «confirmar»"; exit 2; };; *) echo "Fase no válida"; exit 2;; esac
+          case "$FASE" in preflight|digifact-login|validar|registros) ;; migraciones|datos-api|desplegar|pagina|empresa|whatsapp) [ "$CONFIRMAR" = "PRODUCCION-NEXA-CORE" ] || { echo "Esta fase escribe en PRODUCCIÓN: escribe PRODUCCION-NEXA-CORE en «confirmar»"; exit 2; };; *) echo "Fase no válida"; exit 2;; esac
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -62,7 +62,7 @@ jobs:
           FEL_PROD_REF_TEST: ${{ secrets.FEL_TEST_REF }}
           DIGIFACT_PROD_USERNAME: ${{ contains(fromJSON('["preflight","digifact-login","desplegar"]'), inputs.fase) && secrets[format('FEL_PROD_{0}_USUARIO', inputs.empresa)] || '' }}
           DIGIFACT_PROD_PASSWORD: ${{ contains(fromJSON('["preflight","digifact-login","desplegar"]'), inputs.fase) && secrets[format('FEL_PROD_{0}_CLAVE', inputs.empresa)] || '' }}
-          FEL_PROD_WHATSAPP_TOKEN: ${{ inputs.fase == 'desplegar' && (secrets.FEL_PROD_WHATSAPP_TOKEN || secrets.FEL_TEST_WHATSAPP_TOKEN) || '' }}   # el mismo número «Nexa FEL» de Meta
+          FEL_PROD_WHATSAPP_TOKEN: ${{ contains(fromJSON('["desplegar","whatsapp"]'), inputs.fase) && (secrets.FEL_PROD_WHATSAPP_TOKEN || secrets.FEL_TEST_WHATSAPP_TOKEN) || '' }}   # el mismo número «Nexa FEL» de Meta
           FEL_PROD_CF_API_TOKEN: ${{ contains(fromJSON('["desplegar","pagina","validar"]'), inputs.fase) && (secrets.FEL_PROD_CF_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN) || '' }}
           FEL_PROD_CF_ACCOUNT_ID: ${{ contains(fromJSON('["desplegar","pagina","validar"]'), inputs.fase) && (secrets.FEL_PROD_CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID) || '' }}
         run: |

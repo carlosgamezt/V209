@@ -68,6 +68,31 @@ export function papel({ ctx, doc, f, calc, det, formato = "carta" }) {
       h("hr", {}), c ? [fila("Subtotal", quetzales(c.subtotal)), fila("Descuentos", quetzales(c.descuento_total)), ...(iva.sinIva ? [] : [fila(iva.exento ? "Monto exento" : "Base gravable", quetzales(iva.gravable)), fila(iva.exento ? "IVA (exento)" : "IVA 12 % (incluido)", quetzales(iva.iva))]), fila("TOTAL", quetzales(iva.total), "tk-base")] : h("p", { class: "mut" }, "Completa los importes."),
       iva?.exento ? h("small", { class: "mut" }, iva.exento) : null, h("small", { class: "mut" }, esTest ? tAmb("Importes de la factura certificada en TEST. NO tiene valor fiscal.", "Importes de la factura certificada.") : "IVA 12 % incluido en el precio (estimado). El importe definitivo lo fija el certificador. NO es una factura ni un DTE."), h("div", { class: "tk-banda tk-pie" }, h("strong", {}, enProduccion() ? (esTest ? "CERTIFICADO · SAT" : "AÚN NO CERTIFICADA") : "SIN VALOR FISCAL")));
   }
+  if (enProduccion()) {   // producción: diseño «H · Corporativa» (Carlos, 8-dic-2026), el mismo del PDF certificado; sin logotipo si la empresa no tiene
+    const conceptos = est.conceptos ?? [], bsDe = (l) => { const k = l.concepto_id ? conceptos.find((x) => x.id === l.concepto_id) : conceptos.find((x) => String(x.descripcion).trim().toLowerCase() === String(l.descripcion ?? "").trim().toLowerCase()); return k ? (k.tipo === "bien" ? "B" : "S") : "S"; };
+    const comercial = emp.nombre_comercial || establecimiento?.nombre || emp.nombre, num = (v) => (v == null || v === "" ? "—" : quetzales(v).replace(/^Q\s?/, ""));
+    const col = (rot, filas) => h("div", { class: "pc-col" }, h("small", {}, rot), ...filas.filter(Boolean).map(([t, neg]) => h(neg ? "strong" : "span", {}, t)));
+    return h("div", { class: `papel papel-carta papel-corp${formato === "a4" ? " papel-a4" : ""}${anu ? " papel-" + anu : ""}`, "data-vista": "previa", "data-formato": formato, "data-diseno": "corporativa" },
+      certificado && !sim ? null : h("div", { class: "marca-agua", "aria-hidden": "true" }, rotulo), selloAnu, bandaAnu,
+      h("div", { class: "pc-cab" }, h("strong", { class: "pc-com" }, comercial),
+        h("div", { class: "pc-tit" }, h("strong", {}, tit.toUpperCase()), h("span", {}, certificado ? `Serie ${doc.serie} · No. ${doc.numero_fiscal}` : `Borrador ${referencia} · aún no certificada`), h("small", {}, "Documento Tributario Electrónico"))),
+      h("div", { class: "pc-barra", "aria-hidden": "true" }),
+      h("div", { class: "pc-info" },
+        col("Emisor", [[comercial, true], [`${emp.nombre} · NIT ${emp.nit}`], [`Establecimiento ${establecimiento?.codigo_sat ?? "—"}${establecimiento?.direccion || emp.direccion ? ` · ${establecimiento?.direccion || emp.direccion}` : ""}`]]),
+        col("Receptor", cliente ? [[cliente.nombre, true], [`${cliente.id === "CF" ? "NIT" : cliente.tipoId === "CUI" ? "CUI" : "NIT"} ${cliente.id}`], cliente.direccion ? [cliente.direccion] : null] : [["—"]]),
+        col("Fechas y moneda", [[`Emisión ${fecha ? fecha.split("-").reverse().join("/") : "—"}`], certificado && doc.certificado_en ? [`Certificación ${String(doc.certificado_en).slice(0, 10).split("-").reverse().join("/")}`] : null, ["Moneda GTQ"]])),
+      certificado ? h("div", { class: "pc-aut" }, h("small", {}, "Autorización"), h("strong", { class: "mono" }, doc.autorizacion_sat)) : null,
+      bloqueTipo,
+      h("div", { class: "papel-scroll" }, h("table", { class: "pc-tabla" }, h("thead", {}, h("tr", {}, ...[["Cant.", "der"], ["Descripción", ""], ["B/S", "cen"], ["P. unitario", "der"], ["Descuento", "der"], ["Total", "der"]].map(([t, k]) => h("th", { class: k }, t)))),
+        h("tbody", {}, ...lineas.map((l, i) => h("tr", {}, h("td", { class: "der num" }, l.cantidad), h("td", {}, l.descripcion || "—"), h("td", { class: "cen" }, bsDe(l)), h("td", { class: "der num" }, num(l.precio_unitario)),
+          h("td", { class: "der num" }, l.descuento_tipo === "ninguno" || !l.descuento_tipo ? "0.00" : l.descuento_tipo === "porcentaje" ? `${l.descuento_valor}%` : num(l.descuento_valor)), h("td", { class: "der num" }, c ? num(c.lineas[i]?.neto) : "—")))))),
+      h("div", { class: "pc-pie" },
+        h("div", { class: "pc-letras" }, iva?.exento ? [h("small", {}, "Frases"), h("span", {}, iva.exento)] : null, observaciones ? [h("small", {}, "Observaciones"), h("span", {}, observaciones)] : null),
+        h("div", { class: "pc-tot" }, c ? [h("div", {}, h("span", {}, "Subtotal"), h("span", { class: "num" }, quetzales(c.subtotal))), h("div", {}, h("span", {}, "Descuentos"), h("span", { class: "num" }, quetzales(c.descuento_total))),
+          ...(iva.sinIva || iva.exento ? [] : [h("div", {}, h("span", {}, "IVA 12 % (incluido)"), h("span", { class: "num" }, quetzales(iva.iva)))]), h("div", { class: "pc-total" }, h("strong", {}, "TOTAL"), h("strong", { class: "num" }, quetzales(iva.total)))] : h("p", { class: "mut" }, "Completa los importes para ver los totales."))),
+      h("div", { class: "pc-cert" }, h("div", {}, h("strong", {}, certificado ? "Certificado por Digifact ante la SAT" : "Vista previa: aún no certificada"), h("small", {}, certificado ? "El PDF lleva el código QR del verificador de la SAT y los datos del certificador." : "Al certificar se agregan serie, número, autorización, certificador y el código QR de la SAT.")),
+        h("span", { class: "pc-nexa" }, h("small", {}, "Procesado por"), h("b", {}, "N"), h("strong", {}, "Nexa"))));
+  }
   return h("div", { class: `papel papel-carta${formato === "a4" ? " papel-a4" : ""}${anu ? " papel-" + anu : ""}`, "data-vista": "previa", "data-formato": formato },
     h("div", { class: "marca-agua", "aria-hidden": "true" }, rotulo), selloAnu, bandaAnu,
     h("div", { class: "papel-cab" },

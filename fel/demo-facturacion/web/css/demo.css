@@ -765,3 +765,25 @@ input[readonly]{background:var(--soft);color:var(--mut)}
 
 /* motivos frecuentes de notas de crédito y débito */
 .motivos{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.motivo-sug{min-height:36px;padding:6px 12px;border-radius:999px;border:1px solid #d2d2d7;background:#fff;color:#1d1d1f;font-size:14px;line-height:1.2;cursor:pointer;text-align:left}.motivo-sug[aria-pressed=true]{border-color:var(--pri,#0071e3);background:#e8f1fc;color:var(--pri,#0071e3);font-weight:600}
+
+/* Factura carta en producción · diseño «H · Corporativa» (Carlos, 8-dic-2026): el mismo del PDF certificado */
+.papel-corp{gap:12px;font-size:12px}
+.papel-corp .pc-cab{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.papel-corp .pc-com{font-size:20px;font-weight:800;letter-spacing:-.01em}
+.papel-corp .pc-tit{display:flex;flex-direction:column;align-items:flex-end;text-align:right;gap:2px}
+.papel-corp .pc-tit strong{font-size:20px;font-weight:800;line-height:1.1}.papel-corp .pc-tit span{font-weight:600;font-size:12px}.papel-corp .pc-tit small{color:#6e6e73;font-size:11px}
+.papel-corp .pc-barra{height:6px;background:linear-gradient(90deg,#1d1d1f 0 72%,#0071E3 72%)}
+.papel-corp .pc-info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.papel-corp .pc-col{border-top:1px solid #111;padding-top:6px;display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.papel-corp small{color:#6e6e73;font-size:10.5px;display:block}
+.papel-corp .pc-aut strong{font-size:12px}
+.papel-corp .pc-tabla{width:100%;border-collapse:collapse;font-size:12px}
+.papel-corp .pc-tabla th{background:#1d1d1f;color:#fff;font-weight:600;padding:6px 8px;text-align:left}.papel-corp .pc-tabla td{padding:6px 8px;vertical-align:top}
+.papel-corp .pc-tabla tbody tr:nth-child(even) td{background:#f5f5f7}.papel-corp .der{text-align:right}.papel-corp .cen{text-align:center}
+.papel-corp .pc-pie{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+.papel-corp .pc-letras{display:flex;flex-direction:column;gap:3px}
+.papel-corp .pc-tot>div{display:flex;justify-content:space-between;padding:3px 0}
+.papel-corp .pc-total{background:#0071E3;color:#fff;padding:8px 10px!important;margin-top:4px;font-size:14px}
+.papel-corp .pc-cert{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#f5f5f7;border-radius:10px;padding:12px 14px}
+.papel-corp .pc-nexa{display:flex;align-items:center;gap:6px}.papel-corp .pc-nexa b{background:#C9F479;color:#111;border-radius:4px;padding:0 4px;font-size:11px}
+@media (max-width:560px){.papel-corp .pc-info,.papel-corp .pc-pie{grid-template-columns:1fr}.papel-corp .pc-tit{align-items:flex-start;text-align:left}}

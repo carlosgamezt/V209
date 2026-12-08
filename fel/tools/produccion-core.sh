@@ -100,8 +100,8 @@ print("" if "fel_api" in s else ", ".join(s + ["fel_api"]))' <<< "$cfg") || fall
         [ -n "$WA_NUM" ] || fallo "falta NUMERO_ID en tools/whatsapp-fel-test.ids"
         printf "FEL_WHATSAPP='habilitado'\nFEL_WHATSAPP_AMBIENTE='PRODUCCION'\nFEL_WHATSAPP_AUTOMATICO='habilitado'\nFEL_WHATSAPP_TOKEN='%s'\nFEL_WHATSAPP_NUMERO_ID='%s'\n" "$FEL_PROD_WHATSAPP_TOKEN" "$WA_NUM"
         [ -z "$WA_PL" ] || printf "FEL_WHATSAPP_PLANTILLA='%s'\n" "$WA_PL"
-      else echo "FEL_WHATSAPP=apagado"; fi; } > "$T/todo.env" ) || return 1
-    grep -q "^FEL_WHATSAPP='habilitado'" "$T/todo.env" && ok "WhatsApp de producción incluido (número Nexa FEL$(grep -q '^FEL_WHATSAPP_PLANTILLA' "$T/todo.env" && echo ', plantilla aprobada'); valores no impresos)" || aviso "WhatsApp apagado (sin token)"
+      fi; } > "$T/todo.env" ) || return 1
+    grep -q "^FEL_WHATSAPP='habilitado'" "$T/todo.env" && ok "WhatsApp de producción incluido (número Nexa FEL$(grep -q '^FEL_WHATSAPP_PLANTILLA' "$T/todo.env" && echo ', plantilla aprobada'); valores no impresos)" || aviso "WhatsApp: sin token en este entorno; se conserva lo que fijó la fase whatsapp"
     grep -q "postgres://nexa_app\.$FEL_PROD_REF:" "$T/todo.env" && grep -q "postgres://nexa_sys\.$FEL_PROD_REF:" "$T/todo.env" || simulado || fallo "cadenas de nexa_app/nexa_sys mal formadas"
     fijar_claves_roles || fallo "no se fijaron las claves de nexa_app/nexa_sys"   # las mismas derivadas que van en los secretos (si el token cambió, base y funciones se actualizan juntas)
     if simulado; then ok "(simulado) env-file verificado ($(wc -l < "$T/todo.env") variables); no se llama a la CLI"; return 0; fi
@@ -132,6 +132,12 @@ print("" if "fel_api" in s else ", ".join(s + ["fel_api"]))' <<< "$cfg") || fall
       [ "$code" = 200 ] && ok "página → intermediario → nexa-api: /api/sesion 200 (sin iniciar sesión)" || { head -c 300 "$B" | sed -E 's/(eyJ[\w.-]+|postgres\S+)/<oculto>/g'; rm -f "$B"; fallo "intermediario → nexa-api HTTP $code"; }
       python3 -c 'import sys,json; j=json.load(open(sys.argv[1])); print("OK    sesión pública:", ", ".join(f"{k}={j[k]}" for k in ("autenticado","modo","ambiente","digifact") if k in j))' "$B" 2>/dev/null; rm -f "$B"; fi
     echo "PENDIENTE (lo hace Carlos): entrar con su cuenta de CORE (contraseña + código TOTP), elegir a $EMP y emitir la FPEQ de prueba de Q1.00 a CF.";;
+  whatsapp) guardas_destino; requerir FEL_PROD_WHATSAPP_TOKEN   # corre en el entorno fel-test (ahí vive el token de Meta del número «Nexa FEL»); escribe SOLO los secretos de WhatsApp de CORE
+    WA_NUM=$(sed -n 's/^NUMERO_ID=\([0-9]\{6,20\}\)$/\1/p' tools/whatsapp-fel-test.ids | head -1); WA_PL=$(sed -n 's/^PLANTILLA=\([a-z0-9_]\{1,60\}\)$/\1/p' tools/whatsapp-fel-test.ids | head -1); [ -n "$WA_NUM" ] || fallo "falta NUMERO_ID en tools/whatsapp-fel-test.ids"
+    nombres=$(api GET "/v1/projects/$FEL_PROD_REF/secrets" | python3 -c 'import sys,json; print("\n".join(x["name"] for x in json.load(sys.stdin)))')
+    grep -qx "FEL_DIGIFACT_PRODUCCION" <<< "$nombres" || fallo "CORE no tiene desplegado FEL producción (FEL_DIGIFACT_PRODUCCION): primero desplegar"
+    cuerpo=$(WA_NUM="$WA_NUM" WA_PL="$WA_PL" python3 -c 'import os,json; s=[("FEL_WHATSAPP","habilitado"),("FEL_WHATSAPP_AMBIENTE","PRODUCCION"),("FEL_WHATSAPP_AUTOMATICO","habilitado"),("FEL_WHATSAPP_TOKEN",os.environ["FEL_PROD_WHATSAPP_TOKEN"]),("FEL_WHATSAPP_NUMERO_ID",os.environ["WA_NUM"])]+([("FEL_WHATSAPP_PLANTILLA",os.environ["WA_PL"])] if os.environ["WA_PL"] else []); print(json.dumps([{"name":k,"value":v} for k,v in s]))')
+    api POST "/v1/projects/$FEL_PROD_REF/secrets" "$cuerpo" >/dev/null && ok "WhatsApp de producción encendido en CORE (número Nexa FEL$([ -n "$WA_PL" ] && echo ", plantilla $WA_PL"); valores no impresos). Las funciones lo toman en su próximo arranque.";;
   registros) guardas_destino; python3 tools/registros_funciones.py;;   # solo lectura: últimas solicitudes y mensajes de nexa-api/nexa-sys, sin datos sensibles
   *) echo "fase desconocida o aún no disponible: $1"; return 2;;
 esac; }
