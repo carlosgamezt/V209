@@ -83,6 +83,12 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     // servidor sin H08: el check-in vuelve al formulario anterior
     const viejo = await p.evaluate(id => { const r = D().reservas.find(r => r.id === id); r.estado = 'confirmada'; S.demo = false; S.real = { sinH08: true }; checkin(id); const x = { bloque: !!document.querySelector('#fIn .cobro-bloque'), dep: !!document.querySelector('#fIn [name=dep]') }; S.demo = true; dlg.close(); return x }, rid);
     ok(!viejo.bloque && viejo.dep, `${D}: si el servidor aún no tiene H08, el check-in queda como antes (compatibilidad)`);
+    // v577: NIT de la reservación sin nombre guardado → busca el nombre solo al abrir (caso real de Carlos, NIT 4389174)
+    { const r = await p.evaluate(async () => { if (document.querySelector('#dlg').open) document.querySelector('#dlg').close(); const r = D().reservas.find(r => ['confirmada', 'tentativa'].includes(r.estado)) || D().reservas[0]; r.estado = 'confirmada'; r.pn = HOY; D().movs = D().movs.filter(m => m.reserva !== r.id); habDe(r.hab).estado = 'disponible'; const h = hues(r.huesped); h.nit = '4389174'; h.nitn = ''; h.nit_nombre = '';
+        const pedidos = []; S.demo = false; S.real = { sinH08: false }; felApi = async a => { pedidos.push(a); return { encontrado: true, nombre: 'GAMEZ PRUEBA, CARLOS' } }; checkin(r.id); await new Promise(z => setTimeout(z, 300));
+        const f = document.querySelector('#fIn'); if (!f || !f.fno) return { pedidos, nom: document.querySelector('#dlg').innerText.slice(0, 300) }; return { pedidos, nom: f.fno.value, cab: document.querySelector('#facNom').textContent, res: document.querySelector('#facRes').textContent } });
+      if (process.env.DEPURA) console.log(JSON.stringify(r)); ok(r.pedidos.length === 1 && r.pedidos[0].accion === 'nit' && r.pedidos[0].nit === '4389174', `${D}: con NIT sin nombre, al abrir el check-in busca el nombre una sola vez`);
+      ok(r.nom === 'GAMEZ PRUEBA, CARLOS' && r.cab === 'GAMEZ PRUEBA, CARLOS' && /de la reservación/.test(r.res), `${D}: el nombre encontrado aparece en la factura (no «Falta el nombre»)`) }
     ok(errs.length === 0, `${D}: sin errores de JavaScript` + (errs[0] ? ' ' + errs[0] : '')); await ctx.close();
   }
   await b.close(); srv.close(); console.log(fallos ? `COBRO EN EL CHECK-IN: ${fallos} FALLOS` : 'COBRO EN EL CHECK-IN OK'); process.exit(fallos ? 1 : 0);
