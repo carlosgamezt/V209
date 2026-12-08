@@ -1,4 +1,4 @@
-/* v575 · Apps estilo lanzador + menú Perfil. Usa solo datos ya cargados (window.__HOTEL/__PLAT de mi_contexto, navCount): sin consultas nuevas. */
+/* v578 · el botón ATRÁS del teléfono cierra Apps y Mi cuenta (estilo en línea que reconoce el manejador v387). v575 · Apps estilo lanzador + menú Perfil. Usa solo datos ya cargados (window.__HOTEL/__PLAT de mi_contexto, navCount): sin consultas nuevas. */
 (function(){
 const IC={
 sg:'<svg viewBox="0 0 48 48"><rect x="10" y="8" width="28" height="34" rx="6" fill="var(--nxb2)"/><rect x="17" y="5" width="14" height="7" rx="3.5" fill="var(--nxb1)"/><path d="M17 26l5 5 9-10" fill="none" stroke="var(--nxb1)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -20,14 +20,14 @@ window.nxIni=ini;
 function cerrar(id){const d=document.getElementById(id);if(d)d.remove();document.removeEventListener('keydown',esc)}
 function esc(e){if(e.key==='Escape'){cerrar('nxap');cerrar('nxpf')}}
 function posicion(box,btn){if(!btn||innerWidth<761)return;const r=btn.getBoundingClientRect();box.style.setProperty('--nxy',(r.bottom+8)+'px');box.style.setProperty('--nxx',Math.max(12,Math.min(r.left,innerWidth-452))+'px')}
-window.nxApps=function(modo,btn){cerrar('nxpf');cerrar('nxap');const full=modo==='full';const d=document.createElement('div');d.id='nxap';d.className=full?'full':'menu';d.setAttribute('role','dialog');d.setAttribute('aria-label','Apps');
+window.nxApps=function(modo,btn){cerrar('nxpf');cerrar('nxap');const full=modo==='full';const d=document.createElement('div');d.id='nxap';d.style.cssText='position:fixed;inset:0';d.className=full?'full':'menu';d.setAttribute('role','dialog');d.setAttribute('aria-label','Apps');
  const nom=String((typeof me!=='undefined'&&me&&me.name)||'').trim().split(/\s+/)[0]||'';
  d.innerHTML=full?`<div class="nxapbox"><div class="nxtop"><img src="icon-192.png?v=473" alt=""><b>Nexa</b><button type="button" class="nxav" data-pf aria-label="Mi cuenta">${ini()}</button></div><h1>Apps</h1><p class="nxhi">${nom?'Hola, '+E(nom)+'. ':''}Elige con qué quieres trabajar.</p><div class="nxgrid">${tiles(false)}</div></div>`
   :`<div class="nxdim"></div><div class="nxapbox"><div class="nxgrab"></div><h3 class="nxh3">Tus apps</h3><div class="nxgrid">${tiles(true)}</div></div>`;
  document.body.appendChild(d);posicion(d,btn);
  d.addEventListener('click',ev=>{const t=ev.target;if(t.closest('[data-pf]')){nxPerfil(t.closest('[data-pf]'));return}const a=t.closest('.nxapp');if(a){const x=lista().find(z=>z.k===a.dataset.k);if(x&&x.u){location.href=x.u;return}cerrar('nxap');return}if(t.classList.contains('nxdim'))cerrar('nxap')});
  document.addEventListener('keydown',esc);const f=d.querySelector('.nxapp');if(f&&!full)try{f.focus({preventScroll:true})}catch(_){}};
-window.nxPerfil=function(btn){cerrar('nxpf');const d=document.createElement('div');d.id='nxpf';d.setAttribute('role','dialog');d.setAttribute('aria-label','Mi cuenta');
+window.nxPerfil=function(btn){cerrar('nxpf');const d=document.createElement('div');d.id='nxpf';d.style.cssText='position:fixed;inset:0';d.setAttribute('role','dialog');d.setAttribute('aria-label','Mi cuenta');
  const st=matchMedia('(display-mode: standalone)').matches||navigator.standalone;const pon=typeof Push!=='undefined'&&!!Push.on;const mfa=typeof MFA!=='undefined'&&!!(MFA.ok&&MFA.ok());
  const rol=(typeof ROLES!=='undefined'&&me&&ROLES[me.role])||'';const ver=(typeof VER_LBL!=='undefined'&&typeof APP_VER!=='undefined')?VER_LBL(APP_VER):'';
  const sub=me&&me.role==='sucursal'&&me.branch?me.branch:rol;
