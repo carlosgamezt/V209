@@ -762,3 +762,6 @@ input[readonly]{background:var(--soft);color:var(--mut)}
 .wa-estado{margin:4px 0 8px}.wa-motivo{margin:0 0 8px}
 .wa-hist{margin-top:10px;font-size:13px}.wa-hist ul{list-style:none;padding:0;margin:6px 0 0}.wa-hist li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--borde,#e5e5ea)}
 .card-whatsapp .card-t svg{vertical-align:-3px}
+
+/* motivos frecuentes de notas de crédito y débito */
+.motivos{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.motivo-sug{min-height:36px;padding:6px 12px;border-radius:999px;border:1px solid #d2d2d7;background:#fff;color:#1d1d1f;font-size:14px;line-height:1.2;cursor:pointer;text-align:left}.motivo-sug[aria-pressed=true]{border-color:var(--pri,#0071e3);background:#e8f1fc;color:var(--pri,#0071e3);font-weight:600}
