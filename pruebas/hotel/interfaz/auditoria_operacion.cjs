@@ -1,4 +1,4 @@
-/* Hotel v575 · mejoras de la auditoría de operación (8-dic-2026): habitaciones con dos estados y filtros, caja por urgencia y arqueo,
+/* Hotel v576 · mejoras de la auditoría de operación (8-dic-2026): habitaciones con dos estados y filtros, caja por urgencia y arqueo,
    check-out desglosado con factura, cierre del día (H21), canal y hora de llegada, semana en el celular, reportes con lo ya reservado.
    Demo y modo real simulado (mock_sb.js), con H21 y sin H21. Uso: node pruebas/hotel/interfaz/auditoria_operacion.cjs [carpeta-capturas] */
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
