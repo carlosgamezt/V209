@@ -67,8 +67,13 @@ case "$MODO" in aplicar|revertir|todo|core|remoto) ;; *) fallo "modo desconocido
 # NO revierte ni corre los puntos de control (los corre ensayo-1e.sh probar / la fase «validar»). Guardas: las de tools/hospedado-comun.sh (ref fijo ≠ nexa-demo/prohibidos, usuario postgres.<ref>, session pooler); --simulado permite un PostgreSQL local.
 #   FEL_TEST_REF, FEL_TEST_URL_ADMIN, FEL_TEST_CONFIRMO=nexa-fel-test (+ FEL_TEST_SEMILLA para las claves de nexa_app/nexa_sys, que se fijan al terminar). Los pasos «respaldo» (M-W) y «corte» (M-P) NO se aplican aquí salvo FEL_CADENA_REMOTO_CORTES=1 (con respaldo confirmado: M-W exige además FEL_CADENA_REMOTO_RESPALDO=confirmado).
 if [ "$MODO" = remoto ]; then
-  source tools/hospedado-comun.sh; guardas_destino
-  RP() { psql "$FEL_TEST_URL_ADMIN" -v ON_ERROR_STOP=1 -q -X "$@"; }
+  # FEL_DESTINO=produccion-core: el proyecto CORE (producción) con sus propias guardas (tools/produccion-comun.sh); solo desde la copia transformada (esquemas fel/fel_api)
+  if [ "${FEL_DESTINO:-}" = produccion-core ]; then
+    source tools/produccion-comun.sh; guardas_destino
+    grep -q "^set search_path = fel" supabase/migrations/20261110000100_fel_base.sql || fallo "producción en CORE solo desde la copia transformada (tools/servidor-core.sh): se niega"
+    RP() { python3 tools/psql_gestion.py "$@"; }; RPIN() { python3 tools/psql_gestion.py "$@"; }   # por la API de gestión (rol postgres), sin contraseña de la base
+  else source tools/hospedado-comun.sh; guardas_destino; URL_ADMIN=$FEL_TEST_URL_ADMIN
+    RP() { psql "$URL_ADMIN" -v ON_ERROR_STOP=1 -q -X "$@"; }; RPIN() { psql "$URL_ADMIN" "$@"; }; fi
   RP -c "create table if not exists public.zz_cadena_registro (id text primary key, aplicado_en timestamptz not null default now()); alter table public.zz_cadena_registro enable row level security; revoke all on public.zz_cadena_registro from public, anon, authenticated" >/dev/null || fallo "no se pudo preparar el registro de la cadena"
   mkdir -p /tmp/fel-cadena-remoto-$$; trap 'rm -rf /tmp/fel-cadena-remoto-$$' EXIT; REMLOG=/tmp/fel-cadena-remoto-$$/log
   echo "== APLICAR REMOTO (${#P_ID[@]} pasos; una transacción cada uno; se omiten los ya registrados)"
@@ -87,10 +92,10 @@ if [ "$MODO" = remoto ]; then
     grep -q "DEFINER sin search_path fijo: ninguna" <<< "$s" && grep -q "DEFINER con search_path no vacío: ninguna" <<< "$s" && grep -q "DEFINER ejecutables por anon/PUBLIC: ninguna" <<< "$s" || fallo "tras $id hay funciones SECURITY DEFINER sin search_path vacío o ejecutables por anon/PUBLIC"
     RP -c "insert into public.zz_cadena_registro (id) values ('$id')" >/dev/null
     case "$id" in
-      M-C) printf '%s\n' '\set ON_ERROR_STOP on' 'begin transaction read only;' "\\i $PWD/$D/verificacion.sql" 'rollback;' | psql "$FEL_TEST_URL_ADMIN" -X -q -At 2>"$REMLOG" | grep -Eq '\|f *$' && fallo "verificacion.sql tiene filas ok = f" || ok "verificación de M-A…M-D (solo lectura)";;
+      M-C) printf '%s\n' '\set ON_ERROR_STOP on' 'begin transaction read only;' "\\i $PWD/$D/verificacion.sql" 'rollback;' | RPIN -X -q -At 2>"$REMLOG" | grep -Eq '\|f *$' && fallo "verificacion.sql tiene filas ok = f" || ok "verificación de M-A…M-D (solo lectura)";;
     esac
   done
-  if [ -n "${FEL_TEST_SEMILLA:-}" ]; then   # claves de los roles de la aplicación derivadas de la semilla (idempotente; sin imprimirlas)
+  if [ -n "${FEL_TEST_SEMILLA:-}" ] || [ "${FEL_DESTINO:-}" = produccion-core ]; then   # claves de los roles de la aplicación derivadas de la semilla (idempotente; sin imprimirlas)
     for r in nexa_app nexa_sys; do if [ "$(RP -At -c "select count(*) from pg_roles where rolname='$r'")" = 1 ]; then RP -c "alter role $r login password '$(derivar $r)'" >/dev/null && ok "$r habilitado con la clave derivada de la semilla"; fi; done; fi
   echo "CADENA REMOTA OK · pasos registrados: $(RP -At -c 'select count(*) from public.zz_cadena_registro')"; exit 0
 fi

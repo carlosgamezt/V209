@@ -4,7 +4,7 @@
 // El servidor NO conoce la diferencia: las rutas siguen llamando `bd.rpc("fel_op_x", {...})`. Con `dataapi`, las funciones que existen en `api` salen por la Data API con el JWT de la petición; las demás (pasos del sistema, protocolos del agente,
 // auditoría) NO tienen equivalente en `api` y siguen por la conexión interna (nexa_sys en W5). Es decir: la compatibilidad NO puede eludir las restricciones nuevas, porque solo ENVÍA hacia el lado restringido:
 //   1) sin JWT en la petición, una función de `api` se rechaza ANTES de salir (nunca se «degrada» a la ruta del token);
-//   2) el nombre de la función se valida contra una lista cerrada (CON_ENVOLTORIO ∪ PLATAFORMA ∪ fel_adm_*), y el perfil de esquema es siempre `api`;
+//   2) el nombre de la función se valida contra una lista cerrada (CON_ENVOLTORIO ∪ PLATAFORMA ∪ fel_adm_*), y el perfil de esquema es siempre el del despliegue (`api`, o `fel_api` dentro de CORE), fijado al arrancar;
 //   3) los parámetros de identidad (`p_sesion`, `p_actor`, `p_empresa` de empresa) se retiran, y si el servidor los envió con un valor distinto del de la sesión, se rechaza.
 import type { BdDemo } from "./bd.ts";
 import { ErrorBd, type Rpc } from "../../proveedores/src/rpc.ts";
@@ -26,16 +26,28 @@ export interface OpcionesDataApi {
   /** Base de la Data API, p. ej. `https://<ref>.supabase.co` */ url: string;
   /** Llave pública del proyecto (anon/publishable): NO da acceso por sí sola; identifica el proyecto ante la pasarela. */ apikey: string;
   fetch?: typeof fetch;
+  /** Perfil de esquema de la Data API. Por omisión, el fijado al arrancar (`api` en el proyecto propio de FEL; `fel_api` cuando FEL vive dentro de CORE, donde `api` es de CORE). */ esquema?: string;
 }
+
+const RE_ESQUEMA = /^[a-z_][a-z_0-9]{0,62}$/;
+let esquemaPorOmision = "api";
+/** Fija UNA vez al arrancar el perfil de esquema de la Data API de este despliegue (variable FEL_DATA_API_ESQUEMA). Vacío o ausente = `api`. */
+export function fijarEsquemaDataApi(esquema: string | null | undefined): string {
+  const e = (esquema ?? "").trim() || "api";
+  if (!RE_ESQUEMA.test(e)) throw new Error("FEL_DATA_API_ESQUEMA no válido");
+  esquemaPorOmision = e; return e;
+}
+export function esquemaDataApi(): string { return esquemaPorOmision; }
 
 /** Cliente de la Data API: `POST /rest/v1/rpc/<api.fn>` con `Authorization: Bearer <JWT de la persona>` y perfil de esquema `api`. No lleva ninguna credencial de base de datos. */
 export function crearRpcDataApi(o: OpcionesDataApi, jwt: () => string | null | undefined): Rpc {
   const f = o.fetch ?? fetch;
+  const esquema = o.esquema ?? esquemaPorOmision; if (!RE_ESQUEMA.test(esquema)) throw new Error("perfil de esquema no válido");
   return async (nombre, args) => {
     if (!/^[a-z_0-9]+$/.test(nombre)) throw new Error("nombre de función no válido");
     const claves = Object.keys(args); if (!claves.every((k) => /^p_[a-z_0-9]+$/.test(k))) throw new Error("nombre de parámetro no válido");
     const t = jwt(); if (!t) throw new ErrorIdentidad("Sesión no válida");
-    const r = await f(`${o.url.replace(/\/$/, "")}/rest/v1/rpc/${nombre}`, { method: "POST", headers: { "content-type": "application/json", apikey: o.apikey, authorization: `Bearer ${t}`, "content-profile": "api", "accept-profile": "api" }, body: JSON.stringify(args) });
+    const r = await f(`${o.url.replace(/\/$/, "")}/rest/v1/rpc/${nombre}`, { method: "POST", headers: { "content-type": "application/json", apikey: o.apikey, authorization: `Bearer ${t}`, "content-profile": esquema, "accept-profile": esquema }, body: JSON.stringify(args) });
     const txt = await r.text(); let j: unknown = null; if (txt) { try { j = JSON.parse(txt); } catch { j = txt; } }
     if (!r.ok) { const e = (j ?? {}) as { message?: string; code?: string }; const msg = e.message ?? `Data API ${r.status}`; if (r.status === 401 || r.status === 403 && !/^FEL_/.test(msg)) throw new ErrorIdentidad("Sesión no válida"); throw new ErrorBd(msg, e.code); }
     return j;

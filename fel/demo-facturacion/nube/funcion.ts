@@ -20,7 +20,7 @@ import { crearAuthSupabase, crearClienteGoTrue } from "../src/auth_supabase.ts";
 import { crearAuditorDataApi } from "../src/auditoria_jwt.ts";
 import { crearRegistroAcceso } from "../src/registro_acceso.ts";
 import { crearClienteInvitaciones } from "../src/auth_invitaciones.ts";
-import { crearRpcDataApi } from "../src/puerto_datos.ts";
+import { crearRpcDataApi, fijarEsquemaDataApi } from "../src/puerto_datos.ts";
 import { conIdentidadDeSesion } from "../src/identidad_sesion.ts";
 import { crearClienteDelegacion } from "../src/delegacion_cliente.ts";
 import { crearDigifactParaBd } from "../src/digifact_entorno.ts";
@@ -43,6 +43,7 @@ export function crearManejador(env: EntornoFuncion, bdExterna?: BdDemo): (req: R
   let listo: Promise<{ api: (r: Request) => Promise<Response>; endurecer: ReturnType<typeof crearEndurecimiento>; bd: BdDemo }> | null = null;
   const iniciar = () => listo ??= (async () => {
     // W6 (APAGADO por defecto): inicio de sesión por Supabase Auth con cookies del servidor (BFF). Exige la Data API con el JWT de la persona y la identidad de sesión; con él NO existe el inicio de sesión propio.
+    fijarEsquemaDataApi(env.get("FEL_DATA_API_ESQUEMA"));   // `api` en el proyecto propio de FEL; `fel_api` cuando FEL vive dentro de CORE (donde `api` es de CORE)
     const authSb = env.get("FEL_AUTH") === "supabase"; if (env.get("FEL_AUTH") && !authSb) throw new Error("FEL_AUTH solo admite el valor «supabase»");
     if (authSb && (env.get("FEL_DATOS") !== "dataapi" || env.get("FEL_IDENTIDAD_SESION") !== "1")) throw new Error("FEL_AUTH=supabase exige FEL_DATOS=dataapi y FEL_IDENTIDAD_SESION=1");
     const cfg = leerConfigPublicada((k) => env.get(k), Object.keys(PERSONAS), { exigirClaves: false, exigirSemillas: !authSb });

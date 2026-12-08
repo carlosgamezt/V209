@@ -5,7 +5,8 @@ import { crearPlanoControl } from "../../proveedores/src/plano_control_agente.ts
 import { sha256Hex } from "../../proveedores/src/firma_agente.ts";
 import { crearManejadorFiscal } from "../src/delegacion_manejador.ts";
 import { crearVerificadorJwt } from "../src/verificador_jwt.ts";
-import { crearRpcDataApi } from "../src/puerto_datos.ts";
+import { crearRpcDataApi, fijarEsquemaDataApi } from "../src/puerto_datos.ts";
+fijarEsquemaDataApi(Deno.env.get("FEL_DATA_API_ESQUEMA"));   // `fel_api` cuando FEL vive dentro de CORE
 import { crearAdminGoTrue, crearManejadorInvitaciones } from "../src/auth_invitaciones.ts";
 import { LimiteTasa } from "../src/limite.ts";
 import { manejarWebhookResend } from "../src/correo/webhook_resend.ts";
