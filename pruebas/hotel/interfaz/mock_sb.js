@@ -1,6 +1,6 @@
 // Supabase simulado para el modo real de NEXA Hotel (solo pruebas locales; reglas mínimas del servidor H00–H05)
 window.PA_CONFIG={url:'https://simulado.invalid',key:'simulada'};
-(function(){const M=window.__MOCK||{};const db=window.__db={hoteles:[],modulos:[],tipos_habitacion:[],habitaciones:[],reservas:[],huespedes:[],consumos:[],cajas:[],movimientos:[],politicas:[],temporadas:[],tarifas:[],fel_documentos:[],fel_operaciones:[]};let seq=100;const hoy=new Date().toISOString().slice(0,10);
+(function(){const M=window.__MOCK||{};const db=window.__db={hoteles:[],modulos:[],tipos_habitacion:[],habitaciones:[],reservas:[],huespedes:[],consumos:[],cajas:[],movimientos:[],politicas:[],temporadas:[],tarifas:[],fel_documentos:[],fel_operaciones:[],cierres_dia:[]};let seq=100;const hoy=new Date().toISOString().slice(0,10);
   const add=(t,r)=>{r.id=++seq;db[t].push(r);return r};
   if(!M.vacio){const h=add('hoteles',{empresa_id:'E1',nombre:'Hotel Real Uno',direccion:'Zona 1',activo:true});add('hoteles',{empresa_id:'E1',nombre:'Hotel Real Dos',direccion:null,activo:true});
     const m=add('modulos',{empresa_id:'E1',hotel_id:h.id,nombre:'Torre Norte',niveles:2,orden:0,activo:true});
@@ -17,6 +17,8 @@ window.PA_CONFIG={url:'https://simulado.invalid',key:'simulada'};
     if(M.sinH05&&['politicas','temporadas','tarifas'].includes(q.t))return{data:null,error:{code:'42P01',message:'relation "hot.'+q.t+'" does not exist'}};
     if(M.sinExponer)return{data:null,error:{code:'PGRST106',message:'The schema must be one of the following: public'}};
     if(M.sinH16&&q.t==='reservas'&&q.op==='select'&&/grupo|ocupante/.test(q.cols||''))return{data:null,error:{code:'42703',message:'column reservas.grupo does not exist'}};
+    if(M.sinH21&&((q.t==='reservas'&&q.op==='select'&&/hora_llegada/.test(q.cols||''))||q.t==='cierres_dia'))return{data:null,error:{code:'42703',message:q.t==='cierres_dia'?'relation "hot.cierres_dia" does not exist':'column reservas.hora_llegada does not exist'}};
+    if(q.t==='cierres_dia'&&q.op==='insert'&&q.rows.some(r=>db.cierres_dia.some(x=>x.hotel_id===r.hotel_id&&x.fecha===r.fecha)))return{data:null,error:{code:'23505',message:'duplicate key value violates unique constraint "cierres_dia_hotel_id_fecha_key"'}};
     const T=db[q.t];if(q.op==='select'&&q.t==='huespedes'&&M.rol==='hotel.cajero')return{data:[],error:null};if(q.op==='select')return{data:T.filter(r=>q.f.every(f=>f(r))).map(r=>({...r})),error:null};
     if(q.op==='insert'){for(const r of q.rows){if(q.t==='habitaciones'){if(T.some(x=>x.empresa_id===r.empresa_id&&x.hotel_id===r.hotel_id&&x.codigo===r.codigo))return{data:null,error:{code:'23505',message:'duplicate key value'}};const m=db.modulos.find(x=>x.id===r.modulo_id);if(m&&r.nivel>m.niveles)return{data:null,error:{code:'23514',message:`HOTEL_JERARQUIA: el módulo solo tiene ${m.niveles} niveles`}}}
         if(q.t==='hoteles'&&T.some(x=>x.empresa_id===r.empresa_id&&x.nombre===r.nombre))return{data:null,error:{code:'23505',message:'duplicate key value'}}
