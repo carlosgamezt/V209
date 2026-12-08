@@ -151,7 +151,7 @@ def leer(f):
     t=open(f,encoding='utf-8').read()
     if f.endswith('.html'):
         t=re.sub(r'<script\b[^>]*>.*?</script>','',t,flags=re.S)  # plantillas de impresión dentro de JS: fuera
-        t='\n'.join(c for a,c in re.findall(r'<style([^>]*)>(.*?)</style>',t,re.S) if 'data-oscuro="propio"' not in a)  # v582: los bloques que ya traen su propio oscuro no se traducen
+        t='\n'.join(re.findall(r'<style(?![^>]*data-oscuro="propio")[^>]*>(.*?)</style>',t,re.S))
     return re.sub(r'/\*.*?\*/','',t,flags=re.S)
 if __name__=='__main__':
     out=sys.argv[1]; extra=[f for f in sys.argv[2:] if f.startswith('+')]; ent=[f for f in sys.argv[2:] if not f.startswith('+')]
