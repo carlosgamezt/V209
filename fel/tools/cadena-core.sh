@@ -11,4 +11,5 @@ python3 tools/esquema_core.py tools/cadena-migraciones.sh || exit 1
 # lo que en un proyecto propio resolvía «public» por omisión ahora resuelve «fel» (los roles nexa_app y nexa_sys llevarán el mismo search_path)
 find supabase docs tools -name '*.sql' -print0 | xargs -0 sed -i '1i set search_path = fel, public, extensions;'
 sed -i '1i create schema if not exists fel;' supabase/migrations/20261110000100_fel_base.sql tools/shim_supabase.sql
+sed -i '1a grant usage on schema fel to authenticated;   -- en CORE el esquema es nuevo: sin este USAGE la Data API da 403 (M-Z25 lo concede en la base ya montada)' supabase/migrations/20261110000100_fel_base.sql
 FEL_PGPORT=${FEL_CORE_PGPORT:-55433} bash tools/cadena-migraciones.sh "$@"

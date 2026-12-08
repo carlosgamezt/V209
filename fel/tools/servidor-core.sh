@@ -11,6 +11,7 @@ find supabase docs tools -name '*.sql' -print0 | xargs -0 python3 tools/esquema_
 python3 tools/esquema_core.py tools/cadena-migraciones.sh || exit 1
 find supabase docs tools -name '*.sql' -print0 | xargs -0 sed -i '1i set search_path = fel, public, extensions;'
 sed -i '1i create schema if not exists fel;' supabase/migrations/20261110000100_fel_base.sql tools/shim_supabase.sql
+sed -i '1a grant usage on schema fel to authenticated;   -- en CORE el esquema es nuevo: sin este USAGE la Data API da 403 (M-Z25 lo concede en la base ya montada)' supabase/migrations/20261110000100_fel_base.sql
 find demo-facturacion proveedores agente-local -name '*.ts' -not -path '*/node_modules/*' -print0 | xargs -0 python3 tools/esquema_core.py --ts || exit 1
 sed -i 's/^let esquemaPorOmision = "api";/let esquemaPorOmision = "fel_api";/' demo-facturacion/src/puerto_datos.ts
 grep -q '^let esquemaPorOmision = "fel_api";' demo-facturacion/src/puerto_datos.ts || { echo "no se pudo fijar fel_api"; exit 1; }
