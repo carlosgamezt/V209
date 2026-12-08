@@ -81,7 +81,7 @@ print("" if "fel_api" in s else ", ".join(s + ["fel_api"]))' <<< "$cfg") || fall
     EMPID=$(empresa_id); [[ "$EMPID" =~ ^[0-9a-f-]{36}$ ]] || fallo "la empresa $EMP no está dada de alta con emisión real: primero la fase empresa"
     HOST=$(pagina_host) || return 1; ok "dirección de la página: https://$HOST"
     nombres=$(api GET "/v1/projects/$FEL_PROD_REF/secrets" | python3 -c 'import sys,json; print("\n".join(s["name"] for s in json.load(sys.stdin)))') || return 1
-    for n in FEL_DIGIFACT_TEST FEL_DIGIFACT_NIT FEL_DIGIFACT_CUI FEL_DIGIFACT_CORREO FEL_WHATSAPP; do grep -qx "$n" <<< "$nombres" && fallo "CORE ya tiene el secreto $n (TEST u otra integración): no se mezcla con producción"; done
+    for n in FEL_DIGIFACT_TEST FEL_DIGIFACT_NIT FEL_DIGIFACT_CUI FEL_DIGIFACT_CORREO FEL_WHATSAPP_TELEFONOS; do grep -qx "$n" <<< "$nombres" && fallo "CORE ya tiene el secreto $n (TEST u otra integración): no se mezcla con producción"; done
     (cd "$COPIA/fel/demo-facturacion" && deno run -A nube/construir_hospedado.ts >/dev/null) || fallo "no se construyeron las funciones"; ok "funciones construidas desde la copia fel/fel_api"
     PUB="https://$FEL_PROD_REF.supabase.co"
     ANON=$(api GET "/v1/projects/$FEL_PROD_REF/api-keys" | python3 -c 'import sys,json; print(next(k["api_key"] for k in json.load(sys.stdin) if k["name"]=="anon"))') || fallo "no se leyó la llave pública de CORE"
@@ -92,7 +92,16 @@ print("" if "fel_api" in s else ", ".join(s + ["fel_api"]))' <<< "$cfg") || fall
       echo "FEL_PROXY_SECRETO=$(derivar proxy)"; echo "FEL_DEMO_HOSTS=$HOST"; echo "FEL_AUTH_APP_URL=https://$HOST"
       echo "FEL_SYS_BD_URL=$(url_de_rol nexa_sys 6543 nexa_sys)"; echo "FEL_SYS_SECRETO=$(derivar tick)"; echo "FEL_SYS_FISCAL=1"; echo "FEL_AGENTE_EN_SISTEMA=1"
       printf "FEL_DIGIFACT_PRODUCCION='habilitado'\nFEL_DIGIFACT_PROD_EMPRESA='%s'\nDIGIFACT_PROD_NIT='%s'\nFEL_DIGIFACT_PROD_EMISOR='%s'\nFEL_DIGIFACT_PROD_HUELLA='%s'\nFEL_DIGIFACT_PROD_AUTORIZA='OPERACION'\n" "$EMPID" "$NIT" "$EMISOR" "$HUELLA"
-      printf "DIGIFACT_PROD_USERNAME='%s'\nDIGIFACT_PROD_PASSWORD='%s'\n" "$DIGIFACT_PROD_USERNAME" "$DIGIFACT_PROD_PASSWORD"; } > "$T/todo.env" ) || return 1
+      printf "DIGIFACT_PROD_USERNAME='%s'\nDIGIFACT_PROD_PASSWORD='%s'\n" "$DIGIFACT_PROD_USERNAME" "$DIGIFACT_PROD_PASSWORD"
+      # WhatsApp (Cloud API oficial de Meta, Carlos 8-dic-2026: «ya está activo el envío»): el mismo número «Nexa FEL»; identificadores NO secretos en tools/whatsapp-fel-test.ids,
+      # el token solo como secreto. Ambiente PRODUCCION: sin lista cerrada de teléfonos. El webhook de estados sigue en el proyecto de pruebas (aquí no se fija su secreto).
+      if [ -n "${FEL_PROD_WHATSAPP_TOKEN:-}" ]; then
+        WA_NUM=$(sed -n 's/^NUMERO_ID=\([0-9]\{6,20\}\)$/\1/p' tools/whatsapp-fel-test.ids | head -1); WA_PL=$(sed -n 's/^PLANTILLA=\([a-z0-9_]\{1,60\}\)$/\1/p' tools/whatsapp-fel-test.ids | head -1)
+        [ -n "$WA_NUM" ] || fallo "falta NUMERO_ID en tools/whatsapp-fel-test.ids"
+        printf "FEL_WHATSAPP='habilitado'\nFEL_WHATSAPP_AMBIENTE='PRODUCCION'\nFEL_WHATSAPP_AUTOMATICO='habilitado'\nFEL_WHATSAPP_TOKEN='%s'\nFEL_WHATSAPP_NUMERO_ID='%s'\n" "$FEL_PROD_WHATSAPP_TOKEN" "$WA_NUM"
+        [ -z "$WA_PL" ] || printf "FEL_WHATSAPP_PLANTILLA='%s'\n" "$WA_PL"
+      else echo "FEL_WHATSAPP=apagado"; fi; } > "$T/todo.env" ) || return 1
+    grep -q "^FEL_WHATSAPP='habilitado'" "$T/todo.env" && ok "WhatsApp de producción incluido (número Nexa FEL$(grep -q '^FEL_WHATSAPP_PLANTILLA' "$T/todo.env" && echo ', plantilla aprobada'); valores no impresos)" || aviso "WhatsApp apagado (sin token)"
     grep -q "postgres://nexa_app\.$FEL_PROD_REF:" "$T/todo.env" && grep -q "postgres://nexa_sys\.$FEL_PROD_REF:" "$T/todo.env" || simulado || fallo "cadenas de nexa_app/nexa_sys mal formadas"
     fijar_claves_roles || fallo "no se fijaron las claves de nexa_app/nexa_sys"   # las mismas derivadas que van en los secretos (si el token cambió, base y funciones se actualizan juntas)
     if simulado; then ok "(simulado) env-file verificado ($(wc -l < "$T/todo.env") variables); no se llama a la CLI"; return 0; fi
