@@ -44,11 +44,13 @@ export function cajaWhatsAppFactura({ telefonoCliente }) {
 export function panelWhatsApp({ doc }) {
   if (doc.estado_fiscal !== "certificado") return null;
   const cuerpo = h("div", {}), raiz = h("div", { class: "card card-whatsapp", "data-panel": "whatsapp", hidden: true }, h("h2", { class: "card-t" }, icono("share"), " WhatsApp"), cuerpo);
-  let est = null, envios = [], ocupado = false, aviso = "";
+  let est = null, envios = [], ocupado = false, aviso = "", intentos = 0;
   async function cargar() {
     est = await estadoWhatsApp(); if (!est.habilitado || !(est.puedeVer || est.puedeEnviar)) { raiz.hidden = true; return; }
     try { envios = est.puedeVer ? (await api.whatsapps(doc.id)).envios : []; } catch (e) { envios = []; aviso = mensajeError(e); }
     raiz.hidden = false; pintar();
+    // el envío automático al certificar sale en segundo plano: si la factura se acaba de certificar y aún no aparece, se vuelve a mirar (máximo 3 veces)
+    if (!envios.length && est.puedeVer && intentos < 3 && Date.now() - new Date(doc.certificacion_verificada_en ?? doc.actualizado_en ?? 0).getTime() < 180000) { intentos++; setTimeout(() => { if (raiz.isConnected) cargar(); }, 6000); }
   }
   function pintar() {
     const u = envios[0], n = u ? ORDEN[u.estado] ?? -1 : -1;

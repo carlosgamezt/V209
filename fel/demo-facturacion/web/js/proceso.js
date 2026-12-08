@@ -48,7 +48,7 @@ export function panelProceso({ ctx, det, sucio, recargar, avisar, mostrarError, 
   // ------------------------------------------------------------ estado
   const estadoCard = (() => {
     const [pt, ptono] = PREPARACION[doc.estado_preparacion], [ft, ftono] = FISCAL[doc.estado_fiscal];
-    const partes = [h("div", { class: "celda-tags" }, insignia(pt, ptono), insignia(ft, ftono), insignia("SIMULADO - SIN VALOR FISCAL", "ambar"))];
+    const partes = [h("div", { class: "celda-tags" }, insignia(pt, ptono), insignia(ft, ftono), enProduccion() ? null : insignia("SIMULADO - SIN VALOR FISCAL", "ambar"))];
     if (alertaAbierta) partes.push(h("div", { class: "bloqueo bloqueo-rojo", role: "alert", "data-estado": "alerta" }, icono("info"), h("div", {}, h("strong", {}, "Certificación huérfana: el proveedor certificó DESPUÉS de dar la operación por fallida"), h("small", {}, "Se bloquea cualquier operación nueva hasta resolver la alerta. Nada se reenvía."))));
     if (doc.estado_fiscal === "por_verificar") partes.push(h("div", { class: "bloqueo", role: "alert", "data-estado": "por_verificar" }, icono("lock"), h("div", {}, h("strong", {}, "Por verificar: resultado desconocido"), h("small", {}, "Los envíos nuevos están BLOQUEADOS hasta confirmar qué ocurrió con el proveedor. Marcar la operación como «fallida» no la libera."))));
     if (doc.estado_fiscal === "pendiente_certificacion") partes.push(h("div", { class: "bloqueo bloqueo-azul", role: "status", "data-estado": "pendiente" }, icono("info"), h("div", {}, h("strong", {}, abierta?.orden_externa ? "Esperando a una persona (canal asistido)" : "Operación en curso"), h("small", {}, abierta?.orden_externa ? "Así funcionará el futuro llenado asistido con Playwright: el sistema llena y una persona emite en el portal. Aquí es una simulación." : "La operación está abierta; no se permite otra mientras tanto."))));
@@ -63,7 +63,7 @@ export function panelProceso({ ctx, det, sucio, recargar, avisar, mostrarError, 
   // Solo un tipo con la certificación habilitada (hoy FACT) se puede enviar; los demás se elaboran, validan y previsualizan. El servidor y la base lo imponen también.
   const tipoDoc = doc.tipo_dte ?? "FACT", infoTipo = ctx.tiposDoc?.tipos?.find((t) => t.codigo === tipoDoc), certifica = tipoDoc === "FACT" || infoTipo?.certificacion_habilitada === true;
   const puedeEnviar = certifica && doc.estado_preparacion === "revisado" && ["ninguno", "rechazado"].includes(doc.estado_fiscal) && !abierta && !alertaAbierta;
-  const envio = (() => {
+  const envio = enProduccion() ? null : (() => {   // en producción se certifica con «Certificar» (Digifact real); el envío simulado no existe
     if (!certifica) return h("div", { class: "card", "data-panel": "tipo-sin-certificacion" }, h("h2", { class: "card-t" }, "Envío"),
       h("p", { class: "aviso" }, icono("lock"), h("span", {}, `${infoTipo?.nombre ?? tipoDoc} está EN PRUEBAS: puedes elaborarlo, revisarlo y verlo en vista previa, pero su certificación aún no está habilitada (ni simulada ni en TEST). ${infoTipo?.motivo_pendiente ?? ""}`.trim())));
     if (!puedeEnviar) {
@@ -189,7 +189,7 @@ export function panelProceso({ ctx, det, sucio, recargar, avisar, mostrarError, 
     h("p", { class: "mut" }, "No hubo respuesta utilizable. Consulta al proveedor: solo se cierra si él lo garantiza."),
     boton(`Consultar a ${corto} (anulación)`, { tipo: "sec", icon: "search", id: "conciliar-anulacion", disabled: !ctx.tiene("fiscal.conciliar"), onclick: accion(() => api.conciliarAnulacion(anulAbierta.id), () => avisar("Consulta hecha")) })));
 
-  if (practico && ctx.tiene("borradores.ver")) digifact.push(h("div", { class: "card", "data-panel": "pdf-demo" }, h("h2", { class: "card-t" }, "PDF e impresión"),
+  if (practico && !enProduccion() && ctx.tiene("borradores.ver")) digifact.push(h("div", { class: "card", "data-panel": "pdf-demo" }, h("h2", { class: "card-t" }, "PDF e impresión"),
     h("p", { class: "mut" }, "Marcado en grande como «DOCUMENTO NO FISCAL · DEMOSTRACIÓN». No es una factura ni un DTE."),
     h("div", { class: "acciones-fila" },
       boton("PDF carta", { tipo: "sec", icon: "file", id: "pdf-demo", onclick: async () => { try { await descargarArchivo(`/api/documentos/${doc.id}/pdf-demo?formato=carta`, `NO-FISCAL-DEMO-CARTA-${codigoBorrador(doc.numero_borrador)}.pdf`); } catch (e) { mostrarError(e); } } }),
@@ -207,7 +207,7 @@ export function panelProceso({ ctx, det, sucio, recargar, avisar, mostrarError, 
   })();
 
   // ------------------------------------------------------------ controles de la demostración
-  const demo = (() => {
+  const demo = enProduccion() ? null : (() => {   // los controles de la demostración no existen en producción
     const selCaida = h("select", { "aria-label": "Punto de la caída" }, ...[["a", "Tras guardar la operación y antes de marcar el envío"], ["b", "Tras marcar el envío y antes de llamar al proveedor"], ["c", "Después de que el proveedor responde (antes de registrarlo)"], ["d", "Tras registrar el resultado (antes de guardar PDF/XML)"]].map(([v, t]) => h("option", { value: v }, t)));
     return h("details", { class: "card demo-controles", "data-panel": "demo", open: demoAbierto, ontoggle: (e) => { demoAbierto = e.target.open; } }, h("summary", {}, icono("shield"), h("strong", {}, " Controles de la demostración"), h("small", { class: "mut" }, " · reproducen lo que en la realidad hacen el proveedor, el tiempo o una caída del proceso")),
       h("div", { class: "form" },

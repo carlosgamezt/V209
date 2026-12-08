@@ -270,7 +270,7 @@ function cartaCorporativa(d: DatosPdf, dim: { w: number; h: number }): Uint8Arra
   // tres columnas: emisor, receptor, fechas
   const colW = (AN - 36) / 3, cx = [X0, X0 + colW + 18, X0 + 2 * (colW + 18)], chars = Math.floor(colW / 4.1);
   const col = (k: number, rot: string, filas: [string, boolean][]) => { c.push(L(cx[k], cx[k] + colW, 112, 0.8, 0.1), T(cx[k], 122, rot, 6.5, false, 0.45)); let y = 133; for (const [t, neg] of filas) for (const s of envolver(t, chars)) { c.push(T(cx[k], y, s, 7.5, neg)); y += 10; } return y; };
-  const y1 = col(0, "Emisor", [[comercial, true], [`${d.empresa} · NIT ${d.nit}`, false], [`Establecimiento ${x?.establecimiento || "1"}${x?.direccion ? ` · ${x.direccion}` : ""}`, false]]);
+  const y1 = col(0, "Emisor", [[comercial, true], [d.empresa, false], [`NIT ${d.nit}`, false], [`Establecimiento ${x?.establecimiento || "1"}${x?.direccion ? ` · ${x.direccion}` : ""}`, false]]);
   const y2 = col(1, "Receptor", [[d.receptor, true], [d.receptorId, false], ...(x?.receptorDireccion ? [[x.receptorDireccion, false] as [string, boolean]] : [])]);
   const y3 = col(2, "Fechas y moneda", [[`Emisión ${fechaHora(x?.fechaEmision || d.fecha)}`, false], ...(d.certificador?.fecha ? [[`Certificación ${fechaHora(d.certificador.fecha)}`, false] as [string, boolean]] : []), [`Moneda ${x?.moneda || "GTQ"}`, false]]);
   let t = Math.max(y1, y2, y3) + 8;

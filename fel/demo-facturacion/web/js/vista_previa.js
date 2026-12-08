@@ -78,9 +78,9 @@ export function papel({ ctx, doc, f, calc, det, formato = "carta" }) {
         h("div", { class: "pc-tit" }, h("strong", {}, tit.toUpperCase()), h("span", {}, certificado ? `Serie ${doc.serie} · No. ${doc.numero_fiscal}` : `Borrador ${referencia} · aún no certificada`), h("small", {}, "Documento Tributario Electrónico"))),
       h("div", { class: "pc-barra", "aria-hidden": "true" }),
       h("div", { class: "pc-info" },
-        col("Emisor", [[comercial, true], [`${emp.nombre} · NIT ${emp.nit}`], [`Establecimiento ${establecimiento?.codigo_sat ?? "—"}${establecimiento?.direccion || emp.direccion ? ` · ${establecimiento?.direccion || emp.direccion}` : ""}`]]),
+        col("Emisor", [[comercial, true], [emp.nombre], [`NIT ${emp.nit}`], [`Establecimiento ${establecimiento?.codigo_sat ?? "—"}${establecimiento?.direccion || emp.direccion ? ` · ${establecimiento?.direccion || emp.direccion}` : ""}`]]),
         col("Receptor", cliente ? [[cliente.nombre, true], [`${cliente.id === "CF" ? "NIT" : cliente.tipoId === "CUI" ? "CUI" : "NIT"} ${cliente.id}`], cliente.direccion ? [cliente.direccion] : null] : [["—"]]),
-        col("Fechas y moneda", [[`Emisión ${fecha ? fecha.split("-").reverse().join("/") : "—"}`], certificado && doc.certificado_en ? [`Certificación ${String(doc.certificado_en).slice(0, 10).split("-").reverse().join("/")}`] : null, ["Moneda GTQ"]])),
+        col("Fechas y moneda", [[`Emisión ${fecha ? fecha.split("-").reverse().join("/") : "—"}`], certificado && doc.certificacion_verificada_en ? [`Certificación ${String(doc.certificacion_verificada_en).slice(0, 10).split("-").reverse().join("/")}`] : null, ["Moneda GTQ"]])),
       certificado ? h("div", { class: "pc-aut" }, h("small", {}, "Autorización"), h("strong", { class: "mono" }, doc.autorizacion_sat)) : null,
       bloqueTipo,
       h("div", { class: "papel-scroll" }, h("table", { class: "pc-tabla" }, h("thead", {}, h("tr", {}, ...[["Cant.", "der"], ["Descripción", ""], ["B/S", "cen"], ["P. unitario", "der"], ["Descuento", "der"], ["Total", "der"]].map(([t, k]) => h("th", { class: k }, t)))),
@@ -137,7 +137,7 @@ export function vistaPrevia(args) {
   const pintar = () => { cont.replaceChildren(papel({ ...args, formato })); aviso.textContent = guardado ? "" : "Guarda el borrador para generar el PDF; mientras tanto puedes imprimir esta vista."; };
   const opcion = (v, et) => h("label", { class: "seg-op" }, h("input", { type: "radio", name: "formato-impresion", value: v, checked: v === formato, onchange: () => { formato = v; pintar(); } }), h("span", {}, et));
   const selector = h("div", { class: "seg", role: "radiogroup", "aria-label": "Formato de impresión" }, opcion("carta", "Carta"), opcion("a4", "A4"), opcion("ticket", "Ticket 80 mm"), opcion("ticket58", "Ticket 58 mm"));
-  const nombre = () => `NO-FISCAL-DEMO-${formato.toUpperCase()}-${args.doc.numero_borrador ? codigoBorrador(args.doc.numero_borrador) : "BR"}.pdf`;
+  const nombre = () => `${enProduccion() ? (args.doc.estado_fiscal === "certificado" && args.doc.serie ? `FACTURA-NEXA-${args.doc.serie}-${args.doc.numero_fiscal}` : "VISTA-PREVIA") : "NO-FISCAL-DEMO"}-${formato.toUpperCase()}-${args.doc.numero_borrador ? codigoBorrador(args.doc.numero_borrador) : "BR"}.pdf`;
   const ruta = () => `/api/documentos/${args.doc.id}/pdf-demo?formato=${formato}`;
   const imprimir = () => {
     document.body.classList.add("imprimiendo"); const hecho = () => { document.body.classList.remove("imprimiendo"); window.removeEventListener("afterprint", hecho); };
