@@ -8,5 +8,6 @@ window.PA_CONFIG = {
   cache: true,            /* copia local de planes (modo sesión: se borra al cerrar sesión) */
   cacheRoles: ['admin'],  /* la copia solo para este rol */
   /* v518: pantalla «Seguridad de la cuenta» (verificación en dos pasos). 'admin' = piloto; 'all' = todos; false = oculta. Reversión: false. */
-  mfaUi: 'admin'
+  /* v578 · C22: verificación en dos pasos EN PAUSA (Carlos 8-dic-2026); se reemplazará por un PIN de 4 dígitos. Reactivar: 'admin'. */
+  mfaUi: false
 };
