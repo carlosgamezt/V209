@@ -507,3 +507,7 @@ dialog .ci-ok{width:100%;min-height:52px;border-radius:14px;font-size:17px;font-
 #cobLineas.mixto .cob-linea{background:#fff;border:1px solid #e5e5ea;border-radius:12px;padding:10px 10px 0;margin:0 0 8px}#cobLineas.mixto .cob-linea:first-child{border-top:1px solid #e5e5ea;padding-top:10px}
 .cob-barra{display:flex;flex-direction:column;gap:6px}.cb-bar{display:block;height:6px;border-radius:3px;background:#e5e5ea;overflow:hidden}.cb-bar i{display:block;height:100%;background:#0071e3;border-radius:3px;transition:width .2s ease}
 .cob-barra.completo .cb-bar i{background:#34c759}.cob-barra.completo .cb-txt{color:#1f7a35}.cob-barra.hot-err .cb-bar i{background:#d93025}
+/* v581 · botón mientras se guarda (p. ej. «Haciendo check-in…»): la hoja no se cierra */
+html:root body #dlg button.cargando{display:inline-flex;align-items:center;justify-content:center;gap:10px;opacity:1!important;cursor:progress}
+html:root body #dlg button.cargando::before{content:"";width:18px;height:18px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;animation:ciGira .8s linear infinite;flex:none}
+@media (prefers-reduced-motion:reduce){html:root body #dlg button.cargando::before{animation:none}}
