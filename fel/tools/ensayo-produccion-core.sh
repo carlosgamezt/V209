@@ -21,6 +21,10 @@ export FEL_DESTINO=produccion-core FEL_PROD_REF=aaaaaaaaaaaaaaaaaaaa FEL_PROD_AC
 grep -E "aplicado|OMITE|CADENA" /tmp/ens-prod-1.log | tail -4; echo "OK    primera pasada: $(grep -c ' aplicado$' /tmp/ens-prod-1.log) pasos aplicados por la API de gestión"
 (cd $T/fel && bash tools/cadena-migraciones.sh remoto) > /tmp/ens-prod-2.log 2>&1 || { tail -15 /tmp/ens-prod-2.log; echo "FALLO segunda pasada"; exit 1; }
 n=$(grep -c ' aplicado$' /tmp/ens-prod-2.log); [ "$n" = 0 ] && echo "OK    segunda pasada: nada que aplicar (idempotente)" || { echo "FALLO la segunda pasada aplicó $n pasos"; exit 1; }
+# registro perdido (como el 429 real del 8-dic tras M-F): se borra el registro de M-F y la tercera pasada debe ADOPTARLO sin reaplicarlo
+Q -c "delete from fel.zz_cadena_registro where id = 'M-F'"
+(cd $T/fel && bash tools/cadena-migraciones.sh remoto) > /tmp/ens-prod-3.log 2>&1 || { tail -15 /tmp/ens-prod-3.log; echo "FALLO tercera pasada (adopción)"; exit 1; }
+grep -q "M-F ya estaba completo en el destino sin registro: adoptado" /tmp/ens-prod-3.log && [ "$(grep -c ' aplicado$' /tmp/ens-prod-3.log)" = 0 ] && echo "OK    tercera pasada: M-F sin registro se adopta (no se reaplica)" || { grep -E "M-F|aplicado" /tmp/ens-prod-3.log | head; echo "FALLO adopción de M-F"; exit 1; }
 Q -At -c "select 'esquemas: ' || string_agg(nspname, ', ' order by nspname) from pg_namespace where nspname in ('fel','fel_api','api','core','public')"
 Q -At -c "select 'objetos de FEL que cayeron en public: ' || count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relname !~ '^(pa_|supervision_|nexa_cron|zz_orig)'"
 Q -At -c "select 'roles: ' || string_agg(rolname || case when rolcanlogin then '(login)' else '' end, ', ') from pg_roles where rolname in ('nexa_app','nexa_sys')"

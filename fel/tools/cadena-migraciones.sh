@@ -85,13 +85,16 @@ if [ "$MODO" = remoto ]; then
     if [[ "$flags" == *corte* || "$flags" == *respaldo* ]] && [ "${FEL_CADENA_REMOTO_CORTES:-0}" != 1 ]; then echo "OMITE $id ($flags: solo con FEL_CADENA_REMOTO_CORTES=1)"; continue; fi
     if [[ "$flags" == *politica* ]] && [ "${FEL_CADENA_REMOTO_POLITICA:-0}" != 1 ]; then echo "OMITE $id (política de autenticación: solo con FEL_CADENA_REMOTO_POLITICA=1, decisión del propietario tras revisar los resultados de seguridad)"; continue; fi
     extra=(); if [[ "$flags" == *respaldo* ]]; then [ "${FEL_CADENA_REMOTO_RESPALDO:-}" = confirmado ] || fallo "$id exige FEL_CADENA_REMOTO_RESPALDO=confirmado (respaldo previo)"; extra=(-v respaldo=confirmado); fi
-    if [ "$id" = base ]; then
+    # producción (CORE): un paso aplicado cuyo registro se perdió (p. ej. 429 de la API de gestión entre aplicar y registrar) se ADOPTA solo si tools/adopcion/<id>.sql (solo lectura) confirma TODOS sus objetos; si no, se aplica como siempre
+    if [ "${FEL_DESTINO:-}" = produccion-core ] && [ -f "tools/adopcion/$id.sql" ] && [ "$(RP -At -f "tools/adopcion/$id.sql" 2>"$REMLOG" | tail -1)" = true ]; then ok "$id ya estaba completo en el destino sin registro: adoptado (tools/adopcion/$id.sql)"
+    elif [ "$id" = base ]; then
       if [ "$(RP -At -c "select count(*) from information_schema.tables where table_schema='public' and table_name='documentos'")" != 0 ]; then ok "base: el proyecto ya tiene las migraciones del proyecto (no se reaplican)"
       else for f in supabase/migrations/*.sql; do RP --single-transaction -f "$f" >/dev/null 2>"$REMLOG" || { grep -E "ERROR|FALLO" "$REMLOG" | head -3; fallo "migración $f"; }; done; ok "base aplicada (migraciones del proyecto)"; fi
-    else RP --single-transaction "${extra[@]}" -f "$arch" >/dev/null 2>"$REMLOG" || { grep -E "ERROR|FALLO|PRECONDICI" "$REMLOG" | head -4; fallo "no se aplicó $id (el registro no cambió; corregir y repetir)"; }; ok "$id aplicado"; fi
+    else apl="$arch"; if [ "${FEL_DESTINO:-}" = produccion-core ]; then apl=/tmp/fel-cadena-remoto-$$/paso.sql; { cat "$arch"; printf '\n;\ninsert into public.zz_cadena_registro (id) values (%s) on conflict (id) do nothing;\n' "'$id'"; } > "$apl"; fi   # en producción el registro viaja en la misma llamada que el paso (no se pierde entre ambos)
+      RP --single-transaction "${extra[@]}" -f "$apl" >/dev/null 2>"$REMLOG" || { grep -E "ERROR|FALLO|PRECONDICI" "$REMLOG" | head -4; fallo "no se aplicó $id (el registro no cambió; corregir y repetir)"; }; ok "$id aplicado"; fi
     s=$(RP -A -t -f $D/auditoria-definer.sql 2>"$REMLOG") || { cat "$REMLOG"; fallo "auditoría DEFINER tras $id"; }
     grep -q "DEFINER sin search_path fijo: ninguna" <<< "$s" && grep -q "DEFINER con search_path no vacío: ninguna" <<< "$s" && grep -q "DEFINER ejecutables por anon/PUBLIC: ninguna" <<< "$s" || fallo "tras $id hay funciones SECURITY DEFINER sin search_path vacío o ejecutables por anon/PUBLIC"
-    RP -c "insert into public.zz_cadena_registro (id) values ('$id')" >/dev/null
+    RP -c "insert into public.zz_cadena_registro (id) values ('$id') on conflict (id) do nothing" >/dev/null
     case "$id" in
       M-C) printf '%s\n' '\set ON_ERROR_STOP on' 'begin transaction read only;' "\\i $PWD/$D/verificacion.sql" 'rollback;' | RPIN -X -q -At 2>"$REMLOG" | grep -Eq '\|f *$' && fallo "verificacion.sql tiene filas ok = f" || ok "verificación de M-A…M-D (solo lectura)";;
     esac
