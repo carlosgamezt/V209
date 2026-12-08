@@ -24,12 +24,14 @@ export function papel({ ctx, doc, f, calc, det, formato = "carta" }) {
   if (f) {
     const cli = est.clientes.find((x) => x.id === f.cliente_id);
     cliente = f.nuevo ? { nombre: f.tipo === "CF" ? (f.nombre || "CONSUMIDOR FINAL") : f.nombre || "—", id: f.tipo === "CF" ? "CF" : f.numero || "—", direccion: "" }
-      : cli ? { nombre: cli.nombre, id: cli.tipo_identificacion === "CF" ? "CF" : cli.numero_identificacion, direccion: cli.direccion ?? "" } : null;
+      : cli ? { nombre: cli.nombre, id: cli.tipo_identificacion === "CF" ? "CF" : cli.numero_identificacion, direccion: cli.direccion ?? "", tipoId: cli.tipo_identificacion }
+      : f.tipo === "CF" || String(f.numero ?? "").toUpperCase() === "CF" ? { nombre: "CONSUMIDOR FINAL", id: "CF", direccion: "", tipoId: "CF" } : null;
+    if (cliente && f.nuevo) cliente.tipoId = f.tipo;
     establecimiento = est.establecimientos.find((x) => x.id === f.establecimiento_id); fecha = f.fecha; lineas = f.lineas; observaciones = f.observaciones;
     c = calc?.ok ? calc.r : null;
   } else {
     const d = det.documento, cli = est.clientes.find((x) => x.id === d.cliente_id);
-    cliente = d.cliente_nombre ? { nombre: d.cliente_nombre, id: d.cliente_tipo === "CF" ? "CF" : d.cliente_numero, direccion: cli?.direccion ?? "" } : null;
+    cliente = d.cliente_nombre ? { nombre: d.cliente_nombre, id: d.cliente_tipo === "CF" ? "CF" : d.cliente_numero, direccion: cli?.direccion ?? "", tipoId: d.cliente_tipo } : d.cliente_tipo === "CF" ? { nombre: "CONSUMIDOR FINAL", id: "CF", direccion: "", tipoId: "CF" } : null;
     establecimiento = est.establecimientos.find((x) => x.id === d.establecimiento_id); fecha = d.fecha_emision_prevista ? String(d.fecha_emision_prevista).slice(0, 10) : ""; observaciones = d.observaciones ?? "";
     lineas = det.lineas.map((l) => ({ descripcion: l.descripcion, cantidad: String(l.cantidad), precio_unitario: String(l.precio_unitario), descuento_tipo: l.descuento_tipo, descuento_valor: String(l.descuento_valor) }));
     try { c = calcular(lineas); } catch { c = null; }
@@ -58,7 +60,7 @@ export function papel({ ctx, doc, f, calc, det, formato = "carta" }) {
     const fila = (et, v, cls) => h("div", { class: `tk-fila${cls ? " " + cls : ""}` }, h("span", {}, et), h("strong", { class: "num" }, v));
     return h("div", { class: `papel papel-ticket${formato === "ticket58" ? " papel-ticket58" : ""}${anu ? " papel-" + anu : ""}`, "data-vista": "previa", "data-formato": formato }, bandaAnu, selloAnu,
       h("div", { class: "tk-banda" }, h("strong", {}, rotulo), h("small", {}, certificado ? (sim ? "Certificado en SIMULACIÓN" : tAmb("Certificado en PRUEBAS (TEST)", "Certificado · SAT")) + (anu === "anulado" ? " · ANULADO" : anu ? " · anulación pendiente" : "") : "Vista previa NO certificada")),
-      h("strong", { class: "tk-razon" }, emp.nombre), h("small", {}, `NIT ${emp.nit} (ficticio)`), h("small", {}, establecimiento?.direccion ?? emp.direccion ?? ""),
+      h("strong", { class: "tk-razon" }, emp.nombre), h("small", {}, `NIT ${emp.nit}${enProduccion() ? "" : " (ficticio)"}`), h("small", {}, establecimiento?.direccion ?? emp.direccion ?? ""),
       h("div", { class: "tk-meta" }, h("strong", { class: "pp-ref" }, referencia), h("small", {}, fecha ? fechaLarga(fecha) : "—")), distinto ? h("strong", { class: "tk-tipo" }, tit.toUpperCase()) : null, bloqueTipo,
       certificado ? h("small", { class: "mono" }, `Serie ${doc.serie} · Número ${doc.numero_fiscal}`) : null, certificado ? h("small", { class: "mono" }, `${sim ? "Autorización simulada" : "Autorización (pruebas)"} ${doc.autorizacion_sat}`) : null,
       h("hr", {}), h("small", { class: "mut" }, "Receptor"), h("strong", {}, cliente ? cliente.nombre : "— sin receptor —"), cliente ? h("small", {}, cliente.id) : null, h("hr", {}),
@@ -70,7 +72,7 @@ export function papel({ ctx, doc, f, calc, det, formato = "carta" }) {
     h("div", { class: "marca-agua", "aria-hidden": "true" }, rotulo), selloAnu, bandaAnu,
     h("div", { class: "papel-cab" },
       h("div", { class: "pp-emisor" }, logoMarca(),
-        h("div", {}, h("strong", { class: "pp-razon" }, emp.nombre), dato("NIT", `${emp.nit} (ficticio)`), dato("Dirección", establecimiento?.direccion ?? emp.direccion), dato("Teléfono", emp.telefono), dato("Correo", emp.correo),
+        h("div", {}, h("strong", { class: "pp-razon" }, emp.nombre), dato("NIT", `${emp.nit}${enProduccion() ? "" : " (ficticio)"}`), ...[["Dirección", establecimiento?.direccion ?? emp.direccion], ["Teléfono", emp.telefono], ["Correo", emp.correo]].filter(([, v]) => v || !enProduccion()).map(([et, v]) => dato(et, v)),
           dato("Establecimiento", establecimiento ? `${establecimiento.codigo_sat} · ${establecimiento.nombre}` : "Sin establecimiento"))),
       h("div", { class: "papel-tipo" }, h("span", { class: "pp-tipo" }, anu === "anulado" ? `${tit} · ANULADA (simulación)` : anu ? `${tit} · anulación pendiente (simulación)` : certificado ? `${tit} · certificada en SIMULACIÓN` : `${tit} · vista previa NO certificada`),
         h("strong", { class: "pp-ref" }, referencia), h("small", {}, "Número interno de borrador"),
@@ -79,14 +81,14 @@ export function papel({ ctx, doc, f, calc, det, formato = "carta" }) {
         certificado ? h("small", { class: "mono" }, `Autorización ${doc.autorizacion_sat}`) : null)),
     bloqueTipo,
     h("div", { class: "pp-banda" }, "Datos del comprador"),
-    h("div", { class: "papel-rec" }, cliente ? [dato("Identificación", cliente.id), dato("Nombre / Razón social", cliente.nombre), dato("Dirección", cliente.direccion || "—")] : h("p", { class: "mut" }, "— sin receptor —")),
+    h("div", { class: "papel-rec" }, cliente ? [dato(["NIT", "CF"].includes(cliente.tipoId) || cliente.id === "CF" ? "NIT" : cliente.tipoId === "CUI" ? "CUI" : "Identificación", cliente.id), dato("Nombre / Razón social", cliente.nombre), cliente.id === "CF" && !cliente.direccion ? null : dato("Dirección", cliente.direccion || "—")] : h("p", { class: "mut" }, "— sin receptor —")),
     h("div", { class: "papel-scroll" }, h("table", { class: "papel-tabla" }, h("thead", {}, h("tr", {}, ...["No.", "Descripción", "Cantidad", "Precio unitario (Q)", "Descuento", "Total (Q)"].map((t, i) => h("th", { class: i > 1 ? "der" : "" }, t)))),
       h("tbody", {}, ...lineas.map((l, i) => h("tr", {}, h("td", {}, String(i + 1)), h("td", {}, l.descripcion || "—"), h("td", { class: "der num" }, l.cantidad), h("td", { class: "der num" }, l.precio_unitario ? quetzales(l.precio_unitario) : "—"),
         h("td", { class: "der num" }, l.descuento_tipo === "ninguno" ? "—" : l.descuento_tipo === "porcentaje" ? `${l.descuento_valor}%` : quetzales(l.descuento_valor)), h("td", { class: "der num" }, c ? quetzales(c.lineas[i]?.neto) : "—")))))),
     h("div", { class: "pp-pie" },
       h("div", { class: "pp-obs" }, h("strong", {}, "Observaciones:"), h("p", {}, observaciones || "—")),
       h("div", { class: "papel-tot" }, c ? [h("div", {}, h("span", {}, "Subtotal"), h("strong", { class: "num" }, quetzales(c.subtotal))), h("div", {}, h("span", {}, "Descuentos"), h("strong", { class: "num" }, quetzales(c.descuento_total))), ...(iva.sinIva ? [] : [h("div", {}, h("span", {}, iva.exento ? "Monto exento" : "Base gravable"), h("strong", { class: "num" }, quetzales(iva.gravable))), h("div", {}, h("span", {}, iva.exento ? "IVA (exento)" : "IVA 12 % (incluido en el precio)"), h("strong", { class: "num" }, quetzales(iva.iva)))]), h("div", { class: "papel-base" }, h("span", {}, "TOTAL"), h("strong", { class: "num" }, quetzales(iva.total)))] : h("p", { class: "mut" }, "Completa los importes para ver los totales."),
-        c && iva.exento ? h("p", { class: "mut" }, h("strong", {}, iva.exento)) : null, c ? h("p", { class: "mut" }, esTest ? "Importes de la factura certificada en el ambiente de PRUEBAS de Digifact." : "IVA 12 % incluido en el precio (estimado para régimen general). El importe definitivo lo fija el certificador.") : null)),
+        c && iva.exento ? h("p", { class: "mut" }, h("strong", {}, iva.exento)) : null, c && !iva?.exento ? h("p", { class: "mut" }, esTest ? "Importes de la factura certificada en el ambiente de PRUEBAS de Digifact." : "IVA 12 % incluido en el precio (estimado para régimen general). El importe definitivo lo fija el certificador.") : null)),
     h("p", { class: "papel-pie" }, esTest ? tAmb("Documento de PRUEBA certificado en el ambiente TEST de Digifact. No es una factura real, no fue enviado a SAT y no tiene validez fiscal.", "Documento tributario electrónico certificado por Digifact ante la SAT.") : "Documento de demostración. No es una factura, no fue enviado a SAT ni a ningún certificador y no tiene validez fiscal."));
 }
 
