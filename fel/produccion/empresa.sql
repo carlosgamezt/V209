@@ -65,4 +65,8 @@ begin
   if not v_emp.emision_real_habilitada then
     perform fel.fel_admin_emision(v_actor, v_emp.id, true, 'Emisión real autorizada por Carlos (8-dic-2026): primera factura de prueba controlada');
   end if;
+  -- (8) el maestro de CORE es maestro de FEL SOLO durante esta transacción: en el día a día entra como PROPIETARIO y opera la empresa (la interfaz de FEL muestra a un
+  --     administrador de la plataforma solo las vistas de plataforma, sin empresa). La administración de la plataforma de FEL queda en este flujo protegido y auditado.
+  delete from fel.plataforma_admins where user_id = v_actor;
+  perform fel.fel_auditar(null, v_actor, 'plataforma.maestro_solo_en_alta', 'plataforma', v_actor::text, jsonb_build_object('motivo', 'el maestro de CORE opera las empresas como propietario; la plataforma de FEL se administra desde el flujo protegido'), 'sql');
 end $$;
