@@ -3,6 +3,7 @@ import { DigifactGt } from "../src/digifact_gt.ts";
 import type { PeticionHttp, RespuestaHttp } from "../src/digifact.ts";
 import { AUTORIZACION_CICLO, AlmacenGtMemoria, CONFIRMACION_TEST, ErrorFelGt, MAX_RENOVACIONES, ServicioFelGt, ivaIncluidoGeneral, type ContextoFel, type DocumentoFel, type EstadoOpGt } from "../src/felgt_servicio.ts";
 import { facturaPrueba } from "./digifact_gt_fixture.ts";
+import type { EmisorGt } from "../src/nuc_gt.ts";
 
 // Todo con transporte SIMULADO sobre el cliente REAL de Digifact: ninguna prueba toca la red ni usa credenciales reales.
 const CLAVE = "CLAVE-INVENTADA-PARA-PRUEBAS-9";
@@ -23,7 +24,7 @@ const doc = (empresaId = EMPRESA_A, id = "d1", extra: Partial<DocumentoFel> = {}
 const referenciaEnviada = (p: PeticionHttp) => { const n = JSON.parse(p.cuerpo!); return n.AdditionalDocumentInfo.AdditionalInfo[0].Code as string; };
 
 type Manejador = (p: PeticionHttp, envios: number) => RespuestaHttp | Promise<RespuestaHttp>;
-function mundo(opc: { certificar?: Manejador; reporte?: (ref: string | null, fecha?: string, fin?: string) => RespuestaHttp; prevueloDias?: number; persistente?: boolean; autorizada?: boolean; sinCanalB?: boolean; ahora?: () => Date; tipoTest?: (codigo: string) => boolean; documento?: (p: PeticionHttp) => RespuestaHttp; almacen?: AlmacenGtMemoria } = {}) {
+function mundo(opc: { certificar?: Manejador; reporte?: (ref: string | null, fecha?: string, fin?: string) => RespuestaHttp; prevueloDias?: number; persistente?: boolean; autorizada?: boolean; sinCanalB?: boolean; ahora?: () => Date; tipoTest?: (codigo: string) => boolean; documento?: (p: PeticionHttp) => RespuestaHttp; almacen?: AlmacenGtMemoria; emisor?: EmisorGt } = {}) {
   const llamadas: PeticionHttp[] = []; let envios = 0; let ultimaReferencia: string | null = null;
   const transporte = async (p: PeticionHttp): Promise<RespuestaHttp> => {
     llamadas.push(p);
@@ -40,7 +41,7 @@ function mundo(opc: { certificar?: Manejador; reporte?: (ref: string | null, fec
   const cliente = new DigifactGt({ ambiente: "test", nit: "5888492", usuario: "USUARIO_TEST", obtenerClave: () => CLAVE, transporte });
   const almacen = opc.almacen ?? (opc.persistente === false ? new AlmacenGtMemoria() : AlmacenGtMemoria.persistenteSimulado());
   let autorizada: string | null = null; const aud: { evento: string; detalle: Record<string, unknown> }[] = [];
-  const emisor = { emisor: facturaPrueba().emisor, huella: HUELLA };
+  const emisor = { emisor: opc.emisor ?? facturaPrueba().emisor, huella: HUELLA };
   const s = new ServicioFelGt({
     clienteDe: (e) => (e === EMPRESA_A || (e === EMPRESA_B && !opc.sinCanalB) ? cliente : null), emisorDe: (e) => (e === EMPRESA_A || (e === EMPRESA_B && !opc.sinCanalB) ? emisor : null),
     almacen, autorizaPrueba: () => (opc.autorizada === false ? null : autorizada), ...(opc.tipoTest ? { tipoCertificableEnTest: opc.tipoTest } : {}), ahora: opc.ahora ?? (() => AHORA), auditar: (evento, _c, detalle) => { aud.push({ evento, detalle }); }, ...(opc.prevueloDias !== undefined ? { prevueloDias: opc.prevueloDias } : {}),
@@ -577,9 +578,25 @@ Deno.test("NCRE en TEST (cuando el despliegue la habilita): se prepara y se cert
   }
   // un tipo PENDIENTE jamás certifica, ni con un gancho que lo permita
   const todo = mundo({ tipoTest: () => true }); todo.autorizar(AUTORIZACION_CICLO);
-  await rechaza(todo.s.preparar(ctx(), docTipo("FCAM")), "TIPO_NO_HABILITADO"); await rechaza(todo.s.preparar(ctx(), docTipo("FPEQ")), "TIPO_NO_HABILITADO");
+  await rechaza(todo.s.preparar(ctx(), docTipo("FCAM")), "TIPO_NO_HABILITADO"); await rechaza(todo.s.preparar(ctx(), docTipo("FESP")), "TIPO_NO_HABILITADO");
   // sin la autorización del ciclo de pruebas tampoco se certifica una NCRE
   const sin = mundo({ tipoTest: (c) => c === "NCRE" }); const ps = await sin.s.preparar(ctx(), d); await rechaza(sin.s.certificar(ctx(), d, confirmar(ps)), "PRUEBA_NO_AUTORIZADA"); assert.equal(sin.envios(), 0);
+});
+
+Deno.test("FPEQ en TEST (M-Z22): emisor pequeño contribuyente; ítems SIN impuestos, sin total de impuestos y con la frase 3/1; con un emisor GEN no se prepara (SAT FEL_RCP317)", async () => {
+  const peq: EmisorGt = { ...facturaPrueba().emisor, afiliacionIva: "PEQ", frases: [] };
+  const m = mundo({ tipoTest: (c) => c === "FPEQ", emisor: peq }); m.autorizar(AUTORIZACION_CICLO);
+  const d = docTipo("FPEQ");
+  const p = await m.s.preparar(ctx(), d); const r = await m.s.certificar(ctx(), d, confirmar(p)); assert.equal(r.operacion.estado, "certificada"); assert.equal(m.envios(), 1);
+  const nuc = JSON.parse(m.llamadas.find((l) => l.ruta.startsWith("/v2/transform/nuc_json"))!.cuerpo!);
+  assert.equal(nuc.Header.DocType, "FPEQ"); assert.equal(nuc.Seller.TaxIDAdditionalInfo[0].Value, "PEQ");
+  const fr = (nuc.Seller.AdditionlInfo ?? []) as Array<{ Name: string; Value: string }>;
+  assert.deepEqual(fr.filter((x) => x.Name === "TipoFrase").map((x) => x.Value), ["3"], "frase 3: no genera derecho a crédito fiscal"); assert.deepEqual(fr.filter((x) => x.Name === "Escenario").map((x) => x.Value), ["1"]);
+  for (const it of nuc.Items) assert.equal(it.Taxes, undefined, "el ítem no lleva impuestos");
+  assert.equal(nuc.Totals.TotalTaxes, undefined, "sin total de impuestos"); assert.ok(Number(nuc.Totals.GrandTotal.InvoiceTotal) > 0);
+  // el emisor de régimen general no puede emitir FPEQ: se rechaza antes de enviar
+  const gen = mundo({ tipoTest: (c) => c === "FPEQ" }); gen.autorizar(AUTORIZACION_CICLO);
+  await assert.rejects(() => gen.s.preparar(ctx(), docTipo("FPEQ"))); assert.equal(gen.envios(), 0);
 });
 
 Deno.test("RECI en TEST (M-Z19): se certifica exento del IVA (unidad gravable 2, IVA 0) con las frases 8/2 y 4/8 y sin las frases 1, 2, 3, 5, 6 ni 7", async () => {

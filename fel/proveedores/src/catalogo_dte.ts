@@ -48,6 +48,8 @@ export interface TipoDte {
   frasesPropias?: Array<{ tipo: number; escenario: number }>;
   /** Ítems exentos del IVA (unidad gravable 2, IVA 0): el precio es el total. */
   itemsExentos?: boolean;
+  /** Ítems SIN impuestos (ni nodo de impuestos ni total de impuestos): régimen que no traslada IVA, p. ej. pequeño contribuyente (FPEQ). El precio es el total. */
+  sinImpuestos?: boolean;
   /** Leyendas de las exenciones para la representación de NEXA (textos de las frases de la SAT, en el orden del documento). */
   leyendasExencion?: string[];
   /** ¿Admite consumidor final (CF)? Las notas heredan el receptor del documento de origen. */
@@ -117,12 +119,17 @@ export const CATALOGO_DTE: readonly TipoDte[] = Object.freeze([
     fuentes: [DIGIFACT, NUC],
   }),
   base({
-    codigo: "FPEQ", nombre: "Factura pequeño contribuyente", corto: "Fact. peq. contrib.", familia: "factura", disponibilidad: "pendiente", tituloDocumento: "Factura pequeño contribuyente",
-    regimen: { condicion: "Contribuyente inscrito en el régimen de pequeño contribuyente (afiliación PEQ).", afiliaciones: ["PEQ"], verificado: false },
+    codigo: "FPEQ", nombre: "Factura pequeño contribuyente", corto: "Fact. peq. contrib.", familia: "factura", disponibilidad: "en_pruebas", tituloDocumento: "Factura pequeño contribuyente",
+    // SAT FEL_RCP317: «El Tipo de Documento no aplica para este Régimen del IVA» si el emisor NO es pequeño contribuyente. Primer uso: primer cliente real (8-dic-2026, pequeño contribuyente).
+    regimen: { condicion: "Solo emisores afiliados al IVA como pequeño contribuyente (PEQ); la SAT rechaza la FPEQ de otro régimen (FEL_RCP317).", afiliaciones: ["PEQ"], verificado: true },
     admiteConsumidorFinal: true,
-    motivoPendiente: "No incluye IVA y el inventario fiscal marca ese cálculo como bloqueado (V6), igual que su matriz de afiliación (V3) y sus frases (V4). Sin confirmarlos, certificarla produciría documentos incorrectos.",
-    pendientesVerificar: ["V6: tratamiento sin IVA", "V3: matriz de afiliación", "V4: frases del régimen"],
-    fuentes: [DIGIFACT, REGLAS],
+    // Catálogo de frases 0.6.0, tipo 3 escenario 1: «No genera derecho a crédito fiscal» (pequeño contribuyente y demás regímenes que no trasladan IVA). Se agrega si el emisor no trae una frase tipo 3.
+    frasesPropias: [{ tipo: 3, escenario: 1 }],
+    // El pequeño contribuyente no traslada IVA: los ítems van SIN nodo de impuestos y el documento sin total de impuestos (XSD 0.2.1: ambos opcionales). El precio es el total.
+    sinImpuestos: true,
+    motivoPendiente: "En pruebas: se construye y certifica solo en Digifact TEST con un emisor PEQ. Falta probarla con un usuario de TEST inscrito como pequeño contribuyente (el de TEST actual es GEN).",
+    pendientesVerificar: ["Confirmar con Digifact que el pequeño contribuyente usa DocType FPEQ (su ejemplo «FPEQ JSON» trae FACT con afiliación PEQ)", "Notas de crédito/débito sobre una FPEQ (hoy solo sobre FACT)"],
+    fuentes: [DIGIFACT, NUC, "SAT · catálogo de frases 0.6.0 (tipo 3, escenario 1) y mensajes 0.3.0 (FEL_RCP317)"],
   }),
   base({ codigo: "FCAP", nombre: "Factura cambiaria pequeño contribuyente", corto: "Cambiaria peq.", familia: "factura", disponibilidad: "pendiente", tituloDocumento: "Factura cambiaria pequeño contribuyente",
     regimen: { condicion: "Pequeño contribuyente con efecto cambiario.", afiliaciones: ["PEQ"], verificado: false }, complementos: ["FCAMB"], camposObligatorios: ["abonos"],

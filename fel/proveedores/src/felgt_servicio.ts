@@ -777,8 +777,9 @@ export class ServicioFelGt {
     return fechaHoraEmisionGt(v.fecha, ahora);
   }
   #factura(doc: DocumentoFel, emisor: EmisorGt, referencia: string, fechaEmision: string, correo?: string): FacturaGt {
-    const exento = tipoDte(doc.tipoDte ?? "FACT")?.itemsExentos === true;   // p. ej. RECI de colegio: exento del IVA (frase 4), unidad gravable 2 e IVA 0
-    const politica = exento ? (total: bigint) => [{ codigoUnidadGravable: 2, nombre: "IVA" as const, gravable: deMicro(total), monto: "0" }] : (this.d.impuestos ?? ivaIncluidoGeneral);
+    const td = tipoDte(doc.tipoDte ?? "FACT"), exento = td?.itemsExentos === true;   // p. ej. RECI de colegio: exento del IVA (frase 4), unidad gravable 2 e IVA 0
+    const politica = td?.sinImpuestos ? (): ItemGt["impuestos"] => []   // FPEQ: el pequeño contribuyente no traslada IVA (sin impuestos en el ítem)
+      : exento ? (total: bigint) => [{ codigoUnidadGravable: 2, nombre: "IVA" as const, gravable: deMicro(total), monto: "0" }] : (this.d.impuestos ?? ivaIncluidoGeneral);
     const items: ItemGt[] = doc.lineas.map((l, i) => {
       const q = aMicro(l.cantidad), p = aMicro(l.precioUnitario), dsc = aMicro(l.descuento || "0");
       if (q === null || p === null || dsc === null) throw new ErrorFelGt("VALIDACION", `Línea ${i + 1}: importes con más de 6 decimales o no numéricos`, [{ campo: `lineas[${i}]`, mensaje: "importes no válidos (máximo 6 decimales)" }]);

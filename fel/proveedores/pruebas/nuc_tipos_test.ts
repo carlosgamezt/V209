@@ -91,10 +91,23 @@ Deno.test("NUC por tipo: RECI lleva su tipo en la adenda, no tiene complemento f
   assert.ok(campos(facturaPrueba({ tipoRecibo: "Colegio" })).includes("tipo_recibo"), "una factura no lleva tipo de recibo");
   assert.ok(campos(recibo({ receptor: { tipoId: "CF", id: "CF", nombre: "CONSUMIDOR FINAL" } })).includes("receptor"), "un recibo no se emite a CF");
 });
-Deno.test("NUC por tipo: los tipos pendientes (cambiaria, pequeño contribuyente, especial…) se rechazan aunque Digifact los liste", () => {
-  for (const t of ["FCAM", "FACM", "FPEQ", "FCAP", "FESP", "NABN", "RDON", "FEPE", "FARP", "CIVA", "CAIS", "XXXX"]) {
+Deno.test("NUC por tipo: los tipos pendientes (cambiaria, especial…) se rechazan aunque Digifact los liste", () => {
+  for (const t of ["FCAM", "FACM", "FCAP", "FESP", "NABN", "RDON", "FEPE", "FARP", "CIVA", "CAIS", "XXXX"]) {
     assert.ok(campos(facturaPrueba({ tipoDoc: t as never })).includes("tipoDoc"), t); assert.throws(() => construirNuc(facturaPrueba({ tipoDoc: t as never })), NucInvalido);
   }
+});
+Deno.test("NUC FPEQ: solo emisor PEQ (FEL_RCP317); ítems sin impuestos, sin TotalTaxes, frase 3/1; cumple el esquema oficial de Digifact", () => {
+  const base = facturaPrueba(), peq = { ...base.emisor, afiliacionIva: "PEQ" as const, frases: [] };
+  const sinIva = base.items.map((it) => ({ ...it, impuestos: [] }));
+  const f: FacturaGt = { ...base, tipoDoc: "FPEQ", emisor: peq, items: sinIva };
+  assert.deepEqual(campos(f), [], JSON.stringify(validarFactura(f)));
+  const n = construirNuc(f) as any; assert.equal(n.Header.DocType, "FPEQ"); assert.equal(n.Totals.TotalTaxes, undefined); for (const it of n.Items) assert.equal(it.Taxes, undefined);
+  assert.deepEqual(n.Seller.AdditionlInfo.filter((x: any) => x.Name === "TipoFrase").map((x: any) => x.Value), ["3"]);
+  assert.deepEqual(contraEsquema(n), [], "esquema oficial de Digifact");
+  assert.ok(campos({ ...f, emisor: base.emisor }).includes("emisor.afiliacionIva"), "un emisor GEN no emite FPEQ");
+  assert.ok(campos({ ...f, items: base.items }).some((c) => c.endsWith(".impuestos")), "la FPEQ no lleva IVA");
+  // la FACT de un emisor GEN no cambia: sigue con impuestos y total de impuestos
+  const fact = construirNuc(base) as any; assert.ok(fact.Totals.TotalTaxes); assert.ok(fact.Items[0].Taxes);
 });
 Deno.test("NUC por tipo: la frase tipo 1 sigue siendo obligatoria en FACT; los tipos en pruebas no la exigen hasta verificar V4", () => {
   const sinFrase = (f: FacturaGt): FacturaGt => ({ ...f, emisor: { ...f.emisor, frases: [] } });

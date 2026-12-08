@@ -13,8 +13,11 @@ export function ivaIncluido(netos) {
 }
 /** Tipos que van EXENTOS del IVA (mismo criterio que el servidor: catálogo, itemsExentos): el recibo de colegio (frase 4, escenario 8). */
 export const LEYENDA_EXENTO = { RECI: "Exenta del ISR (art. 8 núm. 3 Ley de Actualización Tributaria) · Cuotas centros educativos. Exenta del IVA (art. 8 núm. 1 Ley del IVA)" };
-/** Como ivaIncluido, pero un tipo exento lleva IVA 0 y todo el importe como monto exento. */
+/** Tipos SIN IVA (mismo criterio que el servidor: catálogo, sinImpuestos): la factura de pequeño contribuyente, con su frase de la SAT (tipo 3, escenario 1). */
+export const LEYENDA_SIN_IVA = { FPEQ: "No genera derecho a crédito fiscal" };
+/** Como ivaIncluido, pero un tipo exento lleva IVA 0 y todo el importe como monto exento; un tipo sin IVA (FPEQ) no muestra filas de IVA. */
 export function ivaDeTipo(netos, tipo) {
   const x = ivaIncluido(netos);
+  if (LEYENDA_SIN_IVA[tipo]) return { ...x, iva: "0.00", gravable: x.total, ivaMicro: 0n, sinIva: true, exento: LEYENDA_SIN_IVA[tipo] };
   return LEYENDA_EXENTO[tipo] ? { ...x, iva: "0.00", gravable: x.total, ivaMicro: 0n, exento: LEYENDA_EXENTO[tipo] } : x;
 }

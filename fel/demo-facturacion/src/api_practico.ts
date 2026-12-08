@@ -2,6 +2,7 @@
 // plan / saldo / consumo de la empresa y panel de la PLATAFORMA (empresas, planes, contratos, pagos simulados y bolsón global).
 // Todo usa las MISMAS funciones SQL y servicios que las pruebas. Nada sale de este equipo: «SIMULADO - SIN VALOR FISCAL».
 import { tipoDte } from "../../proveedores/src/catalogo_dte.ts";
+import { FRASES_SAT } from "../../proveedores/src/frases_sat.ts";
 import { registroSimulado } from "../../proveedores/src/registro.ts";
 import type { ServicioFelGt } from "../../proveedores/src/felgt_servicio.ts";
 import type { ConsultorNit } from "./digifact_nit_entorno.ts";
@@ -181,6 +182,7 @@ export function crearPractico(bd: BdDemo, d: Deps) {
           anulacion: dc.estado_fiscal === "anulado" ? "anulado" : dc.estado_fiscal === "anulacion_solicitada" ? "solicitada" : undefined,
           fechaAnulacion: dc.anulado_en ? new Date(String(dc.anulado_en)).toISOString().slice(0, 10).split("-").reverse().join("/") : undefined,
           lineas: det.lineas.map((l) => ({ descripcion: String(l.descripcion), cantidad: String(l.cantidad), precio: String(l.precio_unitario), neto: String((l.importes as Obj)?.neto ?? "0") })), subtotal: String(dc.subtotal ?? dc.base_imponible), descuento: String(dc.descuento_total ?? "0"), base: String(dc.base_imponible), ...(() => { const iv = ivaIncluidoPdf(det.lineas.map((l) => String((l.importes as Obj)?.neto ?? "0"))), ex = tipoDte(String(dc.tipo_dte ?? "FACT"));
+            if (ex?.sinImpuestos) return { iva: { gravable: iv.total, iva: "0.00", total: iv.total }, sinIva: true, exento: (ex.frasesPropias ?? []).map((f) => FRASES_SAT[`${f.tipo}/${f.escenario}`]?.[0] ?? "").filter(Boolean) };   // FPEQ: sin IVA, con su frase de la SAT
             return ex?.itemsExentos ? { iva: { gravable: iv.total, iva: "0.00", total: iv.total }, exento: ex.leyendasExencion ?? ["Exento del IVA"] } : { iva: iv }; })(), ...xmlPdf }) };   // RECI: exento del IVA (igual que lo enviado a Digifact)
       };
       const alCertificar = (docId: string, b: Record<string, unknown>) => { if (d.whatsapp?.automatico && b.enviar_whatsapp === true) d.whatsapp.enviarEnSegundoPlano({ empresaId: E, actorId: a.id, permisos: [] }, { documentoId: docId, telefono: typeof b.telefono === "string" ? b.telefono : undefined, clave: `auto:${docId}`, pdfNexa: async () => (await pdfNexaDe(docId, "carta")).bytes }); };

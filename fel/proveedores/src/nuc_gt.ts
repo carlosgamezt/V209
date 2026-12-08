@@ -9,7 +9,7 @@
 //  · No decide si el documento «es válido» para la SAT: la API valida además reglas de negocio (identificaciones, catálogos, totales). Esto evita enviar lo que ya se sabe incorrecto.
 
 import { FRASE_NOTA_DOS_MESES, notaPosteriorDosMeses, tipoDte, validarReglasTipo, type ReferenciaOrigen } from "./catalogo_dte.ts";
-export type TipoDocGt = "FACT" | "NCRE" | "NDEB" | "RECI";
+export type TipoDocGt = "FACT" | "NCRE" | "NDEB" | "RECI" | "FPEQ";
 export type AfiliacionIva = "GEN" | "PEQ" | "PEE" | "EXE" | "PRI" | "PEC";
 const AFILIACIONES: AfiliacionIva[] = ["GEN", "PEQ", "PEE", "EXE", "PRI", "PEC"];
 
@@ -71,7 +71,7 @@ function validarDireccion(d: DireccionGt | undefined, base: string, e: ErrorNuc[
 export function validarFactura(f: FacturaGt): ErrorNuc[] {
   const e: ErrorNuc[] = [];
   const td = tipoDte(f.tipoDoc);
-  if (!td || td.disponibilidad === "pendiente" || !["FACT", "NCRE", "NDEB", "RECI"].includes(f.tipoDoc)) e.push({ campo: "tipoDoc", mensaje: `el tipo «${f.tipoDoc}» no está disponible: solo FACT (implementado) y NCRE, NDEB y RECI (en pruebas) se construyen; los demás se habilitarán tras validarlos con Digifact` });
+  if (!td || td.disponibilidad === "pendiente" || !["FACT", "NCRE", "NDEB", "RECI", "FPEQ"].includes(f.tipoDoc)) e.push({ campo: "tipoDoc", mensaje: `el tipo «${f.tipoDoc}» no está disponible: solo FACT (implementado) y NCRE, NDEB, RECI y FPEQ (en pruebas) se construyen; los demás se habilitarán tras validarlos con Digifact` });
   else for (const x of validarReglasTipo({ tipo: f.tipoDoc, fechaEmision: String(f.fechaEmision ?? ""), receptorId: f.receptor.id, esConsumidorFinal: f.receptor.tipoId === "CF",
     origen: f.origen ? { documentoId: "", total: "0", ...f.origen } : null, motivoAjuste: f.motivoAjuste ?? null, tipoRecibo: f.tipoRecibo ?? null })) e.push(x);
   if (!FECHA.test(f.fechaEmision)) e.push({ campo: "fechaEmision", mensaje: "formato AAAA-MM-DDThh:mm:ss±hh:mm (ej. 2026-11-14T10:30:00-06:00)" });
@@ -81,6 +81,8 @@ export function validarFactura(f: FacturaGt): ErrorNuc[] {
   if (!/^\d{1,12}$/.test(s.nit)) e.push({ campo: "emisor.nit", mensaje: "NIT sin guiones, hasta 12 dígitos" });
   if (!dentro(s.nombre, 2, 100)) e.push({ campo: "emisor.nombre", mensaje: "2 a 100 caracteres" });
   if (!AFILIACIONES.includes(s.afiliacionIva)) e.push({ campo: "emisor.afiliacionIva", mensaje: `uno de ${AFILIACIONES.join(", ")}` });
+  // SAT FEL_RCP317: un tipo reservado a ciertos regímenes (p. ej. FPEQ, solo pequeño contribuyente) no lo puede emitir otro régimen
+  else if (td?.regimen.afiliaciones && !td.regimen.afiliaciones.includes(s.afiliacionIva)) e.push({ campo: "emisor.afiliacionIva", mensaje: `${td.nombre}: el emisor debe estar afiliado al IVA como ${td.regimen.afiliaciones.join(" o ")} (está como ${s.afiliacionIva}); la SAT lo rechaza (FEL_RCP317)` });
   if (s.correo !== undefined && !CORREO.test(s.correo)) e.push({ campo: "emisor.correo", mensaje: "correo no válido (hasta 50 caracteres)" });
   if (f.receptor.correo !== undefined && (!CORREO_RECEPTOR.test(f.receptor.correo) || f.receptor.correo.length > 50)) e.push({ campo: "receptor.correo", mensaje: "correo no válido (hasta 50 caracteres)" });
   s.frases.forEach((fr, i) => {
@@ -110,7 +112,8 @@ export function validarFactura(f: FacturaGt): ErrorNuc[] {
     if (p === null) e.push({ campo: `${c}.precioUnitario`, mensaje: "decimal, hasta 6 decimales" });
     if (d === null) e.push({ campo: `${c}.descuento`, mensaje: "decimal, hasta 6 decimales" });
     if (t === null) e.push({ campo: `${c}.totalItem`, mensaje: "decimal, hasta 6 decimales" });
-    if (!it.impuestos.length || it.impuestos.length > 15) e.push({ campo: `${c}.impuestos`, mensaje: "de 1 a 15 impuestos (NEXA no los calcula: se reciben ya resueltos)" });
+    if (td?.sinImpuestos) { if (it.impuestos.length) e.push({ campo: `${c}.impuestos`, mensaje: `${td.nombre}: no lleva impuestos (el régimen no traslada IVA)` }); }
+    else if (!it.impuestos.length || it.impuestos.length > 15) e.push({ campo: `${c}.impuestos`, mensaje: "de 1 a 15 impuestos (NEXA no los calcula: se reciben ya resueltos)" });
     if (q !== null && p !== null && d !== null && t !== null) {
       const esperado = prod(q, p) - d;
       // los impuestos que SUMAN al total (no el IVA incluido en el precio) no se infieren aquí: se admite solo la diferencia exacta con lo declarado por los otros impuestos
@@ -180,10 +183,10 @@ export function construirNuc(f: FacturaGt): Record<string, unknown> {
       Number: String(i + 1), Type: it.tipo, Description: it.descripcion, Qty: seisDec(it.cantidad),
       ...(it.unidad ? { UnitOfMeasure: it.unidad } : {}), Price: seisDec(it.precioUnitario),
       ...(it.descuento && aMicro(it.descuento) !== 0n ? { Discounts: { Discount: [{ Amount: seisDec(it.descuento) }] } } : {}),
-      Taxes: { Tax: it.impuestos.map((x) => ({ Code: String(x.codigoUnidadGravable), Description: x.nombre, TaxableAmount: seisDec(x.gravable), Amount: seisDec(x.monto) })) },
+      ...(it.impuestos.length ? { Taxes: { Tax: it.impuestos.map((x) => ({ Code: String(x.codigoUnidadGravable), Description: x.nombre, TaxableAmount: seisDec(x.gravable), Amount: seisDec(x.monto) })) } } : {}),   // FPEQ: sin nodo de impuestos
       Totals: { TotalItem: seisDec(it.totalItem) },
     })),
-    Totals: { TotalTaxes: { TotalTax: [{ Description: "IVA", Amount: totalIva(f) }] }, GrandTotal: { InvoiceTotal: totalFactura(f) } },
+    Totals: { ...(tipoDte(f.tipoDoc)?.sinImpuestos ? {} : { TotalTaxes: { TotalTax: [{ Description: "IVA", Amount: totalIva(f) }] } }), GrandTotal: { InvoiceTotal: totalFactura(f) } },   // FPEQ: sin total de impuestos
     // «AdditionalDocumentInfo» es OBLIGATORIO siempre (la API lo exige aunque el PDF no lo diga): Adenda mínima cuyo «Code» es nuestra referencia interna.
     AdditionalDocumentInfo: { AdditionalInfo: [...complementos(f), { Code: f.referenciaInterna, Type: "ADENDA", AditionalInfo: [{ Name: "VALIDAR_REFERENCIA_INTERNA", Data: null, Value: f.validarReferenciaInterna ? "VALIDAR" : "NO_VALIDAR" }, ...(f.tipoDoc === "RECI" && f.tipoRecibo ? [{ Name: "Tipo", Data: null, Value: f.tipoRecibo }] : [])] }] },
   };
