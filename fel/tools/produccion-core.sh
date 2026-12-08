@@ -112,7 +112,7 @@ print("" if "fel_api" in s else ", ".join(s + ["fel_api"]))' <<< "$cfg") || fall
     ejecutar validar;;
   validar) guardas_destino; PUB="https://$FEL_PROD_REF.supabase.co"
     curl -sS --max-time 30 "$PUB/auth/v1/.well-known/jwks.json" | python3 -c 'import sys,json; k=json.load(sys.stdin).get("keys",[]); print("INFO  JWKS de Auth de CORE:", len(k), "llave(s)", ", ".join(sorted({x.get("alg","?") for x in k})))' || aviso "no se leyó el JWKS de Auth"
-    (api GET "/v1/projects/$FEL_PROD_REF/config/auth/signing-keys") 2>/dev/null | python3 -c 'import sys,json; d=json.load(sys.stdin); d=d.get("keys",d) if isinstance(d,dict) else d; print("INFO  llaves de firma de Auth:", "; ".join(f"{x.get(\"algorithm\",\"?\")}={x.get(\"status\",\"?\")}" for x in d) or "ninguna")' || aviso "no se leyeron las llaves de firma de Auth"
+    (api GET "/v1/projects/$FEL_PROD_REF/config/auth/signing-keys") 2>/dev/null | python3 tools/llaves_auth.py || aviso "no se leyeron las llaves de firma de Auth"
     code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 60 "$PUB/functions/v1/nexa-api/api/sesion") || code=000; [ "$code" = 403 ] && ok "nexa-api sin el intermediario responde 403" || fallo "nexa-api sin intermediario respondió HTTP $code"
     code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -X POST "$PUB/functions/v1/nexa-sys/otra") || code=000; [ "$code" = 404 ] && ok "nexa-sys: una ruta ajena responde 404" || fallo "nexa-sys ruta ajena HTTP $code"
     for _n in 1 2 3 4; do code=$(printf 'header = "x-nexa-sys-secreto: %s"\n' "$(derivar tick)" | curl -sS -K - -o /dev/null -w '%{http_code}' --max-time 60 -X POST "$PUB/functions/v1/nexa-sys/tick") || code=000; [ "$code" = 200 ] && break; sleep 8; done
