@@ -13,7 +13,12 @@ def q(sql):
     if d.get("error"): print("AVISO registros:", str(d["error"])[:300]); return []
     return d.get("result") or []
 hora = lambda t: (datetime.datetime.fromtimestamp(int(t) / 1e6, datetime.timezone.utc).strftime("%H:%M:%S") if str(t).isdigit() else str(t)[11:19])
-for f in q("select timestamp, log_attributes['request.method'] as m, log_attributes['request.path'] as p, log_attributes['response.status_code'] as s from logs where source = 'function_edge_logs' order by timestamp desc limit 60"):
-    print("REQ  ", hora(f.get("timestamp")), f.get("m"), oc(f.get("p")), f.get("s"))
-for f in q("select timestamp, event_message from logs where source = 'function_logs' order by timestamp desc limit 80"):
-    print("LOG  ", hora(f.get("timestamp")), oc(f.get("event_message", "")).replace("\n", " ")[:300])
+claves = [f.get("k") for f in q("select arrayJoin(mapKeys(log_attributes)) as k, count() as c from logs where source = 'function_edge_logs' group by k order by c desc limit 80")]
+print("CLAVES", " ".join(str(k) for k in claves))
+def cl(*ops): return next((f"log_attributes['{o}']" for o in ops if o in claves), "''")
+ruta = cl("request.pathname", "request.path", "request.url", "url")
+fn = cl("function_id", "metadata.function_id", "function_name")
+for f in q(f"select timestamp, log_attributes['request.method'] as m, {ruta} as p, log_attributes['response.status_code'] as s, {fn} as fn, log_attributes['execution_id'] as ex from logs where source = 'function_edge_logs' and toInt32OrZero(log_attributes['response.status_code']) not in (200, 204) order by timestamp desc limit 40"):
+    print("REQ  ", hora(f.get("timestamp")), f.get("m"), oc(re.sub(r"[?#].*", "", str(f.get("p") or ""))), f.get("s"), oc(f.get("fn"))[:12], str(f.get("ex") or "")[:8])
+for f in q("select timestamp, log_attributes['execution_id'] as ex, event_message from logs where source = 'function_logs' and event_message not like 'booted%' and event_message not like 'shutdown%' order by timestamp desc limit 80"):
+    print("LOG  ", hora(f.get("timestamp")), str(f.get("ex") or "")[:8], oc(f.get("event_message", "")).replace("\n", " ")[:300])
