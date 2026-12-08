@@ -1,4 +1,4 @@
-/* v575 · Mejoras de la auditoría de Planes de Acción (8-dic-2026).
+/* v577 · Mejoras de la auditoría de Planes de Acción (8-dic-2026).
    Sin consultas nuevas a Supabase: todo se calcula con los planes que la app ya tiene cargados y usa las mismas
    funciones de siempre para guardar (prepEv, confirmPlan, setEff, decide, corr, addAct). No cambia datos ni permisos.
    Interruptor: PA_CONFIG.mejoras=false (todos) o localStorage nx_mj='0' (este equipo) vuelve a las pantallas anteriores. */

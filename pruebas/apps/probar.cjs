@@ -1,0 +1,36 @@
+// v575 · Prueba de interfaz de la pantalla Apps con el Supabase falso del banco (sin producción).
+// Uso: node pruebas/apps/probar.cjs <carpeta_capturas>
+const {abrir,start}=require('../sistegua/lib.cjs');const fs=require('fs');
+const OUT=process.argv[2]||'/tmp/apps-out';fs.mkdirSync(OUT,{recursive:true});
+const ok=(c,m)=>{if(!c){console.error('FALLA: '+m);process.exitCode=1}else console.log('ok  '+m)};
+const quitarAviso=p=>p.evaluate(()=>document.querySelectorAll('body *').forEach(e=>{if(/está lista/.test(e.textContent)&&e.children.length<8&&getComputedStyle(e).position==='fixed')e.remove()}));
+(async()=>{const {port,b,stop}=await start();const p0=await abrir(b,port,'admin');const us=await p0.evaluate(()=>__EG.api.db.__users);await p0.context().close();
+for(const [dev,mob] of [['pc',false],['cel',true]]){
+ const p=await abrir(b,port,'admin',mob);
+ ok(!(await p.$('.nxapb')),dev+': sin apps extra no aparece el botón Apps');
+ ok(!!(await p.$('header .nxav')),dev+': aparece el botón de Perfil');
+ ok(!(await p.$('header >> text=Gastos')),dev+': Gastos ya no está en el encabezado');
+ await p.evaluate(()=>{window.__PLAT=true;window.__HOTEL=true;render();nxAppsAuto()});await p.waitForTimeout(400);await quitarAviso(p);
+ ok(!!(await p.$('#nxap.full')),dev+': al entrar con 2+ apps se abre la pantalla Apps');
+ const n=await p.$$eval('#nxap .nxapp',x=>x.map(e=>e.textContent.replace(/^[0-9+]+/,'')));ok(n.join('|')==='Planes de acción|Hotel|Gastos|Dar acceso|Panel CORE',dev+': apps del creador '+n.join(', '));
+ await p.screenshot({path:`${OUT}/${dev}-1-apps.png`});
+ await p.click('#nxap .nxapp[data-k=sg]');ok(!(await p.$('#nxap')),dev+': tocar Planes cierra y deja Planes');
+ await p.evaluate(()=>nxAppsAuto());ok(!(await p.$('#nxap')),dev+': no vuelve a abrirse en la misma sesión');
+ await p.screenshot({path:`${OUT}/${dev}-2-planes.png`});
+ await p.click('header .nxapb');await p.waitForTimeout(300);ok(!!(await p.$('#nxap.menu')),dev+': «Planes ▾» abre Tus apps');
+ await p.screenshot({path:`${OUT}/${dev}-3-cambiar.png`});
+ const href=await p.evaluate(()=>{let u=null;const d=Object.getOwnPropertyDescriptor(Location.prototype,'href');return new Promise(r=>{document.querySelector('#nxap .nxapp[data-k=ht]').addEventListener('click',e=>{},{once:true});r(1)})});
+ await p.keyboard.press('Escape');ok(!(await p.$('#nxap')),dev+': Escape cierra');
+ await p.click('header .nxav');await p.waitForTimeout(300);ok(!!(await p.$('#nxpf')),dev+': iniciales abren Mi cuenta');
+ const it=await p.$$eval('#nxpf .nxli',x=>x.map(e=>e.dataset.a));ok(it.includes('push')&&it.includes('salir'),dev+': Mi cuenta tiene '+it.join(', '));
+ await p.screenshot({path:`${OUT}/${dev}-4-perfil.png`});
+ await p.evaluate(()=>{window.__lgo=0;const o=window.logout;window.logout=()=>{window.__lgo=1}});await p.click('#nxpf [data-a=salir]');ok(await p.evaluate(()=>window.__lgo===1),dev+': Salir llama a logout');
+ await p.evaluate(()=>{window.__push=0;Push.enable=()=>{window.__push=1};Push.disableSafe=()=>{window.__push=2}});await p.click('header .nxav');await p.click('#nxpf [data-a=push]');ok(await p.evaluate(()=>window.__push>0),dev+': Avisos activa/desactiva');
+ await p.evaluate(()=>{location.hash='apps'});await p.evaluate(()=>nxAppsAuto());ok(!!(await p.$('#nxap.full')),dev+': volver con #apps abre la pantalla Apps');
+ ok(p.__errs.length===0,dev+': sin errores '+p.__errs.join(' '));await p.context().close()}
+for(const rol of ['sucursal','supervisor']){const u=us.find(x=>x.role===rol);if(!u)continue;const p=await abrir(b,port,u.id,true);await quitarAviso(p);
+ ok(!(await p.$('.nxapb'))&&!(await p.$('#nxap')),rol+': entra directo, sin pantalla Apps ni botón');
+ await p.click('header .nxav');await p.waitForTimeout(300);ok(!!(await p.$('#nxpf [data-a=salir]')),rol+': Mi cuenta con Salir');
+ await p.screenshot({path:`${OUT}/cel-${rol}-perfil.png`});await p.keyboard.press('Escape');await p.screenshot({path:`${OUT}/cel-${rol}.png`});
+ ok(p.__errs.length===0,rol+': sin errores '+p.__errs.join(' '));await p.context().close()}
+await b.close();stop()})().catch(e=>{console.error(e);process.exit(1)});

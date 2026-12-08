@@ -2,7 +2,7 @@
 Uso: python3 pruebas/sistegua/mejoras/integrar.py [versión]"""
 import re, sys, pathlib
 R = pathlib.Path('/home/user/V209'); H = R / 'nexa/index.html'; D = pathlib.Path(__file__).parent
-VER = sys.argv[1] if len(sys.argv) > 1 else 'v575'
+VER = sys.argv[1] if len(sys.argv) > 1 else 'v577'
 s = H.read_text(encoding='utf-8')
 css = (D / 'mejoras.css').read_text(encoding='utf-8'); js = (D / 'mejoras.js').read_text(encoding='utf-8')
 
