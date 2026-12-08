@@ -4,6 +4,7 @@ cd "$(dirname "$0")"; R=../../nexa; X='--extra server_extra.js'; C='{"lite":true
 run() { local n="$1"; shift; if timeout 600 "$@" > $T/$n.txt 2>&1; then echo "OK    $n ($(grep -c '^OK' $T/$n.txt) comprobaciones)"; else echo "FALLO $n"; grep -E "^FALLO|Error|error" $T/$n.txt | head -4; fall=1; fi; }
 run sql ./test_sql.sh
 run rls_reales ./test_rls_real.sh
+run integridad_planes ./test_integridad.sh
 run sql_automaticos ./test_auto_sql.sh
 run recordatorios ./test_recordatorios.sh
 run sql_super_api ./test_super_api_sql.sh
