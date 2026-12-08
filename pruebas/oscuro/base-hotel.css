@@ -7,3 +7,4 @@ html[data-tema=oscuro] .action-danger:disabled{opacity:.75!important}
 html[data-tema=oscuro] .rp-ocu.r-en_casa{opacity:1!important;background:#0a4f99!important;color:#fff!important}
 html[data-tema=oscuro] .cal-bnum{opacity:1!important}
 html[data-tema=oscuro] .cal-d.hoy small,html[data-tema=oscuro] .rp-d.hoy small{color:#fff}
+html[data-tema=oscuro] .chip-f.on{background:#f5f5f7!important;border-color:#f5f5f7!important;color:#1c1c1e!important}

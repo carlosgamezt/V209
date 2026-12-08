@@ -10,7 +10,7 @@ for html in sorted(glob.glob(os.path.join(R, 'nexa', '*.html'))):
     t = open(html, encoding='utf-8').read()
     m = re.search(r'<script[^>]*src="apple/tema\.js[^"]*"[^>]*data-oscuro="([^"]+)"', t)
     if not m: continue
-    salida = os.path.join(R, 'nexa', m.group(1)); slug = re.sub(r'^oscuro-|\.css$', '', os.path.basename(salida))
+    salida = os.path.join(R, 'nexa', m.group(1).split('?')[0]); slug = re.sub(r'^oscuro-|\.css$', '', os.path.basename(salida))
     hojas = [os.path.join(R, 'nexa', h.split('?')[0]) for h in re.findall(r'<link[^>]*rel="stylesheet"[^>]*href="(?!https?:|//)([^"]+)"', t) + re.findall(r'<link[^>]*href="(?!https?:|//)([^"]+)"[^>]*rel="stylesheet"', t)]
     hojas = list(dict.fromkeys(h for h in hojas if os.path.exists(h)))
     extra = ['+' + os.path.join(O, 'base-comun.css')] + (['+' + os.path.join(O, f'base-{slug}.css')] if os.path.exists(os.path.join(O, f'base-{slug}.css')) else [])
