@@ -1573,6 +1573,7 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v573 · Hotel: check-in práctico (NIT/DPI de la reservación, cobro por noches, mixto, una factura por cada pago; requiere H20 + hotel-fel). */
 /* v574 · Hotel: «Mis tareas» en pausa (oculta, reactivable con TAREAS_ON; sin borrar datos). Limpieza trabaja desde Habitaciones → Limpieza. */
 /* v575 · Apps estilo lanzador: pantalla «Apps» con mosaicos (2+ apps; Gastos, Dar acceso y Panel CORE solo creador), botón «Planes ▾» para cambiar de app y menú Perfil (Avisos, Instalar, Seguridad, Salir). Sin consultas nuevas. */
+/* v579 · Hotel: la factura del check-in/cobro busca sola el nombre del NIT/DPI de la reservación cuando no está guardado (antes decía «Falta el nombre»). */
 /* v580 · Modo oscuro con Automático por omisión (apple/tema.js + apple/oscuro-sistegua.css, solo se descarga en oscuro). Apariencia en Mi cuenta. Sin consultas nuevas. */
 const APP_VER='v580';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
