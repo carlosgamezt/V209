@@ -9,6 +9,7 @@
 #   pagina          publica la interfaz en Cloudflare Pages (proyecto «nexa-fel», propio) con intermediario hacia nexa-api
 #   empresa         da de alta la empresa (fel/produccion/empresas/<clave>.json), su establecimiento y su propietario, y ENCIENDE su emisión real
 #   validar         comprobaciones sin datos: nexa-sys /tick, ruta ajena 404, nexa-api cerrada sin intermediario
+#   webhook-meta    apunta el webhook de estados de WhatsApp (app de Meta) a nexa-sys de CORE; producción reenvía a nexa-fel-test los estados que no son suyos
 # Cada fase se detiene en el primer fallo y no imprime secretos.
 set -uo pipefail
 RAIZ=$(cd "$(dirname "$0")/.." && pwd); cd "$RAIZ"; source tools/produccion-comun.sh
@@ -100,7 +101,15 @@ print("" if "fel_api" in s else ", ".join(s + ["fel_api"]))' <<< "$cfg") || fall
         [ -n "$WA_NUM" ] || fallo "falta NUMERO_ID en tools/whatsapp-fel-test.ids"
         printf "FEL_WHATSAPP='habilitado'\nFEL_WHATSAPP_AMBIENTE='PRODUCCION'\nFEL_WHATSAPP_AUTOMATICO='habilitado'\nFEL_WHATSAPP_TOKEN='%s'\nFEL_WHATSAPP_NUMERO_ID='%s'\n" "$FEL_PROD_WHATSAPP_TOKEN" "$WA_NUM"
         [ -z "$WA_PL" ] || printf "FEL_WHATSAPP_PLANTILLA='%s'\n" "$WA_PL"
+      fi
+      # Webhook de estados (8-dic): con la clave secreta de la app, producción recibe los avisos de Meta (fase webhook-meta) y REENVÍA a nexa-fel-test los de mensajes que no son suyos
+      # (cuerpo y firma de Meta intactos; un solo salto). Token de verificación DERIVADO: nadie lo copia a mano.
+      if [ -n "${FEL_PROD_WHATSAPP_APP_SECRET:-}" ]; then
+        [[ "$FEL_PROD_WHATSAPP_APP_SECRET" =~ ^[A-Za-z0-9]{16,128}$ ]] || fallo "la clave secreta de la app de Meta no tiene la forma esperada"
+        printf "FEL_WHATSAPP_APP_SECRET='%s'\nFEL_WHATSAPP_VERIFICAR='%s'\n" "$FEL_PROD_WHATSAPP_APP_SECRET" "$(derivar whatsapp-verificar | cut -c1-40)"
+        [ -z "${FEL_PROD_REF_TEST:-}" ] || printf "FEL_WHATSAPP_WEBHOOK_REENVIO='https://%s.supabase.co/functions/v1/nexa-sys/api/whatsapp/webhook/meta'\n" "$FEL_PROD_REF_TEST"
       fi; } > "$T/todo.env" ) || return 1
+    grep -q "^FEL_WHATSAPP_APP_SECRET=" "$T/todo.env" && ok "webhook de estados de WhatsApp incluido$(grep -q '^FEL_WHATSAPP_WEBHOOK_REENVIO=' "$T/todo.env" && echo ' (reenvía a pruebas lo que no es de producción)')"
     grep -q "^FEL_WHATSAPP='habilitado'" "$T/todo.env" && ok "WhatsApp de producción incluido (número Nexa FEL$(grep -q '^FEL_WHATSAPP_PLANTILLA' "$T/todo.env" && echo ', plantilla aprobada'); valores no impresos)" || aviso "WhatsApp: sin token en este entorno; se conserva lo que fijó la fase whatsapp"
     grep -q "postgres://nexa_app\.$FEL_PROD_REF:" "$T/todo.env" && grep -q "postgres://nexa_sys\.$FEL_PROD_REF:" "$T/todo.env" || simulado || fallo "cadenas de nexa_app/nexa_sys mal formadas"
     fijar_claves_roles || fallo "no se fijaron las claves de nexa_app/nexa_sys"   # las mismas derivadas que van en los secretos (si el token cambió, base y funciones se actualizan juntas)
@@ -138,6 +147,19 @@ print("" if "fel_api" in s else ", ".join(s + ["fel_api"]))' <<< "$cfg") || fall
     grep -qx "FEL_DIGIFACT_PRODUCCION" <<< "$nombres" || fallo "CORE no tiene desplegado FEL producción (FEL_DIGIFACT_PRODUCCION): primero desplegar"
     cuerpo=$(WA_NUM="$WA_NUM" WA_PL="$WA_PL" python3 -c 'import os,json; s=[("FEL_WHATSAPP","habilitado"),("FEL_WHATSAPP_AMBIENTE","PRODUCCION"),("FEL_WHATSAPP_AUTOMATICO","habilitado"),("FEL_WHATSAPP_TOKEN",os.environ["FEL_PROD_WHATSAPP_TOKEN"]),("FEL_WHATSAPP_NUMERO_ID",os.environ["WA_NUM"])]+([("FEL_WHATSAPP_PLANTILLA",os.environ["WA_PL"])] if os.environ["WA_PL"] else []); print(json.dumps([{"name":k,"value":v} for k,v in s]))')
     api POST "/v1/projects/$FEL_PROD_REF/secrets" "$cuerpo" >/dev/null && ok "WhatsApp de producción encendido en CORE (número Nexa FEL$([ -n "$WA_PL" ] && echo ", plantilla $WA_PL"); valores no impresos). Las funciones lo toman en su próximo arranque.";;
+  webhook-meta) guardas_destino; requerir FEL_PROD_WHATSAPP_APP_SECRET   # apunta el webhook de estados de la app de Meta a nexa-sys de CORE (producción reenvía a pruebas lo ajeno)
+    APP=$(sed -n 's/^APP_ID=\([0-9]\{6,20\}\)$/\1/p' tools/whatsapp-fel-test.ids | head -1); [ -n "$APP" ] || fallo "falta APP_ID en tools/whatsapp-fel-test.ids"
+    nombres=$(api GET "/v1/projects/$FEL_PROD_REF/secrets" | python3 -c 'import sys,json; print("\n".join(x["name"] for x in json.load(sys.stdin)))')
+    grep -qx "FEL_WHATSAPP_APP_SECRET" <<< "$nombres" || fallo "CORE no tiene el secreto del webhook: primero desplegar (con la clave secreta de la app)"
+    URL="https://$FEL_PROD_REF.supabase.co/functions/v1/nexa-sys/api/whatsapp/webhook/meta"; VER=$(derivar whatsapp-verificar | cut -c1-40)
+    code=$(printf 'url = "%s?hub.mode=subscribe&hub.verify_token=%s&hub.challenge=12345"\n' "$URL" "$VER" | curl -sS -K - -o /dev/null -w '%{http_code}' --max-time 60) || code=000
+    [ "$code" = 200 ] && ok "nexa-sys de CORE responde la verificación de Meta" || fallo "nexa-sys de CORE no respondió la verificación (HTTP $code)"
+    tmp=$(mktemp); code=$(printf 'header = "Authorization: Bearer %s|%s"\n' "$APP" "$FEL_PROD_WHATSAPP_APP_SECRET" | curl -sS -K - -o "$tmp" -w '%{http_code}' --max-time 60 -X POST "https://graph.facebook.com/v25.0/$APP/subscriptions" \
+      --data-urlencode "object=whatsapp_business_account" --data-urlencode "callback_url=$URL" --data-urlencode "verify_token=$VER" --data-urlencode "fields=messages") || code=000
+    if [ "$code" -lt 400 ] && [ "$code" != 000 ]; then ok "webhook de estados de Meta → producción (CORE); lo de pruebas se reenvía a nexa-fel-test"; rm -f "$tmp"
+    else c=$(python3 -c 'import sys,json
+try: e=json.load(open(sys.argv[1])).get("error") or {}; print("código %d/%d" % (int(e.get("code",0)), int(e.get("error_subcode",0) or 0)))
+except Exception: print("sin detalle")' "$tmp"); rm -f "$tmp"; fallo "Meta no aceptó el webhook (HTTP $code, $c)"; fi;;
   registros) guardas_destino; python3 tools/registros_funciones.py;;   # solo lectura: últimas solicitudes y mensajes de nexa-api/nexa-sys, sin datos sensibles
   *) echo "fase desconocida o aún no disponible: $1"; return 2;;
 esac; }

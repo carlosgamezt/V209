@@ -69,7 +69,7 @@ const LEYENDA: Record<ClaseWa, (c: string, e: string, s: string, n: string, t: s
   nota_debito: (c, e, s, n, t) => `Hola ${c}, ${e} emitió una nota de débito, serie ${s} número ${n}, por ${t}. Adjuntamos el documento para sus registros.`,
   anulacion: (c, e, s, n, t) => `Hola ${c}, le informamos que ${e} anuló la factura serie ${s} número ${n}, por ${t}. Adjuntamos el documento anulado para sus registros.`,
 };
-const NOMBRE_PDF: Record<ClaseWa, string> = { factura: "Factura", recibo: "Recibo", nota_credito: "NotaCredito", nota_debito: "NotaDebito", anulacion: "Factura_ANULADA" };
+const NOMBRE_PDF: Record<ClaseWa, string> = { factura: "FACTURA-NEXA", recibo: "RECIBO-NEXA", nota_credito: "NOTA-CREDITO-NEXA", nota_debito: "NOTA-DEBITO-NEXA", anulacion: "FACTURA-ANULADA-NEXA" };   // igual que la descarga de «PDF de NEXA» (Carlos, 8-dic)
 
 export class ServicioWhatsApp {
   readonly #limEmpresa: LimiteTasaPg; readonly #limPersona: LimiteTasaPg; readonly #limDia: LimiteTasaPg | null;
@@ -171,7 +171,7 @@ export class ServicioWhatsApp {
     const emisor = param(d.nombre_comercial || d.razon_social, "su proveedor"), serie = param(d.serie, "—"), numero = param(d.numero_fiscal, "—"), total = formatoQuetzales(d.total, String(d.moneda ?? "GTQ"));
     const cliente = param(d.cliente_nombre, "cliente"), prueba = this.cfg.ambiente !== "PRODUCCION";
     const plantilla = clase === "factura" ? this.cfg.plantilla : this.cfg.plantillas?.[clase];
-    const nombrePdf = `${NOMBRE_PDF[clase]}_${serie}-${numero}${prueba ? "_PRUEBA" : ""}.pdf`.replace(/[^A-Za-z0-9._-]/g, "_");
+    const nombrePdf = `${NOMBRE_PDF[clase]}-${serie}-${numero}${prueba ? "-PRUEBA" : ""}.pdf`.replace(/[^A-Za-z0-9._-]/g, "_");
     const msg: MensajeWhatsApp = { telefono, pdf: { nombre: nombrePdf, contenido: pdf }, clave: `${ctx.empresaId}:${String(previa?.clave_idempotencia ?? p.clave)}`,
       ...(plantilla ? { plantilla: { ...plantilla, parametros: [cliente, emisor, serie, numero, total] } } : {}),
       leyenda: LEYENDA[clase](cliente, emisor, serie, numero, total) + (prueba ? " DOCUMENTO DE PRUEBA, SIN VALOR FISCAL." : "") };

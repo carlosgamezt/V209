@@ -137,7 +137,7 @@ export function vistaPrevia(args) {
   const pintar = () => { cont.replaceChildren(papel({ ...args, formato })); aviso.textContent = guardado ? "" : "Guarda el borrador para generar el PDF; mientras tanto puedes imprimir esta vista."; };
   const opcion = (v, et) => h("label", { class: "seg-op" }, h("input", { type: "radio", name: "formato-impresion", value: v, checked: v === formato, onchange: () => { formato = v; pintar(); } }), h("span", {}, et));
   const selector = h("div", { class: "seg", role: "radiogroup", "aria-label": "Formato de impresión" }, opcion("carta", "Carta"), opcion("a4", "A4"), opcion("ticket", "Ticket 80 mm"), opcion("ticket58", "Ticket 58 mm"));
-  const nombre = () => `${enProduccion() ? (args.doc.estado_fiscal === "certificado" && args.doc.serie ? `FACTURA-NEXA-${args.doc.serie}-${args.doc.numero_fiscal}` : "VISTA-PREVIA") : "NO-FISCAL-DEMO"}-${formato.toUpperCase()}-${args.doc.numero_borrador ? codigoBorrador(args.doc.numero_borrador) : "BR"}.pdf`;
+  const nombre = () => enProduccion() && args.doc.estado_fiscal === "certificado" && args.doc.serie ? `FACTURA-NEXA-${args.doc.serie}-${args.doc.numero_fiscal}${formato === "carta" ? "" : `-${formato.toUpperCase()}`}.pdf`.replace(/[^A-Za-z0-9._-]/g, "_") : `${enProduccion() ? "VISTA-PREVIA" : "NO-FISCAL-DEMO"}-${formato.toUpperCase()}-${args.doc.numero_borrador ? codigoBorrador(args.doc.numero_borrador) : "BR"}.pdf`;
   const ruta = () => `/api/documentos/${args.doc.id}/pdf-demo?formato=${formato}`;
   const imprimir = () => {
     document.body.classList.add("imprimiendo"); const hecho = () => { document.body.classList.remove("imprimiendo"); window.removeEventListener("afterprint", hecho); };

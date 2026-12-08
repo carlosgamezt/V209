@@ -88,7 +88,7 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
       h("dl", { class: "datos-sim" }, h("dt", {}, "Para"), h("dd", {}, p.destinatario || "—"), h("dt", {}, "Cuándo"), h("dd", {}, cuandoGt(p.cuando)), p.codigo ? h("dt", {}, "Motivo") : null, p.codigo ? h("dd", {}, MOTIVO_POST[p.codigo] ?? "El proveedor no pudo completar la solicitud.") : null),
       h("small", { class: "mut" }, "Digifact no confirma la entrega: revisa el buzón."));
     // La acción vive en una ventana compacta (correo_reenvio.js) y SOLO se ofrece si el proveedor declara la capacidad de envío posterior; sin ella no hay botón (queda la línea informativa): destinatario anterior, mantener o cambiar, enviar y resultado. Aquí solo el estado y el botón.
-    if (!disp) hijos.push(h("p", { class: "mut", id: "digifact-correo-limite" }, est?.correoPosterior?.mensaje ?? "Envío posterior pendiente de habilitar con Digifact"));
+    if (!disp) hijos.push(h("p", { class: "mut", id: "digifact-correo-limite" }, tAmb(est?.correoPosterior?.mensaje ?? "Envío posterior pendiente de habilitar con Digifact", "Digifact no reenvía el correo después de emitir: usa «Compartir» o WhatsApp.")));
     else if (!puedeEnviarPorCorreo(ctx)) hijos.push(h("p", { class: "mut", id: "digifact-correo-limite" }, "Tu rol no puede enviar ni reenviar facturas por correo."));
     if (disp && puedeEnviarPorCorreo(ctx)) hijos.push(h("div", { class: "acciones-fila" }, boton(yaPedido ? "Reenviar por correo" : "Enviar por correo", { tipo: "pri", icon: "mail", id: "correo-abrir", onclick: () => abrirReenvioCorreo({ ctx, docId: doc.id, etiqueta: [doc.serie ? `Serie ${doc.serie}` : "", doc.numero_fiscal ? `No. ${doc.numero_fiscal}` : ""].filter(Boolean).join(" · "), alCambiar: () => { pintar(); } }) })));
     return h("div", { class: "bloqueo bloqueo-azul", id: "digifact-correo-posterior", "data-posterior": p?.estado ?? "ninguno", "data-disponible": String(disp) }, h("strong", {}, "Correo de la factura"), ...hijos);
@@ -197,7 +197,7 @@ export function panelDigifact({ ctx, doc, recargar, mostrarError }) {
       }
     }
     if (!puedeCert && !puedeVer) partes.push(h("p", { class: "mut" }, tAmb("Tu rol no puede usar Digifact TEST.", "Tu rol no puede certificar.")));
-    partes.push(h("small", { class: "campo-ayuda", id: "digifact-pie" }, persistente ? "Al certificar, NEXA guarda en el documento el estado fiscal, la serie, el número y la autorización que entregó Digifact, y conserva el XML y el PDF reales (solo de tu empresa, con su SHA-256). Es el ambiente de pruebas: no tiene valor fiscal." : "Sin almacén persistente no se guarda ni se envía nada real."));
+    partes.push(h("small", { class: "campo-ayuda", id: "digifact-pie" }, persistente ? "Al certificar, NEXA guarda en el documento el estado fiscal, la serie, el número y la autorización que entregó Digifact, y conserva el XML y el PDF reales (solo de tu empresa, con su SHA-256)." + tAmb(" Es el ambiente de pruebas: no tiene valor fiscal.", "") : "Sin almacén persistente no se guarda ni se envía nada real."));
     if (temporizador) clearTimeout(temporizador); const pr = preparacion ?? ops.find((o) => o.estado === "preparada") ?? null;   // al vencer la preparación se repinta sola (se ofrece renovarla)
     if (pr?.vigenteHasta && !vencida(pr)) temporizador = setTimeout(() => { if (tarjeta.isConnected) pintar(); }, Math.min(2_147_000_000, pr.vigenteHasta - Date.now() + 500));
     poner(cuerpo, ...partes);
