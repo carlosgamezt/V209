@@ -73,3 +73,6 @@ html:root body header.top:has(.nxav) #fcs{font-size:15px!important;height:40px!i
 #nxap .nxtop button.nxav{width:40px!important;height:40px!important;min-height:40px!important;padding:0!important;border-radius:50%!important;background:var(--nxb2)!important;color:var(--nxb1)!important;border:0!important;font:700 14px/40px Inter,system-ui,sans-serif!important;box-shadow:none!important;margin:0!important}
 @media (max-width:760px){html:root body header.top .nxapt{display:none}html:root body header.top button.nxapb{padding:4px 8px 4px 4px!important;gap:4px!important}}
 #nxap.menu,#nxpf{z-index:100001}
+
+/* v580 · Apariencia (Claro / Oscuro / Automático) en Mi cuenta */
+.nxtema{cursor:default}.nxseg{display:flex;margin-left:auto;background:#ececf0;border-radius:9px;padding:2px;gap:2px;flex:none}.nxseg button{all:unset;padding:6px 10px;border-radius:7px;font-size:12.5px;font-weight:600;color:#6e6e73;cursor:pointer;line-height:1.2}.nxseg button.selected{background:#fff;color:#1d1d1f;box-shadow:0 1px 3px rgba(0,0,0,.14)}.nxseg button:focus-visible{outline:2px solid #0071e3;outline-offset:1px}

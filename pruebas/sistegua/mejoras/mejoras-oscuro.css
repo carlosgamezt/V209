@@ -1,0 +1,2 @@
+/* Ajustes oscuros propios de las mejoras (el generador del oscuro no los transforma: data-oscuro="propio"). */
+html[data-tema=oscuro]:root body.mj .mjhero .mjbig:not(.sec){background:#fff!important;color:#0a84ff!important;border:0!important}html[data-tema=oscuro]:root body.mj .mjhero{background:#0a84ff!important}

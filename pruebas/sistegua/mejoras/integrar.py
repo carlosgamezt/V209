@@ -13,6 +13,8 @@ def bloque(s, tag, ini, fin, cont, ancla):
     return s[:i] + ini + cont + fin + s[i:]
 
 s = bloque(s, 'css', '<style id="mejoras-auditoria">', '</style>', css, '</head><body>')
+oc = (D / 'mejoras-oscuro.css').read_text(encoding='utf-8')
+s = bloque(s, 'css', '<style id="mejoras-oscuro" data-oscuro="propio">', '</style>', oc, '</head><body>')
 s = bloque(s, 'js', '<script id="mejoras-auditoria">', '</script>', js, '</body></html>')
 
 def rep(old, new, n=1):
