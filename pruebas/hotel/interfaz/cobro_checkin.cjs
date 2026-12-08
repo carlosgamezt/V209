@@ -76,9 +76,12 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
       const r = D().reservas.find(r => r.id === id); r.estado = 'confirmada'; r.pn = HOY; D().movs = D().movs.filter(m => m.reserva !== id); habDe(r.hab).estado = 'disponible';
       checkin(id); const f = document.querySelector('#fIn'); f.querySelector('.cob-modo input[value=Transferencia]').click(); f.querySelector('#cobLineas [name=lb]').value = 'TRX-1'; f.querySelector('#cobLineas [name=lv]').checked = true;
       const llamadas = []; S.demo = false; S.real = { sinH08: false }; recargar = async () => {}; window.hotFacturar = async () => {};
-      S.sb = { schema: () => ({ from: t => ({ update: v => ({ eq: async () => { llamadas.push(['update', t, v]); return { error: null } } }) }), rpc: async (fn, a) => { llamadas.push(['rpc', fn, a]); return { data: { grupo: 'g', recibos: ['REC-000001'] }, error: null } } }) };
-      hacerCheckin(f); await new Promise(z => setTimeout(z, 300)); S.demo = true; return llamadas }, rid);
-    const rpc = env.find(x => x[0] === 'rpc');
+      S.sb = { schema: () => ({ from: t => ({ update: v => ({ eq: async () => { llamadas.push(['update', t, v]); return { error: null } } }) }), rpc: async (fn, a) => { llamadas.push(['rpc', fn, a]); await new Promise(z => setTimeout(z, 150)); return { data: { grupo: 'g', recibos: ['REC-000001'] }, error: null } } }) };
+      hacerCheckin(f); await new Promise(z => setTimeout(z, 50)); const b = document.querySelector('#dlg .ci-ok'); llamadas.durante = { abierto: dlg.open, txt: b && b.textContent, cargando: !!(b && b.classList.contains('cargando')) };
+      await new Promise(z => setTimeout(z, 400)); llamadas.despues = { abierto: dlg.open, fin: !!document.querySelector('#dlg .ci-fin') }; S.demo = true; dlg.close(); return { ll: llamadas, durante: llamadas.durante, despues: llamadas.despues } }, rid);
+    const rpc = env.ll.find(x => x[0] === 'rpc');
+    ok(env.durante && env.durante.abierto && env.durante.cargando && /Haciendo check-in/.test(env.durante.txt), `${D}: al tocar «Hacer check-in» la hoja se queda abierta y muestra «Haciendo check-in…»`);
+    ok(env.despues && env.despues.abierto && env.despues.fin, `${D}: después pasa directo a «Check-in listo» sin volver al listado`);
     ok(rpc && rpc[1] === 'checkin_con_cobro' && rpc[2].p_lineas.length === 1 && rpc[2].p_lineas[0].metodo === 'Transferencia' && rpc[2].p_lineas[0].boleta === 'TRX-1' && rpc[2].p_lineas[0].verificado === true && rpc[2].p_lineas[0].fecha_pago && rpc[2].p_deposito === null, `${D}: en modo real se llama a hot.checkin_con_cobro con boleta, fecha y verificación (una sola transacción)`);
     // servidor sin H08: el check-in vuelve al formulario anterior
     const viejo = await p.evaluate(id => { const r = D().reservas.find(r => r.id === id); r.estado = 'confirmada'; S.demo = false; S.real = { sinH08: true }; checkin(id); const x = { bloque: !!document.querySelector('#fIn .cobro-bloque'), dep: !!document.querySelector('#fIn [name=dep]') }; S.demo = true; dlg.close(); return x }, rid);

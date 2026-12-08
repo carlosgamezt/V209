@@ -1575,7 +1575,8 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v575 · Apps estilo lanzador: pantalla «Apps» con mosaicos (2+ apps; Gastos, Dar acceso y Panel CORE solo creador), botón «Planes ▾» para cambiar de app y menú Perfil (Avisos, Instalar, Seguridad, Salir). Sin consultas nuevas. */
 /* v579 · Hotel: la factura del check-in/cobro busca sola el nombre del NIT/DPI de la reservación cuando no está guardado (antes decía «Falta el nombre»). */
 /* v580 · Modo oscuro con Automático por omisión (apple/tema.js + apple/oscuro-sistegua.css, solo se descarga en oscuro). Apariencia en Mi cuenta. Sin consultas nuevas. */
-const APP_VER='v580';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+/* v581 · Hotel: «Hacer check-in» se queda en la hoja con «Haciendo check-in…» y pasa directo a «Check-in listo» (sin volver al listado); el cajero recibe el NIT de la reservación para la factura. */
+const APP_VER='v581';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
