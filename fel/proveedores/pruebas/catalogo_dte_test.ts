@@ -10,12 +10,12 @@ Deno.test("catálogo: códigos únicos, todos los del catálogo doctype de Digif
   for (const d of ["FACT", "FACM", "FPEQ", "FCAP", "FESP", "NABN", "RDON", "RECI", "NDEB", "NCRE", "FEPE", "FARP", "FCRP", "FPEC", "FCPC", "CIVA", "CAIS"]) assert.ok(CATALOGO_DTE.some((t) => t.codigo === d || t.codigoDigifact === d), `falta ${d}`);
   for (const t of CATALOGO_DTE) { assert.ok(t.nombre.length > 2 && t.corto.length > 2 && t.tituloDocumento.length > 2 && t.fuentes.length > 0, t.codigo); }
 });
-Deno.test("catálogo: NO se habilita un tipo por figurar en Digifact — solo FACT certifica; los demás dicen qué falta", () => {
-  assert.deepEqual(CATALOGO_DTE.filter((t) => t.certificacionHabilitada).map((t) => t.codigo), ["FACT"]);
-  assert.deepEqual(CATALOGO_DTE.filter((t) => t.disponibilidad === "implementado").map((t) => t.codigo), ["FACT"]);
+Deno.test("catálogo: NO se habilita un tipo por figurar en Digifact — solo FACT y FPEQ (M-Z24, primer cliente real) certifican; los demás dicen qué falta", () => {
+  assert.deepEqual(CATALOGO_DTE.filter((t) => t.certificacionHabilitada).map((t) => t.codigo), ["FACT", "FPEQ"]);
+  assert.deepEqual(CATALOGO_DTE.filter((t) => t.disponibilidad === "implementado").map((t) => t.codigo), ["FACT", "FPEQ"]);
   assert.deepEqual(tiposElegibles().map((t) => t.codigo).sort(), ["FACT", "FPEQ", "NCRE", "NDEB", "RECI"]);
   for (const t of CATALOGO_DTE) {
-    assert.equal(puedeCertificar(t.codigo), t.codigo === "FACT", t.codigo);
+    assert.equal(puedeCertificar(t.codigo), t.codigo === "FACT" || t.codigo === "FPEQ", t.codigo);
     if (t.disponibilidad !== "implementado") assert.ok((t.motivoPendiente ?? "").length > 20, `${t.codigo} debe explicar por qué no certifica`);
     if (t.disponibilidad === "implementado") assert.ok(t.certificacionHabilitada && t.regimen.verificado);
     if (t.certificacionHabilitada) assert.equal(t.disponibilidad, "implementado");
@@ -26,7 +26,7 @@ Deno.test("catálogo: cada tipo declara código SAT, régimen, campos, complemen
   for (const c of ["NCRE", "NDEB"]) { const t = tipoDte(c)!; assert.equal(t.requiereOrigen, true); assert.deepEqual(t.origenesPermitidos, ["FACT"]); assert.deepEqual(t.complementos, [c]); assert.ok(t.camposObligatorios.includes("documento_origen") && t.camposObligatorios.includes("motivo_ajuste")); assert.equal(t.regimen.verificado, false); assert.equal(t.disponibilidad, "en_pruebas"); }
   assert.deepEqual(tipoDte("RECI")!.camposObligatorios, [], "el tipo de Digifact ya no es obligatorio (4/12/2026)"); assert.equal(tipoDte("RECI")!.requiereOrigen, false);
   assert.equal(tipoDte("FCAM")!.codigoDigifact, "FACM"); assert.equal(tipoDte("FCAM")!.disponibilidad, "pendiente");
-  assert.equal(tipoDte("FPEQ")!.disponibilidad, "en_pruebas"); assert.deepEqual(tipoDte("FPEQ")!.regimen.afiliaciones, ["PEQ"]); assert.equal(tipoDte("FPEQ")!.sinImpuestos, true); assert.deepEqual(tipoDte("FPEQ")!.frasesPropias, [{ tipo: 3, escenario: 1 }]);
+  assert.equal(tipoDte("FPEQ")!.disponibilidad, "implementado"); assert.equal(tipoDte("FPEQ")!.habilitacionExplicita, true); assert.deepEqual(tipoDte("FPEQ")!.regimen.afiliaciones, ["PEQ"]); assert.equal(tipoDte("FPEQ")!.sinImpuestos, true); assert.deepEqual(tipoDte("FPEQ")!.frasesPropias, [{ tipo: 3, escenario: 1 }]);
   assert.equal(esCodigoDte("NCRE"), true); assert.equal(esCodigoDte("ncre"), false); assert.equal(esCodigoDte(5), false);
 });
 Deno.test("empresa: FACT siempre; NCRE/NDEB/RECI solo si la empresa los habilitó; los pendientes jamás; el recibo exige su base legal", () => {

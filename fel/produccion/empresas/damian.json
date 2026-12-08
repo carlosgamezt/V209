@@ -1,0 +1,41 @@
+{
+  "clave": "DAMIAN",
+  "nota": "Primer cliente real de NEXA FEL (Carlos, 8-dic-2026). Datos fiscales tomados de su constancia RTU (solo lo que va impreso en la factura). Las credenciales de Digifact NO van aquí: son los secretos FEL_PROD_DAMIAN_USUARIO y FEL_PROD_DAMIAN_CLAVE.",
+  "nit": "117461059",
+  "razon_social": "DAMIAN ELÍAS LÓPEZ GONZÁLEZ",
+  "nombre_comercial": "HERRERÍA LA BENDICION",
+  "regimen": "pequeno_contribuyente",
+  "tipos": [
+    {
+      "tipo": "FPEQ",
+      "predeterminado": true,
+      "base": "Constancia RTU: IVA pequeño contribuyente (régimen simplificado, código 204) activo desde 22/10/2026"
+    }
+  ],
+  "establecimiento": {
+    "codigo": "1",
+    "nombre": "HERRERÍA LA BENDICION",
+    "direccion": "ALDEA LEMOA, SANTA CRUZ DEL QUICHÉ, QUICHÉ"
+  },
+  "emisor": {
+    "nombre": "DAMIAN ELÍAS LÓPEZ GONZÁLEZ",
+    "nombreComercial": "HERRERÍA LA BENDICION",
+    "afiliacionIva": "PEQ",
+    "codigoEstablecimiento": "1",
+    "correo": "",
+    "direccion": {
+      "direccion": "ALDEA LEMOA",
+      "codigoPostal": "14001",
+      "municipio": "SANTA CRUZ DEL QUICHÉ",
+      "departamento": "QUICHÉ",
+      "pais": "GT"
+    },
+    "frases": [
+      {
+        "tipo": 3,
+        "escenario": 1
+      }
+    ]
+  },
+  "huella_emisor": "1b753ae7430c2b0e"
+}

@@ -119,7 +119,7 @@ export const CATALOGO_DTE: readonly TipoDte[] = Object.freeze([
     fuentes: [DIGIFACT, NUC],
   }),
   base({
-    codigo: "FPEQ", nombre: "Factura pequeño contribuyente", corto: "Fact. peq. contrib.", familia: "factura", disponibilidad: "en_pruebas", tituloDocumento: "Factura pequeño contribuyente",
+    codigo: "FPEQ", nombre: "Factura pequeño contribuyente", corto: "Fact. peq. contrib.", familia: "factura", disponibilidad: "implementado", certificacionHabilitada: true, tituloDocumento: "Factura pequeño contribuyente",
     // SAT FEL_RCP317: «El Tipo de Documento no aplica para este Régimen del IVA» si el emisor NO es pequeño contribuyente. Primer uso: primer cliente real (8-dic-2026, pequeño contribuyente).
     regimen: { condicion: "Solo emisores afiliados al IVA como pequeño contribuyente (PEQ); la SAT rechaza la FPEQ de otro régimen (FEL_RCP317).", afiliaciones: ["PEQ"], verificado: true },
     admiteConsumidorFinal: true,
@@ -127,7 +127,7 @@ export const CATALOGO_DTE: readonly TipoDte[] = Object.freeze([
     frasesPropias: [{ tipo: 3, escenario: 1 }],
     // El pequeño contribuyente no traslada IVA: los ítems van SIN nodo de impuestos y el documento sin total de impuestos (XSD 0.2.1: ambos opcionales). El precio es el total.
     sinImpuestos: true,
-    motivoPendiente: "En pruebas: se construye y certifica solo en Digifact TEST con un emisor PEQ. Falta probarla con un usuario de TEST inscrito como pequeño contribuyente (el de TEST actual es GEN).",
+    // M-Z24 (Carlos, 8-dic-2026): certificable de verdad para el primer cliente real (pequeño contribuyente); su primera factura real, de bajo valor, hace de prueba.
     pendientesVerificar: ["Confirmar con Digifact que el pequeño contribuyente usa DocType FPEQ (su ejemplo «FPEQ JSON» trae FACT con afiliación PEQ)", "Notas de crédito/débito sobre una FPEQ (hoy solo sobre FACT)"],
     fuentes: [DIGIFACT, NUC, "SAT · catálogo de frases 0.6.0 (tipo 3, escenario 1) y mensajes 0.3.0 (FEL_RCP317)"],
   }),

@@ -29,6 +29,8 @@ export async function crearBd(): Promise<BdDemo> {
   if (Deno.env.get("FEL_PROPUESTA_31") === "1") await db.exec(await Deno.readTextFile(`${RAIZ}docs/multiempresa/propuesta/M-Z21_nota_debito_test.sql`));
   // M-Z22 (factura de pequeño contribuyente certificable en TEST), igual que nexa-fel-test. Necesita la columna de la migración 31.
   if (Deno.env.get("FEL_PROPUESTA_31") === "1") await db.exec(await Deno.readTextFile(`${RAIZ}docs/multiempresa/propuesta/M-Z22_pequeno_contribuyente_test.sql`));
+  // M-Z24 (FPEQ certificable de verdad: primer cliente real), igual que la producción.
+  if (Deno.env.get("FEL_PROPUESTA_31") === "1") await db.exec(await Deno.readTextFile(`${RAIZ}docs/multiempresa/propuesta/M-Z24_pequeno_contribuyente_real.sql`));
   // Propuesta 32 (fuera de supabase/migrations, NO aprobada): almacén de anulaciones de Digifact TEST. Solo para PROBAR en memoria (FEL_PROPUESTA_32=1). Nunca se aplica a una base persistente desde aquí.
   if (Deno.env.get("FEL_PROPUESTA_32") === "1") await db.exec(await Deno.readTextFile(`${RAIZ}docs/migracion-32/20261126000100_fel_digifact_anulaciones.sql`));
   // Propuesta (fuera de supabase/migrations): historial de envíos por correo. Solo se aplica cuando se pide el correo (FEL_CORREO); el conjunto de 29 migraciones no cambia.

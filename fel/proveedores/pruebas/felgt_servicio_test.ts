@@ -472,7 +472,7 @@ Deno.test("tipos: NCRE/NDEB/RECI se validan con sus reglas propias sin tocar la 
 });
 Deno.test("tipos: preparar y certificar un tipo no implementado se RECHAZAN antes de guardar o enviar nada (ni TEST ni real)", async () => {
   const m = mundo();
-  for (const t of ["NCRE", "NDEB", "RECI", "FCAM", "FPEQ"]) {
+  for (const t of ["NCRE", "NDEB", "RECI", "FCAM"]) {   // FPEQ es certificable desde M-Z24 (su emisor debe ser PEQ: prueba propia)
     const d = docTipo(t, { origen: ORIGEN_NOTA, motivoAjuste: "Devolución", tipoRecibo: "Colegio" });
     await rechaza(m.s.preparar(ctx(), d), "TIPO_NO_HABILITADO");
     await rechaza(m.s.certificar(ctx(), d, { operacionId: "x", confirmacion: CONFIRMACION_TEST, referencia: "y", huellaEmisor: HUELLA }), "TIPO_NO_HABILITADO");
@@ -572,7 +572,7 @@ Deno.test("NCRE en TEST (cuando el despliegue la habilita): se prepara y se cert
   // idempotente: certificar otra vez no reenvía
   const otra = await m.s.certificar(ctx(), d, confirmar(p)); assert.equal(otra.reutilizada, true); assert.equal(m.envios(), 1);
   // lo que el despliegue no habilitó sigue bloqueado, aunque exista el gancho
-  for (const t of ["NDEB", "RECI", "FCAM", "FPEQ"]) {
+  for (const t of ["NDEB", "RECI", "FCAM"]) {
     const x = docTipo(t, { origen: ORIGEN_NOTA, motivoAjuste: "Cargo", tipoRecibo: "Colegio" });
     await rechaza(m.s.preparar(ctx(), x), "TIPO_NO_HABILITADO"); assert.deepEqual(await m.almacen.deDocumento(EMPRESA_A, x.id), []);
   }

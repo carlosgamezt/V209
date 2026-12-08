@@ -52,7 +52,7 @@ Deno.test({ name: "tipos de documento por la API: catálogo, habilitación por e
   const c0 = (await ana.llamar("GET", "/api/tipos-documento")).json;
   assert.equal(c0.tipos.length, 17); assert.equal(c0.predeterminado, "FACT"); assert.equal(c0.puede_configurar, true);
   assert.deepEqual(c0.tipos.filter((t: J) => t.habilitado).map((t: J) => t.codigo), ["FACT"], "solo Factura habilitada de origen");
-  assert.deepEqual(c0.tipos.filter((t: J) => t.certificacion_habilitada).map((t: J) => t.codigo), ["FACT"]);
+  assert.deepEqual(c0.tipos.filter((t: J) => t.certificacion_habilitada).map((t: J) => t.codigo), ["FACT", "FPEQ"]);   // FPEQ desde M-Z24 (primer cliente real)
   assert.equal(c0.tipos.find((t: J) => t.codigo === "FCAM").disponibilidad, "pendiente"); assert.ok(c0.tipos.find((t: J) => t.codigo === "FCAM").motivo_pendiente.length > 20);
   assert.equal((await marta.llamar("GET", "/api/tipos-documento")).json.puede_configurar, false, "el emisor ve el catálogo pero no lo configura");
   assert.equal((await new Cli("ana").llamar("GET", "/api/tipos-documento")).status, 401, "sin sesión no hay catálogo");
