@@ -24,5 +24,7 @@ run descarga_directa_movil node descarga_test.cjs --root $R --out $T/d.json --od
 run subida_directa_movil node subida_test.cjs --root $R --out $T/s.json --od cors --movil --realcfg $X --caps "$C"
 run epp_sql ../epp/test_epp_sql.sh
 run epp_pantalla node ../epp/prueba.cjs
+run vacaciones_sql ../vacaciones/test_vacaciones_sql.sh
+run vacaciones_pantalla node ../vacaciones/prueba.cjs
 run cache_movil node cache_test.cjs --root $R --out $T/c.json --cache true --movil $X --caps "$C"
 [ $fall = 0 ] && echo "SUITE INTEGRAL OK" || echo "SUITE INTEGRAL CON FALLOS"; exit $fall
