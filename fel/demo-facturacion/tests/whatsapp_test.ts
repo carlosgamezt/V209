@@ -11,8 +11,9 @@ import { firmaMeta, manejarWebhookMeta, verificarFirmaMeta } from "../src/whatsa
 
 export const SQL_WHATSAPP = new URL("../../docs/migracion-whatsapp/20261207000100_fel_whatsapp_envios.sql", import.meta.url);
 export const SQL_WHATSAPP_DIGIFACT = new URL("../../docs/migracion-whatsapp/20261207000200_fel_whatsapp_digifact.sql", import.meta.url);
+export const SQL_WHATSAPP_TIPOS = new URL("../../docs/migracion-whatsapp/20261208000100_fel_whatsapp_tipos.sql", import.meta.url);
 export const SQL_WHATSAPP_CERTIFICACION = new URL("../../docs/migracion-whatsapp/20261207000300_fel_whatsapp_certificacion.sql", import.meta.url);
-export const aplicarWhatsApp = async (bd: BdDemo) => { if (bd.tipo === "pglite") { await bd.db!.exec(await Deno.readTextFile(SQL_WHATSAPP)); await bd.db!.exec(await Deno.readTextFile(SQL_WHATSAPP_DIGIFACT)); await bd.db!.exec(await Deno.readTextFile(SQL_WHATSAPP_CERTIFICACION)); } };
+export const aplicarWhatsApp = async (bd: BdDemo) => { if (bd.tipo === "pglite") { await bd.db!.exec(await Deno.readTextFile(SQL_WHATSAPP)); await bd.db!.exec(await Deno.readTextFile(SQL_WHATSAPP_DIGIFACT)); await bd.db!.exec(await Deno.readTextFile(SQL_WHATSAPP_CERTIFICACION)); await bd.db!.exec(await Deno.readTextFile(SQL_WHATSAPP_TIPOS)); } };
 
 type Cli = Awaited<ReturnType<Awaited<ReturnType<typeof montar>>["Cli"]["prototype"]["entrar"]>>;
 const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guatemala" }).format(new Date());
@@ -159,4 +160,17 @@ Deno.test({ name: "whatsapp: webhook de Meta — verificación GET, firma obliga
   assert.equal(prov.enviados.length, 1);
   const cuerpoTexto = JSON.stringify((await bd.filas("select * from public.envios_whatsapp")));
   assert.ok(!cuerpoTexto.includes("hola"), "los mensajes de los clientes no se guardan");
+}});
+
+Deno.test({ name: "whatsapp: al ANULAR una factura ya enviada se avisa al mismo teléfono con la plantilla de anulación (una sola vez); sin envío previo no se avisa", ...opts, fn: async () => {
+  const { bd, Cli, prov, tareas } = await entorno({ FEL_WHATSAPP: "simulado", FEL_WHATSAPP_PLANTILLA: "factura_emitida", FEL_WHATSAPP_PLANTILLA_ANULACION: "factura_anulada" }); const ana = await new Cli("ana").entrar();
+  const id = await documento(ana, "clave-cert-wa-anul1"), otro = await documento(ana, "clave-cert-wa-anul2");
+  assert.equal((await enviar(ana, id, { telefono: TEL, clave: "wa-anul-0001" })).status, 201);
+  for (const x of [id, otro]) { const r = await ana.llamar("POST", `/api/documentos/${x}/anular`, { confirmacion: "ANULAR", motivo: "Prueba de aviso", clave: `anul-wa-${x}`.slice(0, 60), escenario: "exito" }); assert.equal(r.status, 200, r.texto); }
+  await Promise.all(tareas);
+  const avisos = prov.enviados.filter((m) => m.plantilla?.nombre === "factura_anulada"); assert.equal(avisos.length, 1, "solo la factura que ya había salido");
+  assert.equal(avisos[0].telefono, E164); assert.match(avisos[0].pdf.nombre, /^Factura_ANULADA_/); assert.ok(new TextDecoder("latin1").decode(avisos[0].pdf.contenido).startsWith("%PDF-"));
+  const filas = await bd.filas<{ origen: string; estado: string }>("select origen, estado from public.envios_whatsapp where documento_id = $1 order by creado_en", [id]);
+  assert.deepEqual(filas.map((f) => f.origen), ["manual", "anulacion"]); assert.equal(filas[1].estado, "aceptado");
+  assert.equal((await enviar(ana, id, { telefono: TEL, clave: "wa-anul-0002" })).status, 409, "una factura anulada no se envía como factura");
 }});

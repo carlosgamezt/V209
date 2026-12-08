@@ -25,6 +25,8 @@ export interface CtxDigifact {
   alcance?: Alcance | null;   // alcance de establecimientos de la persona (solo si la función está encendida): un documento fuera de él responde «no encontrado»
   /** Tras una certificación EXITOSA (no se espera): envíos que siguen en segundo plano, p. ej. WhatsApp. Nunca afecta la respuesta. */
   alCertificar?: (docId: string, cuerpo: Obj) => void;
+  /** Tras una anulación: aviso por WhatsApp en segundo plano (el servicio comprueba que el documento quedó anulado). */
+  alAnular?: (docId: string) => void;
   revisar?: (id: string, version: number) => Promise<void>;   // marca el borrador como revisado (misma regla que POST …/estado)   // el documento ya armado: la respuesta de «certificar» lo lleva para que la pantalla NO tenga que pedirlo de nuevo
 }
 const limitadores = new WeakMap<BdDemo, (empresa: string) => boolean>();   // un tope de consultas de NIT por minuto y por empresa (simulador), por base de datos
@@ -296,12 +298,14 @@ export async function rutasDigifact(c: CtxDigifact, bd: BdDemo, svc: ServicioFel
     // ANULACIÓN en TEST: apagada por omisión (el servicio responde «anulacion_no_habilitada»); permiso, ANULAR, motivo, empresa, documento certificado en TEST y una sola llamada los exige el SERVIDOR
     if (accion === "anular") {
       const res = await svc.anular(ctx, await doc(), { motivo: b.motivo, confirmacion: b.confirmacion });
+      try { c.alAnular?.(docId); } catch { /* el aviso nunca afecta la anulación */ }
       let actualizado: unknown; if (c.detalle) { try { actualizado = await c.detalle(docId); } catch { /* la pantalla lo pedirá como siempre */ } }
       return c.json(actualizado ? { ...res, documento_actualizado: actualizado } : res);
     }
     if (accion === "conciliar-anulacion") {
       await doc();   // el documento debe existir y estar en el alcance de la persona
       const res = await svc.conciliarAnulacion(ctx, b.anulacionId);
+      try { c.alAnular?.(docId); } catch { /* el aviso nunca afecta la anulación */ }
       let actualizado: unknown; if (c.detalle) { try { actualizado = await c.detalle(docId); } catch { /* la pantalla lo pedirá como siempre */ } }
       return c.json(actualizado ? { ...res, documento_actualizado: actualizado } : res);
     }

@@ -174,7 +174,8 @@ export function crearPractico(bd: BdDemo, d: Deps) {
             return ex?.itemsExentos ? { iva: { gravable: iv.total, iva: "0.00", total: iv.total }, exento: ex.leyendasExencion ?? ["Exento del IVA"] } : { iva: iv }; })() }) };   // RECI: exento del IVA (igual que lo enviado a Digifact)
       };
       const alCertificar = (docId: string, b: Record<string, unknown>) => { if (d.whatsapp?.automatico && b.enviar_whatsapp === true) d.whatsapp.enviarEnSegundoPlano({ empresaId: E, actorId: a.id, permisos: [] }, { documentoId: docId, telefono: typeof b.telefono === "string" ? b.telefono : undefined, clave: `auto:${docId}`, pdfNexa: async () => (await pdfNexaDe(docId, "carta")).bytes }); };
-      { const x = await rutasDigifact({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos, detalle: c.detalle, revisar: c.revisar, alcance: c.alcance, alCertificar }, bd, d.digifact, d.digifactNit, d.digifactCui, d.digifactCorreo, d.correoDigifactPosterior); if (x) return x; }
+      const alAnular = (docId: string) => { d.whatsapp?.avisarAnulacion({ empresaId: E, actorId: a.id, permisos: [] }, docId, async () => (await pdfNexaDe(docId, "carta")).bytes); };   // solo si ya salió por WhatsApp y hay plantilla de anulación
+      { const x = await rutasDigifact({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos, detalle: c.detalle, revisar: c.revisar, alcance: c.alcance, alCertificar, alAnular }, bd, d.digifact, d.digifactNit, d.digifactCui, d.digifactCorreo, d.correoDigifactPosterior); if (x) return x; }
       { const x = await rutasCorreo({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos }, d.correo, { bd, regla: d.reglaDestinatarios }); if (x) return x; }   // envío de facturas por correo (nuestro propio servicio; Digifact solo certifica)   // Digifact TEST: solo desde el servidor, con la empresa de la sesión
       { const x = await rutasWhatsApp({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos }, d.whatsapp, async (docId) => (await pdfNexaDe(docId, "carta")).bytes); if (x) return x; }   // envío de facturas por WhatsApp (Cloud API de Meta)
       { const x = await rutasLogotipo({ req: c.req, m, ruta, a, empresa: E, json: c.json, permisos: c.permisos }, bd); if (x) return x; }   // logotipo de la empresa (PNG/JPEG/WebP; subir, reemplazar, quitar, leer con ETag)
@@ -270,6 +271,7 @@ export function crearPractico(bd: BdDemo, d: Deps) {
         if (pz && pz.estado !== "vigente" && pz.aplicar) return c.json({ codigo: (pz.codigo ?? "ANULACION_FUERA_DE_PLAZO").toLowerCase(), mensaje: pz.mensaje, detalle: { plazo: pz } }, 422);
         cd.simulacion.fijarEscenarioAnulacion(docId, esc);
         await cd.servicio.anular({ actor: a.id, empresa: E, documento: docId, clave: texto(b.clave, 16, 80, "Clave de idempotencia"), motivo: texto(b.motivo, 5, 300, "Motivo"), canal: await c.canalDe(cert.proveedor), certificacion: { clave: cert.clave, autorizacion: cert.autorizacion } });
+        try { alAnular(docId); } catch { /* el aviso nunca afecta la anulación */ }
         return c.json(await c.detalle(docId));
       }
       if (m === "POST" && (r = /^\/api\/operaciones\/([^/]+)\/conciliar-anulacion$/.exec(ruta))) {   soloSimulacion();
