@@ -154,6 +154,15 @@ print("" if "fel_api" in s else ", ".join(s + ["fel_api"]))' <<< "$cfg") || fall
     URL="https://$FEL_PROD_REF.supabase.co/functions/v1/nexa-sys/api/whatsapp/webhook/meta"; VER=$(derivar whatsapp-verificar | cut -c1-40)
     code=$(printf 'url = "%s?hub.mode=subscribe&hub.verify_token=%s&hub.challenge=12345"\n' "$URL" "$VER" | curl -sS -K - -o /dev/null -w '%{http_code}' --max-time 60) || code=000
     [ "$code" = 200 ] && ok "nexa-sys de CORE responde la verificación de Meta" || fallo "nexa-sys de CORE no respondió la verificación (HTTP $code)"
+    # reenvío: la dirección que Meta usa HOY (nexa-fel-test) pasa a ser el destino de lo que no es de producción. Se lee de Meta y se guarda como secreto de CORE; no se imprime.
+    actual=$(printf 'header = "Authorization: Bearer %s|%s"\n' "$APP" "$FEL_PROD_WHATSAPP_APP_SECRET" | curl -sS -K - --max-time 60 "https://graph.facebook.com/v25.0/$APP/subscriptions" | python3 -c 'import sys,json
+try: print(next((x.get("callback_url","") for x in json.load(sys.stdin).get("data",[]) if x.get("object")=="whatsapp_business_account"), ""))
+except Exception: print("")')
+    if [[ "$actual" =~ ^https://[a-z0-9]{20}\.supabase\.co/functions/v1/nexa-sys/api/whatsapp/webhook/meta$ ]] && [ "$actual" != "$URL" ]; then
+      [ -z "${FEL_PROD_REF_TEST:-}" ] || [[ "$actual" == "https://$FEL_PROD_REF_TEST.supabase.co/"* ]] || aviso "la dirección actual de Meta no es la de nexa-fel-test conocida (se usa igual como reenvío)"
+      api POST "/v1/projects/$FEL_PROD_REF/secrets" "$(A="$actual" python3 -c 'import os,json; print(json.dumps([{"name":"FEL_WHATSAPP_WEBHOOK_REENVIO","value":os.environ["A"]}]))')" >/dev/null && ok "reenvío a pruebas fijado con la dirección que Meta usaba (no impresa)" || fallo "no se fijó el reenvío a pruebas"
+    elif [ "$actual" = "$URL" ]; then ok "Meta ya apunta a producción (el reenvío se conserva)"
+    else aviso "Meta no tenía un webhook de nexa-sys: no hay a quién reenviar (solo producción)"; fi
     tmp=$(mktemp); code=$(printf 'header = "Authorization: Bearer %s|%s"\n' "$APP" "$FEL_PROD_WHATSAPP_APP_SECRET" | curl -sS -K - -o "$tmp" -w '%{http_code}' --max-time 60 -X POST "https://graph.facebook.com/v25.0/$APP/subscriptions" \
       --data-urlencode "object=whatsapp_business_account" --data-urlencode "callback_url=$URL" --data-urlencode "verify_token=$VER" --data-urlencode "fields=messages") || code=000
     if [ "$code" -lt 400 ] && [ "$code" != 000 ]; then ok "webhook de estados de Meta → producción (CORE); lo de pruebas se reenvía a nexa-fel-test"; rm -f "$tmp"
