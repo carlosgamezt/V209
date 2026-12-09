@@ -29,7 +29,7 @@
     {t:'Pendientes del turno',d:'Lo que necesita atención: mantenimiento, llegadas que no se presentaron y pagos por verificar en el banco.',el:card('Pendientes')},
     {t:'Nueva reservación',d:'Crea una reservación desde cualquier pantalla.',el:'[data-act="nuevaRes"]'},
     {t:'Check-in: datos del huésped',d:'Abrimos un check-in de ejemplo. Primero se confirman el huésped y la habitación.',si:hayCI,antes:abrirCI,el:'#dlg .ci-cab|#dlg form'},
-    {t:'Check-in: factura',d:'Escribe el NIT o el DPI y el nombre aparece solo. Eliges si la factura sale ahora o al check-out. Sin NIT sale como Consumidor final.',si:hayCI,antes:abrirCI,el:'#dlg .fac-card|#dlg form'},
+    {t:'Check-in: factura FEL de la SAT',d:'Escribe el NIT o el DPI y el nombre aparece solo. La factura electrónica FEL se certifica en segundos, ahora o al check-out. Sin NIT sale como Consumidor final.',si:hayCI,antes:abrirCI,el:'#dlg .fac-card|#dlg form'},
     {t:'Check-in: cobro',d:'Toda la estadía o por noches. Efectivo, tarjeta, transferencia, depósito o pago mixto: la última forma se llena sola con lo que falta.',si:hayCI,antes:abrirCI,el:'#dlg #cobLineas|#dlg .cob-cab|#dlg form'},
     {t:'Hacer check-in',d:'Un solo botón registra la llegada, el cobro y la factura. En la demo nada se cobra de verdad.',si:hayCI,antes:abrirCI,el:'#dlg .ci-pie|#dlg .ci-acc|#dlg button.primary'},
     {t:'Reservaciones',d:'El calendario de todas las habitaciones.',el:nav('reservaciones'),antes:()=>ir_('reservaciones','calendario')},
@@ -51,7 +51,8 @@
     {t:'Movimientos',d:'Cada cobro del turno. Las transferencias y depósitos se marcan como verificados cuando aparecen en el banco.',el:tab('caja','movimientos'),antes:()=>ir_('caja','movimientos')},
     {t:'Cierres de caja',d:'El historial de cierres con lo esperado, lo contado y la diferencia.',el:tab('caja','cierres'),antes:()=>ir_('caja','cierres')},
     {t:'Facturas',d:'Todas las facturas: ver, imprimir en ticket o carta, y enviar al cliente.',el:tab('caja','fel'),antes:()=>ir_('caja','fel')},
-    {t:'Recibo por WhatsApp',d:'Al cobrar se genera un recibo de Nexa. Con el botón «WhatsApp» del recibo se lo mandas al huésped.',el:'[data-tab="caja:fel"]'},
+    {t:'El plus: FEL y WhatsApp en segundos',d:'Nexa factura con FEL de la SAT: la factura se certifica en segundos. Y se envía al WhatsApp del huésped en unos segundos, con monitoreo: ves si fue enviada, entregada y leída.',el:'[data-tab="caja:fel"]'},
+    {t:'Recibo por WhatsApp',d:'En esta demo, al cobrar se genera un recibo de Nexa. Con el botón «WhatsApp» del recibo se lo mandas al huésped.',el:'[data-tab="caja:movimientos"]'},
     {t:'Gestión',d:'La configuración del hotel, para el administrador.',el:nav('gestion'),antes:()=>ir_('gestion','hoteles')},
     {t:'Hoteles',d:'Tus hoteles, su nombre y logo. Puedes tener varios en la misma cuenta.',el:tab('gestion','hoteles')},
     {t:'Habitaciones y tipos',d:'Agrega habitaciones, niveles y tipos (Individual, Doble…).',el:tab('gestion','habitaciones'),antes:()=>ir_('gestion','habitaciones')},
@@ -63,7 +64,7 @@
     {t:'Reportes',d:'Ocupación, tarifa promedio, ingresos, canales y comparativo. Se pueden exportar.',el:nav('reportes'),antes:()=>ir_('reportes')},
     {t:'Mi cuenta: ver cada puesto',d:'En la demo puedes cambiar de puesto (Recepción, Cajero, Limpieza…) y ver exactamente lo que ve esa persona.',el:'.rol-sel:not(.nx-tema-sel)',antes:()=>ir_('cuenta')},
     {t:'Apariencia',d:'Modo claro, oscuro o automático según el teléfono.',el:'.nx-tema-sel'},
-    {t:'¡Listo!',d:'Ya conoces todo Nexa Hotel. Ahora pruébalo: haz un check-in, cobra y manda el recibo por WhatsApp. Nada de lo que hagas se guarda ni se cobra. ¿Dudas o quieres contratarlo? Carlos Gámez, asesor de ventas de Nexa FEL: Tel. 4226 5795.',antes:()=>ir_('inicio'),fin:1}
+    {t:'¡Listo!',d:'Ya conoces todo Nexa Hotel, con factura FEL de la SAT y envío por WhatsApp en segundos. Ahora pruébalo: haz un check-in, cobra y manda el recibo por WhatsApp. Nada de lo que hagas se guarda ni se cobra. ¿Dudas o quieres contratarlo? Carlos Gámez, asesor de ventas de Nexa FEL: Tel. 4226 5795.',antes:()=>ir_('inicio'),fin:1}
   ];
 
   const css=document.createElement('style');css.textContent=`

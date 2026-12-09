@@ -33,7 +33,7 @@ const srv = http.createServer((q, r) => {
       if (st.anillo) { const [a, b2, c2, d] = st.ar, [x, y, z, w] = st.c, ix = Math.max(0, Math.min(c2, z) - Math.max(a, x)), iy = Math.max(0, Math.min(d, w) - Math.max(b2, y)); if (ix * iy > 0.35 * (c2 - a) * (d - b2) && (c2 - a) * (d - b2) < st.W * st.H * 0.4) tapa.push(st.n + ' ' + st.t) }
       const usaTitulo = await p.evaluate(() => { const a = document.querySelector('.px-anillo').getBoundingClientRect(), h = document.querySelector('#main .heading'); if (!h || document.querySelector('.px-anillo').hidden) return false; const r = h.getBoundingClientRect(); return Math.abs(r.top - 6 - a.top) < 2 && Math.abs(r.left - 6 - a.left) < 2 });
       if (usaTitulo) titulo.push(st.n + ' ' + st.t);
-      if (CAP && /PASO (1|2|7|12|13|14|17|26|31|35|45) DE/.test(st.n)) await p.screenshot({ path: path.join(CAP, `paseo-${D}-${st.n.split(' ')[1].padStart(2, '0')}.png`) });
+      if (CAP && /PASO (13|35) DE/.test(st.n)) await p.screenshot({ path: path.join(CAP, `paseo-${D}-${st.n.split(' ')[1].padStart(2, '0')}.png`) });
       if (st.sig === 'Terminar') { ok(/PASO \d+ DE \d+/.test(st.n), `${D}: último paso «${st.t}»`); await p.click('.px-sig'); break }
       if (n > tot + 2) break; await p.click('.px-sig');
     }
@@ -41,7 +41,7 @@ const srv = http.createServer((q, r) => {
     ok(!malos.length, `${D}: la tarjeta queda dentro de la pantalla y encima de todo` + (malos.length ? ' → ' + malos.join(', ') : ''));
     ok(!tapa.length, `${D}: la tarjeta no tapa la opción resaltada` + (tapa.length ? ' → ' + tapa.join(', ') : ''));
     console.log(`      ${D}: pasos que caen al título de la pantalla: ${titulo.join(', ') || 'ninguno'}`);
-    ok(vistos.has('Check-in: factura') && vistos.has('Formulario de reservación'), `${D}: el paseo muestra el check-in y la reservación abiertos`);
+    ok(vistos.has('Check-in: factura FEL de la SAT') && vistos.has('Formulario de reservación'), `${D}: el paseo muestra el check-in y la reservación abiertos`);
     ok(!(await p.locator('.px-root').count()) && !(await p.evaluate(() => dlg.open)), `${D}: «Terminar» cierra el paseo y los diálogos`);
     // volver a abrir con el libro, Anterior, Esc
     await p.click('#pxBtn'); await p.waitForSelector('.px-card'); ok(await p.locator('.px-ant').isDisabled(), `${D}: el libro de arriba vuelve a abrir el paseo (Anterior apagado en el paso 1)`);
