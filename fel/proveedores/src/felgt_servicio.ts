@@ -115,8 +115,9 @@ export const CONFIRMACION_ANULAR = "ANULAR";
 /** Texto oficial de la SAT (FEL_ANU001): «Su transacción de anulación se encuentra pendiente de autorización por parte de la Administración Tributaria». Si el certificador lo devuelve como respuesta, la anulación NO se rechazó: quedó en el módulo de anulación extemporánea de la SAT. */
 export const ANULACION_PENDIENTE_SAT = /pendiente\s+de\s+autorizaci[oó]n|anulaci[oó]n\s+extempor[aá]nea|FEL_ANU001/i;
 /** Rechazo de Digifact porque la referencia interna YA se certificó (adenda VALIDAR_REFERENCIA_INTERNA = «VALIDAR», recomendado por Digifact 9/12/2026). NO es un rechazo:
- *  el documento SÍ existe en Digifact. Se trata como «desconocida» (bloquea otro envío) y se CONCILIA por la referencia; nunca se prepara con otra referencia, que lo duplicaría. */
-export const REFERENCIA_YA_CERTIFICADA = /(referencia[\s_]+interna|internal\s+reference).{0,120}(\bya\b|duplic|repetid|already|registrad|certificad|utilizad|usad)|(duplicad|repetid|ya\s+existe|already\s+exists?).{0,120}(referencia[\s_]+interna|internal\s+reference)/i;
+ *  Respuesta real de Digifact (9/12/2026, digifact/ejemplos/RESPUESTA_REFERENCIA_INTERNA_CERTIFICADA.json): code 3000, codeError BUS-003, error 9022 «La referencia INTERNA, ya ha sido enviada a certificar».
+ *  El documento SÍ existe en Digifact. Se trata como «desconocida» (bloquea otro envío) y se CONCILIA por la referencia; nunca se prepara con otra referencia, que lo duplicaría. */
+export const REFERENCIA_YA_CERTIFICADA = /FEL_VALIDACION_REFERENCIA_INTERNA|BUS-003|(referencia[\s_]+interna|internal\s+reference).{0,120}(\bya\b|duplic|repetid|already|registrad|certificad|utilizad|usad)|(duplicad|repetid|ya\s+existe|already\s+exists?).{0,120}(referencia[\s_]+interna|internal\s+reference)/i;
 
 export interface ArtefactoGt { tipo: "xml" | "pdf"; nombre: string; mime: "application/xml" | "application/pdf"; sha256: string; contenido: Uint8Array }
 export const MAX_ARTEFACTO = 5 * 1024 * 1024;

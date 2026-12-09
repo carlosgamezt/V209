@@ -184,6 +184,12 @@ Deno.test("Digifact rechaza por referencia interna YA certificada: NO es «recha
     assert.ok(m.aud.some((a) => a.evento === "digifact_test.desconocida") && !m.aud.some((a) => a.evento === "digifact_test.rechazada"));
     await assert.rejects(m.s.preparar(ctx(), doc(EMPRESA_A, "d1", { estadoFiscal: "rechazado" }))); assert.equal(m.envios(), 1, "nunca un segundo envío");
   }
+  // la respuesta REAL que Digifact envió (9/12/2026), con HTTP 200 o 400
+  const real = Deno.readTextFileSync(new URL("../digifact/ejemplos/RESPUESTA_REFERENCIA_INTERNA_CERTIFICADA.json", import.meta.url));
+  for (const estado of [200, 400]) {
+    const m = mundo({ certificar: () => ({ estado, cuerpo: real }) }); const p = await m.s.preparar(ctx(), doc()); m.autorizar(p.referencia);
+    const r = await m.s.certificar(ctx(), doc(), confirmar(p)); assert.equal(r.operacion.estado, "desconocida", `HTTP ${estado}`); assert.equal(r.operacion.resultado?.motivoDesconocido, "referencia_ya_certificada");
+  }
   // un rechazo que menciona la referencia de ORIGEN de una nota (no la interna) sigue siendo un rechazo normal
   const m = mundo({ certificar: () => ok({ code: "31", message: "El documento de referencia ya fue anulado" }) }); const p = await m.s.preparar(ctx(), doc()); m.autorizar(p.referencia);
   assert.equal((await m.s.certificar(ctx(), doc(), confirmar(p))).operacion.estado, "rechazada");

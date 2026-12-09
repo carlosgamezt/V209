@@ -230,7 +230,7 @@ export class DigifactGt {
   }
   #saneado(j: Record<string, unknown>): Record<string, unknown> {
     const o: Record<string, unknown> = {};
-    for (const k of ["code", "message", "description", "authNumber", "batch", "serial", "issuedTimeStamp", "enrolledTimeStamp", "taxID", "receiverTaxID", "totalAmount"]) if (j[k] !== undefined) o[k] = typeof j[k] === "string" ? this.#limpio(j[k]) : j[k];
+    for (const k of ["code", "codeError", "message", "description", "authNumber", "batch", "serial", "issuedTimeStamp", "enrolledTimeStamp", "taxID", "receiverTaxID", "totalAmount"]) if (j[k] !== undefined) o[k] = typeof j[k] === "string" ? this.#limpio(j[k]) : j[k];
     return o;   // nunca los *base64* completos ni el token
   }
   #artefactos(j: Record<string, unknown>, pref: string): ArtefactosB64 {
