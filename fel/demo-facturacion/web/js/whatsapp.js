@@ -15,7 +15,7 @@ const PASOS = [["aceptado", "Enviado a Meta"], ["enviado", "Enviado"], ["entrega
 const ORDEN = { solicitado: 0, aceptado: 1, enviado: 2, entregado: 3, leido: 4 };
 const FINAL = new Set(["leido", "no_entregado", "rechazado"]);
 /** Hora de cada paso: la guardada por paso (M-Z26); en envíos anteriores solo se conoce la del último estado. */
-const horaPaso = (u, k) => { const t = k === "aceptado" ? (u.resuelto_en ?? u.creado_en) : u[`${k}_en`] ?? (u.estado === k ? u.estado_en : null); return t ? new Date(t).toLocaleTimeString("es-GT", { hour: "numeric", minute: "2-digit" }) : ""; };
+const horaPaso = (u, k) => { const t = k === "aceptado" ? (u.resuelto_en ?? u.creado_en) : u[`${k}_en`] ?? (u.estado === k ? u.estado_en : null); return t ? new Date(t).toLocaleTimeString("es-GT", { hour: "numeric", minute: "2-digit", second: "2-digit" }) : ""; };
 const TEXTO = {
   solicitado: ["En cola: preparando el PDF para WhatsApp…", "ambar"], aceptado: ["Meta recibió el mensaje.", "verde"], enviado: ["Enviado ✓", "verde"], entregado: ["Entregado ✓✓: ya está en el teléfono del cliente.", "verde"],
   leido: ["Leído ✓✓: el cliente abrió el mensaje.", "verde"], rechazado: ["No se envió", "rojo"], no_entregado: ["Meta no pudo entregarlo", "rojo"], fallido: ["Falló el envío (resultado incierto). Puedes intentar de nuevo.", "ambar"],
