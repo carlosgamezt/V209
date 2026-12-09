@@ -70,6 +70,11 @@ T("otra empresa: no habilitado (las credenciales de TEST son de UNA empresa)", a
   assertEquals(r.status, 200); assertEquals(r.json.habilitado, false);
   assertEquals((await llamar("dueno@t.co", { accion: "preparar", reserva: R1, receptor: { tipoId: "CF" } }, deps(crypto.randomUUID()))).status, 409);
 });
+T("varias empresas de pruebas (cuenta de prueba, 9-dic): cualquiera de la lista queda habilitada; más de 3 o un valor malo, ninguna", async () => {
+  assert((await llamar("dueno@t.co", { accion: "estado", reserva: R1 }, deps(crypto.randomUUID() + ", " + e1))).json.habilitado);
+  assertEquals((await llamar("dueno@t.co", { accion: "estado", reserva: R1 }, deps([1, 2, 3].map(() => crypto.randomUUID()).join(",") + "," + e1))).json.habilitado, false);
+  assertEquals((await llamar("dueno@t.co", { accion: "estado", reserva: R1 }, deps(e1 + ",x"))).json.habilitado, false);
+});
 T("sin sesión, reserva ajena o rol sin caja.cobrar: rechazado", async () => {
   assertEquals((await manejar(null, "{}", D)).status, 401);
   assertEquals((await llamar("recep@t.co", { accion: "preparar", reserva: R1, receptor: { tipoId: "CF" } })).status, 403);
