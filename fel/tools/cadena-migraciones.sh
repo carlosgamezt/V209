@@ -313,6 +313,7 @@ cp_M_Z19() { prueba "M-Z19: control de facturación (sin bloqueo por omisión, b
 cp_M_Z21() { prueba "M-Z21: NDEB certificable en TEST (nunca «de verdad»); los pendientes siguen bloqueados" "PRUEBAS DE M-Z21 OK" PSQL $DATOS -f $D/prueba-nota-debito-test.sql || return 1; }
 cp_M_Z22() { prueba "M-Z22: FPEQ certificable en TEST (nunca «de verdad»); FCAM y FESP siguen bloqueados" "PRUEBAS DE M-Z22 OK" PSQL $DATOS -f $D/prueba-pequeno-contribuyente-test.sql || return 1; }
 cp_M_Z24() { prueba "M-Z24: FPEQ certificable de verdad (solo FACT y FPEQ); los demás no cambian" "PRUEBAS DE M-Z24 OK" PSQL $DATOS -f $D/prueba-pequeno-contribuyente-real.sql || return 1; }
+cp_M_Z26() { prueba "M-Z26: cada estado de WhatsApp guarda su hora; historial con horas; tabla cerrada" "PRUEBAS DE M-Z26 OK" PSQL $DATOS -f $D/prueba-whatsapp-horas-estado.sql || return 1; }
 cp_M_Z7() { prueba "M-Z7: nexa_app lee el catálogo de tipos (solo SELECT, política propia, RLS activa)" "PRUEBAS DE M-Z7 OK" PSQL $DATOS -f $D/prueba-catalogo-tipos.sql || return 1; }
 cp_M_Z25() { prueba "M-Z25: authenticated usa el esquema de datos; nada abierto a anon" "PRUEBAS DE M-Z25 OK" PSQL $DATOS -f $D/prueba-uso-esquema.sql || return 1; }
 cp_M_Z23() { prueba "M-Z23: candado de producción (empresa habilitada por la plataforma y tipo habilitado de verdad; TEST igual)" "PRUEBAS DE M-Z23 OK" PSQL $DATOS -f $D/prueba-candado-produccion.sql || return 1; }

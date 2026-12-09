@@ -1,5 +1,6 @@
 // Envío de la factura certificada por WhatsApp (Cloud API de Meta). El servidor decide TODO (permisos, estado, teléfonos autorizados, duplicados, límites): la pantalla solo pide y muestra.
-// Sin sondeos: el estado se lee al abrir la factura y con «Actualizar»; Meta lo confirma por su webhook en el servidor.
+// Meta confirma cada estado por su webhook en el servidor. La tarjeta se actualiza SOLA mientras el último envío no termina (hasta «Leído» o un error):
+// consultas espaciadas (4 s el primer minuto, luego 15 s y 60 s), solo con la pestaña visible y la factura abierta, y se detiene a los 15 minutos (queda «Actualizar»).
 import { h, boton, campo, insignia, poner, mensajeError } from "/app/js/ui.js";
 import { icono } from "/app/js/icons.js";
 import { api } from "./api.js";
@@ -12,6 +13,9 @@ export const estadoWhatsApp = () => (estadoP ??= api.whatsappEstado().catch(() =
 export const legible = (t) => (/^502\d{8}$/.test(t) ? `+502 ${t.slice(3, 7)} ${t.slice(7)}` : `+${t}`);
 const PASOS = [["aceptado", "Enviado a Meta"], ["enviado", "Enviado"], ["entregado", "Entregado"], ["leido", "Leído"]];
 const ORDEN = { solicitado: 0, aceptado: 1, enviado: 2, entregado: 3, leido: 4 };
+const FINAL = new Set(["leido", "no_entregado", "rechazado"]);
+/** Hora de cada paso: la guardada por paso (M-Z26); en envíos anteriores solo se conoce la del último estado. */
+const horaPaso = (u, k) => { const t = k === "aceptado" ? (u.resuelto_en ?? u.creado_en) : u[`${k}_en`] ?? (u.estado === k ? u.estado_en : null); return t ? new Date(t).toLocaleTimeString("es-GT", { hour: "numeric", minute: "2-digit" }) : ""; };
 const TEXTO = {
   solicitado: ["En cola: preparando el PDF para WhatsApp…", "ambar"], aceptado: ["Meta recibió el mensaje.", "verde"], enviado: ["Enviado ✓", "verde"], entregado: ["Entregado ✓✓: ya está en el teléfono del cliente.", "verde"],
   leido: ["Leído ✓✓: el cliente abrió el mensaje.", "verde"], rechazado: ["No se envió", "rojo"], no_entregado: ["Meta no pudo entregarlo", "rojo"], fallido: ["Falló el envío (resultado incierto). Puedes intentar de nuevo.", "ambar"],
@@ -44,17 +48,30 @@ export function cajaWhatsAppFactura({ telefonoCliente }) {
 export function panelWhatsApp({ doc }) {
   if (doc.estado_fiscal !== "certificado") return null;
   const cuerpo = h("div", {}), raiz = h("div", { class: "card card-whatsapp", "data-panel": "whatsapp", hidden: true }, h("h2", { class: "card-t" }, icono("share"), " WhatsApp"), cuerpo);
-  let est = null, envios = [], ocupado = false, aviso = "", intentos = 0;
+  let est = null, envios = [], ocupado = false, aviso = "", intentos = 0, vivo = null;
   async function cargar() {
     est = await estadoWhatsApp(); if (!est.habilitado || !(est.puedeVer || est.puedeEnviar)) { raiz.hidden = true; return; }
     try { envios = est.puedeVer ? (await api.whatsapps(doc.id)).envios : []; } catch (e) { envios = []; aviso = mensajeError(e); }
-    raiz.hidden = false; pintar();
-    // el envío automático al certificar sale en segundo plano: si la factura se acaba de certificar y aún no aparece, se vuelve a mirar (máximo 3 veces)
-    if (!envios.length && est.puedeVer && intentos < 3 && Date.now() - new Date(doc.certificacion_verificada_en ?? doc.actualizado_en ?? 0).getTime() < 180000) { intentos++; setTimeout(() => { if (raiz.isConnected) cargar(); }, 6000); }
+    raiz.hidden = false; pintar(); seguir();
+  }
+  /** Actualización en vivo, acotada: solo mientras haya algo que esperar (envío automático recién certificado o último envío sin terminar). */
+  function seguir(reinicio = false) {
+    if (reinicio) vivo = null;
+    const u = envios[0], recien = !u && Date.now() - new Date(doc.certificacion_verificada_en ?? doc.actualizado_en ?? 0).getTime() < 180000;
+    if (!est?.puedeVer || !(recien || (u && !FINAL.has(u.estado)))) { vivo = null; return; }
+    vivo ??= { desde: Date.now(), n: 0 };
+    const t = Date.now() - vivo.desde; if (t > 15 * 60000 || (recien && ++intentos > 30)) { vivo = null; return; }
+    const espera = t < 60000 ? 4000 : t < 4 * 60000 ? 15000 : 60000;
+    setTimeout(async () => {
+      if (!raiz.isConnected || vivo === null) return;
+      if (document.visibilityState !== "visible") { seguir(); return; }   // pestaña oculta: no consulta, solo espera
+      try { const nuevos = (await api.whatsapps(doc.id)).envios; const cambio = JSON.stringify(nuevos) !== JSON.stringify(envios); envios = nuevos; if (cambio && !ocupado) pintar(); } catch { /* se reintenta en la siguiente vuelta */ }
+      seguir();
+    }, espera);
   }
   function pintar() {
     const u = envios[0], n = u ? ORDEN[u.estado] ?? -1 : -1;
-    const pasos = u ? h("ol", { class: "wa-pasos", "aria-label": "Avance del envío" }, ...PASOS.map(([k, t]) => h("li", { class: ORDEN[k] <= n ? "ok" : "" }, t))) : null;
+    const pasos = u ? h("ol", { class: "wa-pasos", "aria-label": "Avance del envío" }, ...PASOS.map(([k, t]) => h("li", { class: ORDEN[k] <= n ? "ok" : "" }, h("span", {}, t), ORDEN[k] <= n && horaPaso(u, k) ? h("small", { class: "wa-hora" }, horaPaso(u, k)) : null))) : null;
     const [txt, tono] = u ? TEXTO[u.estado] ?? [u.estado, "gris"] : ["Esta factura no se ha enviado por WhatsApp.", "gris"];
     const motivo = u?.error_codigo ? MOTIVO[u.error_codigo] ?? "Motivo: " + u.error_codigo.replaceAll("_", " ") : "";
     const entrada = h("input", { type: "tel", inputmode: "tel", maxlength: 20, id: "wa-telefono", placeholder: "5555 1234", value: u ? legible(u.telefono) : "" });
@@ -64,10 +81,10 @@ export function panelWhatsApp({ doc }) {
     const btn = puede ? boton(reenvio ? "Reenviar por WhatsApp" : "Enviar por WhatsApp", { tipo: reenvio ? "sec" : "pri", id: "wa-enviar", disabled: ocupado, onclick: async () => {
       const t = entrada.value.trim(); if (!RE_TEL.test(t)) { avisoEl.textContent = "Escribe un teléfono válido (8 dígitos o con código de país)."; entrada.focus(); return; }
       ocupado = true; btn.disabled = true; avisoEl.textContent = "Enviando…";
-      try { const r = await api.enviarWhatsApp(doc.id, { telefono: t, clave: clave("wa"), ...(reenvio ? { reenvio: true } : {}) }); aviso = r.repetido ? "Esa solicitud ya se había enviado." : ""; envios = (await api.whatsapps(doc.id)).envios; }
+      try { const r = await api.enviarWhatsApp(doc.id, { telefono: t, clave: clave("wa"), ...(reenvio ? { reenvio: true } : {}) }); aviso = r.repetido ? "Esa solicitud ya se había enviado." : ""; envios = (await api.whatsapps(doc.id)).envios; seguir(true); }
       catch (e) { aviso = mensajeError(e); } finally { ocupado = false; pintar(); }
     } }) : null;
-    const actualizar = u ? boton("Actualizar", { tipo: "sec", id: "wa-actualizar", onclick: async () => { try { envios = (await api.whatsapps(doc.id)).envios; aviso = ""; } catch (e) { aviso = mensajeError(e); } pintar(); } }) : null;
+    const actualizar = u ? boton("Actualizar", { tipo: "sec", id: "wa-actualizar", onclick: async () => { try { envios = (await api.whatsapps(doc.id)).envios; aviso = ""; } catch (e) { aviso = mensajeError(e); } pintar(); seguir(true); } }) : null;
     const hist = envios.length > 1 ? h("details", { class: "wa-hist" }, h("summary", {}, `Historial (${envios.length})`), h("ul", {}, ...envios.map((e) => h("li", {}, h("span", {}, `${legible(e.telefono)} · ${TEXTO[e.estado]?.[0].split(":")[0].replace(/\.$/, "") ?? e.estado}${e.origen === "reenvio" ? " · reenvío" : e.origen === "automatico" ? " · al certificar" : ""}`), h("span", { class: "mut" }, new Date(e.estado_en ?? e.resuelto_en ?? e.creado_en).toLocaleString("es-GT", { dateStyle: "short", timeStyle: "short" })))))) : null;
     poner(cuerpo, pasos, h("div", { class: "wa-estado" }, insignia(txt, tono)), motivo ? h("p", { class: "mut wa-motivo" }, motivo) : null,
       puede ? h("div", { class: "form" }, campo("WhatsApp del cliente", entrada), h("div", { class: "acciones-fila" }, btn, actualizar)) : actualizar, avisoEl, hist,

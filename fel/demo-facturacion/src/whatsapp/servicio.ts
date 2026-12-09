@@ -48,7 +48,7 @@ export interface ConfigWhatsApp {
 }
 export interface CtxWhatsApp { empresaId: string; actorId: string; permisos: string[] }
 export interface PeticionWhatsApp { documentoId: string; telefono?: string; clave: string; reenvio?: boolean; origen?: "manual" | "automatico" | "anulacion"; /** El PDF con formato de NEXA (carta), armado por el servidor en el momento; con él se envía la identidad de NEXA y no el PDF del certificador. Nunca viene del navegador. */ pdfNexa?: () => Promise<Uint8Array> }
-export interface EnvioWhatsAppPublico { id: string; telefono: string; origen: string; estado: string; proveedor: string; error_codigo: string | null; creado_en: string; resuelto_en: string | null; estado_en: string | null }
+export interface EnvioWhatsAppPublico { id: string; telefono: string; origen: string; estado: string; proveedor: string; error_codigo: string | null; creado_en: string; resuelto_en: string | null; estado_en: string | null; enviado_en?: string | null; entregado_en?: string | null; leido_en?: string | null }
 
 const ESTADOS_NO_ENVIABLES: Record<string, string> = {
   ninguno: "La factura todavía no está certificada.", pendiente_certificacion: "La factura está pendiente de certificación.", por_verificar: "La certificación de la factura está por verificar.",
@@ -183,6 +183,6 @@ export class ServicioWhatsApp {
   }
 
   #publico(f: Obj): EnvioWhatsAppPublico {
-    return { id: String(f.id), telefono: String(f.telefono), origen: String(f.origen), estado: String(f.estado), proveedor: String(f.proveedor), error_codigo: f.error_codigo ? String(f.error_codigo) : null, creado_en: ISO(f.creado_en)!, resuelto_en: ISO(f.resuelto_en), estado_en: ISO(f.estado_en) };
+    return { id: String(f.id), telefono: String(f.telefono), origen: String(f.origen), estado: String(f.estado), proveedor: String(f.proveedor), error_codigo: f.error_codigo ? String(f.error_codigo) : null, creado_en: ISO(f.creado_en)!, resuelto_en: ISO(f.resuelto_en), estado_en: ISO(f.estado_en), enviado_en: ISO(f.enviado_en), entregado_en: ISO(f.entregado_en), leido_en: ISO(f.leido_en) };
   }
 }
