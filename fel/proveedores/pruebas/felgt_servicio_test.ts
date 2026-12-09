@@ -150,6 +150,7 @@ Deno.test("certificación feliz: un solo envío, referencia en la Adenda, y repe
   const m = mundo(); const p = await m.s.preparar(ctx(), doc()); m.autorizar(p.referencia);
   const r = await m.s.certificar(ctx(), doc(), confirmar(p)); assert.equal(r.reutilizada, false); assert.equal(r.operacion.estado, "certificada"); assert.equal(r.operacion.resultado?.autorizacion, AUT); assert.equal(r.operacion.resultado?.serie, "A001");
   assert.equal(m.envios(), 1); assert.equal(referenciaEnviada(m.llamadas.find((l) => l.ruta.startsWith("/v2/transform/nuc_json"))!), p.referencia);
+  assert.equal(r.operacion.resultado?.conciliada, undefined, "una certificación normal no lleva la marca de conciliada");
   const otra = await m.s.certificar(ctx(), doc(), confirmar(p)); assert.equal(otra.reutilizada, true); assert.equal(m.envios(), 1, "repetir no vuelve a enviar");
   await rechaza(m.s.preparar(ctx(), doc()), "ESTADO");   // ya certificado: no se prepara otro envío
   const sale = JSON.stringify([r, otra, m.aud]); assert.ok(!sale.includes(CLAVE) && !sale.includes("firma-secreta") && !sale.includes("JVBERi0x") && !sale.includes("PD94bWw="), "ni credenciales, ni token, ni documentos en bruto");
@@ -228,6 +229,7 @@ Deno.test("conciliación: si Digifact ya la tiene, queda «certificada» con sus
   const m = mundo({ certificar: () => { throw new Error("corte"); }, reporte: (ref) => ok({ REQUEST_DATA: [{ Respuesta: "1" }], RESPONSE: [fila(ref!)] }) });
   const p = await m.s.preparar(ctx(), doc()); m.autorizar(p.referencia); await m.s.certificar(ctx(), doc(), confirmar(p));
   const c = await m.s.conciliar(ctx(), p.operacionId); assert.equal(c.resultado, "certificada"); assert.equal(c.operacion.resultado?.autorizacion, AUT); assert.equal(m.envios(), 1);
+  assert.equal(c.operacion.resultado?.conciliada, true, "queda la marca de conciliada (el listado la resalta «Revisar»)"); assert.equal(c.operacion.resultado?.motivoPrevio, "corte");
   assert.equal((await m.s.conciliar(ctx(), p.operacionId)).resultado, "sin_cambios", "conciliar es idempotente");
   const m2 = mundo({ certificar: () => { throw new Error("corte"); }, reporte: () => ok({ REQUEST_DATA: [{ Respuesta: "1" }], RESPONSE: [fila("00000000-0000-5000-8000-0000000000ff")] }) });
   const p2 = await m2.s.preparar(ctx(), doc()); m2.autorizar(p2.referencia); await m2.s.certificar(ctx(), doc(), confirmar(p2));

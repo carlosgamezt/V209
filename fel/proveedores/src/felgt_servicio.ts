@@ -47,7 +47,7 @@ export interface OperacionGt {
   id: string; empresaId: string; documentoId: string; referencia: string; hash: string; huellaEmisor: string; fechaEmision: string; establecimiento: number; total: string;
   /** Proveedor y ambiente REALES con que se preparó la operación (los fija el servidor desde el adaptador; inmutables). */ proveedor?: "digifact"; ambiente?: "test" | "produccion";
   estado: EstadoOpGt; creada: number; actualizada: number; actorId: string; intentoDelDocumento: number; intentosConciliacion: number; /** veces que se renovó la vigencia de la preparación (0 si nunca) */ renovaciones?: number;
-  resultado?: { autorizacion?: string; serie?: string; numero?: string; fechaCertificacion?: string; codigo?: string; mensaje?: string; motivoDesconocido?: string; fechaReporte?: string; fechaReporteFin?: string };
+  resultado?: { autorizacion?: string; serie?: string; numero?: string; fechaCertificacion?: string; codigo?: string; mensaje?: string; motivoDesconocido?: string; fechaReporte?: string; fechaReporteFin?: string; conciliada?: boolean; motivoPrevio?: string };
 }
 export interface AlmacenGt {
   /** ¿Sobrevive a un reinicio? Sin esto no se envía nada real. */
@@ -485,7 +485,8 @@ export class ServicioFelGt {
     if (r.tipo === "encontrado") {
       if (r.documento.referenciaInterna.toUpperCase() !== op.referencia.toUpperCase()) throw new ErrorFelGt("ESTADO", "El reporte devolvió otra referencia: no se concilia");
       let n: OperacionGt | null;
-      try { n = await this.d.almacen.transicion(ctx.empresaId, op.id, ["desconocida"], { estado: "certificada", actualizada: ahora, resultado: { autorizacion: r.documento.autorizacion, serie: r.documento.serie, numero: r.documento.numero, fechaCertificacion: r.documento.fechaCertificacion } }); }
+      try { n = await this.d.almacen.transicion(ctx.empresaId, op.id, ["desconocida"], { estado: "certificada", actualizada: ahora, resultado: { autorizacion: r.documento.autorizacion, serie: r.documento.serie, numero: r.documento.numero, fechaCertificacion: r.documento.fechaCertificacion,
+        conciliada: true, ...(op.resultado?.motivoDesconocido ? { motivoPrevio: op.resultado.motivoDesconocido } : {}) } }); }   // «conciliada»: la factura tuvo una respuesta dudosa y se confirmó consultando a Digifact; el listado la marca «Revisar» (Carlos 9-dic)
       catch { await this.#aud("digifact_test.resultado_no_registrable", ctx, { operacion: op.id, referencia: op.referencia }); throw new ErrorFelGt("ESTADO", "Digifact devolvió una autorización que ya pertenece a otro documento: requiere revisión manual; no se modificó nada"); }
       await this.#aud("digifact_test.conciliada", ctx, { operacion: op.id, resultado: "encontrado" });
       return { resultado: "certificada" as const, operacion: this.#publica(n ?? op), ...(n ? await this.#sellar(ctx, n) : {}) };

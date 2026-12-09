@@ -24,6 +24,8 @@ export function etiquetasEstado(d) {
       : esSimulado(d) ? h("span", { class: "tag tag-sim", title: "Estado simulado: sin valor fiscal", "data-simulado": "1" }, `SIM · ${ft}`) : insignia(ft, ftono));
   }
   if (d.alertas > 0) tags.push(insignia("Alerta abierta", "rojo"));
+  // M-Z27 (Carlos 9-dic): respuesta dudosa de Digifact (sin confirmar, o confirmada consultando a Digifact): queda resaltada para que alguien la revise
+  if (d.revisar) tags.push(h("span", { class: "tag tag-ambar", title: "Digifact dio una respuesta dudosa al certificar. Revisa esta factura (detalle en la sección Digifact).", "data-revisar": "1" }, "⚑ Revisar"));
   return tags;
 }
 
