@@ -26,7 +26,8 @@ s = s.replace(a, '<script>window.HOT_DEMO=1' + (';window.HOT_DEMO_REG=' + json.d
 if cli == 'gods':
     m = "const MARCAS=[{clave:'hoteldelrio',"
     assert s.count(m) == 1, 'no se encontró MARCAS'
-    s = s.replace(m, "const MARCAS=[{clave:'hotelgodsblessing',nombre:'Hotel God’s Blessing',logo:'marcas/gods-blessing/logo.png',icono:'marcas/gods-blessing/icono.png'},{clave:'hoteldelrio',")
+    i = s.index(m); j = s.index('];', i)
+    s = s[:i] + "const MARCAS=[{clave:'hotelgodsblessing',nombre:'Hotel God’s Blessing',logo:'marcas/gods-blessing/logo.png',icono:'marcas/gods-blessing/icono.png'}" + s[j:]
     s = s.replace('</head>', '<style>html[data-tema=oscuro] img#brandHotel,html[data-tema=oscuro] img#cabLogo{content:url(marcas/gods-blessing/logo-oscuro.png)}@media (max-width:700px){img#cabLogo,html[data-tema=oscuro] img#cabLogo{content:url(marcas/gods-blessing/marca.png)}}</style></head>', 1)
 b = 'function semilla(){'
 assert s.count(b) == 1, 'no se encontró semilla()'
@@ -38,8 +39,7 @@ open(sys.argv[1], 'w', encoding='utf-8').write(s)
 PY
 cp hotel/vista-previa/demo-rio.js hotel/vista-previa/bienvenida.js hotel/vista-previa/recibo-whatsapp.js hotel/vista-previa/paseo.js "$OUT/"; [ -z "$REG" ] || cp hotel/vista-previa/registro.js "$OUT/"
 cp nexa/apple/hotel.css nexa/apple/nexa-apple-v48.css nexa/apple/nexa-apple-fijo.css nexa/apple/InterVariable.woff2 nexa/apple/tema.js nexa/apple/oscuro-hotel.css "$OUT/apple/"
-cp nexa/marcas/hotel-del-rio/logo.svg nexa/marcas/hotel-del-rio/icono.svg "$OUT/marcas/hotel-del-rio/"
-[ "$CLIENTE" != gods ] || cp hotel/vista-previa/marcas/gods-blessing/*.png "$OUT/marcas/gods-blessing/"
+if [ "$CLIENTE" = gods ]; then rmdir "$OUT/marcas/hotel-del-rio"; cp hotel/vista-previa/marcas/gods-blessing/*.png "$OUT/marcas/gods-blessing/"; else cp nexa/marcas/hotel-del-rio/logo.svg nexa/marcas/hotel-del-rio/icono.svg "$OUT/marcas/hotel-del-rio/"; fi
 cp nexa/apple-touch-icon.png nexa/icon-192.png "$OUT/"
 printf '/*\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n' > "$OUT/_headers"
 # guardas: ninguna clave ni configuración de NEXA; la única dirección de Supabase permitida es la de la función hotel-demo
