@@ -26,5 +26,7 @@ run epp_sql ../epp/test_epp_sql.sh
 run epp_pantalla node ../epp/prueba.cjs
 run vacaciones_sql ../vacaciones/test_vacaciones_sql.sh
 run vacaciones_pantalla node ../vacaciones/prueba.cjs
+run ausencias_sql ../ausencias/test_ausencias_sql.sh
+run ausencias_pantalla node ../ausencias/prueba.cjs
 run cache_movil node cache_test.cjs --root $R --out $T/c.json --cache true --movil $X --caps "$C"
 [ $fall = 0 ] && echo "SUITE INTEGRAL OK" || echo "SUITE INTEGRAL CON FALLOS"; exit $fall
