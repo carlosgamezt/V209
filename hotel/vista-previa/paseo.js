@@ -16,24 +16,24 @@
   const abrirCI=()=>{if(!(dlgOn()&&$('#dlg #fIn'))){ir_('inicio');clic('[data-paso="in"]')}};
 
   /* Pasos: v/tab = pantalla, el = qué se resalta (alternativas con |), antes = acción previa, si = condición */
-  const P=[
-    {t:'Bienvenido a Nexa Hotel',d:'Este paseo te muestra todas las opciones del sistema, pantalla por pantalla. Puedes salir cuando quieras con «Omitir todo» o la X y volver a abrirlo con el botón del libro arriba.',antes:()=>ir_('inicio')},
+  const TODOS=[
+    {c:1,t:'Bienvenido a Nexa Hotel',d:'Este paseo te muestra todas las opciones del sistema, pantalla por pantalla. Puedes salir cuando quieras con «Omitir todo» o la X y volver a abrirlo con el botón del libro arriba.',antes:()=>ir_('inicio')},
     {t:'Menú principal',d:'Desde aquí entras a cada parte del hotel. Solo aparecen las opciones que el puesto de la persona puede usar.',el:'#nav|#mobile'},
     {t:'Buscador',d:'Escribe el nombre de un huésped, el número de habitación o el código de la reservación y llegas directo.',el:'.gbusca|[data-act="buscarMovil"]'},
     {t:'Avisos',d:'Aquí llegan los avisos del turno: check-in hechos, cobros, habitaciones listas.',el:'#campana'},
     {t:'Inicio',d:'El tablero del turno: lo que tiene que pasar hoy en el hotel.',el:nav('inicio'),antes:()=>ir_('inicio')},
-    {t:'Indicadores del día',d:'Llegadas atendidas, salidas, lo que falta cobrar hoy, ocupación de esta noche y habitaciones por limpiar.',el:'.ini-metrics'},
+    {c:1,antes:()=>ir_('inicio'),t:'Indicadores del día',d:'Llegadas atendidas, salidas, lo que falta cobrar hoy, ocupación de esta noche y habitaciones por limpiar.',el:'.ini-metrics'},
     {t:'Llegan hoy',d:'Las reservaciones que llegan hoy. Con «Check-in» registras al huésped, cobras y facturas en un solo paso.',el:card('Llegan hoy')},
     {t:'Salen hoy',d:'Quienes salen hoy y cuánto deben. «Check-out» muestra el desglose, cobra lo pendiente y deja la habitación por limpiar.',el:card('Salen hoy')},
     {t:'Ocupación de 14 días',d:'Cómo viene el hotel en las próximas dos semanas, noche por noche.',el:card('Ocupación')},
     {t:'Pendientes del turno',d:'Lo que necesita atención: mantenimiento, llegadas que no se presentaron y pagos por verificar en el banco.',el:card('Pendientes')},
     {t:'Nueva reservación',d:'Crea una reservación desde cualquier pantalla.',el:'[data-act="nuevaRes"]'},
     {t:'Check-in: datos del huésped',d:'Abrimos un check-in de ejemplo. Primero se confirman el huésped y la habitación.',si:hayCI,antes:abrirCI,el:'#dlg .ci-cab|#dlg form'},
-    {t:'Check-in: factura FEL de la SAT',d:'Escribe el NIT o el DPI y el nombre aparece solo. La factura electrónica FEL se certifica en segundos, ahora o al check-out. Sin NIT sale como Consumidor final.',si:hayCI,antes:abrirCI,el:'#dlg .fac-card|#dlg form'},
-    {t:'Check-in: cobro',d:'Toda la estadía o por noches. Efectivo, tarjeta, transferencia, depósito o pago mixto: la última forma se llena sola con lo que falta.',si:hayCI,antes:abrirCI,el:'#dlg #cobLineas|#dlg .cob-cab|#dlg form'},
-    {t:'Hacer check-in',d:'Un solo botón registra la llegada, el cobro y la factura. En la demo nada se cobra de verdad.',si:hayCI,antes:abrirCI,el:'#dlg .ci-pie|#dlg .ci-acc|#dlg button.primary'},
+    {c:1,t:'Check-in: factura FEL de la SAT',d:'Escribe el NIT o el DPI y el nombre aparece solo. La factura electrónica FEL se certifica en segundos, ahora o al check-out. Sin NIT sale como Consumidor final.',si:hayCI,antes:abrirCI,el:'#dlg .fac-card|#dlg form'},
+    {c:1,t:'Check-in: cobro',d:'Toda la estadía o por noches. Efectivo, tarjeta, transferencia, depósito o pago mixto: la última forma se llena sola con lo que falta.',si:hayCI,antes:abrirCI,el:'#dlg #cobLineas|#dlg .cob-cab|#dlg form'},
+    {c:1,t:'Hacer check-in',d:'Un solo botón registra la llegada, el cobro y la factura. En la demo nada se cobra de verdad.',si:hayCI,antes:abrirCI,el:'#dlg .ci-pie|#dlg .ci-acc|#dlg button.primary'},
     {t:'Reservaciones',d:'El calendario de todas las habitaciones.',el:nav('reservaciones'),antes:()=>ir_('reservaciones','calendario')},
-    {t:'Calendario',d:'Cada fila es una habitación y cada columna una noche. Toca una noche libre para reservar; toca una reservación para verla.',el:'#resCuerpo'},
+    {c:1,antes:()=>ir_('reservaciones','calendario'),t:'Calendario',d:'Cada fila es una habitación y cada columna una noche. Toca una noche libre para reservar; toca una reservación para verla.',el:'#resCuerpo'},
     {t:'Lista de reservaciones',d:'Las mismas reservaciones en lista, para buscar y revisar rápido.',el:tab('reservaciones','lista'),antes:()=>ir_('reservaciones','lista')},
     {t:'Formulario de reservación',d:'Habitación, fechas, huésped, teléfono, canal (directo, Booking, WhatsApp…), hora de llegada y anticipo. El total se calcula con la tarifa.',antes:()=>{ir_('reservaciones','calendario');clic('[data-act="nuevaRes"]')},si:()=>!!pick('[data-act="nuevaRes"]'),el:'#dlg #fRes|#dlg form'},
     {t:'Estadías',d:'Los huéspedes que están en el hotel.',el:nav('estadias'),antes:()=>ir_('estadias','encasa')},
@@ -51,7 +51,7 @@
     {t:'Movimientos',d:'Cada cobro del turno. Las transferencias y depósitos se marcan como verificados cuando aparecen en el banco.',el:tab('caja','movimientos'),antes:()=>ir_('caja','movimientos')},
     {t:'Cierres de caja',d:'El historial de cierres con lo esperado, lo contado y la diferencia.',el:tab('caja','cierres'),antes:()=>ir_('caja','cierres')},
     {t:'Facturas',d:'Todas las facturas: ver, imprimir en ticket o carta, y enviar al cliente.',el:tab('caja','fel'),antes:()=>ir_('caja','fel')},
-    {t:'El plus: FEL y WhatsApp en segundos',d:'Nexa factura con FEL de la SAT: la factura se certifica en segundos. Y se envía al WhatsApp del huésped en unos segundos, con monitoreo: ves si fue enviada, entregada y leída.',el:'[data-tab="caja:fel"]'},
+    {c:1,antes:()=>ir_('caja','fel'),t:'El plus: FEL y WhatsApp en segundos',d:'Nexa factura con FEL de la SAT: la factura se certifica en segundos. Y se envía al WhatsApp del huésped en unos segundos, con monitoreo: ves si fue enviada, entregada y leída.',el:'[data-tab="caja:fel"]'},
     {t:'Recibo por WhatsApp',d:'En esta demo, al cobrar se genera un recibo de Nexa. Con el botón «WhatsApp» del recibo se lo mandas al huésped.',el:'[data-tab="caja:movimientos"]'},
     {t:'Gestión',d:'La configuración del hotel, para el administrador.',el:nav('gestion'),antes:()=>ir_('gestion','hoteles')},
     {t:'Hoteles',d:'Tus hoteles, su nombre y logo. Puedes tener varios en la misma cuenta.',el:tab('gestion','hoteles')},
@@ -62,9 +62,9 @@
     {t:'Configuración',d:'Horas de check-in y check-out, factura electrónica y otros ajustes.',el:tab('gestion','config'),antes:()=>ir_('gestion','config')},
     {t:'Cierre del día',d:'Al final del día: llegadas que no se presentaron, cobros y caja. Queda guardado el resumen.',el:nav('cierre'),antes:()=>ir_('cierre')},
     {t:'Reportes',d:'Ocupación, tarifa promedio, ingresos, canales y comparativo. Se pueden exportar.',el:nav('reportes'),antes:()=>ir_('reportes')},
-    {t:'Mi cuenta: ver cada puesto',d:'En la demo puedes cambiar de puesto (Recepción, Cajero, Limpieza…) y ver exactamente lo que ve esa persona.',el:'.rol-sel:not(.nx-tema-sel)',antes:()=>ir_('cuenta')},
+    {c:1,t:'Mi cuenta: ver cada puesto',d:'En la demo puedes cambiar de puesto (Recepción, Cajero, Limpieza…) y ver exactamente lo que ve esa persona.',el:'.rol-sel:not(.nx-tema-sel)',antes:()=>ir_('cuenta')},
     {t:'Apariencia',d:'Modo claro, oscuro o automático según el teléfono.',el:'.nx-tema-sel'},
-    {t:'¡Listo!',d:'Ya conoces todo Nexa Hotel, con factura FEL de la SAT y envío por WhatsApp en segundos. Ahora pruébalo: haz un check-in, cobra y manda el recibo por WhatsApp. Nada de lo que hagas se guarda ni se cobra. Tienes 1 mes de prueba gratis, sin compromiso. ¿Dudas o quieres empezar? Carlos Gámez, asesor de ventas de Nexa FEL: Tel. 4226 5795.',antes:()=>ir_('inicio'),fin:1}
+    {c:1,t:'¡Listo!',d:'Ahora pruébalo tú: haz un check-in, cobra y manda el recibo por WhatsApp. Nada se guarda ni se cobra. Empieza con 1 mes de prueba gratis, sin compromiso. Carlos Gámez · Nexa FEL · Tel. 4226 5795.',antes:()=>ir_('inicio'),fin:1}
   ];
 
   const css=document.createElement('style');css.textContent=`
@@ -85,11 +85,14 @@
   .px-ant{background:rgba(255,255,255,.1);border:0;color:#fff}.px-ant[disabled]{opacity:.35;cursor:default}
   .px-sig{background:#0071E3;border:0;color:#fff;font-weight:600}
   .px-ab{display:inline-grid;place-items:center}
+  .px-cta{display:grid;gap:8px;margin:0 0 12px}.px-cta[hidden]{display:none}
+  .px-wa{display:block;text-align:center;background:#25A244;color:#fff;font-weight:600;border-radius:10px;padding:11px 12px;text-decoration:none;font-size:15px}
+  .px-otra{background:none;border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:10px;padding:9px;font:inherit;font-size:14px;cursor:pointer}
   @media (max-width:640px){.px-card{left:12px!important;right:12px;width:auto}}
   @media (prefers-reduced-motion:reduce){.px-anillo,.px-card,.px-barra i{transition:none}}`;
   document.head.appendChild(css);
 
-  let i=0,root,anillo,cardEl,act=false,obs=null;
+  let i=0,root,anillo,cardEl,act=false,obs=null,P=TODOS,modo='completo';
   const reg=n=>{try{window.__hotDemo&&window.__hotDemo.push('a',n)}catch(_){}};
   const libro='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z M4 19V5 M8 7h7"/></svg>';
   /* el paseo es un <dialog> modal: al abrirse después de otro diálogo queda encima y es lo único que se puede tocar */
@@ -98,10 +101,10 @@
   function montar(){
     root=document.createElement('dialog');root.className='px-root';root.setAttribute('aria-labelledby','pxT');
     root.addEventListener('cancel',e=>{e.preventDefault();cerrar('cerrar')});
-    root.innerHTML=`<div class="px-anillo" hidden></div><div class="px-card"><div class="px-top">${libro}<span id="pxN"></span><button type="button" class="px-x" aria-label="Cerrar paseo">×</button></div><div class="px-barra"><i></i></div><h3 id="pxT"></h3><p id="pxD"></p><div class="px-pie"><button type="button" class="px-omit">Omitir todo</button><button type="button" class="px-ant">‹ Anterior</button><button type="button" class="px-sig">Siguiente ›</button></div></div>`;
+    root.innerHTML=`<div class="px-anillo" hidden></div><div class="px-card"><div class="px-top">${libro}<span id="pxN"></span><button type="button" class="px-x" aria-label="Cerrar paseo">×</button></div><div class="px-barra"><i></i></div><h3 id="pxT"></h3><p id="pxD"></p><div class="px-cta" hidden><a class="px-wa" target="_blank" rel="noopener" href="https://wa.me/50242265795?text=Hola%20Carlos%2C%20vi%20la%20demo%20de%20Nexa%20Hotel%20y%20quiero%20mi%20mes%20de%20prueba%20gratis">Quiero mi mes gratis por WhatsApp</a><button type="button" class="px-otra">Ver el paseo completo</button></div><div class="px-pie"><button type="button" class="px-omit">Omitir todo</button><button type="button" class="px-ant">‹ Anterior</button><button type="button" class="px-sig">Siguiente ›</button></div></div>`;
     document.body.appendChild(root);anillo=root.querySelector('.px-anillo');cardEl=root.querySelector('.px-card');
     root.querySelector('.px-x').onclick=()=>cerrar('cerrar');root.querySelector('.px-omit').onclick=()=>cerrar('omitir');
-    root.querySelector('.px-ant').onclick=()=>mover(-1);root.querySelector('.px-sig').onclick=()=>mover(1);
+    root.querySelector('.px-ant').onclick=()=>mover(-1);root.querySelector('.px-wa').onclick=()=>reg('cta:whatsapp paseo');root.querySelector('.px-otra').onclick=()=>{cerrar('fin');iniciar('completo')};root.querySelector('.px-sig').onclick=()=>mover(1);
   }
   function ubicar(el){
     const W=innerWidth,H=innerHeight,m=12;
@@ -127,7 +130,8 @@
     const tot=P.length;
     root.querySelector('#pxN').textContent=`PASO ${i+1} DE ${tot}`;
     root.querySelector('.px-barra i').style.width=Math.round((i+1)*100/tot)+'%';
-    root.querySelector('#pxT').textContent=p.t;root.querySelector('#pxD').textContent=p.d;
+    root.querySelector('#pxT').textContent=p.t;root.querySelector('#pxD').textContent=(i===0&&modo==='corto')?'Paseo rápido: en 2 minutos ves lo más importante, el check-in con factura FEL y el envío por WhatsApp. Puedes salir cuando quieras.':p.d;
+    const cta=root.querySelector('.px-cta');cta.hidden=!p.fin;
     root.querySelector('.px-ant').disabled=i===0;
     root.querySelector('.px-sig').textContent=p.fin?'Terminar':'Siguiente ›';
     requestAnimationFrame(()=>{
@@ -156,23 +160,23 @@
   }
   const re=()=>{if(act)ubicar(elAct&&document.contains(elAct)?elAct:null)};
   const tecla=e=>{if(!act)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cerrar('cerrar')}else if(e.key==='ArrowRight'){e.preventDefault();mover(1)}else if(e.key==='ArrowLeft'){e.preventDefault();mover(-1)}};
-  function iniciar(){
-    if(act)return;act=true;i=0;
+  function iniciar(m){
+    if(act)return;act=true;i=0;modo=m==='corto'?'corto':'completo';P=modo==='corto'?TODOS.filter(p=>p.c):TODOS;
     /* el paseo recorre todo: se ve como Administrador */
     try{if(typeof S!=='undefined'&&S.rol!=='administrador'){ir('cuenta');clic('[data-rol="administrador"]')}}catch(_){}
     montar();addEventListener('resize',re);addEventListener('scroll',re,true);addEventListener('keydown',tecla,true);
     /* si un diálogo se abre después (clic asíncrono), el paseo vuelve a quedar encima */
     const d=$('#dlg');if(d){obs=new MutationObserver(()=>{if(act&&d.open){subir();requestAnimationFrame(()=>ubicar(elAct&&document.contains(elAct)?elAct:null))}});obs.observe(d,{attributes:true,attributeFilter:['open']})}
-    reg('paseo:iniciar');pintar();
+    reg('paseo:iniciar '+modo);pintar();
   }
-  window.hotPaseo={iniciar,cerrar,pasos:P.length};
+  window.hotPaseo={iniciar,cerrar,pasos:TODOS.length,corto:TODOS.filter(p=>p.c).length};
 
   /* botón del libro en la barra superior */
   function boton(){
     const der=$('.cab-der');if(!der||$('#pxBtn'))return;
     const b=document.createElement('button');b.type='button';b.id='pxBtn';b.className='icono px-ab';b.setAttribute('aria-label','Paseo guiado');b.title='Paseo guiado';
     b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z M4 19V5 M8 7h7"/></svg>';
-    b.onclick=iniciar;der.insertBefore(b,$('#campana')||der.firstChild);
+    b.onclick=()=>iniciar('corto');der.insertBefore(b,$('#campana')||der.firstChild);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boton);else boton();
 })();

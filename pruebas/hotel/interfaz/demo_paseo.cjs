@@ -19,7 +19,7 @@ const srv = http.createServer((q, r) => {
     const ctx = await b.newContext(movil ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: CAP ? 2 : 1 } : { viewport: { width: 1280, height: 860 }, deviceScaleFactor: CAP ? 2 : 1 });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e)));
     await p.goto(`http://127.0.0.1:${port}/?c=prueba`); await p.waitForSelector('.demo-paseo');
-    await p.click('.demo-paseo'); await p.waitForSelector('.px-card');
+    await p.click('.demo-completo'); await p.waitForSelector('.px-card');
     const tot = await p.evaluate(() => hotPaseo.pasos); let n = 0, malos = [], tapa = [], titulo = [], vistos = new Set();
     for (;;) {
       await p.waitForTimeout(450);
@@ -47,6 +47,13 @@ const srv = http.createServer((q, r) => {
     await p.click('#pxBtn'); await p.waitForSelector('.px-card'); ok(await p.locator('.px-ant').isDisabled(), `${D}: el libro de arriba vuelve a abrir el paseo (Anterior apagado en el paso 1)`);
     await p.click('.px-sig'); await p.waitForTimeout(200); await p.click('.px-ant'); await p.waitForTimeout(200); ok(/PASO 1 DE/.test(await p.innerText('#pxN')), `${D}: «Anterior» regresa`);
     await p.click('.px-omit'); ok(!(await p.locator('.px-root').count()), `${D}: «Omitir todo» cierra`);
+    // paseo rápido (libro) hasta el final: botones de venta
+    await p.click('#pxBtn'); await p.waitForSelector('.px-card'); const nc = await p.evaluate(() => hotPaseo.corto);
+    ok(new RegExp(`DE ${nc}$`).test(await p.innerText('#pxN')) && nc >= 7 && nc <= 10, `${D}: el libro abre el paseo rápido de ${nc} pasos`);
+    for (let k = 0; k < nc + 3 && (await p.innerText('.px-sig')) !== 'Terminar'; k++) { await p.click('.px-sig'); await p.waitForTimeout(350) }
+    ok(await p.locator('.px-wa').isVisible() && /wa\.me\/50242265795/.test(await p.getAttribute('.px-wa', 'href')), `${D}: el último paso tiene «Quiero mi mes gratis por WhatsApp»`);
+    if (CAP) await p.screenshot({ path: path.join(CAP, `paseo-${D}-final.png`) });
+    await p.click('.px-sig'); ok(await p.locator('#demoCta').isVisible(), `${D}: la franja de demostración tiene «Quiero mi mes gratis»`);
     await p.evaluate(() => __hotDemo.enviar && __hotDemo.enviar()); await p.waitForTimeout(400);
     const acc = lotes.flatMap(l => (l.eventos || []).map(e => e.n)).join('|');
     ok(/paseo:iniciar/.test(acc) && /paseo:paso 12/.test(acc) && /paseo:terminado/.test(acc) && /paseo:omitir/.test(acc), `${D}: el uso del paseo queda registrado (inicio, pasos, terminado, omitido)`);
