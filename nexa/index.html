@@ -1512,11 +1512,12 @@ html:root body header.top:has(.nxav) #fcs{font-size:15px!important;height:40px!i
 
 /* v580 · Apariencia (Claro / Oscuro / Automático) en Mi cuenta */
 .nxtema{cursor:default}.nxseg{display:flex;margin-left:auto;background:#ececf0;border-radius:9px;padding:2px;gap:2px;flex:none}.nxseg button{all:unset;padding:6px 10px;border-radius:7px;font-size:12.5px;font-weight:600;color:#6e6e73;cursor:pointer;line-height:1.2}.nxseg button.selected{background:#fff;color:#1d1d1f;box-shadow:0 1px 3px rgba(0,0,0,.14)}.nxseg button:focus-visible{outline:2px solid #0071e3;outline-offset:1px}
-</style><script id="nx-apps-js">/* v578 · el botón ATRÁS del teléfono cierra Apps y Mi cuenta (estilo en línea que reconoce el manejador v387). v575 · Apps estilo lanzador + menú Perfil. Usa solo datos ya cargados (window.__HOTEL/__PLAT de mi_contexto, navCount): sin consultas nuevas. */
+</style><script id="nx-apps-js">/* v600 · mosaico Herrería (solo el creador; Damián entra directo a herreria.html). v578 · el botón ATRÁS del teléfono cierra Apps y Mi cuenta (estilo en línea que reconoce el manejador v387). v575 · Apps estilo lanzador + menú Perfil. Usa solo datos ya cargados (window.__HOTEL/__PLAT de mi_contexto, navCount): sin consultas nuevas. */
 (function(){
 const IC={
 sg:'<svg viewBox="0 0 48 48"><rect x="10" y="8" width="28" height="34" rx="6" fill="var(--nxb2)"/><rect x="17" y="5" width="14" height="7" rx="3.5" fill="var(--nxb1)"/><path d="M17 26l5 5 9-10" fill="none" stroke="var(--nxb1)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 ht:'<svg viewBox="0 0 48 48"><rect x="5" y="22" width="38" height="13" rx="4" fill="var(--nxi2)"/><rect x="5" y="10" width="5" height="30" rx="2.5" fill="var(--nxi1)"/><circle cx="17" cy="18" r="5" fill="var(--nxi1)"/><path d="M24 22v-5a4 4 0 0 1 4-4h9a6 6 0 0 1 6 6v3z" fill="var(--nxi1)"/><rect x="38" y="33" width="5" height="7" rx="2.5" fill="var(--nxi1)"/></svg>',
+hr:'<svg viewBox="0 0 48 48"><rect x="8" y="5" width="5" height="38" rx="2.5" fill="var(--nxt1)"/><rect x="35" y="5" width="5" height="38" rx="2.5" fill="var(--nxt1)"/><rect x="11" y="10" width="26" height="6" rx="2" fill="var(--nxt2)"/><rect x="11" y="21" width="26" height="6" rx="2" fill="var(--nxt2)"/><rect x="11" y="32" width="26" height="6" rx="2" fill="var(--nxt2)"/></svg>',
 ga:'<svg viewBox="0 0 48 48"><rect x="6" y="13" width="36" height="27" rx="7" fill="var(--nxg2)"/><path d="M10 14l20-7a3 3 0 0 1 3.8 1.9L35.5 13z" fill="var(--nxg1)"/><rect x="28" y="22" width="14" height="10" rx="5" fill="var(--nxg1)"/><circle cx="33" cy="27" r="2" fill="var(--nxg2)"/></svg>',
 ac:'<svg viewBox="0 0 48 48"><circle cx="19" cy="16" r="8" fill="var(--nxp2)"/><path d="M4 40c0-8 6.7-13 15-13s15 5 15 13z" fill="var(--nxp2)"/><circle cx="36" cy="30" r="9" fill="var(--nxp1)"/><path d="M36 25.5v9M31.5 30h9" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>',
 co:'<svg viewBox="0 0 48 48"><rect x="6" y="6" width="16" height="16" rx="5" fill="var(--nxt1)"/><rect x="26" y="6" width="16" height="16" rx="5" fill="var(--nxt2)"/><rect x="6" y="26" width="16" height="16" rx="5" fill="var(--nxt2)"/><rect x="26" y="26" width="16" height="16" rx="5" fill="var(--nxt2)"/><path d="M34 29.5v9M29.5 34h9" stroke="var(--nxt1)" stroke-width="3" stroke-linecap="round"/></svg>'};
@@ -1525,7 +1526,7 @@ const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','
 function lista(){const L=[];let b=0;try{if(typeof navCount==='function')b=+navCount('review')||0}catch(_){}
  L.push({k:'sg',n:'Planes de acción',b});
  if(window.__HOTEL)L.push({k:'ht',n:'Hotel',u:'hotel.html'});
- if(window.__PLAT){L.push({k:'ga',n:'Gastos',u:'gastos.html',lk:1});L.push({k:'ac',n:'Dar acceso',u:'core.html#/acceso'});L.push({k:'co',n:'Panel CORE',u:'core.html'})}
+ if(window.__PLAT){L.push({k:'hr',n:'Herrería',u:'herreria.html'});L.push({k:'ga',n:'Gastos',u:'gastos.html',lk:1});L.push({k:'ac',n:'Dar acceso',u:'core.html#/acceso'});L.push({k:'co',n:'Panel CORE',u:'core.html'})}
  return L}
 window.nxAppsVarias=()=>!!(window.__HOTEL||window.__PLAT);
 const tiles=(cur)=>lista().map(a=>`<button type="button" class="nxapp${cur&&a.k==='sg'?' cur':''}" data-k="${a.k}" aria-label="${E(a.n)}"><span class="nxic">${IC[a.k]}${a.b?`<i class="nxbd">${a.b>99?'99+':a.b}</i>`:''}${a.lk?`<i class="nxlk">${LK}</i>`:''}</span><span>${E(a.n)}</span></button>`).join('');
@@ -1953,7 +1954,7 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v591 · Solicitudes de EPP: códigos de sucursal según la hoja de personal de la región (1 San Juan … 11 Nebaj), pedido de Carlos. */
 /* v592 · Hotel: Estadías → Facturas con número y serie de la SAT; la ficha de la estadía muestra todas sus facturas con su correlativo. */
 /* v594 · Vacaciones STG: programación de vacaciones del personal por sucursal (15 días hábiles sin domingos ni asuetos, goce + cobro, quién cubre con comodines sin choques, propuesta de la sucursal → supervisor programa → RR. HH. confirma). Tablas pa_vac_col y pa_vac (vacaciones_stg.sql). Interruptor: localStorage nx_vac=0. */
-const APP_VER='v594';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+const APP_VER='v600';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
