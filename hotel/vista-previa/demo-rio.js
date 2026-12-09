@@ -1,10 +1,12 @@
 /* NEXA Hotel · datos de DEMOSTRACIÓN con la estructura de Hotel Del Río (9-dic-2026). Solo para la vista previa (hotel/vista-previa/construir.sh); nunca se carga en producción.
    Habitaciones y tarifas como el hotel (101–104 y 201–204 Individual Q125, 301–304 Doble Q250); huéspedes, NIT y movimientos 100 % FICTICIOS. Usa sumar/HOY/f2 de hotel.html. */
 window.semillaRio=function(){
-  const hoteles=[{id:'h1',nombre:'HOTEL DEL RÍO',ciudad:'Demostración'}];
-  const tipos=[{id:'individual',nombre:'Individual',cap:1,precio:125},{id:'doble',nombre:'Doble',cap:2,precio:250}];
+  /* cliente de la demo (construir.sh lo define en window.DEMO_C); sin él, Hotel Del Río */
+  const C=window.DEMO_C||{},NOM=C.hotel||'HOTEL DEL RÍO';
+  const hoteles=[{id:'h1',nombre:NOM,ciudad:'Demostración'}];
+  const tipos=C.tipos||[{id:'individual',nombre:'Individual',cap:1,precio:125},{id:'doble',nombre:'Doble',cap:2,precio:250}];
   const modulos=[{id:'m1',hotel:'h1',nombre:'Edificio principal',tipo:'Edificio'}];
-  const habs=[];let id=0;['101','102','103','104','201','202','203','204','301','302','303','304'].forEach(c=>habs.push({id:++id,hotel:'h1',modulo:'m1',nivel:Number(c[0])+1,codigo:c,tipo:c[0]==='3'?'doble':'individual',estado:'disponible',notas:null}));
+  const habs=[];let id=0;['101','102','103','104','201','202','203','204','301','302','303','304'].forEach(c=>habs.push({id:++id,hotel:'h1',modulo:'m1',nivel:Number(c[0])+1,codigo:c,tipo:C.tipoPiso?C.tipoPiso[c[0]]:(c[0]==='3'?'doble':'individual'),estado:'disponible',notas:null}));
   const N=[['Ana Prueba','1234567-1'],['Luis Ejemplo','CF'],['María Demo','7654321-0'],['Jorge Ficticio','CF'],['Sofía Muestra','2468135-7'],['Carlos Ensayo','CF'],['Lucía Simulada','9753124-6'],['Pedro Modelo','CF'],['Elena Piloto','1357924-8'],['Diego Prueba','CF'],['Comercial Demo, S.A.','5550001-2'],['Valeria Ejemplo','CF']];
   const huespedes=N.map(([n,nit],i)=>({id:i+1,nombre:n,doc:'DPI',num:'0000 0000'+String(i+10)+' 0101',tel:'',correo:`huesped${i+1}@example.test`,nit,nitn:nit==='CF'?'':n.toUpperCase(),nac:'Guatemalteca',visitas:1+(i%3)}));
   const hb=c=>habs.find(h=>h.codigo===c).id,reservas=[];let rid=1000;
@@ -14,6 +16,6 @@ window.semillaRio=function(){
   const set=(c,e,n)=>{const h=habs.find(x=>x.codigo===c);h.estado=e;h.notas=n};set('104','limpieza',null);set('204','mantenimiento','Revisar el aire acondicionado');
   const consumos=[{id:1,reserva:1004,fecha:HOY,concepto:'Desayuno x2',monto:70},{id:2,reserva:1001,fecha:sumar(HOY,-1),concepto:'Lavandería',monto:35}];
   const movs=[];let mid=0;reservas.filter(r=>r.anticipo>0).forEach(r=>{mid++;movs.push({id:mid,hotel:'h1',reserva:r.id,hora:'08:'+f2(mid*7%60),concepto:'Anticipo '+r.codigo,metodo:['Efectivo','Tarjeta','Transferencia','Depósito bancario'][mid%4],monto:r.anticipo,recibo:'REC-'+String(mid).padStart(5,'0'),anulado:false,previo:true})});
-  const usuarios=[{n:'Propietario',c:'propietario@example.test',rol:'administrador',hotel:'Todos',activo:true},{n:'Administración del hotel',c:'admin@example.test',rol:'administrador',hotel:'HOTEL DEL RÍO',activo:true},{n:'Recepción turno A',c:'recepcion@example.test',rol:'recepcion',hotel:'HOTEL DEL RÍO',activo:true},{n:'Caja turno A',c:'caja@example.test',rol:'cajero',hotel:'HOTEL DEL RÍO',activo:true},{n:'Limpieza',c:'limpieza@example.test',rol:'limpieza',hotel:'HOTEL DEL RÍO',activo:true}];
+  const usuarios=[{n:'Propietario',c:'propietario@example.test',rol:'administrador',hotel:'Todos',activo:true},{n:'Administración del hotel',c:'admin@example.test',rol:'administrador',hotel:NOM,activo:true},{n:'Recepción turno A',c:'recepcion@example.test',rol:'recepcion',hotel:NOM,activo:true},{n:'Caja turno A',c:'caja@example.test',rol:'cajero',hotel:NOM,activo:true},{n:'Limpieza',c:'limpieza@example.test',rol:'limpieza',hotel:NOM,activo:true}];
   const tarifas={};tipos.forEach(t=>tarifas[t.id]={baja:t.precio,alta:Math.round(t.precio*1.2),feriado:Math.round(t.precio*1.4)});
   return{hoteles,tipos,modulos,habs,huespedes,reservas,consumos,movs,cajas:{h1:{abierta:true,fondo:500,por:'Caja turno A',desde:'07:00',cierres:[{fecha:sumar(HOY,-1),por:'Caja turno B',esperado:1960,contado:1960}]}},usuarios,tarifas,temporadas:[{nombre:'Alta · fin de año',desde:sumar(HOY,12),hasta:sumar(HOY,36),tipo:'alta'},{nombre:'Feriado · Semana Santa',desde:sumar(HOY,115),hasta:sumar(HOY,122),tipo:'feriado'}],reglas:{finde:0,largaN:7,largaPct:0,cancelHoras:48},config:{checkin:'15:00',checkout:'12:00',iva:12,turismo:10,anticipo:30,cancelacion:'Sin cargo hasta 48 horas antes de la llegada; después se retiene el anticipo.'},ids:{rid,cid:3,mid,hid:id,rec:mid}}};

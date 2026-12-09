@@ -2,8 +2,9 @@
 (function(){
   try{if(sessionStorage.getItem('hotDemoBienv'))return}catch(_){}
   const d=document.createElement('div');d.className='demo-bienv';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','demoBienvT');
-  d.innerHTML=`<div class="demo-card"><img src="marcas/hotel-del-rio/logo.svg" alt="Hotel Del Río" class="demo-logo"><span class="demo-gratis">1 mes de prueba gratis · sin compromiso</span><h2 id="demoBienvT">Tu hotel en orden, con factura FEL y WhatsApp en segundos</h2>
-  <p>Así se vería Nexa Hotel en <b>Hotel Del Río</b>, con sus 12 habitaciones y tarifas. Los datos son <b>ficticios</b>: prueba todo con confianza, nada se guarda ni se cobra.</p>
+  const C=window.DEMO_C||{},NOMC=C.nombre||'Hotel Del Río',LOGO=C.logo||'marcas/hotel-del-rio/logo.svg',NH=C.habs||12;
+  d.innerHTML=`<div class="demo-card"><img src="${LOGO}" alt="${NOMC}" class="demo-logo"><span class="demo-gratis">1 mes de prueba gratis · sin compromiso</span><h2 id="demoBienvT">Tu hotel en orden, con factura FEL y WhatsApp en segundos</h2>
+  <p>Así se vería Nexa Hotel en <b>${NOMC}</b>, con ${NH} habitaciones y sus tarifas. Los datos son <b>ficticios</b>: prueba todo con confianza, nada se guarda ni se cobra.</p>
   <div class="demo-tres"><div><b>FEL</b><span>Factura de la SAT certificada en segundos</span></div><div><b>WhatsApp</b><span>Llega al huésped en segundos, con entregado y leído</span></div><div><b>Todo</b><span>Reservas, check-in, caja y limpieza en el teléfono</span></div></div>
   <button type="button" class="primary demo-paseo">Paseo rápido · 2 minutos</button><button type="button" class="demo-completo">Paseo completo</button><button type="button" class="demo-ok">Explorar por mi cuenta</button></div>`;
   const css=document.createElement('style');css.textContent=`.demo-bienv{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
