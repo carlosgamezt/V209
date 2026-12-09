@@ -92,16 +92,20 @@ html:root body header.top:has(.nxav) #fcs{font-size:15px!important;height:40px!i
  html:root body.nxapon #app aside .nv.nxapn svg,html:root body.nxapon #app aside .nv.nxapn svg *{stroke:#0071e3!important}
  html:root body.nxbar #nxap.full .nxapbox{padding-bottom:calc(env(safe-area-inset-bottom) + 120px)}
  html:root body.nxbar #app aside .nv.nxpfn .nxav3{width:26px;height:26px;border-radius:50%;background:#d6e6fb;color:#0071e3;font:700 10.5px/26px Inter,system-ui,sans-serif;text-align:center;display:block;margin:0 auto}
- /* proporción de la referencia: mosaico ~74 px en columnas de ~118 px, ícono ~38 px, texto 14 px */
- #nxap.full .nxgrid{gap:18px 8px;padding:0 14px}
- #nxap.full .nxapp{gap:8px}
- #nxap.full .nxapp .nxic{width:74px;max-width:74px;border-radius:20px}
- #nxap.full .nxapp .nxic>svg{width:38px;height:38px}
- #nxap.full .nxapp.nxsec .nxic>svg{width:46px;height:46px}
- #nxap.full .nxapp span{font-size:14px}
- #nxap.full .nxapp .nxbd{top:-7px;right:-7px;min-width:22px;height:22px;border-radius:11px;font-size:12px}
- #nxap.full h1{font-size:34px;margin-top:16px}
- #nxap.full .nxgh{margin:22px auto 12px}
+ /* compacto en el teléfono: 4 por fila, mosaico 62 px, ícono 32 px, texto 12.5 px */
+ #nxap.full .nxgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 4px;padding:0 10px}
+ #nxap.full .nxapp{gap:6px}
+ #nxap.full .nxapp .nxic{width:62px;max-width:62px;border-radius:17px}
+ #nxap.full .nxapp .nxic>svg{width:32px;height:32px}
+ #nxap.full .nxapp.nxsec .nxic>svg{width:40px;height:40px}
+ #nxap.full .nxapp span{font-size:12.5px;line-height:1.15}
+ #nxap.full .nxapp .nxbd{top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;font-size:11px}
+ #nxap.full .nxapp .nxlk{transform:scale(.8);transform-origin:100% 100%}
+ #nxap.full h1{font-size:30px;margin-top:12px;padding:0 22px}
+ #nxap.full .nxtop{padding:0 22px}
+ #nxap.full .nxhi{margin-bottom:16px;font-size:14px;padding:0 22px}
+ #nxap.full .nxgh{margin:18px auto 10px;padding:0 22px;font-size:12px}
+ #nxap.full .nxgh.nxg1{margin-top:2px}
 }
 html[data-tema=oscuro] .nxgh{color:#98989d}
 html[data-tema=oscuro] body.nxbar #app aside .nv.nxpfn .nxav3{background:#1c3a5e;color:#409cff}
