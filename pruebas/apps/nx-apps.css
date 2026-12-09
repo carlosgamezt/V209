@@ -84,7 +84,7 @@ html:root body header.top:has(.nxav) #fcs{font-size:15px!important;height:40px!i
  html:root body.nxbar #app aside .nv.mo,html:root body.nxbar #app aside .nv.more{display:none!important}
  html:root body.nxbar header.top .nxav,html:root body.nxbar header.top .nxapb{display:none!important}
  html:root body.nxbar #nxap.full .nxtop .nxav{display:none}
- html:root body.nxapon #app aside{z-index:99995!important}
+ html:root body.nxapz #app aside{z-index:99995!important}
  html:root body.nxapon #app aside .nv.act:not(.nxapn){background:transparent!important;color:inherit!important;box-shadow:none!important;font-weight:inherit!important}
  html:root body.nxapon #app aside .nv.act:not(.nxapn) .lb{color:inherit!important}
  html:root body.nxapon #app aside .nv.act:not(.nxapn) svg,html:root body.nxapon #app aside .nv.act:not(.nxapn) svg *{stroke:currentColor!important;color:inherit!important}

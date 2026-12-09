@@ -30,7 +30,7 @@ function barra(){const a=document.querySelector('#app aside');if(!a||typeof me==
  a.insertBefore(ap,w);a.insertBefore(pf,w);
  a.addEventListener('click',e=>{const b=e.target.closest('.nv');if(b&&!b.classList.contains('nxapn')&&!b.classList.contains('nxpfn'))cerrar('nxap')},true)}
 const sync=()=>{try{barra();const op=!!document.querySelector('#nxap.full');const sec=typeof view!=='undefined'&&Array.isArray(window.__MV)&&!window.__MV.includes(view)&&!!document.querySelector('#app aside .nxapn');
- document.body.classList.toggle('nxapon',op||sec)}catch(_){}};
+ document.body.classList.toggle('nxapon',op||sec);document.body.classList.toggle('nxapz',op)}catch(_){}};
 new MutationObserver(sync).observe(document.documentElement,{childList:true,subtree:true});addEventListener('resize',sync);
 const tilesApps=(cur)=>lista().map(a=>`<button type="button" class="nxapp${cur&&a.k==='sg'?' cur':''}" data-k="${a.k}" aria-label="${E(a.n)}"><span class="nxic">${IC[a.k]}${a.b?`<i class="nxbd">${a.b>99?'99+':a.b}</i>`:''}${a.lk?`<i class="nxlk">${LK}</i>`:''}</span><span>${E(a.n)}</span></button>`).join('');
 const tilesSec=()=>secciones().map(x=>`<button type="button" class="nxapp nxsec" data-v="${x.v}" aria-label="${E(x.n)}"><span class="nxic">${icSec(x)}</span><span>${E(x.n)}</span></button>`).join('');
