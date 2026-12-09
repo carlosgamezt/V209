@@ -69,8 +69,16 @@
 
   const css=document.createElement('style');css.textContent=`
   .px-root{position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:visible;z-index:2147483000;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
-  .px-root::backdrop{background:transparent}
-  .px-root.px-sin{background:rgba(0,0,0,.45)}
+  .px-root::backdrop,html[data-tema] dialog.px-root::backdrop{background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  /* las hojas de Nexa (claro y oscuro) dan estilo a todo <dialog> y <button>: aquí se fijan los del paseo */
+  dialog.px-root,html[data-tema] dialog.px-root{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;color:#fff!important;max-width:none!important;max-height:none!important;width:100vw!important;height:100vh!important;border-radius:0!important;transform:none!important;animation:none!important;overflow:visible!important}
+  .px-root .px-pie button,.px-root .px-x,.px-root .px-otra{box-shadow:none!important;min-height:36px;font-family:inherit!important}
+  .px-root .px-sig{background:#0071E3!important;color:#fff!important;border:0!important}
+  .px-root .px-ant{background:rgba(255,255,255,.12)!important;color:#fff!important;border:0!important}
+  .px-root .px-omit{background:none!important;color:#9fb3d9!important;border:0!important}
+  .px-root .px-x{background:none!important;color:#9fb3d9!important;border:0!important;min-height:0}
+  .px-root .px-otra{background:none!important;color:#fff!important;border:1px solid rgba(255,255,255,.25)!important}
+  .px-root.px-sin{background:rgba(0,0,0,.45)!important}
   .px-anillo{position:fixed;border-radius:12px;border:2px solid #0071E3;box-shadow:0 0 0 4px rgba(0,113,227,.25),0 0 0 9999px rgba(0,0,0,.45);pointer-events:none;transition:all .25s cubic-bezier(.2,.8,.2,1)}
   html[data-tema=oscuro] .px-card{background:#16213a;border-color:rgba(255,255,255,.18)}
   html[data-tema=oscuro] .px-anillo{box-shadow:0 0 0 4px rgba(90,169,255,.35),0 0 0 9999px rgba(0,0,0,.6);border-color:#5daeff}
