@@ -21,7 +21,7 @@ const srv = http.createServer((q, r) => {
     const ctx = await b.newContext(movil ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: CAP ? 2 : 1 } : { viewport: { width: 1280, height: 860 }, deviceScaleFactor: CAP ? 2 : 1 });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e))); const wa = []; ctx.on('page', np => wa.push(np.url())); await ctx.route(/wa\.me/, r => { wa.push(r.request().url()); r.fulfill({ body: 'wa' }) });
     await p.goto(`http://127.0.0.1:${port}/?c=Hotel Del Río`); await p.waitForSelector('.demo-bienv');
-    ok(/Hotel Del Río/.test(await p.innerText('.demo-bienv')) && /ficticios/.test(await p.innerText('.demo-bienv')), `${D}: bienvenida explica la demo y lo que se registra`);
+    ok(/Hotel Del Río/.test(await p.innerText('.demo-bienv')) && /ficticios/.test(await p.innerText('.demo-bienv')), `${D}: bienvenida explica la demo`);
     if (CAP) await p.screenshot({ path: path.join(CAP, `0-bienvenida-${D}.png`) });
     await p.click('.demo-ok'); ok(!(await p.locator('.demo-bienv').count()), `${D}: «Empezar» cierra la bienvenida`);
     ok(await p.evaluate(() => S.demo && D().hoteles.length === 1 && D().hoteles[0].nombre === 'HOTEL DEL RÍO' && habsH().length === 12 && D().tipos.map(t => t.nombre + t.precio).join() === 'Individual125,Doble250'), `${D}: Hotel Del Río con 12 habitaciones, Individual Q125 y Doble Q250`);

@@ -96,13 +96,15 @@
   .px-sig{background:#0071E3;border:0;color:#fff;font-weight:600}
   .px-ab{display:inline-grid;place-items:center}
   .px-cta{display:grid;gap:8px;margin:0 0 12px}.px-cta[hidden]{display:none}
-  .px-wa{display:block;text-align:center;background:#1a7f37;color:#fff;font-weight:600;border-radius:10px;padding:11px 12px;text-decoration:none;font-size:15px}
+  .px-wa{display:flex;align-items:center;justify-content:center;gap:9px;text-align:center;background:#1a7f37;color:#fff;font-weight:600;border-radius:10px;padding:11px 12px;text-decoration:none;font-size:15px}
+  .px-wa .wa-ic{width:22px;height:22px;flex:none}
   .px-otra{background:none;border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:10px;padding:9px;font:inherit;font-size:14px;cursor:pointer}
   @media (max-width:640px){.px-card{left:12px!important;right:12px;width:auto}}
   @media (prefers-reduced-motion:reduce){.px-anillo,.px-card,.px-barra i{transition:none}}`;
   document.head.appendChild(css);
 
   let i=0,root,anillo,cardEl,act=false,obs=null,P=TODOS,modo='completo';
+  const abrirWa=(u,n)=>{try{window.__hotDemo&&window.__hotDemo.push('a',n);window.__hotDemo&&window.__hotDemo.enviar&&window.__hotDemo.enviar()}catch(_){}if(matchMedia('(pointer:coarse)').matches)location.href=u;else window.open(u,'_blank','noopener')};
   const reg=n=>{try{window.__hotDemo&&window.__hotDemo.push('a',n)}catch(_){}};
   const libro='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z M4 19V5 M8 7h7"/></svg>';
   /* el paseo es un <dialog> modal: al abrirse después de otro diálogo queda encima y es lo único que se puede tocar */
@@ -111,10 +113,10 @@
   function montar(){
     root=document.createElement('dialog');root.className='px-root';root.setAttribute('aria-labelledby','pxT');
     root.addEventListener('cancel',e=>{e.preventDefault();cerrar('cerrar')});
-    root.innerHTML=`<div class="px-anillo" hidden></div><div class="px-card"><div class="px-top">${libro}<span id="pxN"></span><button type="button" class="px-x" aria-label="Cerrar paseo">×</button></div><div class="px-barra"><i></i></div><h3 id="pxT"></h3><p id="pxD"></p><div class="px-cta" hidden><a class="px-wa" target="_blank" rel="noopener" href="https://wa.me/50242265795?text=Hola%20Carlos%2C%20vi%20la%20demo%20de%20Nexa%20Hotel%20y%20quiero%20mi%20mes%20de%20prueba%20gratis">Quiero mi mes gratis por WhatsApp</a><button type="button" class="px-otra">Ver el paseo completo</button></div><div class="px-pie"><button type="button" class="px-omit">Omitir todo</button><button type="button" class="px-ant">‹ Anterior</button><button type="button" class="px-sig">Siguiente ›</button></div></div>`;
+    root.innerHTML=`<div class="px-anillo" hidden></div><div class="px-card"><div class="px-top">${libro}<span id="pxN"></span><button type="button" class="px-x" aria-label="Cerrar paseo">×</button></div><div class="px-barra"><i></i></div><h3 id="pxT"></h3><p id="pxD"></p><div class="px-cta" hidden><a class="px-wa" target="_blank" rel="noopener" href="https://wa.me/50242265795?text=Hola%20Carlos%2C%20vi%20la%20demo%20de%20Nexa%20Hotel%20y%20quiero%20mi%20mes%20de%20prueba%20gratis"><svg class="wa-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2A9.8 9.8 0 0 0 3.6 17l-1.4 4.8 4.9-1.3A9.8 9.8 0 1 0 12 2.2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M8.6 7.3c.3-.3.8-.3 1 .1l1 1.6c.2.3.1.7-.1.9l-.6.6c.6 1.3 1.6 2.3 2.9 2.9l.6-.6c.2-.2.6-.3.9-.1l1.6 1c.4.2.4.7.1 1l-.8.8c-.6.6-1.6.8-2.4.4-2-1-3.7-2.7-4.7-4.7-.4-.8-.2-1.8.4-2.4z" fill="currentColor"/></svg><span>Quiero mi mes gratis</span></a><button type="button" class="px-otra">Ver el paseo completo</button></div><div class="px-pie"><button type="button" class="px-omit">Omitir todo</button><button type="button" class="px-ant">‹ Anterior</button><button type="button" class="px-sig">Siguiente ›</button></div></div>`;
     document.body.appendChild(root);anillo=root.querySelector('.px-anillo');cardEl=root.querySelector('.px-card');
     root.querySelector('.px-x').onclick=()=>cerrar('cerrar');root.querySelector('.px-omit').onclick=()=>cerrar('omitir');
-    root.querySelector('.px-ant').onclick=()=>mover(-1);root.querySelector('.px-wa').onclick=()=>reg('cta:whatsapp paseo');root.querySelector('.px-otra').onclick=()=>{cerrar('fin');iniciar('completo')};root.querySelector('.px-sig').onclick=()=>mover(1);
+    root.querySelector('.px-ant').onclick=()=>mover(-1);root.querySelector('.px-wa').onclick=e=>{e.preventDefault();abrirWa(e.currentTarget.href,'cta:whatsapp paseo')};root.querySelector('.px-otra').onclick=()=>{cerrar('fin');iniciar('completo')};root.querySelector('.px-sig').onclick=()=>mover(1);
   }
   function ubicar(el){
     const W=innerWidth,H=innerHeight,m=12;

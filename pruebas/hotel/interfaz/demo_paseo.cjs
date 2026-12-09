@@ -57,6 +57,13 @@ const srv = http.createServer((q, r) => {
     await p.evaluate(() => __hotDemo.enviar && __hotDemo.enviar()); await p.waitForTimeout(400);
     const acc = lotes.flatMap(l => (l.eventos || []).map(e => e.n)).join('|');
     ok(/paseo:iniciar/.test(acc) && /paseo:paso 12/.test(acc) && /paseo:terminado/.test(acc) && /paseo:omitir/.test(acc), `${D}: el uso del paseo queda registrado (inicio, pasos, terminado, omitido)`);
+    // «Quiero mi mes gratis»: en el teléfono abre WhatsApp en la misma pestaña (la app se abre sola); en PC, WhatsApp Web en otra pestaña
+    await ctx.route(/wa\.me/, r => r.fulfill({ body: 'wa' })); await p.evaluate(() => ir('inicio'));
+    ok(await p.locator('#demoCta .wa-ic').isVisible() && /Quiero mi mes gratis/.test(await p.innerText('#demoCta')), `${D}: la franja muestra el logo de WhatsApp y «Quiero mi mes gratis»`);
+    await p.click('#pxBtn'); await p.waitForSelector('.px-card'); for (let k = 0; k < 15 && (await p.innerText('.px-sig')) !== 'Terminar'; k++) { await p.click('.px-sig'); await p.waitForTimeout(300) }
+    ok(await p.locator('.px-wa .wa-ic').isVisible() && (await p.innerText('.px-wa')).trim() === 'Quiero mi mes gratis', `${D}: el botón final dice «Quiero mi mes gratis» con el logo de WhatsApp`);
+    if (movil) { await Promise.all([p.waitForURL(/wa\.me\/50242265795\?text=/), p.click('.px-wa')]); ok(true, `${D}: al tocarlo abre WhatsApp directo con el mensaje listo`) }
+    else { const [np] = await Promise.all([ctx.waitForEvent('page'), p.click('.px-wa')]); await np.waitForLoadState().catch(() => {}); ok(/wa\.me\/50242265795\?text=Hola/.test(np.url()), `${D}: al hacer clic abre WhatsApp con el mensaje listo`) }
     ok(!errs.length, `${D}: sin errores de JavaScript` + (errs.length ? ' → ' + errs.slice(0, 3).join(' | ') : ''));
     await ctx.close();
   }
