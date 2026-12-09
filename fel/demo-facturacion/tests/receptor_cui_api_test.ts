@@ -44,7 +44,7 @@ Deno.test("FEL_DIGIFACT_CUI falla cerrado y no muestra valores; el consultor sol
     ["sin usuario", envBase({ DIGIFACT_TEST_USERNAME: "" })], ["sin contraseña", envBase({ DIGIFACT_TEST_PASSWORD: "" })], ["sin NIT de la cuenta", envBase({ DIGIFACT_TEST_NIT: "" })]] as const) {
     const r = crearConsultorCuiDesdeEntorno(env as (k: string) => string | undefined); assert.equal(r.consultor, undefined, que); for (const x of [USUARIO, CLAVE, NIT_CUENTA, EMPRESA]) assert.ok(!r.motivo.includes(x), `${que}: el motivo no muestra valores`);
   }
-  const { consultor } = consultorDe(); assert.deepEqual(Object.keys(consultor).sort(), ["consultar", "empresaId"]); assert.equal(Object.isFrozen(consultor), true);
+  const { consultor } = consultorDe(); assert.deepEqual(Object.keys(consultor).sort(), ["ambiente", "consultar", "empresaId"]); assert.equal(Object.isFrozen(consultor), true);
   for (const op of ["certificar", "anular", "notaCredito", "descargar", "consultarNit", "consultarCui", "consultarDte"]) assert.equal((consultor as unknown as J)[op], undefined, `el consultor no expone «${op}»`);
 });
 

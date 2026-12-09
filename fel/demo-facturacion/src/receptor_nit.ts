@@ -27,7 +27,7 @@ export function digitoVerificadorValido(nit: string): boolean {
   const r = (11 - (s % 11)) % 11; return (r === 10 ? "K" : String(r)) === n.slice(-1);
 }
 
-export type OrigenReceptor = "local" | "demo" | "digifact_test";
+export type OrigenReceptor = "local" | "demo" | "digifact_test" | "digifact";
 export interface RespuestaReceptorNit { origen: OrigenReceptor; simulado: boolean; encontrado: boolean; nit: string; nombre?: string; cf?: true }
 
 /** NIT FICTICIOS del simulador (con dígito verificador válido). Ninguno es de una persona ni empresa real. */
@@ -74,15 +74,16 @@ export async function consultarReceptorNit(ctx: ContextoFel, entrada: unknown, d
 /** Consulta real por Digifact TEST. Ante cualquier fallo: error claro (nada de detalles del proveedor) y entrada manual; jamás el simulador. */
 async function real(ctx: ContextoFel, nit: string, d: DepsReceptorNit, consultor: ConsultorNit): Promise<RespuestaReceptorNit> {
   if (!(d.limitadorReal ?? LIM_REAL)(ctx.empresaId) || !(d.limitadorGlobal ?? (() => LIM_GLOBAL("*")))()) throw new ErrorReceptorNit("limite", "Demasiadas consultas de NIT; espera un minuto", 429);
+  const org = consultor.ambiente === "produccion" ? "digifact" as const : "digifact_test" as const, prov = consultor.ambiente === "produccion" ? "Digifact" : "Digifact TEST";
   try {
     const r = await consultor.consultar(nit);
-    await d.auditar("receptor.nit_consultado", ctx.empresaId, ctx.actorId, { origen: "digifact_test", encontrado: r.encontrado });   // sin NIT ni nombre
-    return r.encontrado && r.nombre ? { origen: "digifact_test", simulado: false, encontrado: true, nit: r.nit ?? nit, nombre: r.nombre } : { origen: "digifact_test", simulado: false, encontrado: false, nit };
+    await d.auditar("receptor.nit_consultado", ctx.empresaId, ctx.actorId, { origen: org, encontrado: r.encontrado });   // sin NIT ni nombre
+    return r.encontrado && r.nombre ? { origen: org, simulado: false, encontrado: true, nit: r.nit ?? nit, nombre: r.nombre } : { origen: org, simulado: false, encontrado: false, nit };
   } catch (e) {
     const tipo = e instanceof ErrorDigifact ? e.tipo : "desconocido";
-    try { await d.auditar("receptor.nit_consultado", ctx.empresaId, ctx.actorId, { origen: "digifact_test", error: tipo }); } catch { /* la auditoría no tumba la respuesta */ }
-    if (tipo === "limite") throw new ErrorReceptorNit("limite", "Digifact TEST limitó las consultas; espera un momento", 429);
-    throw new ErrorReceptorNit("proveedor", "Digifact TEST no respondió", 502);   // mensaje fijo: lo que diga el proveedor puede traer datos que no deben llegar al navegador
+    try { await d.auditar("receptor.nit_consultado", ctx.empresaId, ctx.actorId, { origen: org, error: tipo }); } catch { /* la auditoría no tumba la respuesta */ }
+    if (tipo === "limite") throw new ErrorReceptorNit("limite", `${prov} limitó las consultas; espera un momento`, 429);
+    throw new ErrorReceptorNit("proveedor", `${prov} no respondió`, 502);   // mensaje fijo: lo que diga el proveedor puede traer datos que no deben llegar al navegador
   }
 }
 

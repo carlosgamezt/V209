@@ -15,7 +15,7 @@ export const normalizarCui = (t: unknown): string => String(t ?? "").replace(/[\
 export const TOPE_CUI_POR_EMPRESA = 5, TOPE_CUI_GLOBAL = 15;
 const LIM_REAL = crearLimitador(TOPE_CUI_POR_EMPRESA), LIM_GLOBAL = crearLimitador(TOPE_CUI_GLOBAL);
 
-export interface RespuestaReceptorCui { origen: "demo" | "digifact_test"; simulado: boolean; encontrado: boolean; nombre?: string }
+export interface RespuestaReceptorCui { origen: "demo" | "digifact_test" | "digifact"; simulado: boolean; encontrado: boolean; nombre?: string }
 /** CUI FICTICIOS del simulador (13 dígitos sin relación con ninguna persona). */
 export const DEMO_CUI: Readonly<Record<string, string>> = {
   "1000000000101": "PERSONA FICTICIA DE PRUEBA CUI UNO",
@@ -43,15 +43,16 @@ export async function consultarReceptorCui(ctx: ContextoFel, entrada: unknown, d
 
 async function real(ctx: ContextoFel, cui: string, d: DepsReceptorCui, consultor: ConsultorCui): Promise<RespuestaReceptorCui> {
   if (!(d.limitadorReal ?? LIM_REAL)(ctx.empresaId) || !(d.limitadorGlobal ?? (() => LIM_GLOBAL("*")))()) throw new ErrorReceptorNit("limite", "Demasiadas consultas de CUI; espera un minuto", 429);
+  const org = consultor.ambiente === "produccion" ? "digifact" as const : "digifact_test" as const, prov = consultor.ambiente === "produccion" ? "Digifact" : "Digifact TEST";
   try {
     const r = await consultor.consultar(cui);
-    await d.auditar("receptor.cui_consultado", ctx.empresaId, ctx.actorId, { origen: "digifact_test", encontrado: r.encontrado });   // sin CUI ni nombre
-    return r.encontrado && r.nombre ? { origen: "digifact_test", simulado: false, encontrado: true, nombre: r.nombre } : { origen: "digifact_test", simulado: false, encontrado: false };
+    await d.auditar("receptor.cui_consultado", ctx.empresaId, ctx.actorId, { origen: org, encontrado: r.encontrado });   // sin CUI ni nombre
+    return r.encontrado && r.nombre ? { origen: org, simulado: false, encontrado: true, nombre: r.nombre } : { origen: org, simulado: false, encontrado: false };
   } catch (e) {
     const tipo = e instanceof ErrorDigifact ? e.tipo : "desconocido";
-    try { await d.auditar("receptor.cui_consultado", ctx.empresaId, ctx.actorId, { origen: "digifact_test", error: tipo }); } catch { /* la auditoría no tumba la respuesta */ }
-    if (tipo === "limite") throw new ErrorReceptorNit("limite", "Digifact TEST limitó las consultas; espera un momento", 429);
-    throw new ErrorReceptorNit("proveedor", "Digifact TEST no respondió", 502);   // mensaje fijo: lo que diga el proveedor no llega al navegador
+    try { await d.auditar("receptor.cui_consultado", ctx.empresaId, ctx.actorId, { origen: org, error: tipo }); } catch { /* la auditoría no tumba la respuesta */ }
+    if (tipo === "limite") throw new ErrorReceptorNit("limite", `${prov} limitó las consultas; espera un momento`, 429);
+    throw new ErrorReceptorNit("proveedor", `${prov} no respondió`, 502);   // mensaje fijo: lo que diga el proveedor no llega al navegador
   }
 }
 

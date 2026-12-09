@@ -64,8 +64,8 @@ export function crearManejador(env: EntornoFuncion, bdExterna?: BdDemo): (req: R
     console.log(`Digifact TEST: ${digifact.motivo}${digifact.servicio ? (digifact.almacenPersistente ? " · almacén persistente" : " · sin almacén persistente: no envía") : ""}`);   // nunca valores
     const nit = crearConsultorNitDesdeEntorno((k) => env.get(k));   // independiente de la certificación: solo sabe consultar NIT y solo para UNA empresa; sin FEL_DIGIFACT_NIT no existe
     const cui = crearConsultorCuiDesdeEntorno((k) => env.get(k));   // independiente de NIT y de la certificación; sin FEL_DIGIFACT_CUI no existe
-    console.log(`Consulta de CUI: ${cui.consultor ? "Digifact TEST habilitado para una empresa" : "simulador"}`);   // nunca valores, CUI ni nombres
-    console.log(`Consulta de NIT: ${nit.consultor ? "Digifact TEST habilitado para una empresa" : "simulador"}`);   // nunca valores, NIT ni nombres
+    console.log(`Consulta de CUI: ${cui.consultor ? (cui.consultor.ambiente === "produccion" ? "Digifact PRODUCCIÓN" : "Digifact TEST") + " habilitado para una empresa" : "simulador"}`);   // nunca valores, CUI ni nombres
+    console.log(`Consulta de NIT: ${nit.consultor ? (nit.consultor.ambiente === "produccion" ? "Digifact PRODUCCIÓN" : "Digifact TEST") + " habilitado para una empresa" : "simulador"}`);   // nunca valores, NIT ni nombres
     const reglaDest = crearReglaDesdeEntorno((k) => env.get(k), bdApp);   // REGLA ÚNICA de destinatarios para ambos caminos (lista de pruebas por empresa en la base; el entorno solo es semilla)
     const correoDg = crearPoliticaCorreoDigifactDesdeEntorno((k) => env.get(k), reglaDest);   // correo de la factura por DIGIFACT al certificar: independiente de la certificación, NIT y CUI; sin FEL_DIGIFACT_CORREO no existe
     console.log(`Correo por Digifact: ${correoDg.politica ? "habilitado para una empresa y destinatarios de prueba" : "apagado"}`);   // nunca valores

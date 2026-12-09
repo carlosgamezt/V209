@@ -56,7 +56,7 @@ Deno.test("independencia: FEL_DIGIFACT_NIT no habilita la certificación y FEL_D
   assert.equal(soloTest.consultor, undefined, "FEL_DIGIFACT_TEST por sí solo no habilita la consulta real de NIT");
   // el consultor SOLO sabe consultar: ni certificar, ni anular, ni notas de crédito, ni descargar, y no se puede ampliar
   const { consultor } = consultorDe();
-  assert.deepEqual(Object.keys(consultor).sort(), ["consultar", "empresaId"]); assert.equal(Object.isFrozen(consultor), true);
+  assert.deepEqual(Object.keys(consultor).sort(), ["ambiente", "consultar", "empresaId"]); assert.equal(Object.isFrozen(consultor), true);
   for (const op of ["certificar", "anular", "notaCredito", "descargar", "obtenerDocumento", "conciliarPorReferencia", "consultarDte"]) assert.equal((consultor as unknown as J)[op], undefined, `el consultor no tiene «${op}»`);
   assert.throws(() => { (consultor as unknown as J).certificar = () => 1; }, TypeError, "no se pueden agregar operaciones");
 });
