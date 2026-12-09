@@ -19,11 +19,11 @@ b = 'function semilla(){'
 assert s.count(b) == 1, 'no se encontró semilla()'
 s = s.replace(b, b + 'if(window.semillaRio)return window.semillaRio();')
 assert s.count('</body></html>') == 1
-s = s.replace('</body></html>', ('<script src="registro.js"></script>' if reg else '') + '<script src="recibo-whatsapp.js"></script><script src="bienvenida.js"></script></body></html>')
+s = s.replace('</body></html>', ('<script src="registro.js"></script>' if reg else '') + '<script src="recibo-whatsapp.js"></script><script src="paseo.js"></script><script src="bienvenida.js"></script></body></html>')
 s = s.replace('<title>NEXA Hotel</title>', '<title>Demostración · Nexa Hotel</title>').replace('<head>', '<head><meta name="robots" content="noindex,nofollow">', 1)
 open(sys.argv[1], 'w', encoding='utf-8').write(s)
 PY
-cp hotel/vista-previa/demo-rio.js hotel/vista-previa/bienvenida.js hotel/vista-previa/recibo-whatsapp.js "$OUT/"; [ -z "$REG" ] || cp hotel/vista-previa/registro.js "$OUT/"
+cp hotel/vista-previa/demo-rio.js hotel/vista-previa/bienvenida.js hotel/vista-previa/recibo-whatsapp.js hotel/vista-previa/paseo.js "$OUT/"; [ -z "$REG" ] || cp hotel/vista-previa/registro.js "$OUT/"
 cp nexa/apple/hotel.css nexa/apple/nexa-apple-v48.css nexa/apple/nexa-apple-fijo.css nexa/apple/InterVariable.woff2 nexa/apple/tema.js nexa/apple/oscuro-hotel.css "$OUT/apple/"
 cp nexa/marcas/hotel-del-rio/logo.svg nexa/marcas/hotel-del-rio/icono.svg "$OUT/marcas/hotel-del-rio/"
 cp nexa/apple-touch-icon.png nexa/icon-192.png "$OUT/"
