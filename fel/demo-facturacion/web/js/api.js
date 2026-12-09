@@ -145,6 +145,8 @@ export const api = {
   correoDeDigifact: (id) => llamar("GET", `/api/documentos/${id}/digifact/correo`),
   // el correo REGISTRADO del cliente de este documento (solo de la empresa de la sesión): prellena la casilla «Enviar factura por correo»
   destinatarioDigifact: (id) => llamar("GET", `/api/documentos/${id}/digifact/destinatario`),
+  documentoRevision: (id) => llamar("GET", `/api/documentos/${id}/revision`),
+  documentoRevisado: (id, nota) => llamar("POST", `/api/documentos/${id}/revisado`, { nota }),
   digifactConciliar: (id, operacionId) => llamar("POST", `/api/documentos/${id}/digifact/conciliar`, { operacionId }),
   digifactAnular: (id, motivo, confirmacion) => llamar("POST", `/api/documentos/${id}/digifact/anular`, { motivo, confirmacion }),   // anulación en TEST (apagada por omisión; el servidor exige permiso, ANULAR, motivo y documento certificado en TEST)
   digifactConciliarAnulacion: (id, anulacionId) => llamar("POST", `/api/documentos/${id}/digifact/conciliar-anulacion`, { anulacionId }),

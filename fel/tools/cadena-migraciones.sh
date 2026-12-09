@@ -314,6 +314,7 @@ cp_M_Z21() { prueba "M-Z21: NDEB certificable en TEST (nunca «de verdad»); los
 cp_M_Z22() { prueba "M-Z22: FPEQ certificable en TEST (nunca «de verdad»); FCAM y FESP siguen bloqueados" "PRUEBAS DE M-Z22 OK" PSQL $DATOS -f $D/prueba-pequeno-contribuyente-test.sql || return 1; }
 cp_M_Z24() { prueba "M-Z24: FPEQ certificable de verdad (solo FACT y FPEQ); los demás no cambian" "PRUEBAS DE M-Z24 OK" PSQL $DATOS -f $D/prueba-pequeno-contribuyente-real.sql || return 1; }
 cp_M_Z26() { prueba "M-Z26: cada estado de WhatsApp guarda su hora; historial con horas; tabla cerrada" "PRUEBAS DE M-Z26 OK" PSQL $DATOS -f $D/prueba-whatsapp-horas-estado.sql || return 1; }
+cp_M_Z28() { prueba "M-Z28: registro de revisiones solo insertar y cerrado; funciones acotadas" "PRUEBAS DE M-Z28 OK" PSQL $DATOS -f $D/prueba-marcar-revisada.sql || return 1; }
 cp_M_Z27() { prueba "M-Z27: ayudante «revisar» cerrado y usado por el listado" "PRUEBAS DE M-Z27 OK" PSQL $DATOS -f $D/prueba-revisar-dudosas.sql || return 1; }
 cp_M_Z6() { prueba "M-Z6: el emisor tiene exactamente los permisos del ciclo y ninguno de administración" "PRUEBAS DE M-Z6 OK" PSQL $DATOS -f $D/prueba-emisor-ciclo.sql || return 1; }
 cp_M_Z7() { prueba "M-Z7: nexa_app lee el catálogo de tipos (solo SELECT, política propia, RLS activa)" "PRUEBAS DE M-Z7 OK" PSQL $DATOS -f $D/prueba-catalogo-tipos.sql || return 1; }

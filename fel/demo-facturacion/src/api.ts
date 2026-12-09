@@ -142,8 +142,8 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
   };
   // Escrituras de datos de NEGOCIO: no cambian roles ni permisos ni el estado de los simuladores, así que no vacían lo reutilizado ni necesitan la sección crítica de los simuladores.
   const solicitudesUnificadas = new Map<string, Promise<{ status: number; cuerpo: Record<string, unknown> }>>();   // memoria de ESTA instancia (solo optimización; la garantía de idempotencia es el índice único de la base)
-  const NEGOCIO_POST = [/^\/api\/(documentos|clientes|conceptos|establecimientos|empresa|tipos-documento)$|^\/api\/empresa\/logotipo(\/quitar)?$|^\/api\/correo\/destinatarios-prueba(\/importar)?$/, /^\/api\/admin\/(establecimientos\/[^/]+\/nombre|asignaciones|asignaciones\/revocar|supervisor)$/, /^\/api\/documentos\/[^/]+\/(estado|reabrir|correo|whatsapp|digifact\/(validar|preparar|certificar|certificar-todo|conciliar|correo|destinatario))$/, /^\/api\/documentos\/guardar-certificar$/, /^\/api\/(clientes|conceptos)\/[^/]+\/(frecuente|estado)$/, /^\/api\/(receptores\/(nit|cui)|digifact\/(nit|calentar))$/];
-  const LECTURA_SIN_SIM = /^\/api\/(estado|arranque|sesion|fecha-emision|tipos-documento|clientes|conceptos|correo\/estado|digifact\/estado|empresa\/logotipo(\/estado)?|whatsapp\/estado|correo\/destinatarios-prueba(\/historial)?)$|^\/api\/documentos$|^\/api\/documentos\/[^/]+\/(correos|whatsapp)$/;
+  const NEGOCIO_POST = [/^\/api\/(documentos|clientes|conceptos|establecimientos|empresa|tipos-documento)$|^\/api\/empresa\/logotipo(\/quitar)?$|^\/api\/correo\/destinatarios-prueba(\/importar)?$/, /^\/api\/admin\/(establecimientos\/[^/]+\/nombre|asignaciones|asignaciones\/revocar|supervisor)$/, /^\/api\/documentos\/[^/]+\/(estado|reabrir|correo|whatsapp|revisado|digifact\/(validar|preparar|certificar|certificar-todo|conciliar|correo|destinatario))$/, /^\/api\/documentos\/guardar-certificar$/, /^\/api\/(clientes|conceptos)\/[^/]+\/(frecuente|estado)$/, /^\/api\/(receptores\/(nit|cui)|digifact\/(nit|calentar))$/];
+  const LECTURA_SIN_SIM = /^\/api\/(estado|arranque|sesion|fecha-emision|tipos-documento|clientes|conceptos|correo\/estado|digifact\/estado|empresa\/logotipo(\/estado)?|whatsapp\/estado|correo\/destinatarios-prueba(\/historial)?)$|^\/api\/documentos$|^\/api\/documentos\/[^/]+\/(correos|whatsapp|revision)$/;
 
   async function detalle(docId: string) {
     const viaApi = bd.lecturaApi ? await bd.lecturaApi("documento_detalle", { p_id: docId }) as Record<string, unknown> : null;   // Data API: UNA RPC por pantalla (RLS + empresa de la sesión)
@@ -530,6 +530,12 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       const b = await cuerpo(); const cOp = await referencia("operacion_de_conciliacion", id(r[1])); const c = cOp ? { operacion_id: cOp } : undefined; if (!c) throw new ErrorHttp(404, "Conciliación no encontrada", "no_encontrado");
       await bd.rpc("fel_op_conciliacion_decidir", { p_actor: a.id, p_empresa: emp(), p_conciliacion: r[1], p_aprobar: b.aprobar === true, p_nota: typeof b.nota === "string" ? b.nota : "" });
       await pr?.sincronizar(); const op = await bd.rpc("fel_sys_operacion", { p_empresa: emp(), p_op: c.operacion_id }) as Obj; return json(await detalle(op.documento_id as string));
+    }
+    // M-Z28 (Carlos 9-dic): «Marcar como revisada» una factura con respuesta dudosa de Digifact. La base exige permiso, empresa y alcance de la sesión y guarda el registro para siempre (solo insertar).
+    if ((r = /^\/api\/documentos\/([^/]+)\/(revisado|revision)$/.exec(ruta)) && ((m === "POST" && r[2] === "revisado") || (m === "GET" && r[2] === "revision"))) {
+      if (!bd.lecturaApi) throw new ErrorHttp(404, "No disponible en la simulación", "no_disponible");
+      if (r[2] === "revision") return json({ revision: await bd.lecturaApi("documento_revision", { p_documento: id(r[1]) }) ?? null });
+      const b = await cuerpo(); return json({ revision: await bd.lecturaApi("documento_revisado", { p_documento: id(r[1]), p_nota: typeof b.nota === "string" ? b.nota.slice(0, 300) : null }) });
     }
     if (m === "POST" && (r = /^\/api\/alertas\/([^/]+)\/resolver$/.exec(ruta))) {
       const b = await cuerpo(); const xDoc = await referencia("documento_de_alerta", id(r[1])); const x = xDoc ? { documento_id: xDoc } : undefined; if (!x) throw new ErrorHttp(404, "Alerta no encontrada", "no_encontrado");
