@@ -15,6 +15,8 @@ const PASOS = [["aceptado", "Enviado a Meta"], ["enviado", "Enviado"], ["entrega
 const ORDEN = { solicitado: 0, aceptado: 1, enviado: 2, entregado: 3, leido: 4 };
 const FINAL = new Set(["leido", "no_entregado", "rechazado"]);
 /** Hora de cada paso: la guardada por paso (M-Z26); en envíos anteriores solo se conoce la del último estado. */
+/** Segundos que tardó en llegar al teléfono del cliente: desde que NEXA lo envió hasta «Entregado» (si Meta no avisó «Entregado» pero sí «Leído», hasta «Leído»). */
+export const tardanza = (u) => { const fin = u?.entregado_en ?? u?.leido_en; if (!fin || !u.creado_en) return null; const s = Math.max(0, Math.round((new Date(fin) - new Date(u.creado_en)) / 1000)); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; };
 const horaPaso = (u, k) => { const t = k === "aceptado" ? (u.resuelto_en ?? u.creado_en) : u[`${k}_en`] ?? (u.estado === k ? u.estado_en : null); return t ? new Date(t).toLocaleTimeString("es-GT", { hour: "numeric", minute: "2-digit", second: "2-digit" }) : ""; };
 const TEXTO = {
   solicitado: ["En cola: preparando el PDF para WhatsApp…", "ambar"], aceptado: ["Meta recibió el mensaje.", "verde"], enviado: ["Enviado ✓", "verde"], entregado: ["Entregado ✓✓: ya está en el teléfono del cliente.", "verde"],
@@ -85,8 +87,9 @@ export function panelWhatsApp({ doc }) {
       catch (e) { aviso = mensajeError(e); } finally { ocupado = false; pintar(); }
     } }) : null;
     const actualizar = u ? boton("Actualizar", { tipo: "sec", id: "wa-actualizar", onclick: async () => { try { envios = (await api.whatsapps(doc.id)).envios; aviso = ""; } catch (e) { aviso = mensajeError(e); } pintar(); seguir(true); } }) : null;
-    const hist = envios.length > 1 ? h("details", { class: "wa-hist" }, h("summary", {}, `Historial (${envios.length})`), h("ul", {}, ...envios.map((e) => h("li", {}, h("span", {}, `${legible(e.telefono)} · ${TEXTO[e.estado]?.[0].split(":")[0].replace(/\.$/, "") ?? e.estado}${e.origen === "reenvio" ? " · reenvío" : e.origen === "automatico" ? " · al certificar" : ""}`), h("span", { class: "mut" }, new Date(e.estado_en ?? e.resuelto_en ?? e.creado_en).toLocaleString("es-GT", { dateStyle: "short", timeStyle: "short" })))))) : null;
-    poner(cuerpo, pasos, h("div", { class: "wa-estado" }, insignia(txt, tono)), motivo ? h("p", { class: "mut wa-motivo" }, motivo) : null,
+    const hist = envios.length > 1 ? h("details", { class: "wa-hist" }, h("summary", {}, `Historial (${envios.length})`), h("ul", {}, ...envios.map((e) => h("li", {}, h("span", {}, `${legible(e.telefono)} · ${TEXTO[e.estado]?.[0].split(":")[0].replace(/\.$/, "") ?? e.estado}${e.origen === "reenvio" ? " · reenvío" : e.origen === "automatico" ? " · al certificar" : ""}${tardanza(e) ? ` · llegó en ${tardanza(e)}` : ""}`), h("span", { class: "mut" }, new Date(e.estado_en ?? e.resuelto_en ?? e.creado_en).toLocaleString("es-GT", { dateStyle: "short", timeStyle: "short" })))))) : null;
+    const llego = tardanza(u);
+    poner(cuerpo, pasos, h("div", { class: "wa-estado" }, insignia(txt, tono), llego ? h("small", { class: "mut wa-tardanza" }, `Llegó al cliente en ${llego}`) : null), motivo ? h("p", { class: "mut wa-motivo" }, motivo) : null,
       puede ? h("div", { class: "form" }, campo("WhatsApp del cliente", entrada), h("div", { class: "acciones-fila" }, btn, actualizar)) : actualizar, avisoEl, hist,
       est.ambiente === "PRUEBAS" ? h("small", { class: "mut" }, "Pruebas: solo se envía a los teléfonos autorizados; el PDF dice «sin valor fiscal».") : null);
   }
