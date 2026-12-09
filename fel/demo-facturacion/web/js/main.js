@@ -1,6 +1,7 @@
 // Arranque de la demostración: estructura (menú lateral + barra superior), persona de la demostración, rutas y aviso permanente de simulación.
 // Rutas: #/ (facturas), #/nueva, #/f/<id>, #/clientes, #/conceptos, #/config
 import { tAmb, enProduccion } from "./ambiente.js";
+import { leerPrecarga } from "./precarga.js";
 import { h, poner, toast, mensajeError } from "/app/js/ui.js";
 import { icono } from "/app/js/icons.js";
 import { api, cambiarUsuario, usuarioActual, escrituras, fijarModoAuth, suponerModoAuth, modoConocido } from "./api.js";
@@ -188,6 +189,7 @@ async function iniciar(estadoInicial) {
   let estadoViejo = false, catalogosP = null;
   globalThis.__felCtx = null;   // el estado general (catálogos) solo se vuelve a pedir si algo lo dejó desactualizado Y se entra a una pantalla que lo usa
   function pintar() {
+    if (leerPrecarga(rutaActual())) history.replaceState(null, "", "#/nueva");   // precarga desde otra app de NEXA (web/js/precarga.js): se lee y se quita de la barra
     const ruta = rutaActual();
     if (estadoViejo && /^\/(nueva|clientes|conceptos|config)/.test(ruta)) { estadoViejo = false; api.estado().then((e) => { estado = e; }).catch(() => { estadoViejo = true; }); }
     let vista;

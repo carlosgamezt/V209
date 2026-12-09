@@ -15,6 +15,7 @@ import { panelProceso } from "./proceso.js";
 import { cajaWhatsAppFactura } from "./whatsapp.js";
 import { instalarLector, buscarPorCodigo } from "./lector_barras.js";
 import { instalarMayusculas, mayus } from "./mayusculas.js";
+import { tomarPrecarga } from "./precarga.js";
 
 // Teclado abierto en Nueva factura (teléfono): se ocultan la navegación y la barra fija de totales (apple.css, body.pf-teclado). Al salir del campo se espera un momento antes de volver
 // a mostrarlas: si reaparecieran en el mismo instante, el toque que quitó el foco (p. ej. sobre una fila de ítem) terminaría sobre la barra y no abriría nada.
@@ -98,7 +99,13 @@ export function pantallaFactura(ctx, id) {
     let VEN = ventana && ventana.hoy ? ventana : ventanaLocal();
     let d = det, doc = det?.documento ?? { id: null, version: null, estado_preparacion: "borrador", estado_fiscal: "ninguno" };
     const clienteCF = () => (doc.cliente_id ? est.clientes.find((c) => c.id === doc.cliente_id && c.tipo_identificacion === "CF") : null);
-    const inicial = () => ({
+    // Precarga desde otra app de NEXA (precarga.js): solo en una factura nueva; un producto del catálogo con la MISMA descripción da Bien/Servicio (si no, va como hasta ahora)
+    const pre = !doc.id ? tomarPrecarga() : null;
+    const clientePre = () => (pre?.r.tipo === "NIT" ? est.clientes?.find((c) => c.tipo_identificacion === "NIT" && String(c.numero_identificacion).toUpperCase() === pre.r.numero) : null);
+    const receptorPre = () => (pre.r.tipo === "CF" ? { cliente_id: "", nuevo: true, tipo: "CF", numero: "CF", nombre: pre.r.nombre || "CONSUMIDOR FINAL" } : clientePre() ? { cliente_id: clientePre().id, nuevo: false, tipo: "NIT", numero: "", nombre: "" } : { cliente_id: "", nuevo: true, tipo: "NIT", numero: pre.r.numero, nombre: pre.r.nombre });
+    const lineasPre = () => pre.l.map((i) => { const c = (est.conceptos ?? []).find((x) => String(x.descripcion).trim().toLowerCase() === i.d.toLowerCase()); return { ...lineaVacia(), descripcion: c ? c.descripcion : i.d, cantidad: i.c, precio_unitario: i.p, ...(c ? { concepto_id: c.id, concepto_desc: c.descripcion } : {}) }; });
+    const inicial = () => (pre && !doc.id ? { ...inicialBase(), ...receptorPre(), lineas: lineasPre() } : inicialBase());
+    const inicialBase = () => ({
       // Consumidor Final: identificación «CF» FIJA y nombre editable (el nombre nunca cambia la identificación); se guarda como receptor CF con ese nombre
       ...(clienteCF() ? { cliente_id: "", nuevo: true, tipo: "CF", numero: "CF", nombre: clienteCF().nombre } : { cliente_id: doc.cliente_id ?? "", nuevo: false, tipo: "NIT", numero: "", nombre: "" }), establecimiento_id: doc.establecimiento_id ?? "",
       fecha: doc.fecha_emision_prevista ? String(doc.fecha_emision_prevista).slice(0, 10) : VEN.hoy, observaciones: doc.observaciones ?? "",
@@ -106,6 +113,7 @@ export function pantallaFactura(ctx, id) {
       lineas: d?.lineas?.length ? d.lineas.map((l) => ({ descripcion: l.descripcion, cantidad: String(l.cantidad), precio_unitario: String(l.precio_unitario), descuento_tipo: l.descuento_tipo, descuento_valor: String(l.descuento_valor), ...(l.concepto_id ? { concepto_id: l.concepto_id, concepto_desc: l.descripcion } : {}) })) : [],
     });
     let f = inicial(), sucio = !doc.id, intentoGuardar = false;
+    if (pre) { const sin = f.lineas.filter((l) => !l.concepto_id).length; setTimeout(() => toast(`${pre.o || "Datos de otra app de NEXA"}: revisa y certifica.${sin ? ` ${sin === 1 ? "1 línea no está" : `${sin} líneas no están`} en Productos: ${sin === 1 ? "saldrá" : "saldrán"} como Servicio.` : ""}`), 400); }
     let ctrl = null, ctrlModelo = null; const nit = {};   // autollenado del receptor nuevo (un controlador por modelo) y referencias vivas a sus campos
     const tipoActual = () => tipoPorCodigo(tipos, f.tipo_dte), esNota = () => !!tipoActual()?.requiere_origen;
     const editable = () => doc.estado_preparacion === "borrador" && doc.estado_fiscal === "ninguno" && ctx.tiene(doc.id ? "borradores.editar" : "borradores.crear");
