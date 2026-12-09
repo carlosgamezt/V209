@@ -64,7 +64,7 @@
     {t:'Reportes',d:'Ocupación, tarifa promedio, ingresos, canales y comparativo. Se pueden exportar.',el:nav('reportes'),antes:()=>ir_('reportes')},
     {t:'Mi cuenta: ver cada puesto',d:'En la demo puedes cambiar de puesto (Recepción, Cajero, Limpieza…) y ver exactamente lo que ve esa persona.',el:'.rol-sel:not(.nx-tema-sel)',antes:()=>ir_('cuenta')},
     {t:'Apariencia',d:'Modo claro, oscuro o automático según el teléfono.',el:'.nx-tema-sel'},
-    {t:'¡Listo!',d:'Ya conoces todo Nexa Hotel, con factura FEL de la SAT y envío por WhatsApp en segundos. Ahora pruébalo: haz un check-in, cobra y manda el recibo por WhatsApp. Nada de lo que hagas se guarda ni se cobra. ¿Dudas o quieres contratarlo? Carlos Gámez, asesor de ventas de Nexa FEL: Tel. 4226 5795.',antes:()=>ir_('inicio'),fin:1}
+    {t:'¡Listo!',d:'Ya conoces todo Nexa Hotel, con factura FEL de la SAT y envío por WhatsApp en segundos. Ahora pruébalo: haz un check-in, cobra y manda el recibo por WhatsApp. Nada de lo que hagas se guarda ni se cobra. Tienes 1 mes de prueba gratis, sin compromiso. ¿Dudas o quieres empezar? Carlos Gámez, asesor de ventas de Nexa FEL: Tel. 4226 5795.',antes:()=>ir_('inicio'),fin:1}
   ];
 
   const css=document.createElement('style');css.textContent=`
