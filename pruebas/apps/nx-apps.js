@@ -34,7 +34,7 @@ const sync=()=>{try{barra();const op=!!document.querySelector('#nxap.full');cons
 new MutationObserver(sync).observe(document.documentElement,{childList:true,subtree:true});addEventListener('resize',sync);
 const tilesApps=(cur)=>lista().map(a=>`<button type="button" class="nxapp${cur&&a.k==='sg'?' cur':''}" data-k="${a.k}" aria-label="${E(a.n)}"><span class="nxic">${IC[a.k]}${a.b?`<i class="nxbd">${a.b>99?'99+':a.b}</i>`:''}${a.lk?`<i class="nxlk">${LK}</i>`:''}</span><span>${E(a.n)}</span></button>`).join('');
 const tilesSec=()=>secciones().map(x=>`<button type="button" class="nxapp nxsec" data-v="${x.v}" aria-label="${E(x.n)}"><span class="nxic">${icSec(x)}</span><span>${E(x.n)}</span></button>`).join('');
-const tiles=(cur,full)=>{const t=tilesApps(cur),sc=full?tilesSec():'';if(sc&&!nxAppsVarias())return`<div class="nxgrid">${sc}</div>`;return sc?`<div class="nxgrid">${t}</div><h2 class="nxgh">Planes de acción</h2><div class="nxgrid">${sc}</div>`:`<div class="nxgrid">${t}</div>`};
+const tiles=(cur,full)=>{const t=tilesApps(cur),sc=full?tilesSec():'';if(sc&&!nxAppsVarias())return`<div class="nxgrid">${sc}</div>`;return sc?`<h2 class="nxgh nxg1">Planes de acción</h2><div class="nxgrid">${sc}</div><h2 class="nxgh">Otras apps</h2><div class="nxgrid">${t}</div>`:`<div class="nxgrid">${t}</div>`};
 const ini=()=>{const n=String((typeof me!=='undefined'&&me&&me.name)||'').trim().split(/\s+/).filter(Boolean);return E(((n[0]||'?')[0]+(n.length>1?n[n.length-1][0]:'')).toUpperCase())};
 window.nxIni=ini;
 function cerrar(id){const d=document.getElementById(id);if(d)d.remove();document.removeEventListener('keydown',esc)}

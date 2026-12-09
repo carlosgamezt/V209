@@ -78,6 +78,7 @@ html:root body header.top:has(.nxav) #fcs{font-size:15px!important;height:40px!i
 .nxtema{cursor:default}.nxseg{display:flex;margin-left:auto;background:#ececf0;border-radius:9px;padding:2px;gap:2px;flex:none}.nxseg button{all:unset;padding:6px 10px;border-radius:7px;font-size:12.5px;font-weight:600;color:#6e6e73;cursor:pointer;line-height:1.2}.nxseg button.selected{background:#fff;color:#1d1d1f;box-shadow:0 1px 3px rgba(0,0,0,.14)}.nxseg button:focus-visible{outline:2px solid #0071e3;outline-offset:1px}
 /* PROTOTIPO barra inferior del teléfono (como la referencia): Apps y Perfil en la barra; «Más» se reemplaza por la pantalla Apps */
 .nxgh{font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:#6e6e73;margin:30px auto 14px;padding:0 30px;max-width:1180px}
+.nxgh.nxg1{margin-top:4px}
 .nxapp.nxsec .nxic>svg{width:66px;height:66px}
 @media (max-width:760px){
  html:root body.nxbar #app aside .nv.mo,html:root body.nxbar #app aside .nv.more{display:none!important}
@@ -91,8 +92,16 @@ html:root body header.top:has(.nxav) #fcs{font-size:15px!important;height:40px!i
  html:root body.nxapon #app aside .nv.nxapn svg,html:root body.nxapon #app aside .nv.nxapn svg *{stroke:#0071e3!important}
  html:root body.nxbar #nxap.full .nxapbox{padding-bottom:calc(env(safe-area-inset-bottom) + 120px)}
  html:root body.nxbar #app aside .nv.nxpfn .nxav3{width:26px;height:26px;border-radius:50%;background:#d6e6fb;color:#0071e3;font:700 10.5px/26px Inter,system-ui,sans-serif;text-align:center;display:block;margin:0 auto}
- #nxap.full .nxgrid{gap:20px 14px;padding:0 22px}
- #nxap.full .nxapp{font-size:14px}
+ /* proporción de la referencia: mosaico ~74 px en columnas de ~118 px, ícono ~38 px, texto 14 px */
+ #nxap.full .nxgrid{gap:18px 8px;padding:0 14px}
+ #nxap.full .nxapp{gap:8px}
+ #nxap.full .nxapp .nxic{width:74px;max-width:74px;border-radius:20px}
+ #nxap.full .nxapp .nxic>svg{width:38px;height:38px}
+ #nxap.full .nxapp.nxsec .nxic>svg{width:46px;height:46px}
+ #nxap.full .nxapp span{font-size:14px}
+ #nxap.full .nxapp .nxbd{top:-7px;right:-7px;min-width:22px;height:22px;border-radius:11px;font-size:12px}
+ #nxap.full h1{font-size:34px;margin-top:16px}
+ #nxap.full .nxgh{margin:22px auto 12px}
 }
 html[data-tema=oscuro] .nxgh{color:#98989d}
 html[data-tema=oscuro] body.nxbar #app aside .nv.nxpfn .nxav3{background:#1c3a5e;color:#409cff}
