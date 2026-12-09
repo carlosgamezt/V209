@@ -1512,7 +1512,42 @@ html:root body header.top:has(.nxav) #fcs{font-size:15px!important;height:40px!i
 
 /* v580 · Apariencia (Claro / Oscuro / Automático) en Mi cuenta */
 .nxtema{cursor:default}.nxseg{display:flex;margin-left:auto;background:#ececf0;border-radius:9px;padding:2px;gap:2px;flex:none}.nxseg button{all:unset;padding:6px 10px;border-radius:7px;font-size:12.5px;font-weight:600;color:#6e6e73;cursor:pointer;line-height:1.2}.nxseg button.selected{background:#fff;color:#1d1d1f;box-shadow:0 1px 3px rgba(0,0,0,.14)}.nxseg button:focus-visible{outline:2px solid #0071e3;outline-offset:1px}
-</style><script id="nx-apps-js">/* v601 · mosaico Demos (solo el creador): qué vio cada cliente en el enlace de demostración de Hotel (demos.html, H22). v600 · mosaico Herrería (solo el creador; Damián entra directo a herreria.html). v578 · el botón ATRÁS del teléfono cierra Apps y Mi cuenta (estilo en línea que reconoce el manejador v387). v575 · Apps estilo lanzador + menú Perfil. Usa solo datos ya cargados (window.__HOTEL/__PLAT de mi_contexto, navCount): sin consultas nuevas. */
+/* v603 · barra inferior del teléfono (como la referencia): Apps y Perfil en la barra; «Más» se reemplaza por la pantalla Apps */
+.nxgh{font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:#6e6e73;margin:30px auto 14px;padding:0 30px;max-width:1180px}
+.nxgh.nxg1{margin-top:4px}
+.nxapp.nxsec .nxic>svg{width:66px;height:66px}
+@media (max-width:760px){
+ html:root body.nxbar #app aside .nv.mo,html:root body.nxbar #app aside .nv.more{display:none!important}
+ html:root body.nxbar header.top .nxav,html:root body.nxbar header.top .nxapb{display:none!important}
+ html:root body.nxbar #nxap.full .nxtop .nxav{display:none}
+ html:root body.nxapz #app aside{z-index:99995!important}
+ html:root body.nxapon #app aside .nv.act:not(.nxapn){background:transparent!important;color:inherit!important;box-shadow:none!important;font-weight:inherit!important}
+ html:root body.nxapon #app aside .nv.act:not(.nxapn) .lb{color:inherit!important}
+ html:root body.nxapon #app aside .nv.act:not(.nxapn) svg,html:root body.nxapon #app aside .nv.act:not(.nxapn) svg *{stroke:currentColor!important;color:inherit!important}
+ html:root body.nxapon #app aside .nv.nxapn{background:rgba(0,113,227,.1)!important;color:#0071e3!important}html:root body.nxapon #app aside .nv.nxapn .lb{background:none!important;color:#0071e3!important}
+ html:root body.nxapon #app aside .nv.nxapn svg,html:root body.nxapon #app aside .nv.nxapn svg *{stroke:#0071e3!important}
+ html:root body.nxbar #nxap.full .nxapbox{padding-bottom:calc(env(safe-area-inset-bottom) + 120px)}
+ html:root body.nxbar #app aside .nv.nxpfn .nxav3{width:26px;height:26px;border-radius:50%;background:#d6e6fb;color:#0071e3;font:700 10.5px/26px Inter,system-ui,sans-serif;text-align:center;display:block;margin:0 auto}
+ /* compacto en el teléfono: 4 por fila, mosaico 62 px, ícono 32 px, texto 12.5 px */
+ #nxap.full .nxgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 4px;padding:0 10px}
+ #nxap.full .nxapp{gap:6px}
+ #nxap.full .nxapp .nxic{width:62px;max-width:62px;border-radius:17px}
+ #nxap.full .nxapp .nxic>svg{width:32px;height:32px}
+ #nxap.full .nxapp.nxsec .nxic>svg{width:40px;height:40px}
+ #nxap.full .nxapp span{font-size:12.5px;line-height:1.15}
+ #nxap.full .nxapp .nxbd{top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;font-size:11px}
+ #nxap.full .nxapp .nxlk{transform:scale(.8);transform-origin:100% 100%}
+ #nxap.full h1{font-size:30px;margin-top:12px;padding:0 22px}
+ #nxap.full .nxtop{padding:0 22px}
+ #nxap.full .nxhi{margin-bottom:16px;font-size:14px;padding:0 22px}
+ #nxap.full .nxgh{margin:18px auto 10px;padding:0 22px;font-size:12px}
+ #nxap.full .nxgh.nxg1{margin-top:2px}
+}
+html[data-tema=oscuro] .nxgh{color:#98989d}
+html[data-tema=oscuro] body.nxbar #app aside .nv.nxpfn .nxav3{background:#1c3a5e;color:#409cff}
+html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn{background:rgba(10,132,255,.18)!important;color:#409cff!important}html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn .lb{background:none!important;color:#409cff!important}
+html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn svg,html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn svg *{stroke:#409cff!important}
+</style><script id="nx-apps-js">/* v603 · barra inferior (teléfono): Inicio · Planes · Nuevo · Evidencias · Apps · Perfil, como la referencia; «Más» pasa a ser la pantalla Apps con un mosaico por sección (Vacaciones, EPP, Ausencias, Arqueos…) además de las otras apps. Solo datos ya cargados, cero consultas. v601 · mosaico Demos (solo el creador): qué vio cada cliente en el enlace de demostración de Hotel (demos.html, H22). v600 · mosaico Herrería (solo el creador; Damián entra directo a herreria.html). v578 · el botón ATRÁS del teléfono cierra Apps y Mi cuenta (estilo en línea que reconoce el manejador v387). v575 · Apps estilo lanzador + menú Perfil. Usa solo datos ya cargados (window.__HOTEL/__PLAT de mi_contexto, navCount): sin consultas nuevas. */
 (function(){
 const IC={
 sg:'<svg viewBox="0 0 48 48"><rect x="10" y="8" width="28" height="34" rx="6" fill="var(--nxb2)"/><rect x="17" y="5" width="14" height="7" rx="3.5" fill="var(--nxb1)"/><path d="M17 26l5 5 9-10" fill="none" stroke="var(--nxb1)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -1530,7 +1565,25 @@ function lista(){const L=[];let b=0;try{if(typeof navCount==='function')b=+navCo
  if(window.__PLAT){L.push({k:'hr',n:'Herrería',u:'herreria.html'});L.push({k:'ga',n:'Gastos',u:'gastos.html',lk:1});L.push({k:'dm',n:'Demos',u:'demos.html',lk:1});L.push({k:'ac',n:'Dar acceso',u:'core.html#/acceso'});L.push({k:'co',n:'Panel CORE',u:'core.html'})}
  return L}
 window.nxAppsVarias=()=>!!(window.__HOTEL||window.__PLAT);
-const tiles=(cur)=>lista().map(a=>`<button type="button" class="nxapp${cur&&a.k==='sg'?' cur':''}" data-k="${a.k}" aria-label="${E(a.n)}"><span class="nxic">${IC[a.k]}${a.b?`<i class="nxbd">${a.b>99?'99+':a.b}</i>`:''}${a.lk?`<i class="nxlk">${LK}</i>`:''}</span><span>${E(a.n)}</span></button>`).join('');
+const MOV=()=>matchMedia('(max-width:760px)').matches;
+const PAL={vac:['#0a84ff','#d7e9ff'],epp:['#248a3d','#d4f0dc'],aus:['#d70015','#fadadd'],arqueos:['#b25000','#fbe7c6'],sup:['#8944ab','#eedcf6'],datosmes:['#8944ab','#eedcf6'],hist:['#0e7490','#d2eef5'],suc:['#c93400','#fde4d3'],users:['#0071e3','#d6e6fb'],data:['#3a3a3c','#e5e5ea'],roles:['#5e5ce6','#e2e1fb'],review:['#0071e3','#d6e6fb'],todo:['#0071e3','#d6e6fb'],rev:['#b25000','#fbe7c6'],fin:['#248a3d','#d4f0dc'],plans:['#0071e3','#d6e6fb'],nuevo:['#248a3d','#d4f0dc'],dash:['#0071e3','#d6e6fb']};
+/* secciones de Planes que en el teléfono estaban en «Más» (se leen de la barra ya pintada) */
+function secciones(){if(!MOV())return[];return[...document.querySelectorAll('#app aside .nv.mo')].map(b=>{const m=/navTo\('([a-z]+)'\)/.exec(b.getAttribute('onclick')||'');const sv=b.querySelector('svg');return m?{k:'s-'+m[1],v:m[1],n:(b.querySelector('.lb')||{}).textContent||m[1],sv:(sv&&sv.innerHTML.trim())||(typeof ICO!=='undefined'&&ICO[m[1]])||''}:null}).filter(Boolean)}
+const icSec=x=>{const c=PAL[x.v]||['#0071e3','#d6e6fb'];return`<svg viewBox="0 0 48 48"><rect x="4" y="4" width="40" height="40" rx="13" fill="${c[1]}"/><g transform="translate(12 12)" fill="none" stroke="${c[0]}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${x.sv}</g></svg>`};
+window.nxHayApps=()=>nxAppsVarias()||secciones().length>0;
+/* barra inferior del teléfono: agrega Apps y Perfil a la barra de Planes; «Más» se oculta (su contenido está en Apps) */
+function barra(){const a=document.querySelector('#app aside');if(!a||typeof me==='undefined'||!me)return;const on=MOV()&&nxHayApps();document.body.classList.toggle('nxbar',on);if(!on||a.querySelector('.nxapn'))return;
+ const w=a.querySelector('.who');const ap=document.createElement('button');ap.type='button';ap.className='nv nxapn';ap.innerHTML='<svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg><span class="lb" data-s="Apps">Apps</span>';
+ ap.onclick=e=>{e.stopPropagation();a.classList.remove('open');document.getElementById('nxap')?cerrar('nxap'):nxApps('full')};
+ const pf=document.createElement('button');pf.type='button';pf.className='nv nxpfn';pf.innerHTML=`<span class="nxav3">${ini()}</span><span class="lb" data-s="Perfil">Perfil</span>`;pf.onclick=e=>{e.stopPropagation();cerrar('nxap');nxPerfil()};
+ a.insertBefore(ap,w);a.insertBefore(pf,w);
+ a.addEventListener('click',e=>{const b=e.target.closest('.nv');if(b&&!b.classList.contains('nxapn')&&!b.classList.contains('nxpfn'))cerrar('nxap')},true)}
+const sync=()=>{try{barra();const op=!!document.querySelector('#nxap.full');const sec=typeof view!=='undefined'&&Array.isArray(window.__MV)&&!window.__MV.includes(view)&&!!document.querySelector('#app aside .nxapn');
+ document.body.classList.toggle('nxapon',op||sec);document.body.classList.toggle('nxapz',op)}catch(_){}};
+new MutationObserver(sync).observe(document.documentElement,{childList:true,subtree:true});addEventListener('resize',sync);
+const tilesApps=(cur)=>lista().map(a=>`<button type="button" class="nxapp${cur&&a.k==='sg'?' cur':''}" data-k="${a.k}" aria-label="${E(a.n)}"><span class="nxic">${IC[a.k]}${a.b?`<i class="nxbd">${a.b>99?'99+':a.b}</i>`:''}${a.lk?`<i class="nxlk">${LK}</i>`:''}</span><span>${E(a.n)}</span></button>`).join('');
+const tilesSec=()=>secciones().map(x=>`<button type="button" class="nxapp nxsec" data-v="${x.v}" aria-label="${E(x.n)}"><span class="nxic">${icSec(x)}</span><span>${E(x.n)}</span></button>`).join('');
+const tiles=(cur,full)=>{const t=tilesApps(cur),sc=full?tilesSec():'';if(sc&&!nxAppsVarias())return`<div class="nxgrid">${sc}</div>`;return sc?`<h2 class="nxgh nxg1">Planes de acción</h2><div class="nxgrid">${sc}</div><h2 class="nxgh">Otras apps</h2><div class="nxgrid">${t}</div>`:`<div class="nxgrid">${t}</div>`};
 const ini=()=>{const n=String((typeof me!=='undefined'&&me&&me.name)||'').trim().split(/\s+/).filter(Boolean);return E(((n[0]||'?')[0]+(n.length>1?n[n.length-1][0]:'')).toUpperCase())};
 window.nxIni=ini;
 function cerrar(id){const d=document.getElementById(id);if(d)d.remove();document.removeEventListener('keydown',esc)}
@@ -1538,10 +1591,10 @@ function esc(e){if(e.key==='Escape'){cerrar('nxap');cerrar('nxpf')}}
 function posicion(box,btn){if(!btn||innerWidth<761)return;const r=btn.getBoundingClientRect();box.style.setProperty('--nxy',(r.bottom+8)+'px');box.style.setProperty('--nxx',Math.max(12,Math.min(r.left,innerWidth-452))+'px')}
 window.nxApps=function(modo,btn){cerrar('nxpf');cerrar('nxap');const full=modo==='full';const d=document.createElement('div');d.id='nxap';d.style.cssText='position:fixed;inset:0';d.className=full?'full':'menu';d.setAttribute('role','dialog');d.setAttribute('aria-label','Apps');
  const nom=String((typeof me!=='undefined'&&me&&me.name)||'').trim().split(/\s+/)[0]||'';
- d.innerHTML=full?`<div class="nxapbox"><div class="nxtop"><img src="icon-192.png?v=473" alt=""><b>Nexa</b><button type="button" class="nxav" data-pf aria-label="Mi cuenta">${ini()}</button></div><h1>Apps</h1><p class="nxhi">${nom?'Hola, '+E(nom)+'. ':''}Elige con qué quieres trabajar.</p><div class="nxgrid">${tiles(false)}</div></div>`
-  :`<div class="nxdim"></div><div class="nxapbox"><div class="nxgrab"></div><h3 class="nxh3">Tus apps</h3><div class="nxgrid">${tiles(true)}</div></div>`;
+ d.innerHTML=full?`<div class="nxapbox"><div class="nxtop"><img src="icon-192.png?v=473" alt=""><b>Nexa</b><button type="button" class="nxav" data-pf aria-label="Mi cuenta">${ini()}</button></div><h1>Apps</h1><p class="nxhi">${nom?'Hola, '+E(nom)+'. ':''}Elige con qué quieres trabajar.</p>${tiles(false,true)}</div>`
+  :`<div class="nxdim"></div><div class="nxapbox"><div class="nxgrab"></div><h3 class="nxh3">Tus apps</h3>${tiles(true)}</div>`;
  document.body.appendChild(d);posicion(d,btn);
- d.addEventListener('click',ev=>{const t=ev.target;if(t.closest('[data-pf]')){nxPerfil(t.closest('[data-pf]'));return}const a=t.closest('.nxapp');if(a){const x=lista().find(z=>z.k===a.dataset.k);if(x&&x.u){try{sessionStorage.setItem('nx_desde_apps','1')}catch(_){}location.href=x.u;return}cerrar('nxap');return}if(t.classList.contains('nxdim'))cerrar('nxap')});
+ d.addEventListener('click',ev=>{const t=ev.target;if(t.closest('[data-pf]')){nxPerfil(t.closest('[data-pf]'));return}const a=t.closest('.nxapp');if(a&&a.dataset.v){cerrar('nxap');navTo(a.dataset.v);return}if(a){const x=lista().find(z=>z.k===a.dataset.k);if(x&&x.u){try{sessionStorage.setItem('nx_desde_apps','1')}catch(_){}location.href=x.u;return}cerrar('nxap');return}if(t.classList.contains('nxdim'))cerrar('nxap')});
  document.addEventListener('keydown',esc);const f=d.querySelector('.nxapp');if(f&&!full)try{f.focus({preventScroll:true})}catch(_){}};
 window.nxPerfil=function(btn){cerrar('nxpf');const d=document.createElement('div');d.id='nxpf';d.style.cssText='position:fixed;inset:0';d.setAttribute('role','dialog');d.setAttribute('aria-label','Mi cuenta');
  const st=matchMedia('(display-mode: standalone)').matches||navigator.standalone;const pon=typeof Push!=='undefined'&&!!Push.on;const mfa=typeof MFA!=='undefined'&&!!(MFA.ok&&MFA.ok());
@@ -2228,7 +2281,8 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v592 · Hotel: Estadías → Facturas con número y serie de la SAT; la ficha de la estadía muestra todas sus facturas con su correlativo. */
 /* v594 · Vacaciones STG: programación de vacaciones del personal por sucursal (15 días hábiles sin domingos ni asuetos, goce + cobro, quién cubre con comodines sin choques, propuesta de la sucursal → supervisor programa → RR. HH. confirma). Tablas pa_vac_col y pa_vac (vacaciones_stg.sql). Interruptor: localStorage nx_vac=0. */
 /* v602 · Ausencias STG: la sucursal reporta o solicita ausencias por código de colaborador (personal de Vacaciones STG), el supervisor autoriza/rechaza y corrige con historial, «No se ha presentado» espera motivo, consolidado MENSUAL con Excel y correo por Outlook (Excel adjunto). Tablas pa_aus, pa_aus_foto y pa_aus_cfg (ausencias_stg.sql). Interruptor: localStorage nx_aus=0. */
-const APP_VER='v602';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+/* v603 · Teléfono: barra inferior estilo Apps (Inicio, Planes, Nuevo, Evidencias, Apps, Perfil); «Más» pasa a la pantalla Apps con un mosaico por sección (compacto, 4 por fila). PC sin cambios. Cero consultas nuevas. */
+const APP_VER='v603';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};

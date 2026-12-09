@@ -76,3 +76,38 @@ html:root body header.top:has(.nxav) #fcs{font-size:15px!important;height:40px!i
 
 /* v580 · Apariencia (Claro / Oscuro / Automático) en Mi cuenta */
 .nxtema{cursor:default}.nxseg{display:flex;margin-left:auto;background:#ececf0;border-radius:9px;padding:2px;gap:2px;flex:none}.nxseg button{all:unset;padding:6px 10px;border-radius:7px;font-size:12.5px;font-weight:600;color:#6e6e73;cursor:pointer;line-height:1.2}.nxseg button.selected{background:#fff;color:#1d1d1f;box-shadow:0 1px 3px rgba(0,0,0,.14)}.nxseg button:focus-visible{outline:2px solid #0071e3;outline-offset:1px}
+/* v603 · barra inferior del teléfono (como la referencia): Apps y Perfil en la barra; «Más» se reemplaza por la pantalla Apps */
+.nxgh{font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:#6e6e73;margin:30px auto 14px;padding:0 30px;max-width:1180px}
+.nxgh.nxg1{margin-top:4px}
+.nxapp.nxsec .nxic>svg{width:66px;height:66px}
+@media (max-width:760px){
+ html:root body.nxbar #app aside .nv.mo,html:root body.nxbar #app aside .nv.more{display:none!important}
+ html:root body.nxbar header.top .nxav,html:root body.nxbar header.top .nxapb{display:none!important}
+ html:root body.nxbar #nxap.full .nxtop .nxav{display:none}
+ html:root body.nxapz #app aside{z-index:99995!important}
+ html:root body.nxapon #app aside .nv.act:not(.nxapn){background:transparent!important;color:inherit!important;box-shadow:none!important;font-weight:inherit!important}
+ html:root body.nxapon #app aside .nv.act:not(.nxapn) .lb{color:inherit!important}
+ html:root body.nxapon #app aside .nv.act:not(.nxapn) svg,html:root body.nxapon #app aside .nv.act:not(.nxapn) svg *{stroke:currentColor!important;color:inherit!important}
+ html:root body.nxapon #app aside .nv.nxapn{background:rgba(0,113,227,.1)!important;color:#0071e3!important}html:root body.nxapon #app aside .nv.nxapn .lb{background:none!important;color:#0071e3!important}
+ html:root body.nxapon #app aside .nv.nxapn svg,html:root body.nxapon #app aside .nv.nxapn svg *{stroke:#0071e3!important}
+ html:root body.nxbar #nxap.full .nxapbox{padding-bottom:calc(env(safe-area-inset-bottom) + 120px)}
+ html:root body.nxbar #app aside .nv.nxpfn .nxav3{width:26px;height:26px;border-radius:50%;background:#d6e6fb;color:#0071e3;font:700 10.5px/26px Inter,system-ui,sans-serif;text-align:center;display:block;margin:0 auto}
+ /* compacto en el teléfono: 4 por fila, mosaico 62 px, ícono 32 px, texto 12.5 px */
+ #nxap.full .nxgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 4px;padding:0 10px}
+ #nxap.full .nxapp{gap:6px}
+ #nxap.full .nxapp .nxic{width:62px;max-width:62px;border-radius:17px}
+ #nxap.full .nxapp .nxic>svg{width:32px;height:32px}
+ #nxap.full .nxapp.nxsec .nxic>svg{width:40px;height:40px}
+ #nxap.full .nxapp span{font-size:12.5px;line-height:1.15}
+ #nxap.full .nxapp .nxbd{top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;font-size:11px}
+ #nxap.full .nxapp .nxlk{transform:scale(.8);transform-origin:100% 100%}
+ #nxap.full h1{font-size:30px;margin-top:12px;padding:0 22px}
+ #nxap.full .nxtop{padding:0 22px}
+ #nxap.full .nxhi{margin-bottom:16px;font-size:14px;padding:0 22px}
+ #nxap.full .nxgh{margin:18px auto 10px;padding:0 22px;font-size:12px}
+ #nxap.full .nxgh.nxg1{margin-top:2px}
+}
+html[data-tema=oscuro] .nxgh{color:#98989d}
+html[data-tema=oscuro] body.nxbar #app aside .nv.nxpfn .nxav3{background:#1c3a5e;color:#409cff}
+html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn{background:rgba(10,132,255,.18)!important;color:#409cff!important}html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn .lb{background:none!important;color:#409cff!important}
+html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn svg,html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn svg *{stroke:#409cff!important}
