@@ -32,7 +32,7 @@ export interface FacturaGt {
   emisor: EmisorGt; receptor: ReceptorGt; items: ItemGt[];
   /** Referencia interna única de la operación (GUID de 36 caracteres): va en la Adenda y permite CONCILIAR por ella (reporte diario de acuses). */
   referenciaInterna: string;
-  validarReferenciaInterna?: boolean;            // VALIDAR | NO_VALIDAR (su efecto exacto está pendiente de confirmar con Digifact)
+  validarReferenciaInterna?: boolean;            // VALIDAR | NO_VALIDAR. Con VALIDAR Digifact no certifica una referencia ya certificada (Digifact, 9/12/2026). El servicio FEL envía siempre VALIDAR.
   /** Solo NCRE/NDEB: referencia al DTE certificado de origen (copiada del documento certificado, nunca escrita a mano) y motivo del ajuste. */
   origen?: Pick<ReferenciaOrigen, "tipo" | "autorizacion" | "fechaEmision" | "serie" | "numero" | "receptorId" | "vigente">; motivoAjuste?: string;
   /** Solo RECI: Universidad | Colegio | Inmobiliaria (Adenda «Tipo», campo FA13 del NUC). */

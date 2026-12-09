@@ -18,7 +18,7 @@ const escAnu = new Map();   // respuesta elegida del proveedor simulado por docu
 const claves = new Map();   // una clave de idempotencia por intención: se conserva si repites el envío por un fallo de red
 const claveDe = (docId, nOps) => { const k = `${docId}:${nOps}`; if (!claves.has(k)) claves.set(k, crypto.randomUUID()); return claves.get(k); };
 const hora = (t) => (t ? new Date(t).toLocaleTimeString("es-GT") : "");
-const MOTIVOS = { timeout: "tiempo agotado", corte: "conexión cortada", respuesta_ilegible: "respuesta ilegible", codigo_no_mapeado: "código no reconocido", limite_o_caida: "límite o caída del servicio", excepcion_del_adaptador: "error del adaptador", proceso_caido: "el proceso se cayó", respuesta_no_aceptada: "respuesta no aceptada" };
+const MOTIVOS = { timeout: "tiempo agotado", corte: "conexión cortada", respuesta_ilegible: "respuesta ilegible", codigo_no_mapeado: "código no reconocido", limite_o_caida: "límite o caída del servicio", excepcion_del_adaptador: "error del adaptador", proceso_caido: "el proceso se cayó", respuesta_no_aceptada: "respuesta no aceptada", referencia_ya_certificada: "Digifact ya tiene esta referencia certificada", ya_existia_en_digifact: "Digifact ya tenía esta referencia" };
 const RESOLUCION = { proveedor: "resuelta por un evento verificable del proveedor", conciliacion_manual: "resuelta por conciliación manual de dos personas", sistema_no_enviada: "liberada: se probó que nunca se envió" };
 const etiquetaEvento = (e) => ({
   "envio/certificado": "El proveedor respondió: certificado", "envio/rechazado_confirmado": "El proveedor rechazó el documento (confirmado)", "envio/requiere_accion_humana": "Pendiente de una persona (canal asistido)",

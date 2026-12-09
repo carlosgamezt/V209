@@ -171,6 +171,24 @@ Deno.test("rechazo confirmado: queda «rechazada», se puede corregir y la nueva
   const p2 = await m.s.preparar(ctx(), doc(EMPRESA_A, "d1", { estadoFiscal: "rechazado" })); assert.notEqual(p2.referencia, p.referencia); assert.notEqual(p2.operacionId, p.operacionId);
 });
 
+Deno.test("VALIDAR_REFERENCIA_INTERNA: el NUC enviado lleva «VALIDAR» (recomendación de Digifact, 9/12/2026)", async () => {
+  const m = mundo(); const p = await m.s.preparar(ctx(), doc()); m.autorizar(p.referencia); await m.s.certificar(ctx(), doc(), confirmar(p));
+  const n = JSON.parse(m.llamadas.find((l) => l.ruta.startsWith("/v2/transform/nuc_json"))!.cuerpo!);
+  assert.deepEqual(n.AdditionalDocumentInfo.AdditionalInfo[0].AditionalInfo[0], { Name: "VALIDAR_REFERENCIA_INTERNA", Data: null, Value: "VALIDAR" });
+});
+
+Deno.test("Digifact rechaza por referencia interna YA certificada: NO es «rechazada» sino «desconocida» (se concilia), y no se puede preparar otra referencia", async () => {
+  for (const msj of ["La referencia interna ya fue certificada", "Referencia interna duplicada", "Ya existe un documento con la referencia interna indicada"]) {
+    const m = mundo({ certificar: () => ok({ code: "2", message: "Error", description: msj }) }); const p = await m.s.preparar(ctx(), doc()); m.autorizar(p.referencia);
+    const r = await m.s.certificar(ctx(), doc(), confirmar(p)); assert.equal(r.operacion.estado, "desconocida", msj); assert.equal(r.operacion.resultado?.motivoDesconocido, "referencia_ya_certificada");
+    assert.ok(m.aud.some((a) => a.evento === "digifact_test.desconocida") && !m.aud.some((a) => a.evento === "digifact_test.rechazada"));
+    await assert.rejects(m.s.preparar(ctx(), doc(EMPRESA_A, "d1", { estadoFiscal: "rechazado" }))); assert.equal(m.envios(), 1, "nunca un segundo envío");
+  }
+  // un rechazo que menciona la referencia de ORIGEN de una nota (no la interna) sigue siendo un rechazo normal
+  const m = mundo({ certificar: () => ok({ code: "31", message: "El documento de referencia ya fue anulado" }) }); const p = await m.s.preparar(ctx(), doc()); m.autorizar(p.referencia);
+  assert.equal((await m.s.certificar(ctx(), doc(), confirmar(p))).operacion.estado, "rechazada");
+});
+
 Deno.test("fallo ANTES de procesar (contraseña o token rechazados): «no_enviada», sin documento y sin bloquear", async () => {
   const m = mundo(); const orig = m.cliente.certificar.bind(m.cliente);
   const p = await m.s.preparar(ctx(), doc()); m.autorizar(p.referencia);

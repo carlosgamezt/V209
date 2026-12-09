@@ -114,6 +114,9 @@ export class AlmacenAnulacionMemoria implements AlmacenAnulacionGt {
 export const CONFIRMACION_ANULAR = "ANULAR";
 /** Texto oficial de la SAT (FEL_ANU001): «Su transacción de anulación se encuentra pendiente de autorización por parte de la Administración Tributaria». Si el certificador lo devuelve como respuesta, la anulación NO se rechazó: quedó en el módulo de anulación extemporánea de la SAT. */
 export const ANULACION_PENDIENTE_SAT = /pendiente\s+de\s+autorizaci[oó]n|anulaci[oó]n\s+extempor[aá]nea|FEL_ANU001/i;
+/** Rechazo de Digifact porque la referencia interna YA se certificó (adenda VALIDAR_REFERENCIA_INTERNA = «VALIDAR», recomendado por Digifact 9/12/2026). NO es un rechazo:
+ *  el documento SÍ existe en Digifact. Se trata como «desconocida» (bloquea otro envío) y se CONCILIA por la referencia; nunca se prepara con otra referencia, que lo duplicaría. */
+export const REFERENCIA_YA_CERTIFICADA = /(referencia[\s_]+interna|internal\s+reference).{0,120}(\bya\b|duplic|repetid|already|registrad|certificad|utilizad|usad)|(duplicad|repetid|ya\s+existe|already\s+exists?).{0,120}(referencia[\s_]+interna|internal\s+reference)/i;
 
 export interface ArtefactoGt { tipo: "xml" | "pdf"; nombre: string; mime: "application/xml" | "application/pdf"; sha256: string; contenido: Uint8Array }
 export const MAX_ARTEFACTO = 5 * 1024 * 1024;
@@ -455,10 +458,13 @@ export class ServicioFelGt {
         await this.#aud("digifact_test.resultado_no_registrable", ctx, { operacion: op0.id, referencia: op0.referencia });
       }
     }
+    else if (res.tipo === "rechazado_confirmado" && REFERENCIA_YA_CERTIFICADA.test(res.mensaje)) {   // Digifact ya tiene esta referencia certificada: queda «desconocida» y se concilia (nunca «rechazada», que permitiría prepararla con otra referencia)
+      n = await this.d.almacen.transicion(ctx.empresaId, op0.id, ["enviando"], { estado: "desconocida", actualizada: ahora, resultado: { motivoDesconocido: "referencia_ya_certificada", codigo: res.codigo.slice(0, 40), mensaje: res.mensaje.slice(0, 200) } });
+    }
     else if (res.tipo === "rechazado_confirmado") n = await this.d.almacen.transicion(ctx.empresaId, op0.id, ["enviando"], { estado: "rechazada", actualizada: ahora, resultado: { codigo: res.codigo, mensaje: res.mensaje } });
     else n = await this.d.almacen.transicion(ctx.empresaId, op0.id, ["enviando"], { estado: "desconocida", actualizada: ahora, resultado: { motivoDesconocido: res.motivo } });
     // el estado ya quedó registrado (write-ahead + transición): la auditoría del resultado y el sellado (datos fiscales al documento y XML/PDF reales al almacén) son independientes y van a la vez
-    const [, sello] = await Promise.all([this.#aud(`digifact_test.${res.tipo === "certificado" ? "certificada" : res.tipo === "rechazado_confirmado" ? "rechazada" : "desconocida"}`, ctx, { operacion: op0.id, referencia: op0.referencia }),
+    const [, sello] = await Promise.all([this.#aud(`digifact_test.${res.tipo === "certificado" ? "certificada" : res.tipo === "rechazado_confirmado" && n?.estado !== "desconocida" ? "rechazada" : "desconocida"}`, ctx, { operacion: op0.id, referencia: op0.referencia }),
       (async () => (res.tipo === "certificado" && n && n.estado === "certificada" ? await this.#sellar(ctx, n, res.artefactos) : {}))()]);
     return { reutilizada: false as const, operacion: this.#publica(n ?? op0), ...sello, tiempoDigifactMs: Math.round(performance.now() - t0Digifact), prevueloMs };
   }
@@ -789,7 +795,7 @@ export class ServicioFelGt {
       return { tipo: l.tipo, descripcion: l.descripcion, cantidad: l.cantidad, ...(l.unidad ? { unidad: l.unidad } : {}), precioUnitario: l.precioUnitario, descuento: l.descuento || "0", impuestos: politica(total, emisor), totalItem: deMicro(total) };
     });
     const tipo = (doc.tipoDte ?? "FACT") as FacturaGt["tipoDoc"];
-    return { tipoDoc: tipo, fechaEmision, moneda: "GTQ", emisor, receptor: correo ? { ...doc.receptor, correo } : doc.receptor, items, referenciaInterna: referencia,
+    return { tipoDoc: tipo, fechaEmision, moneda: "GTQ", emisor, receptor: correo ? { ...doc.receptor, correo } : doc.receptor, items, referenciaInterna: referencia, validarReferenciaInterna: true,   // «VALIDAR»: Digifact no certifica dos veces la misma referencia (recomendación de Digifact, 9/12/2026)
       ...(doc.origen ? { origen: doc.origen } : {}), ...(doc.motivoAjuste ? { motivoAjuste: doc.motivoAjuste } : {}), ...(doc.tipoRecibo ? { tipoRecibo: doc.tipoRecibo } : {}) };
   }
 }
