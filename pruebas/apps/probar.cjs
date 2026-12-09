@@ -12,7 +12,7 @@ for(const [dev,mob] of [['pc',false],['cel',true]]){
  ok(!(await p.$('header >> text=Gastos')),dev+': Gastos ya no está en el encabezado');
  await p.evaluate(()=>{window.__PLAT=true;window.__HOTEL=true;render();nxAppsAuto()});await p.waitForTimeout(400);await quitarAviso(p);
  ok(!!(await p.$('#nxap.full')),dev+': al entrar con 2+ apps se abre la pantalla Apps');
- const n=await p.$$eval('#nxap .nxapp',x=>x.map(e=>e.textContent.replace(/^[0-9+]+/,'')));ok(n.join('|')==='Planes de acción|Hotel|Gastos|Dar acceso|Panel CORE',dev+': apps del creador '+n.join(', '));
+ const n=await p.$$eval('#nxap .nxapp',x=>x.map(e=>e.textContent.replace(/^[0-9+]+/,'')));ok(n.join('|')==='Planes de acción|Hotel|Herrería|Gastos|Demos|Dar acceso|Panel CORE',dev+': apps del creador '+n.join(', '));
  await p.screenshot({path:`${OUT}/${dev}-1-apps.png`});
  await p.click('#nxap .nxapp[data-k=sg]');ok(!(await p.$('#nxap')),dev+': tocar Planes cierra y deja Planes');
  await p.evaluate(()=>nxAppsAuto());ok(!(await p.$('#nxap')),dev+': no vuelve a abrirse en la misma sesión');

@@ -43,3 +43,6 @@
 
 /badge-*.png
   Cache-Control: no-cache
+/demos.html
+  Cache-Control: no-cache
+
