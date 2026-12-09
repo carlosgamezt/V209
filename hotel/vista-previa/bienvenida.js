@@ -8,9 +8,18 @@
   <button type="button" class="primary demo-paseo">Paseo rápido · 2 minutos</button><button type="button" class="demo-completo">Paseo completo</button><button type="button" class="demo-ok">Explorar por mi cuenta</button>
   <p class="demo-nota">Para mejorar la demostración se registra qué pantallas se usan y cuánto tiempo, sin datos personales.</p></div>`;
   const css=document.createElement('style');css.textContent=`.demo-bienv{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-  .demo-card{background:var(--bg-elev,#fff);color:inherit;max-width:440px;width:100%;border-radius:22px;padding:26px 24px;box-shadow:0 20px 60px rgba(0,0,0,.25);font-family:inherit}
+  .demo-card{background:#fff;color:#1d1d1f;max-width:440px;width:100%;border-radius:22px;padding:26px 24px;box-shadow:0 20px 60px rgba(0,0,0,.25);font-family:inherit}
   .demo-logo{height:44px;display:block;margin-bottom:14px}.demo-card h2{font-size:22px;margin:0 0 10px;letter-spacing:-.01em}.demo-card p{margin:0 0 12px;line-height:1.45}
-  .demo-gratis{display:inline-block;background:#e9f8ee;color:#146c2e;border-radius:20px;padding:5px 12px;font-size:13px;font-weight:600;margin-bottom:10px}.demo-tres{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 14px}.demo-tres div{background:var(--fill,#f5f5f7);border-radius:14px;padding:10px}.demo-tres b{display:block;font-size:14px;color:#0071E3}.demo-tres span{font-size:12px;line-height:1.35;display:block;margin-top:2px;opacity:.8}.demo-nota{font-size:12px;opacity:.6;margin:12px 0 0!important;text-align:center}.demo-ok,.demo-paseo,.demo-completo{width:100%;margin-top:8px;min-height:46px}.demo-ok{background:none;border:0;color:#0071E3;min-height:40px}`;
+  .demo-gratis{display:inline-block;background:#e9f8ee;color:#146c2e;border-radius:20px;padding:5px 12px;font-size:13px;font-weight:600;margin-bottom:10px}.demo-tres{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 14px}.demo-tres div{background:#f5f5f7;border-radius:14px;padding:10px}.demo-tres b{display:block;font-size:14px;color:#0071E3}.demo-tres span{font-size:12px;line-height:1.35;display:block;margin-top:2px;opacity:.8}.demo-nota{font-size:12px;opacity:.6;margin:12px 0 0!important;text-align:center}.demo-ok,.demo-paseo,.demo-completo{width:100%;margin-top:8px;min-height:46px}.demo-ok{background:none;border:0;color:#0071E3;min-height:40px}`;
+  css.textContent+=`
+  html[data-tema=oscuro] .demo-bienv{background:rgba(0,0,0,.6)}
+  html[data-tema=oscuro] .demo-card{background:#1c1c1e;color:#f5f5f7;box-shadow:0 20px 60px rgba(0,0,0,.6);border:1px solid #38383a}
+  html[data-tema=oscuro] .demo-card p{color:#d1d1d6}html[data-tema=oscuro] .demo-card b{color:#fff}
+  html[data-tema=oscuro] .demo-tres div{background:#2c2c2e}html[data-tema=oscuro] .demo-tres b{color:#5daeff}html[data-tema=oscuro] .demo-tres span{color:#d1d1d6;opacity:1}
+  html[data-tema=oscuro] .demo-gratis{background:#0f3a1e;color:#8fe3a8}
+  html[data-tema=oscuro] .demo-completo{background:#2c2c2e;color:#f5f5f7;border:1px solid #48484a}
+  html[data-tema=oscuro] .demo-ok{color:#5daeff;background:none;border:0}html[data-tema=oscuro] .demo-nota{color:#aeaeb2;opacity:1}
+  html[data-tema=oscuro] .demo-logo{background:#fff;border-radius:12px;padding:4px}`;
   document.head.appendChild(css);document.body.appendChild(d);const b=d.querySelector('.demo-ok'),bp=d.querySelector('.demo-paseo'),bc=d.querySelector('.demo-completo');bp.focus();
   const fin=n=>{d.remove();try{sessionStorage.setItem('hotDemoBienv','1')}catch(_){}if(window.__hotDemo)window.__hotDemo.push('a','bienvenida:'+n)};
   b.onclick=()=>fin('empezar');
@@ -21,6 +30,6 @@
   /* franja superior: botón de venta siempre visible */
   const av=document.getElementById('aviso');
   if(av&&!document.getElementById('demoCta')){const a=document.createElement('a');a.id='demoCta';a.target='_blank';a.rel='noopener';a.href='https://wa.me/50242265795?text=Hola%20Carlos%2C%20vi%20la%20demo%20de%20Nexa%20Hotel%20y%20quiero%20mi%20mes%20de%20prueba%20gratis';a.textContent='Quiero mi mes gratis ›';a.onclick=()=>{window.__hotDemo&&window.__hotDemo.push('a','cta:whatsapp franja')};
-    const st=document.createElement('style');st.textContent='#demoCta{margin-left:10px;color:#fff;background:#25A244;border-radius:14px;padding:3px 10px;font-weight:600;text-decoration:none;white-space:nowrap}';document.head.appendChild(st);
+    const st=document.createElement('style');st.textContent='#demoCta{margin-left:10px;color:#fff;background:#1a7f37;border-radius:14px;padding:3px 10px;font-weight:600;text-decoration:none;white-space:nowrap}';document.head.appendChild(st);
     const pon=()=>{if(!document.getElementById('demoCta'))av.appendChild(a)};pon();new MutationObserver(pon).observe(av,{childList:true})}
 })();
