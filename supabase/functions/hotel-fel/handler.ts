@@ -44,7 +44,7 @@ function servicioDe(canal: Canal, d: Deps): ServicioFelGt {
   let s = servicios.get(canal);
   if (!s) {
     s = new ServicioFelGt({
-      clienteDe: (e) => (e === canal.empresa ? canal.cliente : null), emisorDe: (e) => (e === canal.empresa ? canal.emisor : null),
+      clienteDe: (e) => (canal.empresas.includes(e) ? canal.cliente : null), emisorDe: (e) => (canal.empresas.includes(e) ? canal.emisor : null),
       almacen: new AlmacenHotel(d.filas),
       // HOTEL_FEL_TEST=habilitado ES la publicación del ciclo de pruebas autorizado por Carlos (como «CICLO-TEST» en FEL); apagarlo retira la autorización
       autorizaPrueba: () => AUTORIZACION_CICLO,
@@ -109,7 +109,7 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
   const leerDoc = async (parte: number | null = parteP) => { const ds = await leerDocs(); return (parte === null ? ds[ds.length - 1] : ds.find((x) => Number(x.parte ?? 1) === parte)) ?? null; };
   const facturadoCent = (ds: DocFila[]) => ds.filter((x) => x.enviado).reduce((a, x) => a + aCent(x.total), 0);
   const canal = await d.canal();
-  const habilitado = "cliente" in canal && canal.empresa === ctx.empresa_id;
+  const habilitado = "cliente" in canal && canal.empresas.includes(ctx.empresa_id);
   try {
     if (accion === "estado") {
       const ds = await leerDocs(), doc = (parteP === null ? ds[ds.length - 1] : ds.find((x) => Number(x.parte ?? 1) === parteP)) ?? null, fac = facturadoCent(ds);
