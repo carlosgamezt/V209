@@ -1,0 +1,175 @@
+// NEXA Pisos · factura FEL de PRUEBAS (Digifact TEST) de una venta cobrada, consulta de NIT/DPI y envío por WhatsApp. Lógica pura con dependencias inyectables (pruebas: pruebas/pisos/pisos_fel_test.ts).
+// Igual que Restaurantes y Hotel: quién puede y qué se factura lo decide PostgreSQL con la sesión de la persona (pis.fel_contexto, SECURITY INVOKER + RLS + pis.puede);
+// el envío lo hace el MOTOR DE FEL (copia literal en ../hotel-fel/_fel): preparación previa, huella del emisor, un solo envío, resultado incierto ⇒ conciliar, nunca reenviar.
+// Solo las empresas de pis.fel_habilitadas usan las credenciales de Digifact TEST (toda empresa con NEXA Pisos activo; solo PRUEBAS).
+import { AUTORIZACION_CICLO, CONFIRMACION_TEST, ErrorFelGt, ServicioFelGt, type ContextoFel, type DocumentoFel } from "../hotel-fel/_fel/felgt_servicio.ts";
+import type { ReceptorGt } from "../hotel-fel/_fel/nuc_gt.ts";
+import { ErrorDigifact } from "../hotel-fel/_fel/digifact_gt.ts";
+import { ivaIncluidoPdf, pdfDemo, type FormatoPdf } from "../hotel-fel/pdf_hotel.ts";
+import { AlmacenPisos, type Filas } from "./almacen.ts";
+import type { Canal } from "./entorno.ts";
+import type { Whatsapp } from "./whatsapp.ts";
+
+export interface LineaFel { tipo: "Servicio" | "Bien"; descripcion: string; cantidad: string; precioUnitario: string; descuento: string }
+export interface CtxVenta { empresa_id: string; venta_id: number; actor: string | null; etiqueta: string; puede_certificar: boolean; puede_ver: boolean; total: number; nit: string; nombre: string | null; telefono?: string; lineas: LineaFel[] }
+export interface CtxEmpresa { empresa_id: string; actor: string | null; puede_certificar: boolean; puede_ver: boolean }
+export interface Deps {
+  contexto(jwt: string, venta: number): Promise<CtxVenta>;
+  contextoEmpresa(jwt: string, empresa: string): Promise<CtxEmpresa>;
+  filas: Filas;
+  canal(): Promise<Canal | { motivo: string }>;
+  whatsapp(): Whatsapp | { motivo: string };
+  ahora?: () => Date;
+}
+export interface Salida { status: number; json: Record<string, unknown> }
+interface DocFila { id: string; empresa_id: string; receptor: ReceptorGt; lineas: LineaFel[]; total: string; estado_fiscal: string; autorizacion: string | null; serie: string | null; numero: string | null; fecha_certificacion: string | null }
+
+const RE_NIT = /^\d{1,11}[0-9K]$/i, RE_CUI = /^\d{13}$/, consultasCui = new Map<string, number[]>(), UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DOC_COLS = "id, empresa_id, receptor, lineas, total::text as total, estado_fiscal, autorizacion, serie, numero, fecha_certificacion";
+const servicios = new WeakMap<Canal, ServicioFelGt>();
+function servicioDe(canal: Canal, d: Deps): ServicioFelGt {
+  let s = servicios.get(canal);
+  if (!s) {
+    s = new ServicioFelGt({
+      // la empresa ya se comprobó en pis.fel_habilitadas antes de llegar aquí
+      clienteDe: () => canal.cliente, emisorDe: () => canal.emisor,
+      almacen: new AlmacenPisos(d.filas),
+      autorizaPrueba: () => AUTORIZACION_CICLO,
+      ...(d.ahora ? { ahora: d.ahora } : {}),
+      auditar: async (evento, ctx, det) => { await d.filas("insert into pis.fel_bitacora (empresa_id, actor_id, evento, detalle) values ($1::uuid, $2::uuid, $3::text, $4::text::jsonb)", [ctx.empresaId, ctx.actorId, evento.slice(0, 80), JSON.stringify(det)]); },
+    });
+    servicios.set(canal, s);
+  }
+  return s;
+}
+const permisos = (c: { puede_certificar: boolean; puede_ver: boolean }): string[] => c.puede_certificar ? ["fiscal.certificar", "fiscal.ver", "borradores.ver", "clientes.ver"] : c.puede_ver ? ["fiscal.ver"] : [];
+function centavos(cant: string, precio: string, desc: string): string {
+  const m = (t: string) => { const [e, dd = ""] = String(t ?? "0").split("."); return BigInt(e || "0") * 1_000_000n + BigInt(dd.padEnd(6, "0").slice(0, 6)); };
+  const v = (m(cant) * m(precio)) / 1_000_000n - m(desc), c = (v + 5_000n) / 10_000n;
+  return `${c / 100n}.${String(c % 100n).padStart(2, "0")}`;
+}
+const aDocumentoFel = (f: DocFila): DocumentoFel => ({ id: f.id, empresaId: f.empresa_id, estadoPreparacion: "revisado", estadoFiscal: f.estado_fiscal, receptor: f.receptor, tipoDte: "FACT", lineas: f.lineas });
+const publicoDoc = (f: DocFila | null) => f ? { estadoFiscal: f.estado_fiscal, total: f.total, receptor: f.receptor, serie: f.serie, numero: f.numero, autorizacion: f.autorizacion, fechaCertificacion: f.fecha_certificacion } : null;
+function receptorDe(r: unknown): ReceptorGt {
+  const o = (r && typeof r === "object" ? r : {}) as Record<string, unknown>;
+  const tipo = String(o.tipoId ?? "").toUpperCase(), id = String(o.id ?? "").trim().toUpperCase().replace(/-/g, ""), nombre = String(o.nombre ?? "").trim().replace(/\s+/g, " ");
+  if (tipo === "CF") return { tipoId: "CF", id: "CF", nombre: nombre.length >= 2 && nombre.length <= 120 ? nombre : "Consumidor Final" };   // CF con el nombre que dé el cliente (Carlos, 10-dic)
+  if (tipo === "CUI") {
+    if (!RE_CUI.test(id)) throw new ErrorFelGt("ENTRADA", "El DPI debe tener 13 dígitos");
+    if (nombre.length < 2 || nombre.length > 120) throw new ErrorFelGt("ENTRADA", "Escribe el nombre del cliente");
+    return { tipoId: "CUI", id, nombre };
+  }
+  if (tipo !== "NIT") throw new ErrorFelGt("ENTRADA", "Escribe el NIT o deja CF");
+  if (!RE_NIT.test(id)) throw new ErrorFelGt("ENTRADA", "NIT no válido (sin guiones)");
+  if (nombre.length < 2 || nombre.length > 120) throw new ErrorFelGt("ENTRADA", "Escribe el nombre del cliente (como aparece en SAT)");
+  return { tipoId: "NIT", id, nombre };
+}
+/** Teléfono a E.164 sin «+»: 8 dígitos = Guatemala (502). */
+export function telefonoE164(t: unknown): string | null {
+  const d = String(t ?? "").replace(/\D/g, "");
+  const n = d.length === 8 ? "502" + d : d;
+  return /^[1-9][0-9]{7,14}$/.test(n) ? n : null;
+}
+const b64 = (bytes: Uint8Array) => { let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(bin); };
+
+export async function manejar(auth: string | null, cuerpo: string, d: Deps): Promise<Salida> {
+  const jwt = (auth ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (!jwt) return { status: 401, json: { ok: false, error: "Inicia sesión de nuevo." } };
+  let b: Record<string, unknown>; try { b = JSON.parse(cuerpo || "{}"); } catch { return { status: 400, json: { ok: false, error: "Solicitud no válida." } }; }
+  const accion = String(b.accion ?? ""), venta = Number(b.venta);
+  if (!["estado", "nit", "cui", "emitir", "descargar", "whatsapp"].includes(accion)) return { status: 400, json: { ok: false, error: "Acción no válida." } };
+  const porEmpresa = accion === "nit" || accion === "cui" || (accion === "estado" && b.venta == null);
+  if (porEmpresa ? !UUID.test(String(b.empresa ?? "")) : !Number.isSafeInteger(venta) || venta <= 0) return { status: 400, json: { ok: false, error: porEmpresa ? "Falta la empresa." : "Falta la venta." } };
+  let ctx: CtxEmpresa & Partial<CtxVenta>;
+  try { ctx = porEmpresa ? await d.contextoEmpresa(jwt, String(b.empresa)) : await d.contexto(jwt, venta); }
+  catch (e) {
+    const m = String((e as Error)?.message ?? "");
+    if (/PISOS_NO_EXISTE|no encontrad/.test(m)) return { status: 404, json: { ok: false, error: "No encontramos esa venta." } };
+    if (/PISOS_\w+|permission denied|42501/.test(m)) return { status: 403, json: { ok: false, error: m.replace(/^.*?PISOS_\w+:\s*/, "") || "No tienes permiso." } };
+    if (/JWT|sesi[oó]n/i.test(m)) return { status: 401, json: { ok: false, error: "Inicia sesión de nuevo." } };
+    throw e;
+  }
+  if (!ctx.actor) return { status: 401, json: { ok: false, error: "Inicia sesión de nuevo." } };
+  if (!ctx.puede_ver) return { status: 403, json: { ok: false, error: "No tienes permiso para ver la facturación." } };
+  const fel: ContextoFel = { empresaId: ctx.empresa_id, actorId: ctx.actor, permisos: permisos(ctx) };
+  const canal = await d.canal();
+  const hab = "cliente" in canal && (await d.filas("select 1 from pis.fel_habilitadas where empresa_id = $1::uuid", [ctx.empresa_id])).length > 0;
+  const motivo = !("cliente" in canal) ? canal.motivo : "La factura de pruebas no está habilitada para esta empresa.";
+  const wa = d.whatsapp();
+  const leerDoc = async () => (await d.filas<DocFila>(`select ${DOC_COLS} from pis.fel_documentos where empresa_id = $1::uuid and venta_id = $2::bigint`, [ctx.empresa_id, venta]))[0] ?? null;
+  try {
+    if (accion === "estado") {
+      const doc = porEmpresa ? null : await leerDoc();
+      return { status: 200, json: { ok: true, habilitado: hab, ...(hab ? {} : { motivo }), whatsapp: "enviar" in wa, puedeCertificar: ctx.puede_certificar, ambiente: "test", documento: publicoDoc(doc), ...(porEmpresa ? {} : { lineas: ctx.lineas, total: ctx.total }) } };
+    }
+    if (!hab) return { status: 409, json: { ok: false, error: motivo } };
+    const s = servicioDe(canal as Canal, d);
+    if (accion === "nit") {
+      if (!ctx.puede_certificar) return { status: 403, json: { ok: false, error: "Tu rol no puede consultar clientes para facturar." } };
+      return { status: 200, json: { ok: true, ...(await s.consultarNit(fel, String(b.nit ?? "").toUpperCase().replace(/[^0-9K]/g, ""))) } };
+    }
+    if (accion === "cui") {   // nombre por DPI (SHARED_GETINFOCUI, como Hotel). Dato personal: el CUI no se registra ni se devuelve; tope 5 por minuto por empresa
+      if (!ctx.puede_certificar) return { status: 403, json: { ok: false, error: "Tu rol no puede consultar clientes para facturar." } };
+      const cui = String(b.cui ?? "").replace(/[\s-]+/g, ""); if (!RE_CUI.test(cui)) return { status: 400, json: { ok: false, error: "El DPI debe tener 13 dígitos." } };
+      const t = Date.now(), v = (consultasCui.get(ctx.empresa_id) ?? []).filter((x) => t - x < 60_000); if (v.length >= 5) return { status: 429, json: { ok: false, error: "Demasiadas consultas de DPI; espera un minuto." } };
+      v.push(t); consultasCui.set(ctx.empresa_id, v);
+      let r; try { r = await (canal as Canal).cliente.consultarCui(cui); } catch (e) { return { status: 502, json: { ok: false, error: e instanceof ErrorDigifact ? e.message : "No se pudo consultar el DPI." } }; }
+      await d.filas("insert into pis.fel_bitacora (empresa_id, actor_id, evento, detalle) values ($1::uuid, $2::uuid, 'digifact_test.cui_consultado', $3::text::jsonb)", [ctx.empresa_id, ctx.actor, JSON.stringify({ encontrado: r.encontrado })]);
+      return { status: 200, json: { ok: true, encontrado: r.encontrado, ...(r.encontrado ? { nombre: r.nombre } : {}) } };
+    }
+    const c = ctx as CtxVenta;
+    const pdfDe = (doc: DocFila, fmt: FormatoPdf) => {
+      const em = (canal as Canal).emisor.emisor, netos = doc.lineas.map((l) => centavos(l.cantidad, l.precioUnitario, l.descuento));
+      return pdfDemo({ formato: fmt, modo: "prueba", empresa: em.establecimiento.nombre || em.nombre, nit: em.nit, receptor: doc.receptor.nombre, receptorId: doc.receptor.tipoId === "CF" ? "CF" : doc.receptor.tipoId === "CUI" ? "CUI" : `${doc.receptor.tipoId} ${doc.receptor.id}`,
+        fecha: String(doc.fecha_certificacion ?? "").slice(0, 10).split("-").reverse().join("/") || "—", numeroBorrador: c.etiqueta || "—", estado: "Certificado en PRUEBAS (Digifact TEST)", serie: doc.serie, numero: doc.numero, autorizacion: doc.autorizacion,
+        lineas: doc.lineas.map((l, i) => ({ descripcion: l.descripcion, cantidad: l.cantidad, precio: l.precioUnitario, neto: netos[i] })), subtotal: doc.total, descuento: "0", base: doc.total, iva: ivaIncluidoPdf(netos), total: doc.total });
+    };
+    if (accion === "descargar") {
+      const doc = await leerDoc(); if (!doc || doc.estado_fiscal !== "certificado") return { status: 409, json: { ok: false, error: "Esta venta aún no tiene factura certificada." } };
+      const fmt = (["carta", "ticket", "ticket58"].includes(String(b.tipo)) ? String(b.tipo) : "ticket") as FormatoPdf;
+      return { status: 200, json: { ok: true, nombre: `FACTURA-PRUEBAS-${doc.serie}-${doc.numero}.pdf`, mime: "application/pdf", base64: b64(pdfDe(doc, fmt)) } };
+    }
+    if (!c.puede_certificar) return { status: 403, json: { ok: false, error: "Tu rol no puede emitir facturas (requiere cobrar)." } };
+    if (accion === "whatsapp") {
+      if (!("enviar" in wa)) return { status: 409, json: { ok: false, error: wa.motivo } };
+      const tel = telefonoE164(b.telefono); if (!tel) return { status: 400, json: { ok: false, error: "Escribe un teléfono válido (8 dígitos o con código de país)." } };
+      const doc = await leerDoc(); if (!doc || doc.estado_fiscal !== "certificado") return { status: 409, json: { ok: false, error: "Primero certifica la factura." } };
+      const recientes = await d.filas<{ n: string }>("select count(*)::text as n from pis.fel_envios where documento_id = $1::uuid and creado_en > now() - interval '1 minute'", [doc.id]);
+      if (Number(recientes[0]?.n ?? 0) >= 3) return { status: 429, json: { ok: false, error: "Espera un minuto antes de volver a enviar." } };
+      const em = (canal as Canal).emisor.emisor;
+      const r = await wa.enviar({ telefono: tel, pdf: { nombre: `FACTURA-PRUEBAS-${doc.serie}-${doc.numero}.pdf`, contenido: pdfDe(doc, "ticket") },
+        parametros: [doc.receptor.nombre, em.establecimiento.nombre || em.nombre, String(doc.serie), String(doc.numero), `Q${doc.total}`], leyenda: `Factura de pruebas ${doc.serie}-${doc.numero} por Q${doc.total}` });
+      await d.filas("insert into pis.fel_envios (empresa_id, documento_id, telefono, estado, codigo, mensaje_id, actor_id) values ($1::uuid, $2::uuid, $3::text, $4::text, $5::text, $6::text, $7::uuid)",
+        [ctx.empresa_id, doc.id, tel, r.estado, "codigo" in r ? r.codigo : null, "mensajeId" in r ? r.mensajeId : null, ctx.actor]);
+      if (r.estado !== "aceptado") return { status: 502, json: { ok: false, codigo: r.codigo, error: r.codigo === "telefono_no_autorizado_en_prueba" ? "Ese teléfono no está autorizado en la cuenta de WhatsApp." : r.codigo === "no_tiene_whatsapp" ? "Ese número no tiene WhatsApp." : "WhatsApp no aceptó el envío (" + r.codigo + ")." } };
+      return { status: 200, json: { ok: true, enviado: true, telefono: "…" + tel.slice(-4) } };
+    }
+    // emitir: un documento por venta; si ya está certificado se devuelve el mismo (nunca dos facturas por una venta)
+    if (b.confirmacion !== CONFIRMACION_TEST) return { status: 400, json: { ok: false, codigo: "CONFIRMACION", error: `Falta la confirmación explícita: ${CONFIRMACION_TEST}` } };
+    if (c.total <= 0) return { status: 409, json: { ok: false, error: "Esta venta no tiene monto para facturar." } };
+    const receptor = receptorDe(b.receptor);
+    let doc = await leerDoc();
+    if (doc?.estado_fiscal === "certificado") return { status: 200, json: { ok: true, yaEstaba: true, documento: publicoDoc(doc) } };
+    if (doc) {
+      const r = await d.filas<DocFila>(`update pis.fel_documentos set receptor = $2::text::jsonb, lineas = $3::text::jsonb, total = $4::numeric where id = $1::uuid and estado_fiscal = 'ninguno'
+          and not exists (select 1 from pis.fel_operaciones o where o.documento_id = pis.fel_documentos.id and o.estado in ('enviando','certificada','desconocida')) returning ${DOC_COLS}`, [doc.id, JSON.stringify(receptor), JSON.stringify(c.lineas), String(c.total)]);
+      if (r[0]) doc = r[0];
+    } else {
+      const r = await d.filas<DocFila>(`insert into pis.fel_documentos (empresa_id, venta_id, receptor, lineas, total, creado_por) values ($1::uuid, $2::bigint, $3::text::jsonb, $4::text::jsonb, $5::numeric, $6::uuid)
+          on conflict (venta_id) do nothing returning ${DOC_COLS}`, [ctx.empresa_id, venta, JSON.stringify(receptor), JSON.stringify(c.lineas), String(c.total), ctx.actor]);
+      doc = r[0] ?? await leerDoc();
+    }
+    if (!doc) return { status: 409, json: { ok: false, error: "No se pudo preparar la factura. Intenta de nuevo." } };
+    const prep = await s.preparar(fel, aDocumentoFel(doc));
+    const cert = await s.certificar(fel, aDocumentoFel(doc), { operacionId: prep.operacionId, confirmacion: CONFIRMACION_TEST, referencia: prep.referencia, huellaEmisor: prep.huellaEmisor, formatos: ["XML"] });
+    const fin = await leerDoc();
+    if (fin?.estado_fiscal === "certificado" && fin.serie && fin.numero) {
+      // la venta queda con su serie y número (una sola vez; pis.fel_marcar comprueba que coincidan con el documento certificado)
+      await d.filas("select pis.fel_marcar($1::bigint, $2::text, $3::text)", [venta, String(fin.serie).toUpperCase(), String(fin.numero)]).catch(() => {});
+    }
+    return { status: 200, json: { ok: true, operacion: (cert as { operacion?: { estado?: string } }).operacion?.estado ?? null, documento: publicoDoc(fin) } };
+  } catch (e) {
+    if (e instanceof ErrorFelGt) return { status: e.status, json: { ok: false, codigo: e.codigo, error: e.message, ...(e.errores ? { errores: e.errores } : {}) } };
+    throw e;
+  }
+}
