@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f5f5f7">
-<link rel="icon" href="icon-192.png?v=424"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>NEXA Mesa</title>
+<link rel="icon" href="icon-192.png?v=424"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>NEXA Restaurantes</title>
 <style>
-/* NEXA Mesa · punto de venta para restaurantes (módulo local «restaurante» de CORE, esquema res). Estilo «Apple fijo»: Inter, siempre claro, azul #0071e3, campos de 16 px, barras de vidrio. */
+/* NEXA Restaurantes · punto de venta para restaurantes (módulo local «restaurante» de CORE, esquema res). Estilo «Apple fijo»: Inter, siempre claro, azul #0071e3, campos de 16 px, barras de vidrio. */
 @font-face{font-family:"InterVariable";src:url("apple/InterVariable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 :root{color-scheme:light;--bg:#f5f5f7;--card:#fff;--ink:#1d1d1f;--mut:#6e6e73;--line:#e5e5ea;--pri:#0071e3;--ok:#1f9d55;--warn:#c77700;--bad:#d70015;--okb:#e8f6ee;--warnb:#fff4e0;--badb:#ffebee;--prib:#e8f1fc;--pur:#7a3ff2;--purb:#f1ebfe}
 *{box-sizing:border-box;min-width:0}
@@ -173,7 +173,7 @@ main{padding:16px max(4vw,16px) calc(150px + env(safe-area-inset-bottom,0px))}
 </head><body>
 <div class="app" id="app" hidden>
   <aside class="side">
-    <div class="brand"><div class="logo">N</div>Nexa Mesa</div>
+    <div class="brand"><div class="logo">N</div>Nexa Restaurantes</div>
     <div id="nav"></div>
     <div class="foot" id="foot"></div>
   </aside>
@@ -186,7 +186,7 @@ main{padding:16px max(4vw,16px) calc(150px + env(safe-area-inset-bottom,0px))}
 <script src="config.js"></script><script src="supabase.js"></script>
 <script>
 {
-/* NEXA Mesa · interfaz del módulo local «restaurante» de CORE (esquema res). Misma sesión de NEXA (mismo origen).
+/* NEXA Restaurantes · interfaz del módulo local «restaurante» de CORE (esquema res). Misma sesión de NEXA (mismo origen).
    Toda la autorización la hace el servidor (RLS + disparadores + funciones SECURITY INVOKER); la pantalla solo la refleja.
    Datos: carga inicial acotada y luego solo lo que cambió (actualizado_en), cada pocos segundos y solo con la pestaña visible.
    Modo demostración (?demo en local o vista previa): datos ficticios en memoria; no se conecta a NEXA ni guarda nada. */
@@ -223,8 +223,8 @@ const saldo=cid=>r2(lineasDe(cid).filter(cobrable).reduce((a,l)=>a+l.precio*l.ca
 const pendientes=s=>D.comandas.filter(c=>c.estacion===s&&c.estado!=='lista').length;
 const nombreYo=()=>String((S.me&&(S.me.nombre||S.me.usuario))||'Usuario').slice(0,60);
 let toastT;
-function toast(msg,mal){if(mal)try{console.warn('NEXA Mesa: '+msg)}catch(_){}clearTimeout(toastT);let el=$('.toast');if(!el){el=document.createElement('div');el.className='toast';document.body.appendChild(el)}el.className='toast'+(mal?' mal':'');el.textContent=msg;toastT=setTimeout(()=>el.remove(),mal?5000:2800)}
-const ERR={PGRST106:'NEXA Mesa aún no está habilitado en el servidor (el esquema «res» no está expuesto en la Data API).',42501:'Sin permiso para esa operación.','23505':'Ya existe un registro con ese nombre o código.'};
+function toast(msg,mal){if(mal)try{console.warn('NEXA Restaurantes: '+msg)}catch(_){}clearTimeout(toastT);let el=$('.toast');if(!el){el=document.createElement('div');el.className='toast';document.body.appendChild(el)}el.className='toast'+(mal?' mal':'');el.textContent=msg;toastT=setTimeout(()=>el.remove(),mal?5000:2800)}
+const ERR={PGRST106:'NEXA Restaurantes aún no está habilitado en el servidor (el esquema «res» no está expuesto en la Data API).',42501:'Sin permiso para esa operación.','23505':'Ya existe un registro con ese nombre o código.'};
 function msgErr(e){const c=e&&e.code,m=String((e&&e.message)||e||'');if(/^MESA_[A-Z_]+: /.test(m))return m.replace(/^MESA_[A-Z_]+: /,'');if(/turnos_uno_abierto/.test(m))return 'Ya hay un turno de caja abierto.';if(c&&ERR[c])return ERR[c];if(/schema must be one of|Invalid schema/i.test(m))return ERR.PGRST106;if(/permission denied|row-level security/i.test(m))return ERR[42501];return m.slice(0,200)||'Error inesperado.'}
 
 /* ================= ADAPTADOR DE DATOS: demostración (memoria) y real (Supabase, esquema res) ================= */
@@ -475,7 +475,7 @@ function cobrosTurno(){const P=D.pagos.slice().sort((a,b)=>ts(b.creado_en)-ts(a.
 function itemsPago(p){const ls=(S.felItems[p.id]||D.lineas.filter(l=>l.pago_id===p.id&&l.estado!=='anulado').map(l=>({d:l.nombre,c:Number(l.cantidad),p:Number(l.precio)})));const sm=r2(ls.reduce((a,l)=>a+l.c*l.p,0));
   const it=ls.length&&Math.abs(sm-Number(p.consumo))<0.01?ls.map(l=>({...l})):[{d:'Consumo de alimentos y bebidas',c:1,p:Number(p.consumo)}];
   if(D.config.propina_fel&&Number(p.propina)>0)it.push({d:'Propina',c:1,p:Number(p.propina)});return it}
-function felLink(p,nit,nom){const it=itemsPago(p);const pre={r:!nit||nit==='CF'?{tipo:'CF',nombre:nom||'CONSUMIDOR FINAL'}:{tipo:'NIT',numero:nit,nombre:nom},l:it.map(l=>({d:l.d,c:String(l.c),p:String(r2(l.p))})),o:('Nexa Mesa · '+(S.felEtq[p.id]||'cobro')+' · '+p.id).slice(0,80)};
+function felLink(p,nit,nom){const it=itemsPago(p);const pre={r:!nit||nit==='CF'?{tipo:'CF',nombre:nom||'CONSUMIDOR FINAL'}:{tipo:'NIT',numero:nit,nombre:nom},l:it.map(l=>({d:l.d,c:String(l.c),p:String(r2(l.p))})),o:('Nexa Restaurantes · '+(S.felEtq[p.id]||'cobro')+' · '+p.id).slice(0,80)};
   return FEL_URL+'#/nueva?pre='+btoa(unescape(encodeURIComponent(JSON.stringify(pre)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid);if(!p)return;const it=itemsPago(p),T=r2(it.reduce((a,l)=>a+l.c*l.p,0));
   modal(`<h2>${recien?'Cobrado '+q(p.total):'Factura FEL'}</h2><div class="sub">${recien?'¿Emitimos la factura FEL de este cobro?':'Cobro de '+esc(S.felEtq[p.id]||'la cuenta')}</div>
@@ -677,18 +677,18 @@ window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(v!==
 const demoPermitido=()=>window.MESA_DEMO===1||(new URLSearchParams(location.search).has('demo')&&(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||/^[^.]+\.[^.]+\.pages\.dev$/.test(location.hostname)||location.protocol==='file:'));
 function gate(t,h){$('#app').hidden=true;$('#tabbar').hidden=true;$('#gate').innerHTML=`<div class="gate"><div class="card"><span class="logo">N</span><h1>${esc(t)}</h1><p>${h}</p></div></div>`}
 function permisosDe(e){const P={};(e.roles||[]).filter(r=>String(r).startsWith('restaurante.')).forEach(r=>(ROLES[String(r).slice(12)]||[]).forEach(k=>P[k]=true));return P}
-function entrar(){$('#gate').innerHTML='';$('#app').hidden=false;const vs=vistas();if(!vs.length)return gate('Sin permisos en NEXA Mesa','Tu usuario no tiene un rol de restaurante. Pide al administrador que te lo asigne.');const h=location.hash.slice(1);S.v=vs.some(v=>v[0]===h)?h:vs[0][0];render()}
+function entrar(){$('#gate').innerHTML='';$('#app').hidden=false;const vs=vistas();if(!vs.length)return gate('Sin permisos en NEXA Restaurantes','Tu usuario no tiene un rol de restaurante. Pide al administrador que te lo asigne.');const h=location.hash.slice(1);S.v=vs.some(v=>v[0]===h)?h:vs[0][0];render()}
 async function verNexa(){try{const r=await fetch('version.json?_='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(/^v\d+$/.test((j&&j.v)||'')){S.ver=j.v;if(S.v)nav()}}catch(e){}}
 async function boot(){verNexa();
   if(demoPermitido()){S.demo=true;A=DEMO;DEMO.seed();S.me={nombre:'Ana López'};S.empNombre='Restaurante de prueba';const rol=new URLSearchParams(location.search).get('rol')||'administrador';(ROLES[rol]||ROLES.administrador).forEach(k=>S.P[k]=true);return entrar()}
   const cfg=window.PA_CONFIG;if(!cfg||!window.supabase)return gate('No se pudo cargar la configuración','Recarga la página.');
   S.sb=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-  const{data:{session}}=await S.sb.auth.getSession();if(!session)return gate('Inicia sesión en NEXA','NEXA Mesa usa tu misma sesión de NEXA. <a href="./">Ir a NEXA</a> y vuelve aquí.');
+  const{data:{session}}=await S.sb.auth.getSession();if(!session)return gate('Inicia sesión en NEXA','NEXA Restaurantes usa tu misma sesión de NEXA. <a href="./">Ir a NEXA</a> y vuelve aquí.');
   try{let r=await S.sb.schema('api').rpc('mi_contexto');if(r.error&&/CORE_SESION_NO_VIVA/.test(r.error.message||'')){await S.sb.auth.refreshSession().catch(()=>{});r=await S.sb.schema('api').rpc('mi_contexto')}if(r.error)throw r.error;S.me=r.data||{};const em=String(session.user&&session.user.email||'').toLowerCase();S.me.usuario=em.split('@')[0]}
   catch(e){if(/CORE_SESION_NO_VIVA|CORE_NO_AUTENTICADO/.test(String(e&&e.message)))return gate('Entra de nuevo','Tu sesión se cerró. <a href="./">Entra a NEXA</a> con tu usuario y tu contraseña.');return gate('No se pudo validar tu acceso',esc(msgErr(e)))}
   try{const r=await S.sb.schema('api').rpc('mi_debe_cambiar');if(r&&!r.error&&r.data===true)return gate('Crea tu contraseña','Entraste con una contraseña temporal. <a href="./">Entra a NEXA</a> para crear la tuya y vuelve aquí.')}catch(_){}
   const emps=(S.me.empresas||[]).filter(e=>(e.modulos||[]).some(m=>m&&m.modulo==='restaurante')&&(e.roles||[]).some(r=>String(r).startsWith('restaurante.')));
-  if(!emps.length)return gate('Sin acceso a NEXA Mesa','Ninguna de tus empresas tiene NEXA Mesa activo con un rol para ti. <a href="./">Volver a NEXA</a>');
+  if(!emps.length)return gate('Sin acceso a NEXA Restaurantes',S.me&&S.me.plataforma?'Ninguna empresa tiene NEXA Restaurantes activo con un rol para ti. En <a href="core.html">Panel CORE</a> activa el módulo «restaurante» para la empresa y date el rol Administrador; luego vuelve aquí.':'Ninguna de tus empresas tiene NEXA Restaurantes activo con un rol para ti. <a href="./">Volver a NEXA</a>');
   let pref=null;try{pref=localStorage.getItem('mesa.emp')}catch(_){}
   const e=emps.find(x=>x.id===pref)||emps[0];S.emp=e.id;S.empNombre=e.nombre||'';S.P=permisosDe(e);
   try{await A.cargar()}catch(err){return gate('No se pudieron cargar los datos',esc(msgErr(err)))}
