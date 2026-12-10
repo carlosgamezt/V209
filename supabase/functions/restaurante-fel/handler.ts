@@ -4,6 +4,7 @@
 // Solo las empresas de res.fel_habilitadas usan las credenciales de Digifact TEST (hoy Los Fratelli, para la demostración).
 import { AUTORIZACION_CICLO, CONFIRMACION_TEST, ErrorFelGt, ServicioFelGt, type ContextoFel, type DocumentoFel } from "../hotel-fel/_fel/felgt_servicio.ts";
 import type { ReceptorGt } from "../hotel-fel/_fel/nuc_gt.ts";
+import { ErrorDigifact } from "../hotel-fel/_fel/digifact_gt.ts";
 import { ivaIncluidoPdf, pdfDemo, type FormatoPdf } from "../hotel-fel/pdf_hotel.ts";
 import { AlmacenRestaurante, type Filas } from "./almacen.ts";
 import type { Canal } from "./entorno.ts";
@@ -23,7 +24,7 @@ export interface Deps {
 export interface Salida { status: number; json: Record<string, unknown> }
 interface DocFila { id: string; empresa_id: string; receptor: ReceptorGt; lineas: LineaFel[]; total: string; estado_fiscal: string; autorizacion: string | null; serie: string | null; numero: string | null; fecha_certificacion: string | null }
 
-const RE_NIT = /^\d{1,11}[0-9K]$/i, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RE_NIT = /^\d{1,11}[0-9K]$/i, RE_CUI = /^\d{13}$/, consultasCui = new Map<string, number[]>(), UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DOC_COLS = "id, empresa_id, receptor, lineas, total::text as total, estado_fiscal, autorizacion, serie, numero, fecha_certificacion";
 const servicios = new WeakMap<Canal, ServicioFelGt>();
 function servicioDe(canal: Canal, d: Deps): ServicioFelGt {
@@ -52,7 +53,12 @@ const publicoDoc = (f: DocFila | null) => f ? { estadoFiscal: f.estado_fiscal, t
 function receptorDe(r: unknown): ReceptorGt {
   const o = (r && typeof r === "object" ? r : {}) as Record<string, unknown>;
   const tipo = String(o.tipoId ?? "").toUpperCase(), id = String(o.id ?? "").trim().toUpperCase().replace(/-/g, ""), nombre = String(o.nombre ?? "").trim().replace(/\s+/g, " ");
-  if (tipo === "CF") return { tipoId: "CF", id: "CF", nombre: "Consumidor Final" };
+  if (tipo === "CF") return { tipoId: "CF", id: "CF", nombre: nombre.length >= 2 && nombre.length <= 120 ? nombre : "Consumidor Final" };   // CF con el nombre que dé el cliente (Carlos, 10-dic)
+  if (tipo === "CUI") {
+    if (!RE_CUI.test(id)) throw new ErrorFelGt("ENTRADA", "El DPI debe tener 13 dígitos");
+    if (nombre.length < 2 || nombre.length > 120) throw new ErrorFelGt("ENTRADA", "Escribe el nombre del cliente");
+    return { tipoId: "CUI", id, nombre };
+  }
   if (tipo !== "NIT") throw new ErrorFelGt("ENTRADA", "Escribe el NIT o deja CF");
   if (!RE_NIT.test(id)) throw new ErrorFelGt("ENTRADA", "NIT no válido (sin guiones)");
   if (nombre.length < 2 || nombre.length > 120) throw new ErrorFelGt("ENTRADA", "Escribe el nombre del cliente (como aparece en SAT)");
@@ -71,8 +77,8 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
   if (!jwt) return { status: 401, json: { ok: false, error: "Inicia sesión de nuevo." } };
   let b: Record<string, unknown>; try { b = JSON.parse(cuerpo || "{}"); } catch { return { status: 400, json: { ok: false, error: "Solicitud no válida." } }; }
   const accion = String(b.accion ?? ""), pago = Number(b.pago);
-  if (!["estado", "nit", "emitir", "descargar", "whatsapp"].includes(accion)) return { status: 400, json: { ok: false, error: "Acción no válida." } };
-  const porEmpresa = accion === "nit" || (accion === "estado" && b.pago == null);
+  if (!["estado", "nit", "cui", "emitir", "descargar", "whatsapp"].includes(accion)) return { status: 400, json: { ok: false, error: "Acción no válida." } };
+  const porEmpresa = accion === "nit" || accion === "cui" || (accion === "estado" && b.pago == null);
   if (porEmpresa ? !UUID.test(String(b.empresa ?? "")) : !Number.isSafeInteger(pago) || pago <= 0) return { status: 400, json: { ok: false, error: porEmpresa ? "Falta la empresa." : "Falta el cobro." } };
   let ctx: CtxEmpresa & Partial<CtxPago>;
   try { ctx = porEmpresa ? await d.contextoEmpresa(jwt, String(b.empresa)) : await d.contexto(jwt, pago); }
@@ -102,10 +108,19 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
       if (!ctx.puede_certificar) return { status: 403, json: { ok: false, error: "Tu rol no puede consultar clientes para facturar." } };
       return { status: 200, json: { ok: true, ...(await s.consultarNit(fel, String(b.nit ?? "").toUpperCase().replace(/[^0-9K]/g, ""))) } };
     }
+    if (accion === "cui") {   // nombre por DPI (SHARED_GETINFOCUI, como Hotel). Dato personal: el CUI no se registra ni se devuelve; tope 5 por minuto por empresa
+      if (!ctx.puede_certificar) return { status: 403, json: { ok: false, error: "Tu rol no puede consultar clientes para facturar." } };
+      const cui = String(b.cui ?? "").replace(/[\s-]+/g, ""); if (!RE_CUI.test(cui)) return { status: 400, json: { ok: false, error: "El DPI debe tener 13 dígitos." } };
+      const t = Date.now(), v = (consultasCui.get(ctx.empresa_id) ?? []).filter((x) => t - x < 60_000); if (v.length >= 5) return { status: 429, json: { ok: false, error: "Demasiadas consultas de DPI; espera un minuto." } };
+      v.push(t); consultasCui.set(ctx.empresa_id, v);
+      let r; try { r = await (canal as Canal).cliente.consultarCui(cui); } catch (e) { return { status: 502, json: { ok: false, error: e instanceof ErrorDigifact ? e.message : "No se pudo consultar el DPI." } }; }
+      await d.filas("insert into res.fel_bitacora (empresa_id, actor_id, evento, detalle) values ($1::uuid, $2::uuid, 'digifact_test.cui_consultado', $3::text::jsonb)", [ctx.empresa_id, ctx.actor, JSON.stringify({ encontrado: r.encontrado })]);
+      return { status: 200, json: { ok: true, encontrado: r.encontrado, ...(r.encontrado ? { nombre: r.nombre } : {}) } };
+    }
     const c = ctx as CtxPago;
     const pdfDe = (doc: DocFila, fmt: FormatoPdf) => {
       const em = (canal as Canal).emisor.emisor, netos = doc.lineas.map((l) => centavos(l.cantidad, l.precioUnitario, l.descuento));
-      return pdfDemo({ formato: fmt, modo: "prueba", empresa: em.establecimiento.nombre || em.nombre, nit: em.nit, receptor: doc.receptor.nombre, receptorId: doc.receptor.tipoId === "CF" ? "CF" : `${doc.receptor.tipoId} ${doc.receptor.id}`,
+      return pdfDemo({ formato: fmt, modo: "prueba", empresa: em.establecimiento.nombre || em.nombre, nit: em.nit, receptor: doc.receptor.nombre, receptorId: doc.receptor.tipoId === "CF" ? "CF" : doc.receptor.tipoId === "CUI" ? "CUI" : `${doc.receptor.tipoId} ${doc.receptor.id}`,
         fecha: String(doc.fecha_certificacion ?? "").slice(0, 10).split("-").reverse().join("/") || "—", numeroBorrador: c.etiqueta || "—", estado: "Certificado en PRUEBAS (Digifact TEST)", serie: doc.serie, numero: doc.numero, autorizacion: doc.autorizacion,
         lineas: doc.lineas.map((l, i) => ({ descripcion: l.descripcion, cantidad: l.cantidad, precio: l.precioUnitario, neto: netos[i] })), subtotal: doc.total, descuento: "0", base: doc.total, iva: ivaIncluidoPdf(netos), total: doc.total });
     };

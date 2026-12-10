@@ -13,7 +13,7 @@ const EMISOR: DatosEmisor = { nit: "5888492", nombre: "EMISOR DE PRUEBA", nombre
   direccion: { direccion: "4 AVENIDA 15-70 ZONA 10", codigoPostal: "01010", municipio: "Guatemala", departamento: "Guatemala", pais: "GT" }, frases: [{ tipo: 1, escenario: 2 }] };
 const HUELLA = await huellaEmisor(EMISOR);
 const ids = Object.fromEntries((await sql`select clave, id from t.res_ids`).map((r) => [r.clave, String(r.id)]));
-const [P1, P2, P3] = [Number(ids.p1), Number(ids.p2), Number(ids.p3)];
+const [P1, P2, P3, P4] = [Number(ids.p1), Number(ids.p2), Number(ids.p3), Number(ids.p4)];
 
 const sim = { nuc: 0, formato: "", caido: false };
 const b64 = (s: string) => btoa(s);
@@ -28,6 +28,7 @@ const fetchFalso: typeof fetch = async (input, init) => {
   }
   if (u.pathname.endsWith("/Shared")) {
     const d1 = u.searchParams.get("DATA1"), d2 = u.searchParams.get("DATA2") ?? "";
+    if (d1 === "SHARED_GETINFOCUI") return json({ RESPONSE: [{ CUI: d2.split("|")[1], NOMBRE: "JUAN PEREZ DE PRUEBA" }] });
     if (d1 === "SHARED_GETINFONITcom") return json({ RESPONSE: [{ NIT: d2.split("|")[1], NOMBRE: "CLIENTE DE PRUEBA, S.A." }] });
     if (d1 === "SHARED_GETREPORTDAILYACUSES") return json({ REQUEST_DATA: [{ Respuesta: "0" }], RESPONSE: [] });
   }
@@ -79,6 +80,13 @@ T("consulta de NIT: devuelve el nombre para confirmar", async () => {
   const r = await llamar("caja@t.co", { accion: "nit", empresa: ids.e1, nit: "1234567" });
   assertEquals(r.status, 200, JSON.stringify(r.json)); assertEquals(r.json.nombre, "CLIENTE DE PRUEBA, S.A.");
 });
+T("consulta de DPI (CUI): nombre; DPI inválido rechazado; mesero no; no queda el DPI en la bitácora", async () => {
+  const r = await llamar("caja@t.co", { accion: "cui", empresa: ids.e1, cui: "1234 56789 0101" });
+  assertEquals([r.status, r.json.encontrado, r.json.nombre], [200, true, "JUAN PEREZ DE PRUEBA"], JSON.stringify(r.json));
+  assertEquals((await llamar("caja@t.co", { accion: "cui", empresa: ids.e1, cui: "123" })).status, 400);
+  assertEquals((await llamar("mesero@t.co", { accion: "cui", empresa: ids.e1, cui: "1234567890101" })).status, 403);
+  assertEquals((await sql`select count(*)::int n from res.fel_bitacora where detalle::text like '%1234567890101%'`)[0].n, 0);
+});
 T("emitir: exige confirmación; UN envío; serie y número quedan en el cobro; repetir no reenvía", async () => {
   const rec = { tipoId: "NIT", id: "1234567", nombre: "Cliente de Prueba, S.A." };
   assertEquals((await llamar("caja@t.co", { accion: "emitir", pago: P1, receptor: rec })).status, 400); assertEquals(sim.nuc, 0);
@@ -103,8 +111,8 @@ T("cobro por monto (sin platillos) y propina incluida por ajuste: una línea de 
   const r = await llamar("caja@t.co", { accion: "estado", pago: P2 });
   assertEquals(r.json.lineas.map((l: any) => `${l.tipo}:${l.descripcion}:${l.precioUnitario}`).join("|"), "Bien:Consumo de alimentos y bebidas:50.00|Servicio:Propina:5.00");
   assertEquals(Number(r.json.total), 55);
-  const c = await llamar("caja@t.co", { accion: "emitir", pago: P2, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST" });
-  assertEquals([c.status, c.json.documento?.total, c.json.documento?.receptor?.id], [200, "55.00", "CF"], JSON.stringify(c.json));
+  const c = await llamar("caja@t.co", { accion: "emitir", pago: P2, receptor: { tipoId: "CF", nombre: "Juan Pérez" }, confirmacion: "CERTIFICAR-TEST" });
+  assertEquals([c.status, c.json.documento?.total, c.json.documento?.receptor?.id, c.json.documento?.receptor?.nombre], [200, "55.00", "CF", "Juan Pérez"], JSON.stringify(c.json));
   await sql`update res.config set datos = datos - 'propina_fel' where empresa_id = ${ids.e1}::uuid`;
 });
 T("descargar: ticket, ticket 58 mm y carta con rótulo de PRUEBAS; sin factura no hay PDF", async () => {
@@ -154,6 +162,10 @@ T("Digifact sin respuesta: queda incierta, NO se reenvía ni se marca el cobro",
   const c2 = await llamar("caja@t.co", { accion: "emitir", pago: P3, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST" });
   assertEquals(sim.nuc, n0 + 1, "con resultado incierto no se envía otra vez"); assert(c2.status >= 400 || c2.json.operacion === "desconocida", JSON.stringify(c2.json));
   assertEquals((await sql`select fel_serie from res.pagos where id = ${P3}`)[0].fel_serie, null);
+});
+T("emitir con DPI (CUI) como receptor", async () => {
+  const c = await llamar("caja@t.co", { accion: "emitir", pago: P4, receptor: { tipoId: "CUI", id: "1234567890101", nombre: "JUAN PEREZ DE PRUEBA" }, confirmacion: "CERTIFICAR-TEST" });
+  assertEquals([c.status, c.json.documento?.receptor?.tipoId, c.json.documento?.estadoFiscal], [200, "CUI", "certificado"], JSON.stringify(c.json));
 });
 T("bitácora escrita, sin contraseña ni token en respuestas ni registros", async () => {
   const n = await sql`select count(*)::int as n, bool_or(detalle::text like ${"%" + CLAVE + "%"}) as fuga from res.fel_bitacora`;

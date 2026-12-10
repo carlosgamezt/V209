@@ -23,7 +23,7 @@ MP=$(tr -d '\n' < restaurante/manifiesto.json)
 Q -c "begin; select t.como('plat@t.co','aal2'); select api.pla_modulo_registrar(\$j\$$MP\$j\$::jsonb); commit;" >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "no registra el manifiesto"; }
 cat > $D/s.sql <<'SQL'
 \set ON_ERROR_STOP 1
-do $$ declare e1 uuid; e2 uuid; inv uuid; x text; m1 bigint; pp bigint; pl bigint; c1 bigint; c2 bigint; r jsonb; p1 bigint; p2 bigint; p3 bigint; begin
+do $$ declare e1 uuid; e2 uuid; inv uuid; x text; m1 bigint; pp bigint; pl bigint; c1 bigint; c2 bigint; c3 bigint; p4 bigint; r jsonb; p1 bigint; p2 bigint; p3 bigint; begin
   perform t.como('plat@t.co','aal2'); e1 := api.pla_empresa_crear('Los Fratelli','Fratelli SA','1000001-1','dueno@t.co'); e2 := api.pla_empresa_crear('Otro','Otro SA','2000002-2','otro@t.co');
   foreach x in array array['dueno@t.co','otro@t.co'] loop reset role; select id into inv from core.invitaciones where email=x; perform t.como(x); perform api.invitacion_aceptar(inv); end loop;
   perform t.como('plat@t.co','aal2'); perform api.pla_modulo_activar_manual(e1,'restaurante'); perform api.pla_modulo_activar_manual(e2,'restaurante');
@@ -43,12 +43,14 @@ do $$ declare e1 uuid; e2 uuid; inv uuid; x text; m1 bigint; pp bigint; pl bigin
   c2 := res.abrir_cuenta(e1, null, 1, 'Luis');
   insert into res.lineas (empresa_id, cuenta_id, producto_id, cantidad) values (e1, c2, pp, 1), (e1, c2, pl, 1);
   perform res.enviar(c2);
+  c3 := res.abrir_cuenta(e1, null, 1, 'Luis'); insert into res.lineas (empresa_id, cuenta_id, producto_id, cantidad) values (e1, c3, pl, 2); perform res.enviar(c3);
   perform t.como('caja@t.co');
   insert into res.turnos (empresa_id, fondo, abierto_por_nombre) values (e1, 500, 'Ana');
   r := res.cobrar(c1, null, 215, 0, 'efectivo', '{}', 'CF', null, 'Ana'); p1 := (r->>'pago')::bigint;
   r := res.cobrar(c2, null, 50, 5, 'tarjeta', '{}', 'CF', null, 'Ana'); p2 := (r->>'pago')::bigint;
   r := res.cobrar(c2, null, 50, 0, 'efectivo', '{}', 'CF', null, 'Ana'); p3 := (r->>'pago')::bigint;
-  reset role; insert into t.res_ids values ('e1', e1), ('e2', e2), ('p1', p1), ('p2', p2), ('p3', p3);
+  r := res.cobrar(c3, null, 30, 0, 'efectivo', '{}', 'CF', null, 'Ana'); p4 := (r->>'pago')::bigint;
+  reset role; insert into t.res_ids values ('e1', e1), ('e2', e2), ('p1', p1), ('p2', p2), ('p3', p3), ('p4', p4);
 end $$;
 SQL
 Q -f $D/s.sql >/dev/null 2>$D/err.txt || { grep ERROR -A3 $D/err.txt | head -5; fallo "datos de prueba"; }
