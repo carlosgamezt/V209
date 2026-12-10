@@ -1,6 +1,6 @@
 # NEXA Mesa — punto de venta para restaurantes (fase 1)
 
-Módulo local «restaurante» de NEXA CORE (mismo proyecto de Supabase, esquema propio `res`), igual que Hotel (`hot`). No toca Planes de Acción (`public`), Hotel, NEXA POS (`pos`) ni FEL.
+Módulo local «restaurante» de NEXA CORE (mismo proyecto de Supabase, esquema propio `res`), igual que Hotel (`hot`). No toca Planes de Acción (`public`), Hotel, NEXA POS (`pos`) ni FEL. En NEXA aparece como el mosaico «Restaurantes» de Apps (v604).
 Prototipo aprobado por Carlos el 4-dic-2026 («me parece, implementemoslo»): https://claude.ai/artifact/TVvsZB9rC1JYyF7PkcQsa9
 
 ## Qué incluye
@@ -13,6 +13,13 @@ Prototipo aprobado por Carlos el 4-dic-2026 («me parece, implementemoslo»): ht
 | Carta | administrador | Carta, precios, estación, opciones, mesas, ajustes; «Cargar carta y mesas de ejemplo» |
 
 Anular un plato ya enviado exige el permiso `comanda.anular` (encargado o administrador) y un motivo; queda quién lo anuló. Lo no enviado se quita sin más.
+
+## Factura FEL (10-dic-2026)
+- Al cobrar, la caja ofrece la factura: abre NEXA FEL producción (`https://nexa-fel.pages.dev/#/nueva?pre=…`, mismo contrato que Herrería, `web/js/precarga.js`) con NIT, nombre y productos ya llenos. La persona revisa y certifica en NEXA FEL: mismo motor, permisos y guardián del servidor; Mesa no certifica ni guarda credenciales.
+- Las líneas son las del cobro; si el cobro fue por partes iguales sale una sola línea «Consumo de alimentos y bebidas» por el monto.
+- La propina NO va en la factura por omisión; Carta → Ajustes permite incluirla como línea «Propina» (confirmar con el contador).
+- Después se anota serie y número (`res.pago_fel`, solo `caja.cobrar`, una sola vez: registro permanente). «Cobros del turno» muestra cuáles faltan por facturar.
+- La empresa debe estar habilitada en NEXA FEL producción (alta en Digifact) para certificar.
 
 ## Seguridad (en el servidor)
 - RLS en las 8 tablas con `core_rls.empresas_con('restaurante', permiso)`; cocina solo ve sus comandas y líneas (`estacion = 'cocina'`), barra las suyas; cocina y barra no ven cuentas ni pagos.
@@ -35,14 +42,14 @@ Anular un plato ya enviado exige el permiso `comanda.anular` (encargado o admini
 ## Publicar (requiere autorización de Carlos) — en pasos
 1. Merge a `main` de `supabase/auto/restaurante_r00_base.sql` → «Publicar Supabase» lo aplica (crea `res`, registra el módulo en el catálogo de CORE si no existe, publica las 5 tablas en Realtime). Verificar con «Consultar Supabase» → `restaurante_verificar.sql` (esperado: 8 tablas, 0 sin RLS, 0 definer, 0 anon, 5 en Realtime, 7 roles).
 2. **Paso manual de Carlos (como con Hotel):** Supabase → Project Settings → Data API → Exposed schemas → agregar `res` → Save.
-3. Publicar `nexa/` (v567: `restaurante.html` y botones «🍽️ Mesa» / «🧾 POS» en NEXA).
+3. Publicar `nexa/` (v604: `restaurante.html` y mosaico «Restaurantes» en Apps).
 4. Panel maestro (core.html): activar «NEXA Mesa» para la empresa del restaurante y dar acceso con los roles: Administrador, Encargado de turno, Mesero, Cocina, Bartender, Cajero, Lector.
 5. El administrador entra a Mesa → Carta → «Cargar carta y mesas de ejemplo» (o su carta) y abre el turno en Caja.
 
 Reversión: `restaurante/migraciones/R00_reversion.sql` (mueve las tablas a `res_respaldo_r00`, quita las funciones y Realtime; no borra datos). Para apagar el módulo a una empresa: «Desactivar» en el panel maestro (los datos se conservan).
 
 ## Pendiente (siguientes fases)
-- Factura FEL por cuenta con NEXA FEL / Digifact (hoy se guarda el NIT y el nombre con el cobro). Confirmar con el contador cómo va la propina en la factura.
+- Anotar serie y número automáticamente (hoy se copian de NEXA FEL). Confirmar con el contador cómo va la propina en la factura.
 - Tiempos de servicio y «Marchar», PIN del encargado en el mismo dispositivo, reportes de ventas, propinas por mesero y tiempos.
 - Recetas e inventario por insumo enlazando `res.productos.pos_producto_id` con `pos.productos` de NEXA POS.
 - Para llevar a domicilio, reservaciones, pedido por QR.

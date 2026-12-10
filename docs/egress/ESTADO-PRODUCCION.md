@@ -11,12 +11,13 @@ Aplicado mediante el flujo «Publicar Supabase (SQL y funciones)» (archivos de 
 | **v515** cliente publicado | 3be8cf2 (merge) | «Publicar Nexa» en verde; `nexa/` idéntico al probado; caché persistente apagada; descarga directa de OneDrive apagada (`PA_CONFIG.odDirect`); guardado parcial activo porque E3 existe; modo ligero activo porque E1 existe |
 ## Pruebas finales previas a v515 (locales, sobre el código publicado)
 Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y con E1+E3; recuperación de Realtime 6/6; caché, Arqueos (con/sin E1 y con alias JSON rechazado), descarga (OneDrive apagado por omisión = 23.3 MB como v513; encendido = 0), guardado parcial con/sin E3; SQL 29, RLS reales 15, SQL automáticos 16 — todo verde.
-## NEXA Mesa — POS para restaurantes, fase 1 (4-dic-2026, LISTO EN RAMA `claude/project-thread-2hf8nt`, sin publicar)
+## NEXA Mesa — app Restaurantes con factura FEL (4/10-dic-2026, rama `claude/project-thread-2hf8nt`, PR #32)
+- 10-dic: Carlos pidió integrar NEXA FEL y publicarla oficialmente. Factura desde la caja por precarga en NEXA FEL producción + serie/número anotados (`res.pago_fel`); mosaico «Restaurantes» en Apps (v604; reemplaza los botones de v567, que no llegaron a publicarse).
 - Pedido de Carlos tras aprobar el prototipo. Módulo local «restaurante» de CORE, esquema `res` (R00), pantalla `nexa/restaurante.html`, botones «🍽️ Mesa» y «🧾 POS» en NEXA v567 (POS lo implementa otro hilo con esquema `pos`; index.html y la versión los lleva este hilo). Detalle, seguridad, consumo y pasos: `docs/NEXA-MESA.md`.
 - Archivos: `restaurante/{manifiesto.json,migraciones/R00_base.sql,R00_reversion.sql,herramientas/generar_auto.py}`, `supabase/auto/restaurante_r00_base.sql` (generado), `supabase/consultas/restaurante_verificar.sql`, `nexa/{restaurante.html,index.html,sw.js,_headers,manifest.webmanifest}`, `pruebas/restaurante/**`.
 - Consumo: Realtime en lugar de sondeo (regla de Carlos 4-dic: sin picos de consultas); respaldo incremental solo si Realtime cae, cada 30 s y nunca en segundo plano.
 - SIMULADO: base 58/58, automático (mutación, repetición, Realtime, reversión) OK, interfaz real local 18/18, demo en celular y PC. Realtime real y egress real: por medir tras publicar.
-- Siguiente paso exacto: autorización de Carlos → merge a main del SQL → verificar con `restaurante_verificar.sql` → Carlos expone `res` en Data API → publicar `nexa/` v567 → activar el módulo para la empresa y dar accesos.
+- Siguiente paso exacto: autorización de Carlos → merge a main del SQL → verificar con `restaurante_verificar.sql` → Carlos expone `res` en Data API → publicar `nexa/` v604 → activar el módulo para la empresa y dar accesos.
 
 ## Pendiente (requiere tu intervención o tiempo)
 - **Comprobar ahora en la app (1 min):** con una cuenta de administrador abrir Evidencias: las miniaturas deben verse (E1 ya está activa para v513+). Si no se ven: aplicar `E1_reversion.sql` (los datos siguen embebidos; no se pierde nada).
