@@ -11,6 +11,16 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   async function persona(email, w, h) {
     const ctx = await br.newContext({ viewport: { width: w, height: h } });
     await ctx.route(/supabase\.co|nexa-fel\.pages\.dev/, r => r.abort());
+    // función restaurante-fel (factura de PRUEBAS, NIT, WhatsApp) SIMULADA: su lógica se prueba aparte con PostgreSQL real (test_restaurante_fel.sh)
+    await ctx.route(/\/functions\/v1\/restaurante-fel/, async r => {
+      const H = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+      if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: H, body: 'ok' });
+      const b = JSON.parse(r.request().postData() || '{}'); (global.__FN = global.__FN || []).push(b);
+      const doc = { estadoFiscal: 'certificado', total: '95.00', receptor: { tipoId: 'NIT', id: '12345678', nombre: 'CLIENTE DE PRUEBA, S.A.' }, serie: 'A1B2C3D4', numero: '1001', autorizacion: 'X' };
+      const j = b.accion === 'estado' ? { ok: true, habilitado: true, whatsapp: true, puedeCertificar: true, ambiente: 'test', documento: null } : b.accion === 'nit' ? { ok: true, nit: b.nit, nombre: 'CLIENTE DE PRUEBA, S.A.' }
+        : b.accion === 'emitir' ? { ok: true, operacion: 'certificada', documento: doc } : b.accion === 'whatsapp' ? { ok: true, enviado: true, telefono: '…' + String(b.telefono).slice(-4) } : { ok: false, error: 'no simulado' };
+      return r.fulfill({ status: 200, headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify(j) });
+    });
     await ctx.route(/\/config\.js(\?|$)/, r => r.fulfill({ contentType: 'application/javascript', body: `window.PA_CONFIG={url:'${API}',key:'clave-local-de-prueba'};` }));
     const s = { access_token: jwt(email), token_type: 'bearer', expires_in: 3600 * 24 * 365 * 50, expires_at: 4102444800, refresh_token: 'r', user: { id: email, email, aud: 'authenticated', role: 'authenticated' } };
     await ctx.addInitScript(([k, v]) => { localStorage.setItem(k, v); window.__MESA_RESPALDO_MS = 3000 /* aquí no hay Realtime: se prueba el respaldo */ }, ['sb-localhost-auth-token', JSON.stringify(s)]);
@@ -56,6 +66,8 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await caja.click('[data-act="cobrar"]'); await caja.waitForSelector('text=Saldo Q95.00');
   ok(true, 'caja cobra por producto y queda el saldo correcto');
   await caja.waitForSelector('.sheet:has-text("¿Emitimos la factura FEL")'); ok(true, 'al cobrar ofrece la factura FEL'); await caja.click('.sheet [data-x]');
+  await caja.fill('#nit', '1234567-8'); await caja.click('[data-act="nitbus"]'); await caja.waitForFunction(() => document.querySelector('#nitn') && document.querySelector('#nitn').value === 'CLIENTE DE PRUEBA, S.A.');
+  ok(true, 'NIT: «Buscar» muestra el nombre del cliente para confirmarlo');
   await caja.click('[data-split="una"]'); await caja.click('[data-tip="10"]'); await caja.click('[data-pay="efectivo"]'); await caja.fill('#recv', '200');
   ok((await caja.locator('#chg').innerText()) === 'Q95.50', 'el cambio se calcula (200 − 104.50)');
   await caja.click('[data-act="cobrar"]'); await caja.waitForSelector('text=Cuenta cerrada');
@@ -69,6 +81,16 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await caja.waitForSelector('.sheet:has-text("Anotar la factura")'); await caja.fill('#fse', 'cdf0a574'); await caja.fill('#fnu', '1211190196'); await caja.click('[data-fok]');
   await caja.waitForSelector('.tag:text("Factura CDF0A574-1211190196")'); ok(true, 'el cobro queda con su factura anotada');
   ok((await caja.locator('[data-fel]').count()) === 1, 'el otro cobro sigue disponible para facturar');
+  // factura de PRUEBAS (Digifact TEST) desde la caja: buscar NIT → certificar → ticket / WhatsApp
+  await caja.click('[data-fel]'); await caja.waitForSelector('.sheet:has-text("Factura de prueba")'); await caja.fill('#fnit', '1234567-8'); await caja.fill('#fnom', '');
+  await caja.click('[data-fbus]'); await caja.waitForFunction(() => document.querySelector('#fnom').value === 'CLIENTE DE PRUEBA, S.A.'); ok(true, 'en la factura, «Buscar nombre» llena el nombre del NIT');
+  await caja.click('[data-fprueba]'); await caja.waitForSelector('.sheet:has-text("Factura de prueba certificada")');
+  const em = global.__FN.find(x => x.accion === 'emitir');
+  ok(em && em.confirmacion === 'CERTIFICAR-TEST' && em.receptor.tipoId === 'NIT' && em.receptor.id === '12345678' && em.receptor.nombre === 'CLIENTE DE PRUEBA, S.A.' && Number.isInteger(em.pago), 'certifica la factura de prueba con el NIT y el nombre confirmados: ' + JSON.stringify(em));
+  ok((await caja.locator('.sheet').innerText()).includes('A1B2C3D4'), 'muestra serie y número');
+  await caja.fill('#fwa', '5555 1234'); await caja.click('[data-wa]'); await caja.waitForSelector('text=Factura enviada por WhatsApp al …1234');
+  ok(global.__FN.some(x => x.accion === 'whatsapp' && x.telefono === '55551234' && x.pago === em.pago), 'envía la factura por WhatsApp al teléfono escrito');
+  await caja.click('.sheet [data-x]');
   await vis(caja, '[data-go="salon"]').click(); ok(/limpiar/.test(await caja.locator('[data-mesa]:has-text("M1")').getAttribute('class')), 'la mesa M1 queda por limpiar');
   await caja.click('[data-mesa]:has-text("M1")'); await caja.waitForSelector('text=M1 lista para nuevos clientes');
   await vis(caja, '[data-go="caja"]').click(); await caja.click('[data-act="cierre"]'); await caja.fill('#cnt', '604.50'); await caja.click('[data-cok]');
