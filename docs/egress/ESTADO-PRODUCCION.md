@@ -241,3 +241,12 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - Teléfono (≤760 px): la barra de Planes suma **Apps** y **Perfil**; «Más» se oculta y sus secciones salen como mosaicos compactos (4 por fila) en la pantalla Apps («Planes de acción» primero, luego «Otras apps»), para todos los roles. El avatar y «Planes ▾» de la cabecera se ocultan en el teléfono. PC sin cambios.
 - Pruebas (SIMULADO): `pruebas/apps/probar.cjs` 56 OK (PC y celular, sucursal y supervisor), ATRÁS Hotel/Gastos/CORE OK, EPP 29 OK, Vacaciones 26 OK, Gastos OK, hojas oscuras al día y contraste oscuro 0 fallos, `suite_integral.sh` OK.
 - Prototipo: https://claude.ai/artifact/WG46Pf71auYcUmC8K9ikBz (`pruebas/apps/construir_prototipo_barra.py`).
+
+
+## NEXA Restaurantes · estado REAL (10-dic-2026)
+- PUBLICADO: R00 (PR #32), v604 app y mosaico (PR #65), v605 + R01 nombre «NEXA Restaurantes» (PR #66), v606 corrección Panel CORE (PR #67), R02 carta y 12 mesas de Los Fratelli (PR #68). Lo que decía «sin publicar» arriba sobre Restaurantes quedó superado.
+- v607 + R03 (este cambio): factura de PRUEBAS (Digifact TEST) de un cobro, consulta de NIT con nombre y envío por WhatsApp (plantilla factura_emitida) desde la caja.
+  Archivos: supabase/auto/restaurante_r03_fel_pruebas.sql, supabase/functions/restaurante-fel/, nexa/restaurante.html, supabase/config.toml. Solo empresas de res.fel_habilitadas (Los Fratelli).
+  Interruptores: secretos RESTAURANTE_FEL_TEST=apagado / RESTAURANTE_WHATSAPP=apagado. Usa los secretos de Digifact TEST y WhatsApp que CORE ya tiene.
+  Pruebas: pruebas/restaurante/test_restaurante_fel.sh (11 OK, PostgreSQL real, Digifact/WhatsApp simulados), interfaz OK.
+- Pendiente: factura REAL (producción) por la función cuando Carlos lo pida; hoy la real sigue por NEXA FEL (precarga).
