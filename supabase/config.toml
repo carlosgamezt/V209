@@ -31,5 +31,9 @@ verify_jwt = true
 [functions.restaurante-fel]
 verify_jwt = true
 
+# NEXA Pisos · factura FEL de PRUEBAS (Digifact TEST) integrada en el cobro, consulta de NIT/DPI y envío por WhatsApp. Sesión de la persona (JWT); qué se factura lo decide PostgreSQL (pis.fel_contexto). Solo empresas de pis.fel_habilitadas. Apagado: PISOS_FEL_TEST=apagado / PISOS_WHATSAPP=apagado.
+[functions.pisos-fel]
+verify_jwt = true
+
 [functions.hotel-demo]
 verify_jwt = false
