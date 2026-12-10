@@ -16,7 +16,7 @@ window.PA_CONFIG = {
   /* v578 · C22: verificación en dos pasos EN PAUSA (Carlos 8-dic-2026); se reemplazará por un PIN de 4 dígitos. Reactivar: 'admin'. */
   mfaUi: false
 };
-</script><title>Nexa v604</title>
+</script><title>Nexa v566</title>
 <style>
 :root{--nexa-primary:#4654F5;--nexa-secondary:#747CF5;--nexa-background:#EDEEF9;--nexa-neutral:#D0D2DC;--nexa-surface:#FFFFFF;--nexa-text:#19191D;--nexa-text-secondary:#8B8D9B;--nexa-success:#79ED91;--nexa-danger:#FF5967;--nexa-logo-background:#C1FF72;--nexa-logo-symbol:#000000;--ink:#19191D;--mut:#8B8D9B;--line:#E7E8F3;--pri:#4654F5;--soft:#E8EAFF;--ok:#16a34a;--bad:#ef233c;--warn:#f59e0b}
 *{box-sizing:border-box}button,input,select,textarea{font-family:inherit}body{margin:0;font:14px/1.5 'Plus Jakarta Sans',Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(135deg,#f9fbff,#f1f6fd);color:var(--ink);letter-spacing:-.01em}
@@ -1512,7 +1512,7 @@ html:root body header.top:has(.nxav) #fcs{font-size:15px!important;height:40px!i
 
 /* v580 · Apariencia (Claro / Oscuro / Automático) en Mi cuenta */
 .nxtema{cursor:default}.nxseg{display:flex;margin-left:auto;background:#ececf0;border-radius:9px;padding:2px;gap:2px;flex:none}.nxseg button{all:unset;padding:6px 10px;border-radius:7px;font-size:12.5px;font-weight:600;color:#6e6e73;cursor:pointer;line-height:1.2}.nxseg button.selected{background:#fff;color:#1d1d1f;box-shadow:0 1px 3px rgba(0,0,0,.14)}.nxseg button:focus-visible{outline:2px solid #0071e3;outline-offset:1px}
-/* v604 · mosaico Restaurantes (Nexa Mesa) para quien tiene el módulo restaurante y un rol propio, y para el creador; cuentas solo de restaurante entran directo a restaurante.html. v603 · barra inferior del teléfono (como la referencia): Apps y Perfil en la barra; «Más» se reemplaza por la pantalla Apps */
+/* v603 · barra inferior del teléfono (como la referencia): Apps y Perfil en la barra; «Más» se reemplaza por la pantalla Apps */
 .nxgh{font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:#6e6e73;margin:30px auto 14px;padding:0 30px;max-width:1180px}
 .nxgh.nxg1{margin-top:4px}
 .nxapp.nxsec .nxic>svg{width:66px;height:66px}
@@ -1556,17 +1556,15 @@ hr:'<svg viewBox="0 0 48 48"><rect x="8" y="5" width="5" height="38" rx="2.5" fi
 ga:'<svg viewBox="0 0 48 48"><rect x="6" y="13" width="36" height="27" rx="7" fill="var(--nxg2)"/><path d="M10 14l20-7a3 3 0 0 1 3.8 1.9L35.5 13z" fill="var(--nxg1)"/><rect x="28" y="22" width="14" height="10" rx="5" fill="var(--nxg1)"/><circle cx="33" cy="27" r="2" fill="var(--nxg2)"/></svg>',
 dm:'<svg viewBox="0 0 48 48"><rect x="5" y="8" width="38" height="26" rx="6" fill="var(--nxi2)"/><path d="M12 27l7-7 6 5 10-10" fill="none" stroke="var(--nxi1)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="16" y="37" width="16" height="4" rx="2" fill="var(--nxi1)"/></svg>',
 ac:'<svg viewBox="0 0 48 48"><circle cx="19" cy="16" r="8" fill="var(--nxp2)"/><path d="M4 40c0-8 6.7-13 15-13s15 5 15 13z" fill="var(--nxp2)"/><circle cx="36" cy="30" r="9" fill="var(--nxp1)"/><path d="M36 25.5v9M31.5 30h9" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>',
-rs:'<svg viewBox="0 0 48 48"><circle cx="24" cy="27" r="15" fill="var(--nxg2)"/><circle cx="24" cy="27" r="9" fill="var(--nxg1)"/><rect x="5" y="6" width="4" height="36" rx="2" fill="var(--nxg1)"/><rect x="39" y="6" width="4" height="36" rx="2" fill="var(--nxg1)"/></svg>',
 co:'<svg viewBox="0 0 48 48"><rect x="6" y="6" width="16" height="16" rx="5" fill="var(--nxt1)"/><rect x="26" y="6" width="16" height="16" rx="5" fill="var(--nxt2)"/><rect x="6" y="26" width="16" height="16" rx="5" fill="var(--nxt2)"/><rect x="26" y="26" width="16" height="16" rx="5" fill="var(--nxt2)"/><path d="M34 29.5v9M29.5 34h9" stroke="var(--nxt1)" stroke-width="3" stroke-linecap="round"/></svg>'};
 const LK='<svg viewBox="0 0 24 24" fill="none" stroke="#86868b" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function lista(){const L=[];let b=0;try{if(typeof navCount==='function')b=+navCount('review')||0}catch(_){}
  L.push({k:'sg',n:'Planes de acción',b});
  if(window.__HOTEL)L.push({k:'ht',n:'Hotel',u:'hotel.html'});
- if(window.__MESA||window.__PLAT)L.push({k:'rs',n:'Restaurantes',u:'restaurante.html'});
  if(window.__PLAT){L.push({k:'hr',n:'Herrería',u:'herreria.html'});L.push({k:'ga',n:'Gastos',u:'gastos.html',lk:1});L.push({k:'dm',n:'Demos',u:'demos.html',lk:1});L.push({k:'ac',n:'Dar acceso',u:'core.html#/acceso'});L.push({k:'co',n:'Panel CORE',u:'core.html'})}
  return L}
-window.nxAppsVarias=()=>!!(window.__HOTEL||window.__MESA||window.__PLAT);
+window.nxAppsVarias=()=>!!(window.__HOTEL||window.__PLAT);
 const MOV=()=>matchMedia('(max-width:760px)').matches;
 const PAL={vac:['#0a84ff','#d7e9ff'],epp:['#248a3d','#d4f0dc'],aus:['#d70015','#fadadd'],arqueos:['#b25000','#fbe7c6'],sup:['#8944ab','#eedcf6'],datosmes:['#8944ab','#eedcf6'],hist:['#0e7490','#d2eef5'],suc:['#c93400','#fde4d3'],users:['#0071e3','#d6e6fb'],data:['#3a3a3c','#e5e5ea'],roles:['#5e5ce6','#e2e1fb'],review:['#0071e3','#d6e6fb'],todo:['#0071e3','#d6e6fb'],rev:['#b25000','#fbe7c6'],fin:['#248a3d','#d4f0dc'],plans:['#0071e3','#d6e6fb'],nuevo:['#248a3d','#d4f0dc'],dash:['#0071e3','#d6e6fb']};
 /* secciones de Planes que en el teléfono estaban en «Más» (se leen de la barra ya pintada) */
@@ -2284,7 +2282,7 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v594 · Vacaciones STG: programación de vacaciones del personal por sucursal (15 días hábiles sin domingos ni asuetos, goce + cobro, quién cubre con comodines sin choques, propuesta de la sucursal → supervisor programa → RR. HH. confirma). Tablas pa_vac_col y pa_vac (vacaciones_stg.sql). Interruptor: localStorage nx_vac=0. */
 /* v602 · Ausencias STG: la sucursal reporta o solicita ausencias por código de colaborador (personal de Vacaciones STG), el supervisor autoriza/rechaza y corrige con historial, «No se ha presentado» espera motivo, consolidado MENSUAL con Excel y correo por Outlook (Excel adjunto). Tablas pa_aus, pa_aus_foto y pa_aus_cfg (ausencias_stg.sql). Interruptor: localStorage nx_aus=0. */
 /* v603 · Teléfono: barra inferior estilo Apps (Inicio, Planes, Nuevo, Evidencias, Apps, Perfil); «Más» pasa a la pantalla Apps con un mosaico por sección (compacto, 4 por fila). PC sin cambios. Cero consultas nuevas. */
-const APP_VER='v604';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+const APP_VER='v603';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
@@ -2380,7 +2378,6 @@ const Supa={on:false,sb:null,snap:new Map(),q:Promise.resolve(),profile:null,pro
   const{data:p,error}=await this.sb.from('pa_profiles').select('*').eq('auth_id',s.user.id).maybeSingle();if(error)throw error;
   if(!p){let c=null,ce='';for(let k=0;k<2&&!c;k++){try{if(k)await this.sb.auth.refreshSession();const r=await this.sb.schema('api').rpc('mi_contexto');if(r&&!r.error)c=r.data;else ce=(r&&r.error&&r.error.message)||''}catch(x){ce=String(x&&x.message||x)}}try{window.nxLog&&ce&&nxLog('contexto:'+String(ce).slice(0,60))}catch(_){}/* v524: cuentas solo de CORE (sin perfil de Planes de Acción) entran directo a su app */
    if(((c&&c.empresas)||[]).some(e=>(e.modulos||[]).some(m=>m&&m.modulo==='hotel')&&(e.roles||[]).some(r=>String(r).startsWith('hotel.')))){location.replace('hotel.html');await new Promise(()=>{})}
-   if(((c&&c.empresas)||[]).some(e=>(e.modulos||[]).some(m=>m&&m.modulo==='restaurante')&&(e.roles||[]).some(r=>String(r).startsWith('restaurante.')))){location.replace('restaurante.html');await new Promise(()=>{})}
    if(!c&&/CORE_SESION_NO_VIVA|CORE_NO_AUTENTICADO/.test(ce))throw new Error('Tu sesión se cerró antes de terminar de entrar. Entra de nuevo con tu usuario y tu contraseña.');
    throw new Error('Tu cuenta todavía no tiene permisos en Planes de Acción. Pide al administrador que te cree el acceso.')}
   window.__idle=0;this.profile=p;await this.probeLite();db=await this.loadAll();const u=db.users.find(x=>x.id===p.user_id);if(!u)throw new Error('Tu usuario no existe en la app. Avisa al administrador.');
@@ -3399,7 +3396,7 @@ async function invitEnlace(){if(!Supa.on||!me||window.__INVIT)return;window.__IN
  const d=document.createElement('div');d.className='nxbox nxinv';d.setAttribute('role','dialog');d.setAttribute('aria-label','Invitación pendiente');d.innerHTML='<div class="nxb-t">Te invitaron a '+esc(i.empresa)+'</div><div class="nxb-d">Como '+esc((i.roles||[]).join(', ')||'miembro')+'. Al aceptar tendrás acceso con esos permisos.</div><div class="nxb-a"><button class="nxb-ghost" data-n>Ahora no</button><button class="nxb-pri" data-s>Aceptar</button></div>';document.body.appendChild(d);
  d.querySelector('[data-n]').onclick=()=>{om.push(i.id);try{sessionStorage.setItem('nx_inv_omit',JSON.stringify(om))}catch(_){}d.remove();window.__INVIT=0;invitEnlace()};
  d.querySelector('[data-s]').onclick=async ev=>{const b=ev.currentTarget;b.disabled=true;let a;try{a=await Supa.sb.schema('api').rpc('invitacion_aceptar',{p_id:i.id})}catch(e){a={error:e}}if(a.error){b.disabled=false;toast('No se pudo aceptar la invitación. Intenta de nuevo.');return}d.remove();toast('Listo: ya eres parte de '+i.empresa+'.');window.__HOTEL=undefined;window.__INVIT=0;hotelEnlace();invitEnlace()}}catch(_){}}
-async function hotelEnlace(){if(!Supa.on||!me||window.__HOTEL!==undefined)return;window.__HOTEL=false;try{const r=await Supa.sb.schema('api').rpc('mi_contexto');const es=(r&&r.data&&r.data.empresas)||[];window.__PLAT=!!(r&&r.data&&r.data.plataforma);if(es.some(e=>(e.modulos||[]).some(m=>m&&m.modulo==='hotel')&&(e.roles||[]).some(r=>String(r).startsWith('hotel.'))))window.__HOTEL=true;window.__MESA=es.some(e=>(e.modulos||[]).some(m=>m&&m.modulo==='restaurante')&&(e.roles||[]).some(r=>String(r).startsWith('restaurante.')));if(window.__HOTEL||window.__MESA||window.__PLAT){render();nxAppsAuto()}}catch(_){}}
+async function hotelEnlace(){if(!Supa.on||!me||window.__HOTEL!==undefined)return;window.__HOTEL=false;try{const r=await Supa.sb.schema('api').rpc('mi_contexto');const es=(r&&r.data&&r.data.empresas)||[];window.__PLAT=!!(r&&r.data&&r.data.plataforma);if(es.some(e=>(e.modulos||[]).some(m=>m&&m.modulo==='hotel')&&(e.roles||[]).some(r=>String(r).startsWith('hotel.'))))window.__HOTEL=true;if(window.__HOTEL||window.__PLAT){render();nxAppsAuto()}}catch(_){}}
 async function mfaPanelLink(){try{const r=await Supa.sb.schema('api').rpc('mi_contexto');if(r&&r.data&&r.data.plataforma===true){const b=$('#mfab');if(b&&!$('#mfapl'))b.insertAdjacentHTML('beforeend','<a id="mfapl" href="core.html"><button class="sec" style="width:100%;margin-top:12px">Abrir el panel maestro de NEXA CORE</button></a>')}}catch(_){}}
 async function mfaEnroll(){const b=$('#mfa1');if(b)b.disabled=true;const a=Supa.sb.auth.mfa;
  try{/* limpia inscripciones abandonadas (sin verificar) para poder iniciar una nueva */const r=await a.listFactors();for(const f of((r.data&&r.data.all)||[]))if(f.factor_type==='totp'&&f.status==='unverified')await a.unenroll({factorId:f.id})}catch(_){}
