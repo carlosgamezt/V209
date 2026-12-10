@@ -28,6 +28,7 @@ Cuando el producto ya esté probado, se promueve a su **propio repositorio** (o 
 - [ ] Archivos pesados: directo al almacenamiento con credencial temporal por ruta + alternativa por función; medida de bytes que pasan por Supabase.
 - [ ] Presupuesto de Egress medido (login de cada rol, pantalla principal, descarga típica) y proyectado a 35/100/250/500/1000 usuarios.
 - [ ] Sin secretos en el repositorio ni en registros; sin enlaces permanentes.
+- [ ] Modo oscuro: `apple/tema.js` en el `<head>` y colores `--nx-*` (ver `docs/egress/ESTANDAR-DESARROLLO-NEXA.md` §9); `pruebas/oscuro/verificar.sh` en verde.
 - [ ] Activación progresiva documentada (modo registro → obligar; piloto administrador → todos; apagado en un paso).
 - [ ] `ESTADO-PRODUCCION` (o `{{PRODUCTO}}/ESTADO.md`) actualizado con el siguiente paso exacto.
 

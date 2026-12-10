@@ -453,3 +453,140 @@ textarea.auto-alto{resize:none;overflow:hidden;min-height:44px;line-height:1.35;
 .rp-noche button.on,.rp-noche button.on:hover,.rp-noche button.on:active,.rp-noche button.on:focus{border-color:#0071e3;box-shadow:0 0 0 1px #0071e3;background:#e8f1fc}
 .rp-todas{display:block;margin:8px auto 4px;background:none;border:0;color:#0071e3;font-size:14px;min-height:36px}
 .rp-todas:hover,.rp-todas:active{background:none;text-decoration:underline}
+/* v569 (prototipo) · check-in práctico: datos clave arriba, «Factura» siempre visible, botón fijo abajo con resumen, hoja de resultado */
+.ci-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.ci-cab h2{margin:0}
+.ci-eti{margin:0 0 2px;font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--nexa-muted)}
+.ci-x{flex:none;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-size:22px;line-height:1;background:#f2f2f7;color:#3a3a3c;border:0}
+.ci-chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 14px}.ci-chips span{padding:6px 11px;border-radius:999px;background:#f2f2f7;font-size:13px;color:#3a3a3c}.ci-chips b{color:var(--nexa-ink)}
+.fac-card{border:1px solid #e5e5ea;border-radius:14px;padding:4px 12px 4px;margin:0 0 12px;background:#fff}
+.fac-cab{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fac-tag{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:#f2f2f7;color:#6e6e73}.fac-tag.ya{background:#eef4fd;color:#0058b0}.fac-tag:empty{display:none}
+.fac-quien{display:flex;align-items:center;gap:12px;padding:4px 0 10px}
+.fac-ava{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#eef4fd;color:#0058b0;font-size:12px;font-weight:700;letter-spacing:.02em}
+.fac-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.fac-txt b{font-size:15px;line-height:1.3;overflow-wrap:anywhere}.fac-txt b.falta{color:#b3261e}.fac-txt small{font-size:13px;color:var(--nexa-muted)}
+.fac-edit{border-top:1px solid #ececf0;padding-top:10px}.fac-atajos{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.fac-cuando{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 6px}.fac-cuando label{margin:0;display:block}
+.fac-cuando input{position:absolute;opacity:0;pointer-events:none}
+.fac-cuando span{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;padding:6px;border:1px solid #d2d2d7;border-radius:12px;font-size:14px;font-weight:600;color:var(--nexa-ink);text-align:center}
+.fac-cuando small{font-size:12px;font-weight:400;color:var(--nexa-muted)}
+.fac-cuando input:checked+span{border-color:#0071e3;background:#eef4fd;color:#0058b0;box-shadow:0 0 0 1px #0071e3 inset}
+.fac-cuando input:disabled+span{opacity:.45}.fac-cuando input:focus-visible+span{outline:2px solid #007aff;outline-offset:2px}
+.fac-nota{font-size:13px;color:var(--nexa-muted);margin:4px 0 10px;min-height:1px}.fac-nota:empty{display:none}
+.fac-correo{margin-bottom:10px}
+.ci-otras{text-align:center;margin:4px 0 0}.ci-link{background:none!important;border:0;color:#0066cc;font-size:14px;min-height:40px}.ci-peligro{margin-top:6px}
+.ci-pie{position:sticky;bottom:-24px;z-index:2;margin:14px -24px -24px;padding:10px 24px calc(14px + env(safe-area-inset-bottom));background:#ffffffee;-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);border-top:1px solid #e5e5ea}
+.ci-pie .hot-err:empty{display:none}.ci-res{margin:0 0 8px;text-align:center;font-size:13px;color:var(--nexa-muted)}.ci-res b{color:var(--nexa-ink)}.ci-res:empty{display:none}
+dialog .ci-ok{width:100%;min-height:52px;border-radius:14px;font-size:17px;font-weight:600}
+.ci-fin{text-align:center;padding:4px 0 6px}.ci-fin h2{margin:10px 0 2px}.ci-fin p{margin:0;color:var(--nexa-muted)}
+.ci-check{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#e8f8ec;color:#1f8f3a}
+.ci-pasos{list-style:none;margin:16px 0 4px;padding:0;display:flex;flex-direction:column;gap:0}
+.ci-pasos li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid #ececf0}.ci-pasos li:first-child{border-top:0}
+.ci-pasos li div{display:flex;flex-direction:column;gap:2px;min-width:0}.ci-pasos small{color:var(--nexa-muted);font-size:13px;overflow-wrap:anywhere}
+.ci-pt{flex:none;width:22px;height:22px;border-radius:50%;margin-top:1px;border:2px solid #c7c7cc;box-sizing:border-box}
+.ci-pasos .ok .ci-pt{border:0;background:#34c759 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4L18 8' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
+.ci-pasos .cargando .ci-pt{border-color:#0071e3;border-right-color:transparent;animation:ciGira .8s linear infinite}
+@keyframes ciGira{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.ci-pasos .cargando .ci-pt{animation:none;border-right-color:#0071e3}}
+.ci-acc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 4px}.ci-acc button{min-height:44px;border-radius:12px}.ci-pruebas{text-align:center;margin:6px 0 0;font-size:12px}
+@media(max-width:650px){dialog:has(#fIn),dialog:has(.ci-fin){width:100vw;max-width:100vw;max-height:calc(100dvh - 12px);margin:auto 0 0;border-radius:22px 22px 0 0;padding:18px 18px 24px}
+  dialog:has(#fIn) .ci-pie{margin-inline:-18px;padding-inline:18px}.ci-chips{margin-top:10px}}
+.fac-nota.hot-err{color:#b3261e;font-weight:500}
+.fac-cuando input{-webkit-appearance:none;appearance:none;width:1px;height:1px;border:0;box-shadow:none;margin:0;padding:0}
+.fac-atajos .btn-chico{min-height:36px;font-size:13px}
+@media(min-width:900px){dialog:has(#fIn){width:min(900px,calc(100vw - 48px))}#fIn{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;align-items:start}#fIn>*{grid-column:1/-1}#fIn>.cobro-bloque{grid-column:1;margin-top:0}#fIn>.fac-card{grid-column:2;margin-top:0}}
+#fIn .fac-cuando input,#fCob .fac-cuando input{width:1px!important;height:1px!important;min-height:0!important;border:0!important;opacity:0}
+/* v569 · cobro por noches y pago mixto */
+.cob-alcance{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 10px}.cob-alcance label{margin:0;display:block}
+#fIn .cob-alcance input,#fCob .cob-alcance input{position:absolute;-webkit-appearance:none;appearance:none;width:1px!important;height:1px!important;min-height:0!important;border:0!important;opacity:0;margin:0;padding:0}
+.cob-alcance span{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;padding:6px;border:1px solid #d2d2d7;border-radius:12px;background:#fff;font-size:14px;font-weight:600;color:var(--nexa-ink);text-align:center}
+.cob-alcance small{font-size:12px;font-weight:400;color:var(--nexa-muted)}
+.cob-alcance input:checked+span{border-color:#0071e3;background:#eef4fd;color:#0058b0;box-shadow:0 0 0 1px #0071e3 inset}.cob-alcance input:focus-visible+span{outline:2px solid #007aff;outline-offset:2px}
+.cob-noches{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:8px;border-radius:14px;background:#fff;border:1px solid #e5e5ea}.cob-noches[hidden]{display:none}
+.cob-paso{flex:none;width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;font-size:24px;line-height:1;background:#eef4fd;color:#0058b0;border:0}.cob-paso:disabled{opacity:.35}
+.cob-nn{flex:1;text-align:center;display:flex;flex-direction:column;gap:2px}.cob-nn b{font-size:17px}.cob-nn small{font-size:12.5px;color:var(--nexa-muted)}
+.cob-pag{margin:-4px 0 10px;font-size:13px}
+#cobLineas.mixto .cob-linea{background:#fff;border:1px solid #e5e5ea;border-radius:12px;padding:10px 10px 0;margin:0 0 8px}#cobLineas.mixto .cob-linea:first-child{border-top:1px solid #e5e5ea;padding-top:10px}
+.cob-barra{display:flex;flex-direction:column;gap:6px}.cb-bar{display:block;height:6px;border-radius:3px;background:#e5e5ea;overflow:hidden}.cb-bar i{display:block;height:100%;background:#0071e3;border-radius:3px;transition:width .2s ease}
+.cob-barra.completo .cb-bar i{background:#34c759}.cob-barra.completo .cb-txt{color:#1f7a35}.cob-barra.hot-err .cb-bar i{background:#d93025}
+/* ===== Auditoría de operación 8-dic-2026 ===== */
+.hp{display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 8px;white-space:nowrap;line-height:1.4}
+.oc-sale{background:#fff2dd;color:#8a5200}.oc-casa{background:#e6f0fd;color:#0058b0}.oc-llega{background:#f1eafe;color:#5b34c4}.oc-libre{background:#efeff2;color:#4a4a50}
+.lp-lista{background:#e6f6ec;color:#16723d}.lp-limpiar{background:#fff2dd;color:#8a5200}.lp-mant{background:#efeff2;color:#55555b}
+.hab-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;min-height:20px}
+.hab-info-hoy{margin-top:4px}
+.hab-chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.chip-f{display:inline-flex;align-items:center;gap:5px;border:1px solid #e1e1e6;background:#fff;border-radius:999px;padding:7px 13px;font-size:14px;font-weight:500;min-height:36px;color:var(--nexa-ink);white-space:nowrap}
+.chip-f b{font-weight:700;font-variant-numeric:tabular-nums}
+.chip-f.on{background:var(--nexa-ink);border-color:var(--nexa-ink);color:#fff}
+button.chip-f.on:hover,button.chip-f.on:active{background:var(--nexa-ink);color:#fff}
+.chip-f.cero{color:var(--nexa-muted)}
+button.chip-f:hover{border-color:#c7c7cc}
+.mas-filtros{margin:0 0 6px}
+.mas-filtros>summary{cursor:pointer;font-size:14px;font-weight:500;color:#0066cc;padding:6px 0;list-style:none;min-height:32px}
+.mas-filtros>summary::-webkit-details-marker{display:none}
+.mas-filtros>summary::after{content:' ›';display:inline-block;transition:transform .2s}
+.mas-filtros[open]>summary::after{transform:rotate(90deg)}
+.mas-filtros .hab-filtros{margin:6px 0 10px}
+.grupo-saldo{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 2px}
+.grupo-saldo:first-of-type{margin-top:2px}
+.grupo-saldo small{font-weight:600;color:var(--nexa-ink);font-variant-numeric:tabular-nums}
+.por-ver{color:#8a5200;font-weight:600}
+.arqueo{margin:6px 0 10px;border:1px solid #e4e4e8;border-radius:12px;padding:8px 12px}
+.arqueo>summary{cursor:pointer;font-weight:500;color:#0066cc;min-height:32px;display:flex;align-items:center}
+.arqueo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+.arqueo-grid label{margin:0;font-size:13px}
+.arqueo-grid input{width:100%}
+.co-recuerda{background:#f5f5f7;border-radius:12px;padding:10px 12px;font-size:13.5px;color:#3a3a3f;margin:12px 0 0}
+.ci-paso{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid #ececf0}
+.ci-paso:first-of-type{border-top:0}
+.ci-paso>div{flex:1;min-width:0}
+.ci-paso b{display:block;font-weight:600}
+.ci-paso small{display:block;color:var(--nexa-muted);font-size:13px;margin-top:2px}
+.ci-ck{width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:13px;font-weight:700}
+.ci-ck.ok{background:#e6f6ec;color:#16723d}.ci-ck.pend{background:#fdecee;color:#a8262f}.ci-ck.av{background:#fff2dd;color:#8a5200}
+.ci-acc{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:14px}
+.ci-acc>span{min-width:0}
+.ci-bts{display:flex;gap:6px;flex:none}
+.ok-txt{color:#16723d}.av-txt{color:#8a5200}.debe{color:var(--nexa-ink)}
+.avance{display:block;height:6px;background:#ececf0;border-radius:6px;overflow:hidden;margin-top:6px}
+.avance i{display:block;height:100%;background:#0071e3;border-radius:6px}
+.metric strong small.de{font-size:.6em;font-weight:500;color:var(--nexa-muted)}
+.chart-v .bar{position:relative}
+.chart-v .bar::before{content:attr(data-v);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:10.5px;color:var(--nexa-muted);white-space:nowrap;padding-bottom:2px}
+.rep-sem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;font-size:14px}
+.rep-sem .avance{grid-column:1/-1;margin-top:2px}
+.rep-sem b{font-variant-numeric:tabular-nums}
+.sube{color:#16723d;font-weight:600}.baja{color:#a8262f;font-weight:600}
+.fac-txt b.falta{color:var(--nexa-muted);font-weight:500}
+.cal7-bar{display:flex;gap:8px;align-items:flex-end;margin-bottom:10px}
+.cal7-bar label{flex:1;max-width:none;margin:0}
+.cal7-bar button{min-height:44px;min-width:44px}
+.cal7-libres{background:#fff;border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.cal7-libres>b{display:block;font-size:14px;margin-bottom:8px}
+.cal7-libres>span{display:flex;flex-wrap:wrap;gap:6px}
+.cal7-libres .chip-f{padding:5px 11px;min-height:30px;font-size:13px}
+.cal.cal7{min-width:0}
+.cal7 .cal-h{padding:4px 6px}
+.cal7 .cal-h b{font-size:13px}
+.cal7 .cal-h small{font-size:10px}
+.cal7 .cal-d{font-size:12px}
+.cal7 .cal-d.hoy{margin:4px 1px;border-radius:8px}
+.cal7 .cal-b{margin:0 1px;padding:3px 5px;font-size:11px;min-height:26px}
+.cal-wrap7{overflow:hidden}
+@media(max-width:650px){
+.hab-info.hab-info-hoy{display:block;font-size:11px}
+.hab-tags{gap:3px}.hp{font-size:10.5px;padding:2px 6px}
+.ini-metrics.ini6 .metric:nth-child(7){grid-column:auto}
+.ini-metrics.ini6{grid-template-columns:repeat(3,minmax(0,1fr))}
+.arqueo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.chart-v .bar::before{font-size:9px}
+.chart-v .bar:nth-child(even)::before{content:none}
+}
+@media (prefers-reduced-motion:reduce){.mas-filtros>summary::after{transition:none}}
+/* v581 · botón mientras se guarda (p. ej. «Haciendo check-in…»): la hoja no se cierra */
+html:root body #dlg button.cargando{display:inline-flex;align-items:center;justify-content:center;gap:10px;opacity:1!important;cursor:progress}
+html:root body #dlg button.cargando::before{content:"";width:18px;height:18px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;animation:ciGira .8s linear infinite;flex:none}
+@media (prefers-reduced-motion:reduce){html:root body #dlg button.cargando::before{animation:none}}
+/* v592 · número de factura con su serie de la SAT (Estadías → Facturas, Caja → Facturas y ficha de la estadía) */
+html:root body .fac-sat{font-variant-numeric:tabular-nums;white-space:nowrap}
+html:root body .est-fel .line small{display:block}
+html:root body .est-fel .fac-serie{font-variant-numeric:tabular-nums;word-break:break-all}

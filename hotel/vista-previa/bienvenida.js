@@ -1,0 +1,15 @@
+/* NEXA Hotel · tarjeta de bienvenida del ENLACE DE DEMOSTRACIÓN (solo vista previa). Explica que los datos son ficticios, cómo probar cada puesto y qué se registra. */
+(function(){
+  try{if(sessionStorage.getItem('hotDemoBienv'))return}catch(_){}
+  const d=document.createElement('div');d.className='demo-bienv';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','demoBienvT');
+  d.innerHTML=`<div class="demo-card"><img src="marcas/hotel-del-rio/logo.svg" alt="Hotel Del Río" class="demo-logo"><h2 id="demoBienvT">Demostración de Nexa Hotel</h2>
+  <p>Así se vería el sistema de <b>Hotel Del Río</b>, con sus 12 habitaciones y tarifas. Los huéspedes, cobros y facturas son <b>ficticios</b>: puedes probar todo con confianza, nada se guarda ni se cobra.</p>
+  <ul><li><b>Reservar:</b> en Reservaciones toca una noche libre del calendario.</li><li><b>Check-in y check-out:</b> desde Inicio, «Llegan hoy» y «Salen hoy».</li><li><b>Cada puesto:</b> en Mi cuenta elige Recepción, Cajero o Limpieza para ver lo que ve esa persona.</li></ul>
+  <p class="demo-nota">Para mejorar la demostración se registra qué pantallas se usan y cuánto tiempo, sin datos personales.</p><button type="button" class="primary demo-ok">Empezar</button></div>`;
+  const css=document.createElement('style');css.textContent=`.demo-bienv{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  .demo-card{background:var(--bg-elev,#fff);color:inherit;max-width:440px;width:100%;border-radius:22px;padding:26px 24px;box-shadow:0 20px 60px rgba(0,0,0,.25);font-family:inherit}
+  .demo-logo{height:44px;display:block;margin-bottom:14px}.demo-card h2{font-size:22px;margin:0 0 10px;letter-spacing:-.01em}.demo-card p{margin:0 0 12px;line-height:1.45}
+  .demo-card ul{margin:0 0 12px;padding-left:18px;line-height:1.5}.demo-nota{font-size:13px;opacity:.7}.demo-ok{width:100%;margin-top:6px;min-height:46px}`;
+  document.head.appendChild(css);document.body.appendChild(d);const b=d.querySelector('.demo-ok');b.focus();
+  b.onclick=()=>{d.remove();try{sessionStorage.setItem('hotDemoBienv','1')}catch(_){}if(window.__hotDemo)window.__hotDemo.push('a','bienvenida:empezar')};
+})();

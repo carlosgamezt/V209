@@ -117,8 +117,16 @@ S -d nexa -At -f $A/hotel_h18_nit_nombre.sql >/dev/null 2>$D/err.txt && ok "hote
 S -d nexa -At -f $A/hotel_h19_dpi_checkin.sql >$D/h19.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h19_dpi_checkin"; }
 grep -q '"columna": 1' $D/h19.txt && grep -q '"hoteles_con_dpi": 0' $D/h19.txt && grep -q '"verificacion_ok": "true"' $D/h19.txt && ok "hotel_h19_dpi_checkin: instalado con verificación (apagado en todos los hoteles)" || { cat $D/h19.txt; fallo "verificación hotel_h19"; }
 S -d nexa -At -f $A/hotel_h19_dpi_checkin.sql >/dev/null 2>$D/err.txt && ok "hotel_h19_dpi_checkin: repetirlo es seguro" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h19"; }
+S -d nexa -At -f $A/hotel_h20_factura_por_pago.sql >$D/h20.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h20_factura_por_pago"; }
+grep -q '"verificacion_ok": "true"' $D/h20.txt && ok "hotel_h20_factura_por_pago: instalado con verificación" || { cat $D/h20.txt; fallo "verificación hotel_h20"; }
+S -d nexa -At -f $A/hotel_h21_auditoria_operacion.sql >$D/h21.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h21_auditoria_operacion"; }
+grep -q '"hora_llegada": 1' $D/h21.txt && grep -q '"cierres": 0' $D/h21.txt && grep -q '"verificacion_ok": "true"' $D/h21.txt && ok "hotel_h21_auditoria_operacion: instalado con verificación (reservas sin cambios)" || { cat $D/h21.txt; fallo "verificación hotel_h21"; }
+S -d nexa -At -f $A/hotel_h21_auditoria_operacion.sql >/dev/null 2>$D/err.txt && ok "hotel_h21_auditoria_operacion: repetirlo es seguro" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h21"; }
+S -d nexa -At -f $A/hotel_h22_demo_visitas.sql >$D/h22.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h22_demo_visitas"; }
+grep -q '"visitas": 0' $D/h22.txt && grep -q '"verificacion_ok": "true"' $D/h22.txt && ok "hotel_h22_demo_visitas: instalado con verificación (reservas sin cambios)" || { cat $D/h22.txt; fallo "verificación de hotel_h22"; }
+S -d nexa -At -f $A/hotel_h22_demo_visitas.sql >/dev/null 2>$D/err.txt && ok "hotel_h22_demo_visitas: repetirlo es seguro" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h22"; }
 # --- reversión (en orden inverso: H08 se aplica después de H09) ---
-for r in H19 H18 H17 H16 H15 H14 H13 H12 H11 H10 H08 H09 H07 H06 H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
-ok "reversión H19→H02 sobre la réplica de producción (con respaldo)"
+for r in H21 H20 H19 H18 H17 H16 H15 H14 H13 H12 H11 H10 H08 H09 H07 H06 H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
+ok "reversión H21→H02 sobre la réplica de producción (con respaldo)"
 S -d nexa -At -f $A/hotel_h00_h05.sql >/dev/null 2>$D/err.txt && ok "se vuelve a publicar después de revertir" || { head -4 $D/err.txt; cat $D/err.txt | head -8; fallo "reaplicar tras revertir"; }
 echo "HOTEL AUTO OK"

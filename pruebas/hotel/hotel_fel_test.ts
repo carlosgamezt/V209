@@ -70,6 +70,11 @@ T("otra empresa: no habilitado (las credenciales de TEST son de UNA empresa)", a
   assertEquals(r.status, 200); assertEquals(r.json.habilitado, false);
   assertEquals((await llamar("dueno@t.co", { accion: "preparar", reserva: R1, receptor: { tipoId: "CF" } }, deps(crypto.randomUUID()))).status, 409);
 });
+T("varias empresas de pruebas (cuenta de prueba, 9-dic): cualquiera de la lista queda habilitada; más de 3 o un valor malo, ninguna", async () => {
+  assert((await llamar("dueno@t.co", { accion: "estado", reserva: R1 }, deps(crypto.randomUUID() + ", " + e1))).json.habilitado);
+  assertEquals((await llamar("dueno@t.co", { accion: "estado", reserva: R1 }, deps([1, 2, 3].map(() => crypto.randomUUID()).join(",") + "," + e1))).json.habilitado, false);
+  assertEquals((await llamar("dueno@t.co", { accion: "estado", reserva: R1 }, deps(e1 + ",x"))).json.habilitado, false);
+});
 T("sin sesión, reserva ajena o rol sin caja.cobrar: rechazado", async () => {
   assertEquals((await manejar(null, "{}", D)).status, 401);
   assertEquals((await llamar("recep@t.co", { accion: "preparar", reserva: R1, receptor: { tipoId: "CF" } })).status, 403);
@@ -186,10 +191,43 @@ T("emitir = preparar + certificar en UNA llamada: exige la confirmación, un sol
   const otra = await llamar("caja@t.co", { accion: "emitir", reserva: R3, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST" });
   assertEquals(otra.status, 409); assertEquals(sim.nuc, n0 + 1, "una reserva certificada no se vuelve a enviar");
 });
+// ---------- H20 · una factura por cada pago (decisión de Carlos 2026-12-05)
+Deno.test("una factura por cada pago: solo lo pagado, una parte por pago, lo pendiente al final y la suma nunca pasa de la cuenta", async () => {
+  const R4 = reservas[3]; const rec = { tipoId: "NIT", id: "1234567", nombre: "CLIENTE DE PRUEBA, S.A." };
+  let r = await llamar("dueno@t.co", { accion: "estado", reserva: R4 });
+  assertEquals([r.status, r.json.documentos.length, r.json.facturado, r.json.porFacturar], [200, 0, "0.00", "1440.00"]);
+  r = await llamar("dueno@t.co", { accion: "emitir", reserva: R4, receptor: rec, monto: 600, concepto: "Hospedaje", confirmacion: "CERTIFICAR-TEST" });
+  assert(!r.json.ok && /lo pagado/.test(r.json.error), "no se factura más de lo pagado (pagó Q480)");
+  const antes = sim.nuc;
+  r = await llamar("dueno@t.co", { accion: "emitir", reserva: R4, receptor: rec, monto: 480, concepto: "Hospedaje 1 noche · hasta la noche del 06/12", confirmacion: "CERTIFICAR-TEST" });
+  assertEquals([r.status, r.json.operacion?.estado, r.json.documento?.parte, r.json.documento?.total, sim.nuc - antes], [200, "certificada", 1, "480.00", 1]);
+  const d1 = (await sql`select lineas, concepto, total::text from hot.fel_documentos where reserva_id = ${R4} and parte = 1`)[0];
+  assert(d1.concepto === "Hospedaje 1 noche · hasta la noche del 06/12" && d1.lineas.length === 1 && d1.lineas[0].precioUnitario === "480.00" && String(d1.lineas[0].descripcion).includes("R-"), "la factura del pago lleva una línea con el concepto de las noches pagadas y el código de la reserva");
+  r = await llamar("dueno@t.co", { accion: "emitir", reserva: R4, receptor: rec, monto: 480, confirmacion: "CERTIFICAR-TEST" });
+  assert(!r.json.ok && sim.nuc - antes === 1, "el mismo pago no se factura dos veces (no hay pagado sin factura)");
+  await sql.begin(async (tx) => { await tx`select t.como('dueno@t.co')`; await tx`insert into hot.movimientos (empresa_id, hotel_id, caja_id, reserva_id, tipo, metodo, monto, concepto) select empresa_id, hotel_id, (select id from hot.cajas where cerrada_en is null limit 1), id, 'pago', 'Tarjeta', 960, 'Pago 2 noches' from hot.reservas where id = ${R4}`; });
+  r = await llamar("caja@t.co", { accion: "emitir", reserva: R4, receptor: rec, todoPagado: true, concepto: "Hospedaje 2 noches", confirmacion: "CERTIFICAR-TEST" });   // «todoPagado»: lo pagado sin factura (Q960)
+  assertEquals([r.json.operacion?.estado, r.json.documento?.parte, r.json.documento?.total], ["certificada", 2, "960.00"]);
+  r = await llamar("dueno@t.co", { accion: "emitir", reserva: R4, receptor: rec, todoPagado: true, confirmacion: "CERTIFICAR-TEST" });
+  assert(!r.json.ok && /sin factura/.test(r.json.error), "sin pagos nuevos, «todoPagado» no emite nada");
+  r = await llamar("dueno@t.co", { accion: "estado", reserva: R4 });
+  assertEquals([r.json.documentos.map((x: any) => `${x.parte}:${x.total}`).join(","), r.json.facturado, r.json.porFacturar], ["1:480.00,2:960.00", "1440.00", "0.00"]);
+  r = await llamar("dueno@t.co", { accion: "emitir", reserva: R4, receptor: rec, confirmacion: "CERTIFICAR-TEST" });
+  assert(!r.json.ok && /facturada completa/.test(r.json.error), "sin nada pendiente no se emite otra factura");
+  // un consumo después: «lo pendiente» factura solo eso (sin monto), y requiere que esté en la cuenta
+  await sql.begin(async (tx) => { await tx`select t.como('dueno@t.co')`; await tx`insert into hot.consumos (empresa_id, reserva_id, concepto, monto) select empresa_id, id, 'Restaurante', 145 from hot.reservas where id = ${R4}`; });
+  r = await llamar("dueno@t.co", { accion: "emitir", reserva: R4, receptor: rec, confirmacion: "CERTIFICAR-TEST" });
+  assertEquals([r.json.operacion?.estado, r.json.documento?.parte, r.json.documento?.total], ["certificada", 3, "145.00"]);
+  r = await llamar("dueno@t.co", { accion: "descargar", reserva: R4, parte: 1, tipo: "ticket" });
+  assert(r.json.ok && r.json.nombre.includes(d1 ? "TICKET" : ""), "cada factura se imprime por su parte");
+  const suma = (await sql`select sum(total)::text as s from hot.fel_documentos where reserva_id = ${R4}`)[0].s;
+  assertEquals(suma, "1585.00", "la suma de las facturas es exactamente la cuenta (hospedaje + restaurante)");
+});
 T("la bitácora queda escrita y ninguna respuesta ni registro contiene la contraseña", async () => {
   const n = await sql`select count(*)::int as n, bool_or(detalle::text like ${"%" + CLAVE + "%"}) as fuga from hot.fel_bitacora`;
   assert(n[0].n >= 6); assertEquals(n[0].fuga, false); assert(!todas.includes(CLAVE));
   const ops = await sql`select estado, count(*)::int n from hot.fel_operaciones group by 1 order by 1`;
-  assertEquals(ops.filter((o) => o.estado === "certificada").reduce((a, o) => a + o.n, 0), 3);
+  assertEquals(ops.filter((o) => o.estado === "certificada").reduce((a, o) => a + o.n, 0), 6);   // 3 de las reservas de una factura + 3 de la estadía que paga por noches (H20)
   await sql.end();
 });
+

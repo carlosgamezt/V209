@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><script src="apple/tema.js?v=588"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f5f5f7">
+<link rel="icon" href="icon-192.png?v=424"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Demos · Nexa</title>
+<style>
+@font-face{font-family:"InterVariable";src:url("apple/InterVariable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:root{--azul:#0071E3;--tinta:#1d1d1f;--gris:#6e6e73;--linea:#e5e5ea;--fondo:#f5f5f7;--verde:#248a3d;--card:#fff}
+html[data-tema="oscuro"]{--tinta:#f5f5f7;--gris:#a1a1a6;--linea:#38383a;--fondo:#000;--card:#1c1c1e}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:"InterVariable",Inter,-apple-system,"SF Pro Text",system-ui,sans-serif;background:var(--fondo);color:var(--tinta);font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased}
+.app{max-width:760px;margin:0 auto;min-height:100vh;padding:0 16px 48px}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--fondo) 82%,transparent);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);padding:14px 4px 10px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h1{font-size:28px;font-weight:700;letter-spacing:-.02em}
+header a{color:var(--azul);text-decoration:none;font-weight:500}
+.sub{color:var(--gris);font-size:13px;margin:-4px 4px 12px}
+.card{background:var(--card);border-radius:18px;padding:16px 18px;margin-bottom:12px}
+h2{font-size:17px;font-weight:700;margin:0 0 10px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.kpis .card{margin:0;padding:14px}
+.k{font-size:12px;color:var(--gris);font-weight:500}.v{font-size:22px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.seg{display:flex;background:var(--linea);border-radius:10px;padding:2px;gap:2px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:transparent;font:inherit;font-size:14px;font-weight:500;padding:7px;border-radius:8px;color:var(--tinta);cursor:pointer}
+.seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.fila{display:flex;gap:8px}
+input{font:inherit;font-size:16px;border:1px solid var(--linea);border-radius:12px;padding:11px 12px;flex:1;min-width:0;background:var(--card);color:var(--tinta)}
+.btn{border:0;border-radius:12px;font:inherit;font-weight:600;font-size:15px;padding:11px 14px;cursor:pointer;background:var(--azul);color:#fff;white-space:nowrap}
+.btn.sec{background:color-mix(in srgb,var(--azul) 12%,transparent);color:var(--azul)}
+.enl{font-size:13px;color:var(--gris);word-break:break-all;margin-top:8px}
+.vis{border-top:1px solid var(--linea);padding:12px 0;cursor:pointer}
+.vis:first-of-type{border-top:0}
+.vis .t{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.vis b{font-weight:600}.vis small{color:var(--gris);font-size:13px}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--azul) 12%,transparent);color:var(--azul);margin-left:6px}
+.det{margin-top:10px;display:none}.vis.abierta .det{display:block}
+.det h3{font-size:13px;color:var(--gris);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin:12px 0 6px}
+.bar{display:flex;align-items:center;gap:8px;font-size:14px;margin:4px 0}
+.bar span{flex:0 0 58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar i{display:block;height:8px;border-radius:4px;background:var(--azul);min-width:4px}
+.bar em{font-style:normal;color:var(--gris);font-variant-numeric:tabular-nums;font-size:13px}
+ol.rec{list-style:none;font-size:14px;max-height:280px;overflow:auto}
+ol.rec li{display:flex;gap:10px;padding:3px 0}ol.rec li span{color:var(--gris);flex:0 0 52px;font-variant-numeric:tabular-nums}
+.vacio{color:var(--gris);text-align:center;padding:24px 8px}
+.gate{text-align:center;padding:80px 20px}.gate h2{font-size:22px;margin-bottom:8px}.gate a{color:var(--azul)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d1d1f;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="app" id="app"><div class="gate"><p>Cargando…</p></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="config.js"></script><script src="supabase.js"></script>
+<script>
+/* NEXA · Demos de Nexa Hotel (H22, 9-dic-2026, pedido de Carlos): qué vio cada cliente en el enlace de demostración, qué usó y cuánto tiempo.
+   Solo el creador (lo decide el servidor: api.hotel_demo_visitas). Una consulta al abrir y otra al tocar «Actualizar»; sin consultas periódicas. */
+const DEMO_URL='https://hotel-vista-previa.nexa-hotel.pages.dev/';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const slug=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
+const V={inicio:'Inicio',reservaciones:'Reservaciones',estadias:'Estadías',habitaciones:'Habitaciones',caja:'Caja',gestion:'Gestión',cierre:'Cierre del día',reportes:'Reportes',cuenta:'Mi cuenta',tareas:'Mis tareas',
+  turno:'Turno',movimientos:'Movimientos',cierres:'Cierres',fel:'Facturas',encasa:'En casa',huespedes:'Huéspedes',facturas:'Facturas',calendario:'Calendario',lista:'Lista',hoteles:'Hoteles',tarifas:'Tarifas',usuarios:'Usuarios',permisos:'Permisos',config:'Configuración',limpieza:'Limpieza',mantenimiento:'Mantenimiento'};
+const P={in:'Abrió un check-in',out:'Abrió un check-out',cobrar:'Abrió un cobro',ver:'Vio una estadía',res:'Vio una reservación',consumo:'Agregar consumo',ampliar:'Ampliar estadía',traslado:'Trasladar',confirmar:'Confirmar reservación',cancelar:'Cancelar reservación',factura:'Factura',correo:'Correo de confirmación',cerrarOut:'Cerró una estadía',aplicarDep:'Aplicar depósito',devolverDep:'Devolver depósito'};
+const G={fRes:'Guardó una reservación',fIn:'Hizo un check-in',fCob:'Registró un cobro',fCie:'Cerró la caja',fAbr:'Abrió la caja',fAnu:'Anuló un recibo',fCon:'Agregó un consumo',fAmp:'Amplió una estadía',fTra:'Trasladó una estadía',fCan:'Canceló una reservación',fFel:'Hizo una factura'};
+const R={administrador:'Administrador',gerente:'Gerente',recepcion:'Recepción',cajero:'Cajero',auditor:'Auditor',limpieza:'Limpieza',lector:'Lector'};
+function etq(t,n){const [a,b]=n.split(':');
+  if(t==='v'){if(a==='ventana')return 'Ventana · '+n.slice(8);if(a==='entrada')return 'Entró desde '+(b==='pc'?'computadora':b);if(n.includes('/')){const [x,y]=n.split('/');return (V[x]||x)+' › '+(V[y]||y)}return V[n]||n}
+  if(a==='paso')return P[b]||'Paso '+b;if(a==='guardar')return G[b]||'Guardó ('+b+')';if(a==='rol')return 'Probó el puesto '+(R[b]||b);if(a==='tema')return 'Cambió a modo '+b;
+  if(n==='recibo:whatsapp')return 'Envió un recibo por WhatsApp';if(n==='bienvenida:empezar')return 'Tocó «Empezar»';if(a==='act')return 'Botón «'+b+'»';return n}
+const dur=s=>{s=Math.max(0,s|0);const h=s/3600|0,m=(s%3600)/60|0;return h?`${h} h ${m} min`:m?`${m} min ${s%60?String(s%60).padStart(2,'0')+' s':''}`.trim():`${s} s`};
+const fecha=t=>new Date(t).toLocaleString('es-GT',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+let sb,dias=7,lista=[],filtro='';
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2200)};
+const gate=(t,h)=>{$('#app').innerHTML=`<div class="gate"><h2>${esc(t)}</h2><p>${h}</p></div>`};
+async function boot(){
+  const cfg=window.PA_CONFIG;if(!cfg||!window.supabase)return gate('No se pudo cargar','Revisa tu conexión y vuelve a intentar.');
+  sb=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+  const{data:{session}}=await sb.auth.getSession();if(!session)return gate('Inicia sesión en Nexa','Esta pantalla usa tu misma sesión. <a href="./">Ir a Nexa</a>');
+  await cargar()}
+async function cargar(){const r=await sb.schema('api').rpc('hotel_demo_visitas',{p_dias:dias});
+  if(r.error){const m=String(r.error.message||'');if(/HOTEL_DEMO_SOLO_CREADOR/.test(m))return gate('Sin acceso','Esta sección solo está disponible para el creador de Nexa. <a href="./">Volver a Nexa</a>');
+    if(/hotel_demo_visitas|does not exist|PGRST202/i.test(m))return gate('Aún no está activado','El registro de la demostración todavía no está publicado en el servidor.');return gate('No se pudo cargar','Revisa tu conexión. <a href="javascript:location.reload()">Intentar de nuevo</a>')}
+  lista=Array.isArray(r.data)?r.data:[];pintar()}
+function pintar(){const enl=[...new Set(lista.map(v=>v.enlace))],L=filtro?lista.filter(v=>v.enlace===filtro):lista,tot=L.reduce((a,v)=>a+v.segundos,0);
+  $('#app').innerHTML=`<header><h1>Demos</h1><a href="./">Nexa</a></header><p class="sub">Enlace de demostración de Nexa Hotel: qué vio cada cliente, qué usó y cuánto tiempo.</p>
+  <div class="card"><h2>Enlace para un cliente</h2><div class="fila"><input id="cli" placeholder="Nombre del cliente (ej. Hotel Del Río)" aria-label="Nombre del cliente" maxlength="40"><button class="btn" data-a="copiar">Copiar</button></div><p class="enl" id="enl">${esc(DEMO_URL)}?c=…</p></div>
+  <div class="seg" role="tablist">${[[1,'Hoy'],[7,'7 días'],[30,'30 días'],[90,'90 días']].map(([d,n])=>`<button role="tab" aria-selected="${d===dias}" class="${d===dias?'on':''}" data-d="${d}">${n}</button>`).join('')}</div>
+  <div class="kpis"><div class="card"><div class="k">Visitas</div><div class="v">${L.length}</div></div><div class="card"><div class="k">Tiempo de uso</div><div class="v">${dur(tot)}</div></div><div class="card"><div class="k">Clientes</div><div class="v">${new Set(L.map(v=>v.enlace)).size}</div></div></div>
+  ${enl.length>1?`<div class="seg">${[['','Todos'],...enl.map(e=>[e,e])].map(([e,n])=>`<button class="${e===filtro?'on':''}" data-f="${esc(e)}">${esc(n)}</button>`).join('')}</div>`:''}
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Visitas</h2><button class="btn sec" data-a="actualizar">Actualizar</button></div>
+  ${L.length?L.map(vis).join(''):'<p class="vacio">Todavía no hay visitas en este periodo.</p>'}</div>`}
+function barras(o,t){const e=Object.entries(o||{}).sort((a,b)=>b[1]-a[1]);if(!e.length)return '<p class="vacio" style="padding:6px">—</p>';const mx=e[0][1];return e.map(([n,c])=>`<div class="bar"><span>${esc(etq(t,n))}</span><i style="width:${Math.max(4,c/mx*30)}%"></i><em>${c}</em></div>`).join('')}
+function vis(v){const np=Object.keys(v.pantallas||{}).filter(n=>!/^entrada:/.test(n)&&!n.includes('/')&&!/^ventana:/.test(n)).length,na=Object.values(v.acciones||{}).reduce((a,b)=>a+b,0);
+  return `<div class="vis" data-v="${esc(v.id)}"><div class="t"><b>${esc(v.enlace)}<span class="chip">${esc(v.dispositivo==='pc'?'Computadora':v.dispositivo==='tableta'?'Tableta':'Celular')}</span></b><b>${dur(v.segundos)}</b></div>
+  <small>${esc(fecha(v.inicio))} · ${np} ${np===1?'sección':'secciones'} · ${na} ${na===1?'acción':'acciones'}${v.ultimo?` · último uso ${esc(new Date(v.ultimo).toLocaleTimeString('es-GT',{hour:'numeric',minute:'2-digit'}))}`:''}</small>
+  <div class="det"><h3>Pantallas que vio</h3>${barras(v.pantallas,'v')}<h3>Lo que usó</h3>${barras(v.acciones,'a')}<h3>Recorrido</h3><ol class="rec">${(v.recorrido||[]).map(e=>`<li><span>min ${e.m}</span>${esc(etq(e.t,e.n))}</li>`).join('')}</ol></div></div>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-d],[data-f],[data-a],[data-v]');if(!b)return;
+  if(b.dataset.d){dias=+b.dataset.d;return cargar()}if(b.dataset.f!==undefined){filtro=b.dataset.f;return pintar()}
+  if(b.dataset.a==='actualizar'){b.disabled=true;return cargar()}
+  if(b.dataset.a==='copiar'){const s=slug($('#cli').value);if(!s)return toast('Escribe el nombre del cliente');const u=DEMO_URL+'?c='+s;
+    try{if(navigator.share&&matchMedia('(pointer: coarse)').matches){await navigator.share({title:'Demostración de Nexa Hotel',url:u});return}await navigator.clipboard.writeText(u);toast('Enlace copiado')}catch(_){toast('Copia el enlace de abajo')}return}
+  if(b.dataset.v)b.classList.toggle('abierta')});
+document.addEventListener('input',e=>{if(e.target.id==='cli'){const s=slug(e.target.value);$('#enl').textContent=DEMO_URL+'?c='+(s||'…')}});
+boot();
+</script>
+</body>
+</html>

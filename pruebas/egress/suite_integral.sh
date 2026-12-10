@@ -4,6 +4,7 @@ cd "$(dirname "$0")"; R=../../nexa; X='--extra server_extra.js'; C='{"lite":true
 run() { local n="$1"; shift; if timeout 600 "$@" > $T/$n.txt 2>&1; then echo "OK    $n ($(grep -c '^OK' $T/$n.txt) comprobaciones)"; else echo "FALLO $n"; grep -E "^FALLO|Error|error" $T/$n.txt | head -4; fall=1; fi; }
 run sql ./test_sql.sh
 run rls_reales ./test_rls_real.sh
+run integridad_planes ./test_integridad.sh
 run sql_automaticos ./test_auto_sql.sh
 run recordatorios ./test_recordatorios.sh
 run sql_super_api ./test_super_api_sql.sh
@@ -21,5 +22,11 @@ run activacion_admin_escritorio node activacion_test.cjs --root $R --out $T/ac.j
 run activacion_admin_movil node activacion_test.cjs --root $R --out $T/ac.json --realcfg --movil $X --caps "$C"
 run descarga_directa_movil node descarga_test.cjs --root $R --out $T/d.json --od cors --directo --movil --realcfg $X --caps "$C"
 run subida_directa_movil node subida_test.cjs --root $R --out $T/s.json --od cors --movil --realcfg $X --caps "$C"
+run epp_sql ../epp/test_epp_sql.sh
+run epp_pantalla node ../epp/prueba.cjs
+run vacaciones_sql ../vacaciones/test_vacaciones_sql.sh
+run vacaciones_pantalla node ../vacaciones/prueba.cjs
+run ausencias_sql ../ausencias/test_ausencias_sql.sh
+run ausencias_pantalla node ../ausencias/prueba.cjs
 run cache_movil node cache_test.cjs --root $R --out $T/c.json --cache true --movil $X --caps "$C"
 [ $fall = 0 ] && echo "SUITE INTEGRAL OK" || echo "SUITE INTEGRAL CON FALLOS"; exit $fall

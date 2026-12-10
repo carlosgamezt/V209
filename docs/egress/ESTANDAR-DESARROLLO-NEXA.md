@@ -68,3 +68,11 @@ Salen de la optimización de NEXA y de los hallazgos reales de producción. Un m
 12. **No se optimiza sin beneficio significativo medido:** se mide primero; si el ahorro no es relevante (p. ej. E2 no reduce Egress) se documenta y no se hace.
 **E. Organización**
 13. Un proyecto de Supabase y una carpeta por producto, tablas con prefijo (`fel_`, `pos_`, `hot_`, `col_`), `empresa_id` desde el inicio, sin compartir claves ni tablas; plantillas en `docs/plantillas/` y reglas en `CLAUDE.md`.
+
+## 9. Modo oscuro (obligatorio para toda app o pantalla nueva de `nexa/`)
+- En el `<head>`, justo después de `<meta charset>`: `<script src="apple/tema.js?v=VERSION" data-oscuro="apple/oscuro-NOMBRE.css"></script>`. Con eso la app respeta Claro / Oscuro / Automático (por omisión) igual que las demás; la hoja oscura solo se descarga en oscuro.
+- Colores: preferir las variables `--nx-*` de `apple/nexa-tokens.css` (claro y oscuro con contraste AA comprobado). Si la app usa colores propios, no pasa nada: el generador los traduce.
+- Generar la hoja: `bash pruebas/oscuro/generar_todo.sh` (descubre la app sola; ajustes propios en `pruebas/oscuro/base-NOMBRE.css`). Volver a correrlo cada vez que cambie el estilo claro de cualquier app.
+- Comprobar antes de publicar: `bash pruebas/oscuro/verificar.sh` (hojas al día) y `node pruebas/oscuro/contraste.cjs oscuro` (0 textos bajo 4.5:1; agregar la app nueva a ese script con sus datos simulados).
+- Impresiones, facturas y PDF siempre en blanco (la hoja oscura va dentro de `@media screen`; zonas que deben verse claras: clase `nx-claro`).
+
