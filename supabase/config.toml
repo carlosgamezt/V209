@@ -27,5 +27,9 @@ verify_jwt = true
 verify_jwt = true
 
 # NEXA Hotel · registro de uso del ENLACE DE DEMOSTRACIÓN (H22). La llama la demo pública (sin sesión ni claves): solo acepta el origen de la vista previa nexa-hotel, valida y topa todo, y escribe solo con hot.demo_registrar. Apagado con el secreto HOTEL_DEMO_REGISTRO=off.
+# NEXA Restaurantes · factura FEL de PRUEBAS (Digifact TEST) de un cobro, consulta de NIT y envío por WhatsApp. Sesión de la persona (JWT); qué puede y qué se factura lo decide PostgreSQL (res.fel_contexto). Solo empresas de res.fel_habilitadas. Apagado: RESTAURANTE_FEL_TEST=apagado / RESTAURANTE_WHATSAPP=apagado.
+[functions.restaurante-fel]
+verify_jwt = true
+
 [functions.hotel-demo]
 verify_jwt = false
