@@ -18,7 +18,7 @@ function where(u) {
   const w = [];
   for (const [k, v] of u.searchParams) {
     if (['select', 'order', 'limit', 'offset', 'columns'].includes(k)) continue;
-    if (k === 'or') { w.push('(' + v.replace(/^\(|\)$/g, '').split(',').map(p => { const [c, ...r] = p.split('.'); return cond(c, r.join('.')) }).join(' or ') + ')'); continue }
+    if (k === 'or') { const ps = []; let d = 0, a = ''; for (const ch of v.replace(/^\(|\)$/g, '')) { if (ch === ',' && !d) { ps.push(a); a = ''; continue } if (ch === '(') d++; if (ch === ')') d--; a += ch } ps.push(a); w.push('(' + ps.map(p => { const [c, ...r] = p.split('.'); return cond(c, r.join('.')) }).join(' or ') + ')'); continue }
     w.push(cond(k, v));
   }
   return w.length ? ' where ' + w.join(' and ') : '';
