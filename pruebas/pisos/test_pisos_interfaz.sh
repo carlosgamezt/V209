@@ -11,7 +11,7 @@ PIDS=""; trap 'kill $PIDS 2>/dev/null || true; su pgtest -s /bin/bash -c "'"$PGB
 Q() { "$PGBIN/psql" -h /tmp -p $PORT -U postgres -d r -v ON_ERROR_STOP=1 -q -X "$@"; }
 Q -f pruebas/core/shim_supabase.sql >/dev/null 2>&1; Q -c "create table public.pa_profiles (auth_id uuid primary key, user_id text unique not null, role text, region text, branch text, assigned jsonb)" >/dev/null
 for f in $(ls $M | grep -E '^C[0-9]{2}_' | sed 's/\.sql$//'); do Q -f $M/$f.sql >/dev/null 2>&1; done
-Q -f supabase/auto/pisos_pi00_base.sql >/dev/null 2>&1; Q -f supabase/auto/pisos_pi01_fel_pruebas.sql >/dev/null 2>&1; Q -f pruebas/core/ayudantes.sql >/dev/null
+Q -f supabase/auto/pisos_pi00_base.sql >/dev/null 2>&1; Q -f supabase/auto/pisos_pi01_fel_pruebas.sql >/dev/null 2>&1; Q -f supabase/auto/pisos_pi03_clientes.sql >/dev/null 2>&1; Q -f pruebas/core/ayudantes.sql >/dev/null
 Q -c "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1','plat@t.co'),('00000000-0000-0000-0000-0000000000b1','dueno@t.co'),('00000000-0000-0000-0000-0000000000b2','vende@t.co'),('00000000-0000-0000-0000-0000000000b3','bodega@t.co'); insert into core.plataforma_admins (user_id, nivel) values ('00000000-0000-0000-0000-0000000000a1','maestro')" >/dev/null
 Q >/dev/null <<'SQL'
 do $$ declare e1 uuid; inv uuid; x text; begin

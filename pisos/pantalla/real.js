@@ -77,8 +77,15 @@ function pstHtml(x){if(!x)return'';return`<div class="pbar ${x.k==='busca'?'':x.
 const AUTO={t:0,n:0};
 function autoNombre(el){const v=(el.value||'').trim().toUpperCase().replace(/[\s-]/g,'');clearTimeout(AUTO.t);
   const pon=x=>{R.nitSt=x;const s=$('#cnit-st');if(s)s.innerHTML=pstHtml(x)};
-  const cui=/^\d{13}$/.test(v),nit=!cui&&/^\d{4,11}[0-9K]$/.test(v);if((!cui&&!nit)||!felOn()){pon(null);return}
-  AUTO.t=setTimeout(async()=>{const n=++AUTO.n;pon({k:'busca',t:cui?'Buscando DPI en RENAP…':'Buscando NIT en SAT…'});
+  const cui=/^\d{13}$/.test(v),nit=!cui&&/^\d{4,11}[0-9K]$/.test(v);if(!cui&&!nit){pon(null);return}
+  AUTO.t=setTimeout(async()=>{const n=++AUTO.n;
+    // 1.º cliente guardado de esta empresa (sin consultar a SAT); 2.º SAT/RENAP por la factura integrada
+    try{const{data:c}=await T_('clientes').select('nombre,tel').eq('empresa_id',R.emp).eq('nit',v).maybeSingle();if(n!==AUTO.n)return;
+      if(c){st.cart.cli.n=c.nombre;const nm=$('#cn');if(nm)nm.value=c.nombre;
+        if(c.tel&&!String(st.cart.cli.tel||'').trim()){st.cart.cli.tel=c.tel;const tl=$('#ctel');if(tl)tl.value=c.tel}
+        pon({k:'ok',t:c.nombre+' · cliente guardado'});return}}catch(e){}
+    if(!felOn()){pon(null);return}
+    pon({k:'busca',t:cui?'Buscando DPI en RENAP…':'Buscando NIT en SAT…'});
     try{const r=await felFn(cui?{accion:'cui',empresa:R.emp,cui:v}:{accion:'nit',empresa:R.emp,nit:v});if(n!==AUTO.n)return;
       if(r.nombre){st.cart.cli.n=r.nombre;const nm=$('#cn');if(nm)nm.value=r.nombre;pon({k:'ok',t:r.nombre})}else pon({k:'no',t:(cui?'DPI':'NIT')+' no encontrado: escriba el nombre'})}
     catch(e){if(n===AUTO.n)pon({k:'mal',t:e.message})}},650)}
@@ -183,7 +190,7 @@ const ACTR={
   felPdf:async(d,e,el)=>{const t=el.textContent;el.disabled=true;el.textContent='…';try{pdfBajar(await felFn({accion:'descargar',venta:+d.v,tipo:d.k}))}catch(err){toast(err.message)}finally{el.disabled=false;el.innerHTML=t}},
   felWa:async(d,e,el)=>{const vid=+d.v,i=$('#fwa'),tel=(i&&i.value||'').replace(/\D/g,'');const s=FELB[vid]||(FELB[vid]={});s.tel=i?i.value:'';if(tel.length<8)return toast('Escriba el teléfono (8 dígitos)');
     el.disabled=true;s.wa={k:'busca',t:'Enviando por WhatsApp…'};const w=$('#fwa-st');if(w)w.innerHTML=pstHtml(s.wa);
-    try{const r=await felFn({accion:'whatsapp',venta:vid,telefono:tel});s.wa={k:'ok',t:'Enviada al '+r.telefono};toast('Factura enviada por WhatsApp')}catch(err){s.wa={k:'mal',t:err.message}}finally{el.disabled=false;const w2=$('#fwa-st');if(w2)w2.innerHTML=pstHtml(s.wa)}},
+    try{const r=await felFn({accion:'whatsapp',venta:vid,telefono:tel});s.wa={k:'ok',t:'Enviada al '+r.telefono};toast('Factura enviada por WhatsApp');rpc('cliente_tel',{p_venta:vid,p_tel:tel}).catch(()=>{});const vv=S.ven.find(x=>x.id===vid);if(vv)vv.cli.tel=tel}catch(err){s.wa={k:'mal',t:err.message}}finally{el.disabled=false;const w2=$('#fwa-st');if(w2)w2.innerHTML=pstHtml(s.wa)}},
   actualizar:()=>{closeSheet();return hacer(async()=>{await cargar();R.RS.a=R.RS.b=null;R.RS.err=''},'Actualizado')}
 };
 
