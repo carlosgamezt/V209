@@ -75,6 +75,14 @@ const FN = [];
   await ven.click('[data-act="doc"][data-k="R"]'); await ven.click('[data-act="cobrar"]'); await ven.waitForSelector('.sheet:has-text("Recibo R-0001")', { timeout: 20000 });
   ok(true, 'venta con recibo: Recibo R-0001');
   await ven.click('.sheet [data-act="close"]:has-text("Nueva venta")');
+  // cliente guardado: al volver a escribir el mismo NIT aparecen nombre y teléfono sin consultar a SAT
+  const nitAntes = FN.filter(b => b.accion === 'nit').length;
+  await ven.fill('#uu', '2'); await vis(ven, '[data-act="addCart"]').click(); await vis(ven, '[data-act="cobroSheet"]').click(); await ven.waitForSelector('#cobro');
+  await ven.fill('#cnit', '1234567'); await ven.waitForSelector('#cnit-st:has-text("cliente guardado")', { timeout: 10000 });
+  ok(await ven.inputValue('#cn') === 'CLIENTE DE PRUEBA, S.A.' && (await ven.inputValue('#ctel')).replace(/\D/g, '') === '55551234', 'cliente guardado: nombre y teléfono (el del WhatsApp) aparecen solos');
+  ok(FN.filter(b => b.accion === 'nit').length === nitAntes, 'cliente guardado: no se consulta a SAT otra vez');
+  await ven.click('#cobro [data-act="close"], .sheet [data-act="close"]').catch(() => {});
+  await ven.keyboard.press('Escape').catch(() => {});
 
   // 3) bodega: prepara y carga el traslado; el vendedor lo recibe y entrega
   const bod = await persona('bodega@t.co', 1400, 900);
