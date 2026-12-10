@@ -172,6 +172,7 @@ main{padding:16px max(4vw,16px) calc(150px + env(safe-area-inset-bottom,0px))}
 .pbar.ok i{width:100%;animation:none;background:#1a9b4b}.pbar.no i{width:100%;animation:none;background:#c98a00}.pbar.mal i{width:100%;animation:none;background:#d92d20}
 @keyframes pbm{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}.pst small{display:block;margin-top:4px;font-size:12.5px;color:var(--mut)}.pst .okt{color:#1a7f37}.pst .malt{color:#b42318}
 @media (prefers-reduced-motion:reduce){.pbar i{animation-duration:2.5s}}
+textarea.autoh{resize:none;overflow:hidden;line-height:1.35;min-height:44px;display:block}
 </style>
 <link rel="stylesheet" href="apple/nexa-apple-fijo.css?v=1">
 </head><body>
@@ -467,7 +468,7 @@ function vCaja(){
    ${S.pay==='transferencia'?`<div class="fld"><label for="aut">Número de boleta o referencia</label><input id="aut" value="${esc(S.aut)}"></div>`:''}
    ${S.pay==='mixto'?['efectivo','tarjeta','transferencia'].map(k=>`<div class="fld"><label for="mx-${k}">${k[0].toUpperCase()+k.slice(1)}</label><input id="mx-${k}" data-mix="${k}" inputmode="decimal" placeholder="0.00" value="${esc(S.mix[k])}"></div>`).join('')+`<div class="tot"><span>Falta</span><span class="money" id="mxf">${q(b.tot-['efectivo','tarjeta','transferencia'].reduce((a,k)=>a+(+S.mix[k]||0),0))}</span></div>`:''}
    <div class="fld" style="margin-top:10px"><label for="nit">NIT o DPI del cliente</label><input id="nit" inputmode="text" autocomplete="off" placeholder="Vacío = CF · NIT o DPI" value="${esc(S.nit)}"><div class="pst" id="nit-st">${pstHtml(S.nitSt)}</div></div>
-   <div class="fld"><label for="nitn">Nombre del cliente</label><input id="nitn" placeholder="Opcional si es CF" value="${esc(S.nitName)}"></div>
+   <div class="fld"><label for="nitn">Nombre del cliente</label><textarea id="nitn" class="autoh" rows="1" maxlength="120" placeholder="Opcional si es CF">${esc(S.nitName)}</textarea></div>
    <button class="btn pri full" data-act="cobrar" ${b.sub>0&&!pendEnv?'':'disabled'}>Cobrar ${q(b.tot)}</button>
    <p class="note">${felOn()?'Escribe el NIT o el DPI y el nombre aparece solo. Al cobrar puedes emitir la factura de prueba y enviarla por WhatsApp.':'Al cobrar puedes emitir la factura FEL: se abre NEXA FEL con este NIT y los productos ya llenos.'}</p>
   </div>`:'<div class="card"><div class="empty">Elige una cuenta.</div></div>'}
@@ -486,7 +487,7 @@ function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid);if(!p)return;c
   modal(`<h2>${recien?'Cobrado '+q(p.total):'Factura FEL'}</h2><div class="sub">${recien?'¿Emitimos la factura FEL de este cobro?':'Cobro de '+esc(S.felEtq[p.id]||'la cuenta')}</div>
    ${!S.demo&&!felOn()&&S.felT?`<div class="note" style="margin:0 0 10px;color:#b42318;background:#fef3f2;border-radius:10px;padding:8px 10px">Factura integrada no disponible: ${esc(S.felT.motivo||(S.felT.habilitado&&!S.felT.puedeCertificar?'tu rol no puede cobrar en caja.':'sin respuesta del servidor.'))} <button class="btn sm" data-freint="1">Reintentar</button></div>`:''}
    ${felOn()?'<p class="note" style="margin-top:0"><span class="tag t-warn">PRUEBAS</span> Factura de prueba (Digifact TEST): no tiene validez fiscal. Escribe el NIT o el DPI y el nombre aparece solo.</p>':'<p class="note" style="margin-top:0"><b>Se certifica de verdad ante la SAT.</b> Se abre NEXA FEL con el cliente y los productos ya llenos; ahí revisas, eliges si va por WhatsApp y tocas Certificar.</p>'}
-   <div class="row"><div class="fld" style="flex:1"><label for="fnit">NIT o DPI</label><input id="fnit" placeholder="Vacío = CF · NIT o DPI" value="${esc(p.nit&&p.nit!=='CF'?p.nit:'')}"><div class="pst" id="fnit-st"></div></div><div class="fld" style="flex:1.4"><label for="fnom">Nombre</label><input id="fnom" placeholder="Opcional si es CF" value="${esc(p.nombre||'')}"></div></div>
+   <div class="row"><div class="fld" style="flex:1"><label for="fnit">NIT o DPI</label><input id="fnit" placeholder="Vacío = CF · NIT o DPI" value="${esc(p.nit&&p.nit!=='CF'?p.nit:'')}"><div class="pst" id="fnit-st"></div></div></div><div class="fld"><label for="fnom">Nombre</label><textarea id="fnom" class="autoh" rows="1" maxlength="120" placeholder="Opcional si es CF">${esc(p.nombre||'')}</textarea></div>
    ${it.map(l=>`<div class="tot"><span>${l.c} × ${esc(l.d)}</span><span class="money">${q(l.c*l.p)}</span></div>`).join('')}
    <div class="tot big"><span>Total de la factura</span><span class="money">${q(T)}</span></div>
    ${Number(p.propina)>0&&!D.config.propina_fel?`<p class="note">La propina (${q(p.propina)}) no va en la factura; queda en el cobro. Se cambia en Carta → Ajustes.</p>`:''}
@@ -509,6 +510,7 @@ function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid);if(!p)return;c
 function felOn(){return !S.demo&&!!(S.felT&&S.felT.habilitado&&S.felT.puedeCertificar)}
 async function felFn(body){const r=await S.sb.functions.invoke('restaurante-fel',{body});if(r.error){let m='No se pudo completar. Intenta de nuevo.';try{const j=await r.error.context.json();if(j&&j.error)m=j.error}catch(_){}throw new Error(m)}if(r.data&&r.data.ok===false)throw new Error(r.data.error||'No se pudo completar.');return r.data}
 async function felEstado(){if(S.demo||!S.sb||!puede('caja.cobrar')||S.felT)return;S.felT={habilitado:false};try{S.felT=await felFn({accion:'estado',empresa:S.emp});if(S.v==='caja')render()}catch(e){S.felT={habilitado:false,motivo:'No se pudo consultar el servidor de facturación: '+(e&&e.message||e)};try{console.warn('NEXA Restaurantes: '+S.felT.motivo)}catch(_){}}}
+function altoAuto(r){(r||document).querySelectorAll('textarea.autoh').forEach(t=>{t.style.height='auto';t.style.height=t.scrollHeight+2+'px'})}
 function pstHtml(st){if(!st)return '';const c=st.k==='busca'?'':st.k;return `<div class="pbar ${c}"><i></i></div><small class="${st.k==='ok'?'okt':st.k==='mal'?'malt':''}">${st.k==='ok'?'✓ ':''}${esc(st.t||'')}</small>`}
 /* el nombre aparece solo al escribir: 13 dígitos = DPI (CUI), si no NIT; espera a que dejen de escribir y descarta respuestas viejas */
 const AUTO={t:{},n:{}};
@@ -517,7 +519,7 @@ function autoNombre(el){const id=el.id,nmSel=id==='nit'?'#nitn':'#fnom',st=$('#'
   const cui=/^\d{13}$/.test(v),nit=!cui&&/^\d{4,11}[0-9K]$/.test(v);if(!cui&&!nit){pon(null);return}
   AUTO.t[id]=setTimeout(async()=>{const n=++AUTO.n[id]||(AUTO.n[id]=1);pon({k:'busca',t:cui?'Buscando DPI en RENAP…':'Buscando NIT en SAT…'});
     try{const r=await felFn(cui?{accion:'cui',empresa:S.emp,cui:v}:{accion:'nit',empresa:S.emp,nit:v});if(n!==AUTO.n[id])return;const nm=$(nmSel);
-      if(r.nombre){if(nm)nm.value=r.nombre;if(id==='nit')S.nitName=r.nombre;pon({k:'ok',t:r.nombre})}else pon({k:'no',t:(cui?'DPI':'NIT')+' no encontrado: escribe el nombre'})}
+      if(r.nombre){if(nm){nm.value=r.nombre;altoAuto()}if(id==='nit')S.nitName=r.nombre;pon({k:'ok',t:r.nombre})}else pon({k:'no',t:(cui?'DPI':'NIT')+' no encontrado: escribe el nombre'})}
     catch(e){if(n===AUTO.n[id])pon({k:'mal',t:e.message})}},650)}
 async function nitBuscar(nit,btn){if(!nit||nit==='CF'){toast('Escribe un NIT (sin guiones)',true);return null}const t=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Buscando…'}
   try{const r=await felFn({accion:'nit',empresa:S.emp,nit});const n=(r.nombre||'').trim();if(!n){toast('La SAT no devolvió nombre para ese NIT',true);return null}toast('NIT '+nit+': '+n);return n}catch(e){toast(e.message,true);return null}finally{if(btn){btn.disabled=false;btn.textContent=t}}}
@@ -572,11 +574,11 @@ function render(){
   nav();$('#sendbar').hidden=true;
   const v=S.v;
   const html=(S.demo?'<div class="aviso">DEMOSTRACIÓN · Datos ficticios, sin conexión a NEXA ni cobros reales</div>':'')+(v==='salon'?vSalon():v==='comanda'?vComanda():v==='cocina'?vKDS('cocina'):v==='barra'?vKDS('barra'):v==='caja'?vCaja():vGestion());
-  $('#main').innerHTML=html;firma=html.replace(/data-at="[^"]*">[^<]*</g,'');
+  $('#main').innerHTML=html;altoAuto($('#main'));firma=html.replace(/data-at="[^"]*">[^<]*</g,'');
 }
 /* tras una sincronización solo se vuelve a dibujar si algo cambió y nadie está escribiendo */
 function renderSuave(){const a=document.activeElement;if($('#modal').innerHTML||(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&$('#main').contains(a)))return;render()}
-function modal(html){$('#modal').innerHTML=`<div class="ov" data-close="1"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`}
+function modal(html){$('#modal').innerHTML=`<div class="ov" data-close="1"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;altoAuto($('#modal'))}
 function close(){$('#modal').innerHTML='';$('#modal').onclick=null}
 function go(v){if(!vistas().some(x=>x[0]===v))return;S.v=v;render();$('#main').scrollTop=0;try{history.replaceState(null,'','#'+v)}catch(_){}}
 
@@ -710,12 +712,13 @@ document.addEventListener('click',async e=>{
   if(act==='ejemplo')return ejemplo();
   if(act==='cfg'){const n=id=>parseFloat(String($(id).value).replace(',','.'));const c={propina:n('#cf-p'),cocina:[n('#cf-c1'),n('#cf-c2')],barra:[n('#cf-b1'),n('#cf-b2')],propina_fel:!!($('#cf-pf')&&$('#cf-pf').checked)};if(!(c.propina>=0&&c.propina<=30)||c.cocina.concat(c.barra).some(x=>!(x>0)))return toast('Revisa los valores',true);return hacer(()=>A.guardarConfig(c),'Ajustes guardados')}
 });
-document.addEventListener('input',e=>{const t=e.target;if((t.id==='nit'||t.id==='fnit')&&felOn())autoNombre(t);
+document.addEventListener('input',e=>{const t=e.target;if(t.classList&&t.classList.contains('autoh'))altoAuto();if((t.id==='nit'||t.id==='fnit')&&felOn())autoNombre(t);
   if(t.id==='recv'){S.recv=t.value;const c=C_(S.caja);if(!c)return;const b=bill(c);const v=+String(S.recv).replace(',','.')-b.tot;$('#chg').textContent=+S.recv>0&&v>=0?q(v):'—'}
   if(t.id==='aut')S.aut=t.value;
   if(t.id==='nit')S.nit=t.value;if(t.id==='nitn')S.nitName=t.value;
   if(t.dataset&&t.dataset.mix){S.mix[t.dataset.mix]=t.value;const c=C_(S.caja);if(!c)return;const b=bill(c);$('#mxf').textContent=q(b.tot-['efectivo','tarjeta','transferencia'].reduce((a,k)=>a+(+String(S.mix[k]).replace(',','.')||0),0))}
 });
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('autoh'))e.preventDefault()},true);
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.sel){S.sel[t.dataset.sel]=t.checked;render()}});
 setInterval(()=>{document.querySelectorAll('[data-at]').forEach(el=>{el.textContent=clock(el.dataset.at)})},1000);
 /* Sin sondeo mientras Realtime funciona. Respaldo SOLO si el canal está caído: incremental, cada 30 s y nunca con la pestaña oculta. */
