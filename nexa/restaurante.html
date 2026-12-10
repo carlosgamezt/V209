@@ -381,8 +381,8 @@ function vComanda(){
   const ls=lineasDe(c.id);const nuevos=ls.filter(l=>l.estado==='nuevo'),env=ls.filter(l=>l.estado!=='nuevo');
   const cats=[...new Set(D.productos.filter(p=>p.activo).map(p=>p.categoria))];if(!S.cat||!cats.includes(S.cat))S.cat=cats[0];
   const lineHTML=l=>`<div class="line ${l.estado==='anulado'?'anul':''}"><span class="t">${l.cantidad} × ${esc(l.nombre)}</span><span class="money">${q(l.precio*l.cantidad)}</span>
-    <span class="s">${l.modificadores?`<span>${esc(l.modificadores)}</span>`:''}${l.nota?`<span style="color:var(--bad)">${esc(l.nota)}</span>`:''}${l.asiento?`<span>Asiento ${l.asiento}</span>`:'<span>Para compartir</span>'}${estTag(l)}${l.estado==='anulado'&&l.motivo?`<span>${esc(l.motivo)}</span>`:''}
-    ${l.estado==='nuevo'?`<button class="x" data-del="${l.id}">Quitar</button>`:l.estado==='listo'?`<button class="x" data-serve="${l.id}">Marcar servido</button>`:''}${['enviado','listo','servido'].includes(l.estado)&&!l.pago_id?`<button class="x" data-void="${l.id}">Anular</button>`:''}</span></div>`;
+    <span class="s">${l.modificadores?`<span>${esc(l.modificadores)}</span>`:''}${l.nota?`<span style="color:var(--bad)">${esc(l.nota)}</span>`:''}${estTag(l)}${l.estado==='anulado'&&l.motivo?`<span>${esc(l.motivo)}</span>`:''}
+    ${l._tmp?'<span class="x" style="opacity:.6">Guardando…</span>':l.estado==='nuevo'?`<button class="x" data-del="${l.id}">Quitar</button>`:l.estado==='listo'?`<button class="x" data-serve="${l.id}">Marcar servido</button>`:''}${['enviado','listo','servido'].includes(l.estado)&&!l.pago_id?`<button class="x" data-void="${l.id}">Anular</button>`:''}</span></div>`;
   const n=nuevos.length;
   $('#sendbar').hidden=false;
   $('#sendbar').innerHTML=`<button class="btn" data-act="cuenta" ${env.length&&c.estado!=='cuenta'?'':'disabled'}>Pedir cuenta</button><button class="btn pri" data-act="send" ${n?'':'disabled'}>Enviar ${n?'('+n+')':''}</button>`;
@@ -413,7 +413,7 @@ function vKDS(s){
   <div class="kds">${list.length?list.map(x=>{const L=x.estado==='lista'?'done':lv(x);const ls=D.lineas.filter(l=>l.comanda_id===x.id);
    return `<div class="tk ${L}"><div class="hd"><b>${esc(x.etiqueta)}</b><span class="tag ${x.estado==='nueva'?'t-pri':x.estado==='preparando'?'t-warn':'t-ok'}">${x.estado==='nueva'?'Nueva':x.estado==='preparando'?'Preparando':'Lista'}</span><span class="tm" data-at="${esc(x.creada_en)}">${clock(x.creada_en)}</span></div>
    <div class="who">#${x.id} · ${esc(x.mesero_nombre||'')}</div>
-   <ul>${ls.map(l=>`<li class="${l.estado==='anulado'?'an':l.hecho?'dn':''}" ${l.estado==='anulado'||x.estado==='lista'?'':`data-line="${l.id}"`}><span class="q">${l.cantidad}</span><span>${esc(l.nombre)}${l.estado==='anulado'?'<span class="m">ANULADO</span>':''}${l.modificadores?`<span class="m">${esc(l.modificadores)}</span>`:''}${l.nota?`<span class="m">${esc(l.nota)}</span>`:''}<span class="c">${l.asiento?'Asiento '+l.asiento:'Para compartir'}</span></span></li>`).join('')}</ul>
+   <ul>${ls.map(l=>`<li class="${l.estado==='anulado'?'an':l.hecho?'dn':''}" ${l.estado==='anulado'||x.estado==='lista'?'':`data-line="${l.id}"`}><span class="q">${l.cantidad}</span><span>${esc(l.nombre)}${l.estado==='anulado'?'<span class="m">ANULADO</span>':''}${l.modificadores?`<span class="m">${esc(l.modificadores)}</span>`:''}${l.nota?`<span class="m">${esc(l.nota)}</span>`:''}</span></li>`).join('')}</ul>
    <div class="ft">${x.estado==='nueva'?`<button class="btn pri" data-bump="${x.id}" data-to="preparando">Empezar</button>`:x.estado==='preparando'?`<button class="btn ok" data-bump="${x.id}" data-to="lista">Listo</button>`:`<button class="btn" data-bump="${x.id}" data-to="preparando">Recuperar</button>`}</div></div>`}).join(''):'<div class="empty">No hay comandas.</div>'}</div>
   <div class="card" style="margin-top:16px"><h2>Agotados</h2><p class="note" style="margin:0 0 10px">Lo que marques aquí deja de aparecer para los meseros al momento.</p>
   <div class="agot">${prods.map(p=>`<button class="chip ${p.agotado?'on':''}" data-agot="${p.id}">${p.agotado?'Agotado: ':''}${esc(p.nombre)}</button>`).join('')||'<span class="note">Sin productos de esta estación.</span>'}</div></div>`;
@@ -445,7 +445,7 @@ function vCaja(){
   ${c?`<div class="card"><h2>Cuenta de ${esc(c.etiqueta)} · ${c.comensales} comensales</h2>
    <div class="seg">${[['una','Una cuenta'],['iguales','Partes iguales'],['producto','Por producto']].map(([k,n])=>`<button class="${S.split===k?'on':''}" data-split="${k}">${n}</button>`).join('')}</div>
    ${S.split==='iguales'?`<div class="row" style="margin-bottom:8px"><span>Faltan</span><button class="btn sm" data-n="-1">−</button><b style="min-width:22px;text-align:center">${S.partes[c.id]||S.n}</b><button class="btn sm" data-n="1">+</button><span style="color:var(--mut)">personas por pagar</span></div>`:''}
-   ${ls.map(l=>{const pg=!!l.pago_id,an=l.estado==='anulado';return `<div class="cl ${pg||an?'pag':''}">${S.split==='producto'&&!pg&&!an?`<label><input type="checkbox" data-sel="${l.id}" ${S.sel[l.id]?'checked':''}><span>${l.cantidad} × ${esc(l.nombre)}${l.asiento?` <span style="color:var(--mut);font-size:12.5px">· asiento ${l.asiento}</span>`:''}</span></label>`:`<span style="flex:1">${l.cantidad} × ${esc(l.nombre)}${pg?' <span class="tag t-ok">Pagado</span>':''}${an?' <span class="tag t-bad">Anulado</span>':''}${l.modificadores?`<br><span style="color:var(--mut);font-size:12.5px">${esc(l.modificadores)}</span>`:''}</span>`}<span class="money" ${an?'style="text-decoration:line-through"':''}>${q(l.precio*l.cantidad)}</span></div>`}).join('')}
+   ${ls.map(l=>{const pg=!!l.pago_id,an=l.estado==='anulado';return `<div class="cl ${pg||an?'pag':''}">${S.split==='producto'&&!pg&&!an?`<label><input type="checkbox" data-sel="${l.id}" ${S.sel[l.id]?'checked':''}><span>${l.cantidad} × ${esc(l.nombre)}</span></label>`:`<span style="flex:1">${l.cantidad} × ${esc(l.nombre)}${pg?' <span class="tag t-ok">Pagado</span>':''}${an?' <span class="tag t-bad">Anulado</span>':''}${l.modificadores?`<br><span style="color:var(--mut);font-size:12.5px">${esc(l.modificadores)}</span>`:''}</span>`}<span class="money" ${an?'style="text-decoration:line-through"':''}>${q(l.precio*l.cantidad)}</span></div>`}).join('')}
    ${pagado(c.id)>0?`<div class="tot"><span>Ya pagado</span><span class="money">−${q(pagado(c.id))}</span></div>`:''}
    <div class="tot"><span><b>Saldo</b></span><span class="money"><b>${q(b.s)}</b></span></div>
    ${S.split==='producto'?'<p class="note">Marca lo que paga esta persona. Lo demás queda en la mesa para la siguiente cuenta.</p>':''}
@@ -570,7 +570,6 @@ function addSheet(p){
   const st={o:(p.modificadores||[]).map(g=>g[1]),q:1,seat:1};
   const draw=()=>{const n=$('#note')?$('#note').value:'';modal(`<h2>${esc(p.nombre)}</h2><div class="sub">${q(p.precio)} · ${p.estacion==='barra'?'va a Barra':p.estacion==='cocina'?'va a Cocina':'se sirve directo'}</div>
    ${(p.modificadores||[]).map((g,gi)=>`<div class="fld"><label>${esc(g[0])}</label><div class="opts">${g.slice(1).map(o=>`<button class="chip ${st.o[gi]===o?'on':''}" data-mo="${gi}" data-ov="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`).join('')}
-   <div class="fld"><label>Asiento</label><div class="opts">${[0,1,2,3,4,5,6].map(k=>`<button class="chip ${st.seat===k?'on':''}" data-seat="${k}">${k?k:'Compartir'}</button>`).join('')}</div></div>
    <div class="fld"><label for="note">Nota</label><input id="note" maxlength="140" placeholder="Ej.: sin cebolla, poco hielo"></div>
    <div class="row" style="margin-top:6px"><button class="btn" data-mq="-1">−</button><b style="min-width:26px;text-align:center">${st.q}</b><button class="btn" data-mq="1">+</button><button class="btn pri" style="flex:1" data-confirm="1">Agregar ${q(p.precio*st.q)}</button></div>`);$('#note').value=n};
   draw();
@@ -579,8 +578,16 @@ function addSheet(p){
     if(b.dataset.mo!=null){st.o[+b.dataset.mo]=b.dataset.ov;draw()}
     if(b.dataset.seat!=null){st.seat=+b.dataset.seat;draw()}
     if(b.dataset.mq){st.q=Math.min(99,Math.max(1,st.q+ +b.dataset.mq));draw()}
-    if(b.dataset.confirm){const nota=$('#note').value.trim().slice(0,140);close();await hacer(()=>A.agregar(S.cuenta,p.id,st.q,st.o.join(' · ').slice(0,200),nota,st.seat),`${st.q} × ${p.nombre} agregado`)}};
+    if(b.dataset.confirm){const nota=$('#note').value.trim().slice(0,140),mods=st.o.join(' · ').slice(0,200),cid=S.cuenta;close();agregarYa(cid,p,st.q,mods,nota)}};
 }
+/* agregar sin esperar al servidor: la línea aparece al instante («guardando») y se reemplaza por la guardada; el mesero puede seguir tocando productos.
+   Enviar / pedir la cuenta esperan a que terminen de guardarse (nada se queda fuera de la comanda). */
+const PEND=new Set();
+function agregarYa(cid,p,cant,mods,nota){const now=new Date().toISOString(),tmp={id:-(Date.now()+Math.random()),cuenta_id:cid,producto_id:p.id,nombre:p.nombre,precio:p.precio,cantidad:cant,modificadores:mods,nota,asiento:1,estacion:p.estacion,estado:'nuevo',hecho:false,comanda_id:null,pago_id:null,creado_en:now,actualizado_en:now,_tmp:1};
+  D.lineas.push(tmp);render();toast(`${cant} × ${p.nombre} agregado`);
+  const quita=()=>{const i=D.lineas.indexOf(tmp);if(i>=0)D.lineas.splice(i,1)};
+  const pr=A.agregar(cid,p.id,cant,mods,nota,1).then(()=>{quita();renderSuave()},e=>{quita();toast(msgErr(e),true);render()}).finally(()=>PEND.delete(pr));PEND.add(pr)}
+async function esperarGuardado(){if(PEND.size)await Promise.allSettled([...PEND])}
 function openTable(m,etq){
   let g=m?Math.min(2,m.sillas||2):1;
   const draw=()=>modal(`<h2>${m?'Abrir '+esc(m.codigo):'Para llevar'}</h2><div class="sub">${m?esc(m.zona)+' · '+m.sillas+' sillas':'Pedido sin mesa'}</div>
@@ -678,8 +685,8 @@ document.addEventListener('click',async e=>{
     if(!m.codigo)return toast('Escribe el código de la mesa',true);if(d.savemesa!=='nuevo')m.id=+d.savemesa;
     return hacer(async()=>{await A.guardarMesa(m);if(!S.demo)await A.cargar();else if(!m.activa)D.mesas=D.mesas.filter(x=>x.activa!==false)},d.savemesa==='nuevo'?'Mesa agregada':'Mesa guardada')}
   const act=d.act;
-  if(act==='send'){const cid=S.cuenta;return hacer(()=>A.enviar(cid),r=>{const p=[];if(r&&r.cocina)p.push('Cocina');if(r&&r.barra)p.push('Barra');return p.length?`Comanda enviada a ${p.join(' y ')}`:'Pedido registrado'})}
-  if(act==='cuenta'){const cid=S.cuenta;return hacer(()=>A.pedirCuenta(cid),'La caja ya tiene la cuenta lista')}
+  if(act==='send'){const cid=S.cuenta;return hacer(async()=>{await esperarGuardado();return A.enviar(cid)},r=>{const p=[];if(r&&r.cocina)p.push('Cocina');if(r&&r.barra)p.push('Barra');return p.length?`Comanda enviada a ${p.join(' y ')}`:'Pedido registrado'})}
+  if(act==='cuenta'){const cid=S.cuenta;return hacer(async()=>{await esperarGuardado();return A.pedirCuenta(cid)},'La caja ya tiene la cuenta lista')}
   if(act==='llevar')return openTable(null,'Para llevar '+(D.cuentas.filter(c=>!c.mesa_id).length+1));
   if(act==='cobrar')return cobrar();
   if(act==='nitbus'){const nit=(($('#nit')&&$('#nit').value)||'').trim().toUpperCase().replace(/[^0-9K]/g,'');const n=await nitBuscar(nit,b);if(n){S.nit=nit;S.nitName=n;render()}return}

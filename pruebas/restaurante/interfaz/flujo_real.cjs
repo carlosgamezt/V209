@@ -41,7 +41,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   const mesero = await persona('mesero@t.co', 390, 844);
   ok((await mesero.locator('#tabbar button').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Salón,Comanda', 'mesero (celular): solo Salón y Comanda');
   await mesero.click('[data-mesa]:has-text("M1")'); await mesero.click('[data-ok]'); await mesero.waitForSelector('text=Comanda · M1');
-  await mesero.click('[data-cat="Platos fuertes"]'); await mesero.click('[data-add]:has-text("Churrasco")'); await mesero.click('[data-seat="2"]'); await mesero.fill('#note', 'Sin chirmol'); await mesero.click('[data-confirm]');
+  await mesero.click('[data-cat="Platos fuertes"]'); await mesero.click('[data-add]:has-text("Churrasco")'); await mesero.fill('#note', 'Sin chirmol'); await mesero.click('[data-confirm]');
   await mesero.waitForSelector('.line:has-text("Churrasco")');
   await mesero.click('[data-cat="Bebidas"]'); await mesero.click('[data-add]:has-text("Limonada")'); await mesero.click('[data-confirm]'); await mesero.waitForSelector('.line:has-text("Limonada")');
   await vis(mesero, '#sendbar [data-act="send"]').click(); await mesero.waitForSelector('text=Comanda enviada a Cocina y Barra');
