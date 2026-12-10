@@ -17,6 +17,7 @@ for i in $(seq 1 60); do
   set -- $r; [ "$1" != "$antes" ] && [ "$2" = completed ] && break
 done
 [ "${3:-}" = success ] || { echo "La corrida $1 terminó: ${3:-sin terminar}"; exit 1; }
+sleep 20  # los registros tardan unos segundos en estar disponibles
 fi  # SOLO_INFORME=1 omite lanzar la consulta y solo compara las corridas existentes
 # Fotografías: las dos corridas exitosas más recientes de esta rama que contengan "consumo".
 n=0
