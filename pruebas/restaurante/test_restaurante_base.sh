@@ -100,6 +100,13 @@ do $$ declare e1 uuid; e2 uuid; inv uuid; m1 bigint; m2 bigint; pc bigint; pb bi
   r := res.cobrar(c1, array[l1], null, 19, 'tarjeta', '{"autorizacion":"123456"}', '1234567-8', 'Distribuidora La Ceiba', 'Ana');
   perform t.ok((r ->> 'consumo')::numeric = 190 and (r ->> 'saldo')::numeric = 64 and not (r ->> 'cerrada')::boolean, 'cobro por producto: paga el churrasco, queda el resto (' || r::text || ')');
   perform t.ok(t.falla(format('select res.cobrar(%s, array[%s], null, 0, ''tarjeta'', ''{}'', ''CF'', null, ''Ana'')', c1, l1), 'MESA_DATOS'), 'no se cobra dos veces la misma línea');
+  -- factura FEL del cobro: se anota serie y número una sola vez
+  x := (r ->> 'pago');
+  perform t.ok(t.falla(format('select res.pago_fel(%s, ''ab'', ''12'')', x), 'check constraint'), 'FEL: serie o número con formato inválido se rechaza');
+  perform t.ok(t.falla(format('update res.pagos set consumo = 1 where id = %s', x), 'permission denied'), 'FEL: caja no puede cambiar el monto de un cobro');
+  r := res.pago_fel(x::bigint, 'cdf0a574', '1211190196');
+  perform t.ok(r ->> 'fel_serie' = 'CDF0A574' and (select fel_numero from res.pagos where id = x::bigint) = '1211190196' and (select fel_por from res.pagos where id = x::bigint) is not null, 'FEL: se anota serie y número del cobro (' || r::text || ')');
+  perform t.ok(t.falla(format('select res.pago_fel(%s, ''OTRA1234'', ''99999'')', x), 'MESA_FACTURADO'), 'FEL: una factura anotada no se sobrescribe');
   perform t.ok(t.falla(format('select res.cobrar(%s, null, 64, 6.4, ''mixto'', ''{"efectivo":20,"tarjeta":20}'', ''CF'', null, ''Ana'')', c1), 'MESA_PAGO'), 'el pago mixto debe sumar el total');
   r := res.cobrar(c1, null, 32, 3.2, 'efectivo', '{"recibido":50}', 'CF', null, 'Ana');
   perform t.ok((r ->> 'saldo')::numeric = 32, 'partes iguales: primera mitad');
@@ -118,6 +125,7 @@ do $$ declare e1 uuid; e2 uuid; inv uuid; m1 bigint; m2 bigint; pc bigint; pb bi
   perform t.como('mesero@t.co'); c2 := res.abrir_cuenta(e1, null, 1, 'Mostrador', 'Para llevar 1'); perform t.ok((select etiqueta from res.cuentas where id = c2) = 'Para llevar 1', 'cuenta para llevar sin mesa');
   perform t.ok(t.falla(format('update res.cuentas set estado = ''cerrada'' where id = %s', c2), 'MESA_SIN_PERMISO'), 'el mesero no cierra cuentas');
   perform t.ok((select count(*) from res.pagos) = 0, 'el mesero no ve los pagos');
+  perform t.ok(t.falla('select res.pago_fel((select max(id) from res.pagos), ''SERIE123'', ''12345'')', 'MESA_PERMISO'), 'FEL: el mesero no anota facturas');
   perform t.como('otro@t.co'); perform t.ok((select count(*) from res.mesas) + (select count(*) from res.productos) + (select count(*) from res.cuentas) + (select count(*) from res.lineas) = 0, 'la otra empresa no ve nada (aislamiento)');
   perform t.como('dueno@t.co'); perform api.miembro_estado(e1,'00000000-0000-0000-0000-0000000000b2','suspendida'); perform t.como('mesero@t.co'); perform t.ok((select count(*) from res.mesas) = 0, 'al suspender al mesero pierde el acceso al instante');
   perform t.como('plat@t.co','aal2'); perform api.pla_modulo_desactivar(e1,'restaurante'); perform t.como('dueno@t.co'); perform t.ok((select count(*) from res.productos) = 0, 'al desactivar el módulo la empresa deja de ver sus datos');

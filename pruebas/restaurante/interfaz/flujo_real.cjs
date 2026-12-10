@@ -10,7 +10,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   const br = await chromium.launch();
   async function persona(email, w, h) {
     const ctx = await br.newContext({ viewport: { width: w, height: h } });
-    await ctx.route(/supabase\.co/, r => r.abort());
+    await ctx.route(/supabase\.co|nexa-fel\.pages\.dev/, r => r.abort());
     await ctx.route(/\/config\.js(\?|$)/, r => r.fulfill({ contentType: 'application/javascript', body: `window.PA_CONFIG={url:'${API}',key:'clave-local-de-prueba'};` }));
     const s = { access_token: jwt(email), token_type: 'bearer', expires_in: 3600 * 24 * 365 * 50, expires_at: 4102444800, refresh_token: 'r', user: { id: email, email, aud: 'authenticated', role: 'authenticated' } };
     await ctx.addInitScript(([k, v]) => { localStorage.setItem(k, v); window.__MESA_RESPALDO_MS = 3000 /* aquí no hay Realtime: se prueba el respaldo */ }, ['sb-localhost-auth-token', JSON.stringify(s)]);
@@ -55,9 +55,20 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await caja.click('[data-split="producto"]'); await caja.locator('.cl:has-text("Limonada") [data-sel]').check(); await caja.click('[data-tip="0"]'); await caja.click('[data-pay="tarjeta"]');
   await caja.click('[data-act="cobrar"]'); await caja.waitForSelector('text=Saldo Q95.00');
   ok(true, 'caja cobra por producto y queda el saldo correcto');
+  await caja.waitForSelector('.sheet:has-text("¿Emitimos la factura FEL")'); ok(true, 'al cobrar ofrece la factura FEL'); await caja.click('.sheet [data-x]');
   await caja.click('[data-split="una"]'); await caja.click('[data-tip="10"]'); await caja.click('[data-pay="efectivo"]'); await caja.fill('#recv', '200');
   ok((await caja.locator('#chg').innerText()) === 'Q95.50', 'el cambio se calcula (200 − 104.50)');
   await caja.click('[data-act="cobrar"]'); await caja.waitForSelector('text=Cuenta cerrada');
+  // factura FEL: abre NEXA FEL con la precarga (sin la propina) y luego se anota serie y número
+  await caja.waitForSelector('.sheet:has-text("¿Emitimos la factura FEL")'); await caja.fill('#fnit', '1234567-8'); await caja.fill('#fnom', 'Distribuidora La Ceiba');
+  await caja.evaluate(() => document.addEventListener('click', e => { const a = e.target.closest('[data-abre]'); if (a) { window.__felHref = a.href; e.preventDefault(); } }));
+  await caja.click('.sheet [data-abre]'); const href = await caja.evaluate(() => window.__felHref); const pop = { url: () => href };
+  const pre = JSON.parse(Buffer.from(href.split('pre=')[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+  const totPre = pre.l.reduce((a, l) => a + Number(l.c) * Number(l.p), 0);
+  ok(pop.url().startsWith('https://nexa-fel.pages.dev/#/nueva?pre=') && pre.r.tipo === 'NIT' && pre.r.numero === '12345678' && Math.abs(totPre - 95) < 0.01 && pre.l.some(l => /Churrasco/.test(l.d)) && !pre.l.some(l => /Propina/.test(l.d)), 'NEXA FEL se abre con NIT y productos (Q95.00, sin propina): ' + JSON.stringify(pre));
+  await caja.waitForSelector('.sheet:has-text("Anotar la factura")'); await caja.fill('#fse', 'cdf0a574'); await caja.fill('#fnu', '1211190196'); await caja.click('[data-fok]');
+  await caja.waitForSelector('.tag:text("Factura CDF0A574-1211190196")'); ok(true, 'el cobro queda con su factura anotada');
+  ok((await caja.locator('[data-fel]').count()) === 1, 'el otro cobro sigue disponible para facturar');
   await vis(caja, '[data-go="salon"]').click(); ok(/limpiar/.test(await caja.locator('[data-mesa]:has-text("M1")').getAttribute('class')), 'la mesa M1 queda por limpiar');
   await caja.click('[data-mesa]:has-text("M1")'); await caja.waitForSelector('text=M1 lista para nuevos clientes');
   await vis(caja, '[data-go="caja"]').click(); await caja.click('[data-act="cierre"]'); await caja.fill('#cnt', '604.50'); await caja.click('[data-cok]');

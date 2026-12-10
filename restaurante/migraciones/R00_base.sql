@@ -47,7 +47,8 @@ create table if not exists res.pagos (
   consumo numeric(12,2) not null check (consumo > 0), propina numeric(12,2) not null default 0 check (propina >= 0), total numeric(12,2) not null,
   metodo text not null check (metodo in ('efectivo', 'tarjeta', 'transferencia', 'mixto')), detalle jsonb not null default '{}'::jsonb,
   nit text not null default 'CF' check (length(nit) between 1 and 20), nombre text, creado_por uuid not null default auth.uid(), creado_por_nombre text, creado_en timestamptz not null default now(),
-  check (total = consumo + propina));
+  fel_serie text check (fel_serie ~ '^[A-Z0-9]{4,20}$'), fel_numero text check (fel_numero ~ '^[0-9]{4,12}$'), fel_en timestamptz, fel_por uuid,
+  check (total = consumo + propina), check ((fel_serie is null) = (fel_numero is null)));
 create index if not exists pagos_turno on res.pagos (empresa_id, turno_id);
 
 create table if not exists res.lineas (
@@ -174,6 +175,16 @@ begin
 end $$;
 drop trigger if exists pagos_validar on res.pagos; create trigger pagos_validar before insert on res.pagos for each row execute function res.validar_pago();
 
+-- Factura FEL de un cobro: la certifica NEXA FEL (mismo motor y permisos de siempre); aquí solo se anota serie y número UNA vez (registro permanente).
+create or replace function res.validar_pago_fel() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if old.fel_serie is not null then raise exception 'MESA_FACTURADO: este cobro ya tiene su factura anotada' using errcode = '22023'; end if;
+  if new.fel_serie is null or new.fel_numero is null then raise exception 'MESA_DATOS: escribe la serie y el número de la factura' using errcode = '22023'; end if;
+  new.fel_en := now(); new.fel_por := auth.uid();
+  return new;
+end $$;
+drop trigger if exists pagos_fel on res.pagos; create trigger pagos_fel before update on res.pagos for each row execute function res.validar_pago_fel();
+
 create or replace function res.validar_turno() returns trigger language plpgsql set search_path = '' as $$
 begin
   if tg_op = 'INSERT' then new.abierto_por := auth.uid(); new.abierto_en := now(); new.cerrado_en := null; new.cerrado_por := null; new.contado := null; new.resumen := null; return new; end if;
@@ -224,6 +235,7 @@ create policy comandas_upd on res.comandas for update to authenticated using ((e
 
 create policy pagos_sel on res.pagos for select to authenticated using (empresa_id = any ((select res.emp('caja.cobrar'))::uuid[]) or empresa_id = any ((select res.emp('caja.operar'))::uuid[]) or empresa_id = any ((select res.emp('reportes.ver'))::uuid[]));
 create policy pagos_ins on res.pagos for insert to authenticated with check (res.puede(empresa_id, 'caja.cobrar'));
+create policy pagos_upd on res.pagos for update to authenticated using (empresa_id = any ((select res.emp('caja.cobrar'))::uuid[])) with check (res.puede(empresa_id, 'caja.cobrar'));
 
 create policy turnos_sel on res.turnos for select to authenticated using (empresa_id = any ((select res.emp('caja.cobrar'))::uuid[]) or empresa_id = any ((select res.emp('caja.operar'))::uuid[]) or empresa_id = any ((select res.emp('reportes.ver'))::uuid[]));
 create policy turnos_ins on res.turnos for insert to authenticated with check (res.puede(empresa_id, 'caja.operar'));
@@ -239,6 +251,7 @@ grant insert (empresa_id, mesa_id, etiqueta, comensales, mesero_nombre) on res.c
 grant insert (empresa_id, cuenta_id, estacion, etiqueta, mesero_nombre) on res.comandas to authenticated; grant update (estado) on res.comandas to authenticated;
 grant insert (empresa_id, cuenta_id, producto_id, cantidad, modificadores, nota, asiento) on res.lineas to authenticated; grant update (cantidad, modificadores, nota, asiento, estado, hecho, comanda_id, pago_id, motivo) on res.lineas to authenticated; grant delete on res.lineas to authenticated;
 grant insert (empresa_id, cuenta_id, turno_id, consumo, propina, total, metodo, detalle, nit, nombre, creado_por_nombre) on res.pagos to authenticated;
+grant update (fel_serie, fel_numero) on res.pagos to authenticated;
 grant insert (empresa_id, abierto_por_nombre, fondo) on res.turnos to authenticated; grant update (cerrado_en, contado, resumen) on res.turnos to authenticated;
 
 -- ---------- operaciones (SECURITY INVOKER: cada paso pasa por la RLS y los disparadores de quien llama) ----------
@@ -353,11 +366,19 @@ do $rt$ declare t text; begin
   end if;
 end $rt$;
 
+create or replace function res.pago_fel(p_pago bigint, p_serie text, p_numero text) returns jsonb language plpgsql set search_path = '' as $$
+declare r record;
+begin
+  update res.pagos set fel_serie = upper(btrim(p_serie)), fel_numero = btrim(p_numero) where id = p_pago returning id, fel_serie, fel_numero, fel_en into r;
+  if r is null then raise exception 'MESA_PERMISO: no puedes anotar facturas de este cobro' using errcode = '42501'; end if;
+  return jsonb_build_object('pago', r.id, 'fel_serie', r.fel_serie, 'fel_numero', r.fel_numero, 'fel_en', r.fel_en);
+end $$;
+
 -- Aprovisionamiento por empresa: lo llama CORE al activar el módulo; idempotente; no toca datos existentes.
 create or replace function res.provisionar_empresa(p_empresa uuid) returns void language sql as $$ insert into res.config (empresa_id) values (p_empresa) on conflict (empresa_id) do nothing $$;
 
 revoke all on all functions in schema res from public, anon;
-revoke all on function res.provisionar_empresa(uuid), res.tocar(), res.validar_mesa(), res.validar_producto(), res.validar_cuenta(), res.validar_linea(), res.validar_comanda(), res.validar_pago(), res.validar_turno() from authenticated;
+revoke all on function res.provisionar_empresa(uuid), res.tocar(), res.validar_mesa(), res.validar_producto(), res.validar_cuenta(), res.validar_linea(), res.validar_comanda(), res.validar_pago(), res.validar_pago_fel(), res.validar_turno() from authenticated;
 grant execute on function res.emp(text), res.puede(uuid, text), res.saldo(bigint), res.abrir_cuenta(uuid, bigint, int, text, text), res.enviar(bigint), res.comanda_estado(bigint, text),
-  res.cobrar(bigint, bigint[], numeric, numeric, text, jsonb, text, text, text), res.turno_cerrar(bigint, numeric) to authenticated;
+  res.cobrar(bigint, bigint[], numeric, numeric, text, jsonb, text, text, text), res.turno_cerrar(bigint, numeric), res.pago_fel(bigint, text, text) to authenticated;
 commit;

@@ -207,7 +207,7 @@ gestion:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v
 /* permisos por rol: copia del manifiesto SOLO para mostrar u ocultar botones; el servidor vuelve a exigir cada permiso */
 const ROLES={administrador:['salon.ver','comanda.tomar','cocina.operar','barra.operar','caja.cobrar','caja.operar','comanda.anular','carta.gestionar','reportes.ver'],encargado:['salon.ver','comanda.tomar','cocina.operar','barra.operar','caja.cobrar','caja.operar','comanda.anular','reportes.ver'],mesero:['salon.ver','comanda.tomar'],cocina:['cocina.operar'],bartender:['barra.operar'],cajero:['salon.ver','caja.cobrar','caja.operar','reportes.ver'],lector:['salon.ver','reportes.ver']};
 const VIEWS=[['salon','Salón',p=>p['salon.ver']||p['comanda.tomar']||p['caja.cobrar']],['comanda','Comanda',p=>p['comanda.tomar']],['cocina','Cocina',p=>p['cocina.operar']],['barra','Barra',p=>p['barra.operar']],['caja','Caja',p=>p['caja.cobrar']||p['caja.operar']],['gestion','Carta',p=>p['carta.gestionar']]];
-const S={sb:null,demo:false,me:null,emp:null,empNombre:'',P:{},v:null,mesa:null,cuenta:null,cat:null,caja:null,split:'una',n:2,partes:{},sel:{},tip:null,pay:'efectivo',recv:'',mix:{efectivo:'',tarjeta:'',transferencia:''},aut:'',nit:'CF',nitName:'',gtab:'carta',ver:'',busy:false};
+const S={sb:null,demo:false,me:null,emp:null,empNombre:'',P:{},v:null,mesa:null,cuenta:null,cat:null,caja:null,split:'una',n:2,partes:{},sel:{},tip:null,pay:'efectivo',recv:'',mix:{efectivo:'',tarjeta:'',transferencia:''},aut:'',nit:'CF',nitName:'',gtab:'carta',ver:'',busy:false,felItems:{},felEtq:{}};
 let D={config:{propina:10,cocina:[10,15],barra:[4,7]},mesas:[],productos:[],cuentas:[],lineas:[],comandas:[],turno:null,pagos:[],since:{}};
 const puede=k=>!!S.P[k];
 const vistas=()=>VIEWS.filter(v=>v[2](S.P));
@@ -263,6 +263,7 @@ const DEMO={
   const p={id:DEMO.id(),cuenta_id:cid,consumo:v,propina:r2(propina),total:r2(v+propina),metodo,detalle,nit,nombre,creado_en:Date.now()};D.pagos.push(p);if(lineas&&lineas.length)lineasDe(cid).filter(l=>lineas.includes(l.id)).forEach(l=>l.pago_id=p.id);const s2=saldo(cid),cerrada=s2<=0.004;
   if(cerrada){lineasDe(cid).filter(l=>cobrable(l)&&!l.pago_id).forEach(l=>l.pago_id=p.id);const c=C_(cid);c.estado='cerrada';D.cuentas=D.cuentas.filter(x=>x.id!==cid);const m=c.mesa_id&&M_(c.mesa_id);if(m){m.estado='limpiar';m.cuenta_id=null}}return{pago:p.id,consumo:v,propina:r2(propina),saldo:Math.max(s2,0),cerrada}},
  async despuesCobro(){},
+ async anotarFel(pid,se,nu){const p=D.pagos.find(x=>x.id===pid);if(p.fel_serie)throw new Error('MESA_FACTURADO: este cobro ya tiene su factura anotada');p.fel_serie=se;p.fel_numero=nu},
  async turnoCerrar(contado){const r=resumenTurno();r.contado=contado;r.diferencia=r2(contado-r.esperado);D.turno=null;return r},
  async guardarProducto(p){if(p.id){Object.assign(P_(p.id),p)}else D.productos.push({...p,id:DEMO.id(),agotado:false})},
  async guardarMesa(m){if(m.id){Object.assign(M_(m.id),m)}else D.mesas.push({...m,id:DEMO.id(),estado:'libre',cuenta_id:null})},
@@ -270,7 +271,7 @@ const DEMO={
  async guardarVarios(t,rows){for(const r of rows)t==='productos'?await DEMO.guardarProducto(r):await DEMO.guardarMesa(r)},
  async cargar(){},async sync(){return false},escuchar(){}
 };
-const COLS={mesas:'id,codigo,zona,sillas,redonda,orden,activa,estado,cuenta_id,actualizado_en',productos:'id,nombre,categoria,precio,estacion,modificadores,activo,agotado,orden,actualizado_en',cuentas:'id,mesa_id,etiqueta,comensales,mesero_nombre,estado,abierta_en,actualizado_en',lineas:'id,cuenta_id,producto_id,nombre,precio,cantidad,modificadores,nota,asiento,estacion,estado,hecho,comanda_id,pago_id,motivo,creado_en,actualizado_en',comandas:'id,cuenta_id,estacion,etiqueta,mesero_nombre,estado,creada_en,lista_en,actualizado_en',pagos:'id,cuenta_id,turno_id,consumo,propina,total,metodo,detalle,nit,nombre,creado_en'};
+const COLS={mesas:'id,codigo,zona,sillas,redonda,orden,activa,estado,cuenta_id,actualizado_en',productos:'id,nombre,categoria,precio,estacion,modificadores,activo,agotado,orden,actualizado_en',cuentas:'id,mesa_id,etiqueta,comensales,mesero_nombre,estado,abierta_en,actualizado_en',lineas:'id,cuenta_id,producto_id,nombre,precio,cantidad,modificadores,nota,asiento,estacion,estado,hecho,comanda_id,pago_id,motivo,creado_en,actualizado_en',comandas:'id,cuenta_id,estacion,etiqueta,mesero_nombre,estado,creada_en,lista_en,actualizado_en',pagos:'id,cuenta_id,turno_id,consumo,propina,total,metodo,detalle,nit,nombre,creado_en,fel_serie,fel_numero'};
 const loc=(arr,id,o)=>{const x=arr.find(y=>y.id===id);if(x)Object.assign(x,o)};
 const num=o=>{['precio','consumo','propina','total','fondo'].forEach(k=>{if(o[k]!=null)o[k]=Number(o[k])});return o};
 const REAL={
@@ -326,6 +327,7 @@ const REAL={
  async despuesCobro(){if(!RT.ok)return this.sync();const r=await this.t('pagos').select(COLS.pagos).eq('turno_id',D.turno.id).gt('creado_en',D.since.pagos||'1970-01-01').limit(100);const g=this.chk(r);this.merge(D.pagos,g);if(g.length)D.since.pagos=g.reduce((a,x)=>x.creado_en>a?x.creado_en:a,D.since.pagos||'')},
  async turnoAbrir(fondo){const r=await this.t('turnos').insert({empresa_id:S.emp,fondo,abierto_por_nombre:nombreYo()}).select('id,fondo,abierto_en,abierto_por_nombre').single();if(r.error)throw r.error;D.turno=num(r.data);D.pagos=[];D.since.pagos=null},
  async cobrar(cid,lineas,consumo,propina,metodo,detalle,nit,nombre){return await this.rpc('cobrar',{p_cuenta:cid,p_lineas:lineas&&lineas.length?lineas:null,p_consumo:consumo,p_propina:propina,p_metodo:metodo,p_detalle:detalle,p_nit:nit,p_nombre:nombre||null,p_cajero:nombreYo()})},
+ async anotarFel(pid,se,nu){const r=await this.rpc('pago_fel',{p_pago:pid,p_serie:se,p_numero:nu});loc(D.pagos,pid,{fel_serie:r.fel_serie,fel_numero:r.fel_numero})},
  async turnoCerrar(contado){const r=await this.rpc('turno_cerrar',{p_turno:D.turno.id,p_contado:contado});D.turno=null;return r},
  async guardarProducto(p){const{id,...c}=p;const r=id?await this.t('productos').update(c).eq('id',id):await this.t('productos').insert({...c,empresa_id:S.emp});if(r.error)throw r.error},
  async guardarMesa(m){const{id,...c}=m;const r=id?await this.t('mesas').update(c).eq('id',id):await this.t('mesas').insert({...c,empresa_id:S.emp});if(r.error)throw r.error},
@@ -462,10 +464,39 @@ function vCaja(){
    <div class="fld" style="margin-top:10px"><label for="nit">NIT del cliente</label><input id="nit" value="${esc(S.nit)}"></div>
    <div class="fld"><label for="nitn">Nombre (si no es CF)</label><input id="nitn" value="${esc(S.nitName)}"></div>
    <button class="btn pri full" data-act="cobrar" ${b.sub>0&&!pendEnv?'':'disabled'}>Cobrar ${q(b.tot)}</button>
-   <p class="note">La factura FEL se conectará con NEXA FEL en la siguiente fase; el NIT queda guardado con el cobro.</p>
+   <p class="note">Al cobrar puedes emitir la factura FEL: se abre NEXA FEL con este NIT y los productos ya llenos.</p>
   </div>`:'<div class="card"><div class="empty">Elige una cuenta.</div></div>'}
-  </div>`;
+  </div>${cobrosTurno()}`;
 }
+/* ---------- factura FEL: la certifica NEXA FEL (producción); aquí se precarga y luego se anota serie y número ---------- */
+const FEL_URL='https://nexa-fel.pages.dev/';
+function cobrosTurno(){const P=D.pagos.slice().sort((a,b)=>ts(b.creado_en)-ts(a.creado_en));if(!P.length)return'';const pf=P.filter(p=>!p.fel_serie).length;
+  return `<div class="card" style="margin-top:14px"><h2>Cobros del turno · facturas</h2><div class="sub" style="margin:-4px 0 8px">${pf?pf+' sin factura anotada':'Todos con factura anotada'}</div>${P.map(p=>{const c=D.cuentas.find(x=>x.id===p.cuenta_id);return `<div class="cl"><span style="flex:1"><b>${q(p.total)}</b> <span style="color:var(--mut);font-size:13px">${new Date(ts(p.creado_en)).toLocaleTimeString('es-GT',{hour:'2-digit',minute:'2-digit'})} · ${esc(c?c.etiqueta:(S.felEtq[p.id]||'Cuenta cerrada'))} · ${esc(p.nit||'CF')}</span><br>${p.fel_serie?`<span class="tag t-ok">Factura ${esc(p.fel_serie)}-${esc(p.fel_numero)}</span>`:'<span class="tag t-warn">Sin factura</span>'}</span>${p.fel_serie||!puede('caja.cobrar')?'':`<button class="btn sm" data-fel="${p.id}">Facturar</button>`}</div>`}).join('')}</div>`}
+function itemsPago(p){const ls=(S.felItems[p.id]||D.lineas.filter(l=>l.pago_id===p.id&&l.estado!=='anulado').map(l=>({d:l.nombre,c:Number(l.cantidad),p:Number(l.precio)})));const sm=r2(ls.reduce((a,l)=>a+l.c*l.p,0));
+  const it=ls.length&&Math.abs(sm-Number(p.consumo))<0.01?ls.map(l=>({...l})):[{d:'Consumo de alimentos y bebidas',c:1,p:Number(p.consumo)}];
+  if(D.config.propina_fel&&Number(p.propina)>0)it.push({d:'Propina',c:1,p:Number(p.propina)});return it}
+function felLink(p,nit,nom){const it=itemsPago(p);const pre={r:!nit||nit==='CF'?{tipo:'CF',nombre:nom||'CONSUMIDOR FINAL'}:{tipo:'NIT',numero:nit,nombre:nom},l:it.map(l=>({d:l.d,c:String(l.c),p:String(r2(l.p))})),o:('Nexa Mesa · '+(S.felEtq[p.id]||'cobro')+' · '+p.id).slice(0,80)};
+  return FEL_URL+'#/nueva?pre='+btoa(unescape(encodeURIComponent(JSON.stringify(pre)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid);if(!p)return;const it=itemsPago(p),T=r2(it.reduce((a,l)=>a+l.c*l.p,0));
+  modal(`<h2>${recien?'Cobrado '+q(p.total):'Factura FEL'}</h2><div class="sub">${recien?'¿Emitimos la factura FEL de este cobro?':'Cobro de '+esc(S.felEtq[p.id]||'la cuenta')}</div>
+   <p class="note" style="margin-top:0"><b>Se certifica de verdad ante la SAT.</b> Se abre NEXA FEL con el cliente y los productos ya llenos; ahí revisas, eliges si va por WhatsApp y tocas Certificar.</p>
+   <div class="row"><div class="fld" style="flex:1"><label for="fnit">NIT (o CF)</label><input id="fnit" value="${esc(p.nit||'CF')}"></div><div class="fld" style="flex:1.4"><label for="fnom">Nombre</label><input id="fnom" value="${esc(p.nombre||(p.nit&&p.nit!=='CF'?'':'CONSUMIDOR FINAL'))}"></div></div>
+   ${it.map(l=>`<div class="tot"><span>${l.c} × ${esc(l.d)}</span><span class="money">${q(l.c*l.p)}</span></div>`).join('')}
+   <div class="tot big"><span>Total de la factura</span><span class="money">${q(T)}</span></div>
+   ${Number(p.propina)>0&&!D.config.propina_fel?`<p class="note">La propina (${q(p.propina)}) no va en la factura; queda en el cobro. Se cambia en Carta → Ajustes.</p>`:''}
+   <div class="row" style="margin-top:6px"><button class="btn" style="flex:1" data-x="1">${recien?'Solo recibo':'Después'}</button><a class="btn pri" style="flex:1.4;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="${FEL_URL}" data-abre="1">Abrir en NEXA FEL</a></div>
+   <button class="btn full" style="margin-top:8px" data-anota="1">Ya la certifiqué: anotar serie y número</button>`);
+  $('#modal').onclick=e=>{const b=e.target.closest('button,a,[data-close]');if(!b)return;
+    if(b.dataset.x||(b.dataset.close&&e.target===b)){close();return}
+    if(b.dataset.abre){const nit=($('#fnit').value||'CF').trim().toUpperCase().replace(/[^0-9KCF]/g,'')||'CF',nom=$('#fnom').value.trim();if(S.demo){e.preventDefault();toast('En la demostración no se abre NEXA FEL');}else b.href=felLink(p,nit,nom);setTimeout(()=>anotarModal(pid),300);return}
+    if(b.dataset.anota)return anotarModal(pid)}}
+function anotarModal(pid){
+  modal(`<h2>Anotar la factura</h2><div class="sub">Cuando NEXA FEL la certifique, copia aquí la serie y el número para que el cobro quede como facturado.</div>
+   <div class="row"><div class="fld" style="flex:1"><label for="fse">Serie</label><input id="fse" autocapitalize="characters" placeholder="Ej. CDF0A574"></div><div class="fld" style="flex:1"><label for="fnu">Número</label><input id="fnu" inputmode="numeric" placeholder="Ej. 1211190196"></div></div>
+   <div class="row"><button class="btn" style="flex:1" data-x="1">Más tarde</button><button class="btn pri" style="flex:1" data-fok="1">Guardar</button></div>`);
+  $('#modal').onclick=async e=>{const b=e.target.closest('button,[data-close]');if(!b)return;
+    if(b.dataset.x||(b.dataset.close&&e.target===b)){close();return}
+    if(b.dataset.fok){const se=$('#fse').value.trim().toUpperCase(),nu=$('#fnu').value.trim();if(!/^[A-Z0-9]{4,20}$/.test(se)||!/^\d{4,12}$/.test(nu))return toast('Revisa la serie y el número',true);close();return hacer(()=>A.anotarFel(pid,se,nu),'Factura anotada')}}}
 function modsTxt(m){return (m||[]).map(g=>g[0]+': '+g.slice(1).join(', ')).join('; ')}
 function modsParse(t){return String(t||'').split(';').map(x=>x.trim()).filter(Boolean).map(x=>{const[i,...r]=x.split(':');const o=r.join(':').split(',').map(s=>s.trim()).filter(Boolean);return [i.trim(),...o]}).filter(g=>g[0]&&g.length>2)}
 function vGestion(){
@@ -485,6 +516,7 @@ function vGestion(){
    <div class="fld"><label for="cf-p">Propina sugerida (%)</label><input id="cf-p" inputmode="decimal" value="${esc(c.propina)}"></div>
    <div class="row"><div class="fld" style="flex:1"><label for="cf-c1">Cocina: ámbar a los (min)</label><input id="cf-c1" inputmode="numeric" value="${esc(c.cocina[0])}"></div><div class="fld" style="flex:1"><label for="cf-c2">rojo a los (min)</label><input id="cf-c2" inputmode="numeric" value="${esc(c.cocina[1])}"></div></div>
    <div class="row"><div class="fld" style="flex:1"><label for="cf-b1">Barra: ámbar a los (min)</label><input id="cf-b1" inputmode="numeric" value="${esc(c.barra[0])}"></div><div class="fld" style="flex:1"><label for="cf-b2">rojo a los (min)</label><input id="cf-b2" inputmode="numeric" value="${esc(c.barra[1])}"></div></div>
+   <label class="row" style="margin:6px 0 12px;gap:10px"><input type="checkbox" id="cf-pf" ${c.propina_fel?'checked':''}><span>Incluir la propina como línea «Propina» en la factura FEL <span style="color:var(--mut);font-size:13px">(confírmalo con tu contador; por defecto no se incluye)</span></span></label>
    <button class="btn pri" data-act="cfg">Guardar ajustes</button></div>`}
   return `<div class="top"><h1>Carta y salón</h1><div class="sub">Productos, precios, estación de cada producto, mesas y ajustes del restaurante.</div></div>${vacio}${tabs}${body}`;
 }
@@ -565,13 +597,16 @@ async function cobrar(){
   if(S.pay==='mixto'){['efectivo','tarjeta','transferencia'].forEach(k=>{const v=+String(S.mix[k]).replace(',','.')||0;if(v)det[k]=r2(v)});const s=r2(Object.values(det).reduce((a,v)=>a+v,0));if(Math.abs(s-b.tot)>0.009)return toast('Las partes del pago mixto deben sumar '+q(b.tot),true)}
   const lineas=S.split==='producto'?Object.keys(S.sel).filter(k=>S.sel[k]).map(Number):null;
   if(S.split==='producto'&&!lineas.length)return toast('Marca lo que paga esta persona',true);
+  const pend=lineasDe(c.id).filter(l=>!l.pago_id&&['enviado','listo','servido'].includes(l.estado)&&(!lineas||lineas.includes(l.id))).map(l=>({d:l.nombre,c:Number(l.cantidad),p:Number(l.precio)}));
   const r=await hacer(()=>A.cobrar(c.id,lineas,b.sub,b.tip,S.pay,det,nit,nom));
   if(!r||r===true)return;
+  const pid=r.pago||(D.pagos[D.pagos.length-1]||{}).id;if(pid){S.felItems[pid]=pend;S.felEtq[pid]=c.etiqueta}
   if(!S.demo){try{await A.despuesCobro()}catch(_){}}
   S.sel={};S.recv='';S.aut='';S.mix={efectivo:'',tarjeta:'',transferencia:''};S.nit='CF';S.nitName='';
   if(r.cerrada){delete S.partes[c.id];S.split='una';toast(`Cobrado ${q(Number(r.consumo)+Number(r.propina))}. Cuenta cerrada; la mesa queda por limpiar.`)}
   else{if(S.split==='iguales')S.partes[c.id]=Math.max(1,(S.partes[c.id]||S.n)-1);toast(`Cobrado ${q(Number(r.consumo)+Number(r.propina))}. Saldo ${q(r.saldo)}.`)}
   render();
+  if(pid&&D.pagos.some(p=>p.id===pid)&&puede('caja.cobrar'))felModal(pid,true);
 }
 async function ejemplo(){const keep=D;const tmp={productos:[],mesas:[]};D=Object.assign({},D,tmp);DEMO.seed();const ps=D.productos.map(p=>({nombre:p.nombre,categoria:p.categoria,precio:p.precio,estacion:p.estacion,modificadores:p.modificadores,activo:true,orden:p.orden})),ms=D.mesas.map(m=>({codigo:m.codigo,zona:m.zona,sillas:m.sillas,redonda:m.redonda,orden:m.orden,activa:true}));D=keep;
   const ok=await hacer(async()=>{await A.guardarVarios('productos',ps);await A.guardarVarios('mesas',ms);await A.cargar()},'Carta y mesas de ejemplo cargadas');return ok}
@@ -579,8 +614,9 @@ async function ejemplo(){const keep=D;const tmp={productos:[],mesas:[]};D=Object
 /* ================= eventos ================= */
 document.addEventListener('click',async e=>{
   if(e.target.closest('#modal'))return;
-  const b=e.target.closest('[data-go],[data-mesa],[data-cta],[data-tab],[data-cat],[data-add],[data-del],[data-serve],[data-void],[data-act],[data-bump],[data-line],[data-agot],[data-caja],[data-split],[data-n],[data-tip],[data-pay],[data-gtab],[data-saveprod],[data-savemesa]');
+  const b=e.target.closest('[data-go],[data-mesa],[data-cta],[data-tab],[data-cat],[data-add],[data-del],[data-serve],[data-void],[data-act],[data-bump],[data-line],[data-agot],[data-caja],[data-split],[data-n],[data-tip],[data-pay],[data-gtab],[data-saveprod],[data-savemesa],[data-fel]');
   if(!b||S.busy)return;const d=b.dataset;
+  if(d.fel){const c=D.pagos.find(p=>p.id===+d.fel);if(c&&!S.felEtq[c.id]){const cu=D.cuentas.find(x=>x.id===c.cuenta_id);if(cu)S.felEtq[c.id]=cu.etiqueta}return felModal(+d.fel,false)}
   if(d.go)return go(d.go);
   if(d.mesa){const m=M_(+d.mesa);if(m.estado==='libre'){if(puede('comanda.tomar'))openTable(m);return}
     if(m.estado==='limpiar'){if(puede('comanda.tomar')||puede('caja.cobrar'))await hacer(()=>A.liberar(m.id),`${m.codigo} lista para nuevos clientes`);return}
@@ -617,7 +653,7 @@ document.addEventListener('click',async e=>{
   if(act==='cierre')return cierre();
   if(act==='turno'){const f=parseFloat(String($('#fondo').value).replace(',','.'));if(!(f>=0))return toast('Escribe el fondo inicial',true);return hacer(()=>A.turnoAbrir(r2(f)),'Turno abierto')}
   if(act==='ejemplo')return ejemplo();
-  if(act==='cfg'){const n=id=>parseFloat(String($(id).value).replace(',','.'));const c={propina:n('#cf-p'),cocina:[n('#cf-c1'),n('#cf-c2')],barra:[n('#cf-b1'),n('#cf-b2')]};if(!(c.propina>=0&&c.propina<=30)||c.cocina.concat(c.barra).some(x=>!(x>0)))return toast('Revisa los valores',true);return hacer(()=>A.guardarConfig(c),'Ajustes guardados')}
+  if(act==='cfg'){const n=id=>parseFloat(String($(id).value).replace(',','.'));const c={propina:n('#cf-p'),cocina:[n('#cf-c1'),n('#cf-c2')],barra:[n('#cf-b1'),n('#cf-b2')],propina_fel:!!($('#cf-pf')&&$('#cf-pf').checked)};if(!(c.propina>=0&&c.propina<=30)||c.cocina.concat(c.barra).some(x=>!(x>0)))return toast('Revisa los valores',true);return hacer(()=>A.guardarConfig(c),'Ajustes guardados')}
 });
 document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='recv'){S.recv=t.value;const c=C_(S.caja);if(!c)return;const b=bill(c);const v=+String(S.recv).replace(',','.')-b.tot;$('#chg').textContent=+S.recv>0&&v>=0?q(v):'—'}
