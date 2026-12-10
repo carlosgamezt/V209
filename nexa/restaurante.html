@@ -480,6 +480,7 @@ function felLink(p,nit,nom){const it=itemsPago(p);const pre={r:!nit||nit==='CF'?
   return FEL_URL+'#/nueva?pre='+btoa(unescape(encodeURIComponent(JSON.stringify(pre)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid);if(!p)return;const it=itemsPago(p),T=r2(it.reduce((a,l)=>a+l.c*l.p,0));
   modal(`<h2>${recien?'Cobrado '+q(p.total):'Factura FEL'}</h2><div class="sub">${recien?'¿Emitimos la factura FEL de este cobro?':'Cobro de '+esc(S.felEtq[p.id]||'la cuenta')}</div>
+   ${!S.demo&&!felOn()&&S.felT?`<div class="note" style="margin:0 0 10px;color:#b42318;background:#fef3f2;border-radius:10px;padding:8px 10px">Factura integrada no disponible: ${esc(S.felT.motivo||(S.felT.habilitado&&!S.felT.puedeCertificar?'tu rol no puede cobrar en caja.':'sin respuesta del servidor.'))} <button class="btn sm" data-freint="1">Reintentar</button></div>`:''}
    ${felOn()?'<p class="note" style="margin-top:0"><span class="tag t-warn">PRUEBAS</span> Factura de prueba (Digifact TEST): no tiene validez fiscal. Busca el NIT para confirmar el nombre.</p>':'<p class="note" style="margin-top:0"><b>Se certifica de verdad ante la SAT.</b> Se abre NEXA FEL con el cliente y los productos ya llenos; ahí revisas, eliges si va por WhatsApp y tocas Certificar.</p>'}
    <div class="row"><div class="fld" style="flex:1"><label for="fnit">NIT (o CF)</label><input id="fnit" value="${esc(p.nit||'CF')}">${felOn()?'<button class="btn sm" style="margin-top:6px" data-fbus="1" type="button">Buscar nombre</button>':''}</div><div class="fld" style="flex:1.4"><label for="fnom">Nombre</label><input id="fnom" value="${esc(p.nombre||(p.nit&&p.nit!=='CF'?'':'CONSUMIDOR FINAL'))}"></div></div>
    ${it.map(l=>`<div class="tot"><span>${l.c} × ${esc(l.d)}</span><span class="money">${q(l.c*l.p)}</span></div>`).join('')}
@@ -490,6 +491,7 @@ function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid);if(!p)return;c
    <button class="btn full" style="margin-top:8px" data-anota="1">Ya la certifiqué: anotar serie y número</button>`}`);
   $('#modal').onclick=async e=>{const b=e.target.closest('button,a,[data-close]');if(!b)return;
     if(b.dataset.x||(b.dataset.close&&e.target===b)){close();return}
+    if(b.dataset.freint){S.felT=null;b.disabled=true;b.textContent='…';await felEstado();return felModal(pid,recien)}
     if(b.dataset.fbus){const nit=($('#fnit').value||'').trim().toUpperCase().replace(/[^0-9K]/g,'');const n=await nitBuscar(nit,b);if(n)$('#fnom').value=n;return}
     if(b.dataset.fprueba){const nit=($('#fnit').value||'CF').trim().toUpperCase().replace(/[^0-9KCF]/g,'')||'CF',nom=$('#fnom').value.trim();
       const rec=nit==='CF'?{tipoId:'CF'}:{tipoId:'NIT',id:nit,nombre:nom};if(rec.tipoId==='NIT'&&nom.length<2)return toast('Busca el NIT o escribe el nombre del cliente',true);
@@ -501,7 +503,7 @@ function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid);if(!p)return;c
 /* ===== factura de PRUEBAS (Digifact TEST) + NIT + WhatsApp: función restaurante-fel (R03). Solo si el servidor dice que este restaurante está habilitado. ===== */
 function felOn(){return !S.demo&&!!(S.felT&&S.felT.habilitado&&S.felT.puedeCertificar)}
 async function felFn(body){const r=await S.sb.functions.invoke('restaurante-fel',{body});if(r.error){let m='No se pudo completar. Intenta de nuevo.';try{const j=await r.error.context.json();if(j&&j.error)m=j.error}catch(_){}throw new Error(m)}if(r.data&&r.data.ok===false)throw new Error(r.data.error||'No se pudo completar.');return r.data}
-async function felEstado(){if(S.demo||!S.sb||!puede('caja.cobrar')||S.felT)return;S.felT={habilitado:false};try{S.felT=await felFn({accion:'estado',empresa:S.emp});if(S.v==='caja')render()}catch(_){S.felT={habilitado:false}}}
+async function felEstado(){if(S.demo||!S.sb||!puede('caja.cobrar')||S.felT)return;S.felT={habilitado:false};try{S.felT=await felFn({accion:'estado',empresa:S.emp});if(S.v==='caja')render()}catch(e){S.felT={habilitado:false,motivo:'No se pudo consultar el servidor de facturación: '+(e&&e.message||e)};try{console.warn('NEXA Restaurantes: '+S.felT.motivo)}catch(_){}}}
 async function nitBuscar(nit,btn){if(!nit||nit==='CF'){toast('Escribe un NIT (sin guiones)',true);return null}const t=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Buscando…'}
   try{const r=await felFn({accion:'nit',empresa:S.emp,nit});const n=(r.nombre||'').trim();if(!n){toast('La SAT no devolvió nombre para ese NIT',true);return null}toast('NIT '+nit+': '+n);return n}catch(e){toast(e.message,true);return null}finally{if(btn){btn.disabled=false;btn.textContent=t}}}
 function pdfBajar(r){const bin=atob(r.base64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);const url=URL.createObjectURL(new Blob([u8],{type:'application/pdf'}));
