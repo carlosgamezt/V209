@@ -52,7 +52,7 @@ const publicoDoc = (f: DocFila | null) => f ? { estadoFiscal: f.estado_fiscal, t
 function receptorDe(r: unknown): ReceptorGt {
   const o = (r && typeof r === "object" ? r : {}) as Record<string, unknown>;
   const tipo = String(o.tipoId ?? "").toUpperCase(), id = String(o.id ?? "").trim().toUpperCase().replace(/-/g, ""), nombre = String(o.nombre ?? "").trim().replace(/\s+/g, " ");
-  if (tipo === "CF") return { tipoId: "CF", id: "CF", nombre: "Consumidor Final" };
+  if (tipo === "CF") return { tipoId: "CF", id: "CF", nombre: nombre.length >= 2 && nombre.length <= 120 ? nombre : "Consumidor Final" };   // CF con el nombre que dé el cliente (Carlos, 10-dic)
   if (tipo !== "NIT") throw new ErrorFelGt("ENTRADA", "Escribe el NIT o deja CF");
   if (!RE_NIT.test(id)) throw new ErrorFelGt("ENTRADA", "NIT no válido (sin guiones)");
   if (nombre.length < 2 || nombre.length > 120) throw new ErrorFelGt("ENTRADA", "Escribe el nombre del cliente (como aparece en SAT)");

@@ -103,8 +103,8 @@ T("cobro por monto (sin platillos) y propina incluida por ajuste: una línea de 
   const r = await llamar("caja@t.co", { accion: "estado", pago: P2 });
   assertEquals(r.json.lineas.map((l: any) => `${l.tipo}:${l.descripcion}:${l.precioUnitario}`).join("|"), "Bien:Consumo de alimentos y bebidas:50.00|Servicio:Propina:5.00");
   assertEquals(Number(r.json.total), 55);
-  const c = await llamar("caja@t.co", { accion: "emitir", pago: P2, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST" });
-  assertEquals([c.status, c.json.documento?.total, c.json.documento?.receptor?.id], [200, "55.00", "CF"], JSON.stringify(c.json));
+  const c = await llamar("caja@t.co", { accion: "emitir", pago: P2, receptor: { tipoId: "CF", nombre: "Juan Pérez" }, confirmacion: "CERTIFICAR-TEST" });
+  assertEquals([c.status, c.json.documento?.total, c.json.documento?.receptor?.id, c.json.documento?.receptor?.nombre], [200, "55.00", "CF", "Juan Pérez"], JSON.stringify(c.json));
   await sql`update res.config set datos = datos - 'propina_fel' where empresa_id = ${ids.e1}::uuid`;
 });
 T("descargar: ticket, ticket 58 mm y carta con rótulo de PRUEBAS; sin factura no hay PDF", async () => {

@@ -207,7 +207,7 @@ gestion:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v
 /* permisos por rol: copia del manifiesto SOLO para mostrar u ocultar botones; el servidor vuelve a exigir cada permiso */
 const ROLES={administrador:['salon.ver','comanda.tomar','cocina.operar','barra.operar','caja.cobrar','caja.operar','comanda.anular','carta.gestionar','reportes.ver'],encargado:['salon.ver','comanda.tomar','cocina.operar','barra.operar','caja.cobrar','caja.operar','comanda.anular','reportes.ver'],mesero:['salon.ver','comanda.tomar'],cocina:['cocina.operar'],bartender:['barra.operar'],cajero:['salon.ver','caja.cobrar','caja.operar','reportes.ver'],lector:['salon.ver','reportes.ver']};
 const VIEWS=[['salon','Salón',p=>p['salon.ver']||p['comanda.tomar']||p['caja.cobrar']],['comanda','Comanda',p=>p['comanda.tomar']],['cocina','Cocina',p=>p['cocina.operar']],['barra','Barra',p=>p['barra.operar']],['caja','Caja',p=>p['caja.cobrar']||p['caja.operar']],['gestion','Carta',p=>p['carta.gestionar']]];
-const S={sb:null,demo:false,me:null,emp:null,empNombre:'',P:{},v:null,mesa:null,cuenta:null,cat:null,caja:null,split:'una',n:2,partes:{},sel:{},tip:null,pay:'efectivo',recv:'',mix:{efectivo:'',tarjeta:'',transferencia:''},aut:'',nit:'CF',nitName:'',gtab:'carta',ver:'',busy:false,felItems:{},felEtq:{},felT:null};
+const S={sb:null,demo:false,me:null,emp:null,empNombre:'',P:{},v:null,mesa:null,cuenta:null,cat:null,caja:null,split:'una',n:2,partes:{},sel:{},tip:null,pay:'efectivo',recv:'',mix:{efectivo:'',tarjeta:'',transferencia:''},aut:'',nit:'',nitName:'',gtab:'carta',ver:'',busy:false,felItems:{},felEtq:{},felT:null};
 let D={config:{propina:10,cocina:[10,15],barra:[4,7]},mesas:[],productos:[],cuentas:[],lineas:[],comandas:[],turno:null,pagos:[],since:{}};
 const puede=k=>!!S.P[k];
 const vistas=()=>VIEWS.filter(v=>v[2](S.P));
@@ -462,8 +462,8 @@ function vCaja(){
    ${S.pay==='tarjeta'?`<div class="fld"><label for="aut">Autorización del POS del banco (opcional)</label><input id="aut" value="${esc(S.aut)}"></div>`:''}
    ${S.pay==='transferencia'?`<div class="fld"><label for="aut">Número de boleta o referencia</label><input id="aut" value="${esc(S.aut)}"></div>`:''}
    ${S.pay==='mixto'?['efectivo','tarjeta','transferencia'].map(k=>`<div class="fld"><label for="mx-${k}">${k[0].toUpperCase()+k.slice(1)}</label><input id="mx-${k}" data-mix="${k}" inputmode="decimal" placeholder="0.00" value="${esc(S.mix[k])}"></div>`).join('')+`<div class="tot"><span>Falta</span><span class="money" id="mxf">${q(b.tot-['efectivo','tarjeta','transferencia'].reduce((a,k)=>a+(+S.mix[k]||0),0))}</span></div>`:''}
-   <div class="fld" style="margin-top:10px"><label for="nit">NIT del cliente</label><div class="row" style="gap:8px;margin:0"><input id="nit" style="flex:1" value="${esc(S.nit)}">${felOn()?'<button class="btn" data-act="nitbus" type="button">Buscar</button>':''}</div></div>
-   <div class="fld"><label for="nitn">Nombre (si no es CF)</label><input id="nitn" value="${esc(S.nitName)}"></div>
+   <div class="fld" style="margin-top:10px"><label for="nit">NIT del cliente</label><div class="row" style="gap:8px;margin:0"><input id="nit" style="flex:1" inputmode="text" autocomplete="off" placeholder="Vacío = CF" value="${esc(S.nit)}">${felOn()?'<button class="btn" data-act="nitbus" type="button">Buscar</button>':''}</div></div>
+   <div class="fld"><label for="nitn">Nombre del cliente</label><input id="nitn" placeholder="Opcional si es CF" value="${esc(S.nitName)}"></div>
    <button class="btn pri full" data-act="cobrar" ${b.sub>0&&!pendEnv?'':'disabled'}>Cobrar ${q(b.tot)}</button>
    <p class="note">${felOn()?'Busca el NIT para ver el nombre del cliente. Al cobrar puedes emitir la factura de prueba y enviarla por WhatsApp.':'Al cobrar puedes emitir la factura FEL: se abre NEXA FEL con este NIT y los productos ya llenos.'}</p>
   </div>`:'<div class="card"><div class="empty">Elige una cuenta.</div></div>'}
@@ -482,7 +482,7 @@ function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid);if(!p)return;c
   modal(`<h2>${recien?'Cobrado '+q(p.total):'Factura FEL'}</h2><div class="sub">${recien?'¿Emitimos la factura FEL de este cobro?':'Cobro de '+esc(S.felEtq[p.id]||'la cuenta')}</div>
    ${!S.demo&&!felOn()&&S.felT?`<div class="note" style="margin:0 0 10px;color:#b42318;background:#fef3f2;border-radius:10px;padding:8px 10px">Factura integrada no disponible: ${esc(S.felT.motivo||(S.felT.habilitado&&!S.felT.puedeCertificar?'tu rol no puede cobrar en caja.':'sin respuesta del servidor.'))} <button class="btn sm" data-freint="1">Reintentar</button></div>`:''}
    ${felOn()?'<p class="note" style="margin-top:0"><span class="tag t-warn">PRUEBAS</span> Factura de prueba (Digifact TEST): no tiene validez fiscal. Busca el NIT para confirmar el nombre.</p>':'<p class="note" style="margin-top:0"><b>Se certifica de verdad ante la SAT.</b> Se abre NEXA FEL con el cliente y los productos ya llenos; ahí revisas, eliges si va por WhatsApp y tocas Certificar.</p>'}
-   <div class="row"><div class="fld" style="flex:1"><label for="fnit">NIT (o CF)</label><input id="fnit" value="${esc(p.nit||'CF')}">${felOn()?'<button class="btn sm" style="margin-top:6px" data-fbus="1" type="button">Buscar nombre</button>':''}</div><div class="fld" style="flex:1.4"><label for="fnom">Nombre</label><input id="fnom" value="${esc(p.nombre||(p.nit&&p.nit!=='CF'?'':'CONSUMIDOR FINAL'))}"></div></div>
+   <div class="row"><div class="fld" style="flex:1"><label for="fnit">NIT</label><input id="fnit" placeholder="Vacío = CF" value="${esc(p.nit&&p.nit!=='CF'?p.nit:'')}">${felOn()?'<button class="btn sm" style="margin-top:6px" data-fbus="1" type="button">Buscar nombre</button>':''}</div><div class="fld" style="flex:1.4"><label for="fnom">Nombre</label><input id="fnom" placeholder="Opcional si es CF" value="${esc(p.nombre||'')}"></div></div>
    ${it.map(l=>`<div class="tot"><span>${l.c} × ${esc(l.d)}</span><span class="money">${q(l.c*l.p)}</span></div>`).join('')}
    <div class="tot big"><span>Total de la factura</span><span class="money">${q(T)}</span></div>
    ${Number(p.propina)>0&&!D.config.propina_fel?`<p class="note">La propina (${q(p.propina)}) no va en la factura; queda en el cobro. Se cambia en Carta → Ajustes.</p>`:''}
@@ -494,7 +494,7 @@ function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid);if(!p)return;c
     if(b.dataset.freint){S.felT=null;b.disabled=true;b.textContent='…';await felEstado();return felModal(pid,recien)}
     if(b.dataset.fbus){const nit=($('#fnit').value||'').trim().toUpperCase().replace(/[^0-9K]/g,'');const n=await nitBuscar(nit,b);if(n)$('#fnom').value=n;return}
     if(b.dataset.fprueba){const nit=($('#fnit').value||'CF').trim().toUpperCase().replace(/[^0-9KCF]/g,'')||'CF',nom=$('#fnom').value.trim();
-      const rec=nit==='CF'?{tipoId:'CF'}:{tipoId:'NIT',id:nit,nombre:nom};if(rec.tipoId==='NIT'&&nom.length<2)return toast('Busca el NIT o escribe el nombre del cliente',true);
+      const rec=nit==='CF'?{tipoId:'CF',nombre:nom}:{tipoId:'NIT',id:nit,nombre:nom};if(rec.tipoId==='NIT'&&nom.length<2)return toast('Busca el NIT o escribe el nombre del cliente',true);
       b.disabled=true;b.textContent='Certificando…';try{const r=await felFn({accion:'emitir',pago:pid,receptor:rec,confirmacion:'CERTIFICAR-TEST'});
         if(!r.documento||r.documento.estadoFiscal!=='certificado'){toast(r.operacion==='desconocida'?'Digifact no respondió a tiempo. No la emitas de nuevo; revisa en unos minutos.':'No se certificó.',true);close();return}
         try{await A.sync()}catch(_){}felHecha(pid,r.documento)}catch(err){toast(err.message,true);b.disabled=false;b.textContent='Certificar factura de prueba'}return}
@@ -640,7 +640,7 @@ async function cobrar(){
   if(!r||r===true)return;
   const pid=r.pago||(D.pagos[D.pagos.length-1]||{}).id;if(pid){S.felItems[pid]=pend;S.felEtq[pid]=c.etiqueta}
   if(!S.demo){try{await A.despuesCobro()}catch(_){}}
-  S.sel={};S.recv='';S.aut='';S.mix={efectivo:'',tarjeta:'',transferencia:''};S.nit='CF';S.nitName='';
+  S.sel={};S.recv='';S.aut='';S.mix={efectivo:'',tarjeta:'',transferencia:''};S.nit='';S.nitName='';
   if(r.cerrada){delete S.partes[c.id];S.split='una';toast(`Cobrado ${q(Number(r.consumo)+Number(r.propina))}. Cuenta cerrada; la mesa queda por limpiar.`)}
   else{if(S.split==='iguales')S.partes[c.id]=Math.max(1,(S.partes[c.id]||S.n)-1);toast(`Cobrado ${q(Number(r.consumo)+Number(r.propina))}. Saldo ${q(r.saldo)}.`)}
   render();
@@ -701,7 +701,7 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='nit')S.nit=t.value;if(t.id==='nitn')S.nitName=t.value;
   if(t.dataset&&t.dataset.mix){S.mix[t.dataset.mix]=t.value;const c=C_(S.caja);if(!c)return;const b=bill(c);$('#mxf').textContent=q(b.tot-['efectivo','tarjeta','transferencia'].reduce((a,k)=>a+(+String(S.mix[k]).replace(',','.')||0),0))}
 });
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.sel){S.sel[t.dataset.sel]=t.checked;render()}});
+document.addEventListener('change',e=>{const t=e.target;if((t.id==='nit'||t.id==='fnit')&&felOn()){const nit=(t.value||'').trim().toUpperCase().replace(/[^0-9K]/g,'');const nm=$(t.id==='nit'?'#nitn':'#fnom');if(nit.length>=5&&nm&&!nm.value.trim())nitBuscar(nit,null).then(n=>{if(n){nm.value=n;if(t.id==='nit'){S.nit=nit;S.nitName=n}}})}if(t.dataset&&t.dataset.sel){S.sel[t.dataset.sel]=t.checked;render()}});
 setInterval(()=>{document.querySelectorAll('[data-at]').forEach(el=>{el.textContent=clock(el.dataset.at)})},1000);
 /* Sin sondeo mientras Realtime funciona. Respaldo SOLO si el canal está caído: incremental, cada 30 s y nunca con la pestaña oculta. */
 const RT={ok:false,caido:false};let syncing=false,ultimo=Date.now(),tPinta=0,tPagos=0;
