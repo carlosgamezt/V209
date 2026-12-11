@@ -82,6 +82,7 @@ main{overflow:auto;padding:22px max(3vw,16px) 40px}
 .line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:9px 0;border-bottom:1px solid var(--line)}
 .line .t{font-weight:600;font-size:14px}
 .line .s{font-size:12.5px;color:var(--mut);grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.line .qst{display:inline-flex;align-items:center;gap:2px;background:var(--prib);border-radius:999px;padding:2px}.line .qst b{min-width:22px;text-align:center;color:var(--ink);font-size:14px}.line .qb{border:0;background:#fff;color:var(--pri);width:30px;height:30px;border-radius:50%;font-size:18px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .line .x{border:0;background:none;color:var(--mut);font-size:12.5px;padding:0;text-decoration:underline}
 .line.anul .t,.line.anul .money{text-decoration:line-through;color:var(--mut)}
 .grp{font-size:12.5px;font-weight:700;color:var(--mut);margin:12px 0 2px}
@@ -441,9 +442,9 @@ function vComanda(){
   if(!c)return `<div class="top"><h1>Pedido</h1></div><div class="card empty">No hay mesas abiertas. Abre una desde <button class="btn sm" data-go="salon">Mesas</button></div>`;
   const ls=lineasDe(c.id);const nuevos=ls.filter(l=>l.estado==='nuevo'),env=ls.filter(l=>l.estado!=='nuevo');
   const cats=[...new Set(D.productos.filter(p=>p.activo).map(p=>p.categoria))];if(!S.cat||!cats.includes(S.cat))S.cat=cats[0];
-  const lineHTML=l=>`<div class="line ${l.estado==='anulado'?'anul':''}"><span class="t">${l.cantidad} × ${esc(l.nombre)}</span><span class="money">${q(l.precio*l.cantidad)}</span>
+  const lineHTML=l=>{const cq=DES[l.id]!=null?DES[l.id]:l.cantidad;return `<div class="line ${l.estado==='anulado'?'anul':''}"><span class="t">${cq} × ${esc(l.nombre)}</span><span class="money">${q(l.precio*cq)}</span>
     <span class="s">${l.modificadores?`<span>${esc(l.modificadores)}</span>`:''}${l.nota?`<span style="color:var(--bad)">${esc(l.nota)}</span>`:''}${estTag(l)}${l.estado==='anulado'&&l.motivo?`<span>${esc(l.motivo)}</span>`:''}
-    ${l._tmp?'<span class="x" style="opacity:.6">Guardando…</span>':l.estado==='nuevo'?`<button class="x" data-del="${l.id}">Quitar</button>`:l.estado==='listo'?`<button class="x" data-serve="${l.id}">Marcar servido</button>`:''}${['enviado','listo','servido'].includes(l.estado)&&!l.pago_id?`<button class="x" data-void="${l.id}">Anular</button>`:''}</span></div>`;
+    ${l._tmp?'<span class="x" style="opacity:.6">Guardando…</span>':l.estado==='nuevo'?`<span class="qst"><button class="qb" data-qm="${l.id}" aria-label="Uno menos">−</button><b>${cq}</b><button class="qb" data-qp="${l.id}" aria-label="Uno más">+</button></span><button class="x" data-del="${l.id}">Quitar</button>`:l.estado==='listo'?`<button class="x" data-serve="${l.id}">Marcar servido</button>`:''}${['enviado','listo','servido'].includes(l.estado)&&!l.pago_id?`<button class="x" data-void="${l.id}">Anular</button>`:''}</span></div>`};
   const n=nuevos.length;
   $('#sendbar').hidden=false;
   $('#sendbar').innerHTML=`<button class="btn" data-act="cuenta" ${env.length&&c.estado!=='cuenta'?'':'disabled'}>Pedir cuenta</button><button class="btn pri" data-act="send" ${n?'':'disabled'}>Enviar ${n?'('+n+')':''}</button>`;
@@ -697,6 +698,16 @@ function addSheet(p){
 /* agregar sin esperar al servidor: la línea aparece al instante («guardando») y se reemplaza por la guardada; el mesero puede seguir tocando productos.
    Enviar / pedir la cuenta esperan a que terminen de guardarse (nada se queda fuera de la comanda). */
 const PEND=new Set();
+/* v621 · corregir la cantidad de un plato aún no enviado con − y + (Carlos: «por error pudimos meterle más»). Cambio al instante;
+   el servidor recibe solo la cantidad final (espera 350 ms tras el último toque). En 1, «−» lo quita. Lo enviado se corrige con «Anular». */
+const QT={},DES={};
+function cambiarCant(id,d){const l=D.lineas.find(x=>x.id===id);if(!l||l._tmp||l.estado!=='nuevo')return;const n=(DES[id]!=null?DES[id]:Number(l.cantidad))+d;
+  if(n<1){delete DES[id];return rapido(()=>DEMO.quitar(id),()=>A.quitar(id),`${l.nombre} quitado`)}if(n>99)return toast('Máximo 99 por línea',true);
+  l.cantidad=n;render();if(S.demo)return;DES[id]=n;
+  const t=QT[id]||(QT[id]={});clearTimeout(t.h);if(!t.pr){t.pr=new Promise(ok=>{t.ok=ok});PEND.add(t.pr)}
+  t.h=setTimeout(async()=>{const fin=t.ok,pr=t.pr;delete QT[id];const v=DES[id];
+    try{if(v!=null&&D.lineas.some(y=>y.id===id))await A.cantidad(id,v)}catch(e){delete DES[id];toast(msgErr(e),true);try{await A.cargar()}catch(_){}render()}
+    finally{const x=D.lineas.find(y=>y.id===id);if(DES[id]===v)delete DES[id];else if(x&&DES[id]!=null)x.cantidad=DES[id];PEND.delete(pr);fin();renderSuave()}},350)}
 /* v615 · cambio al instante y el servidor confirma detrás (servir, quitar, listo, hecho, agotado): no bloquea otros toques; si el servidor lo rechaza, se avisa y se recarga lo real */
 function rapido(local,remoto,okMsg){S.btn=null;try{local()}catch(_){}render();if(okMsg)toast(okMsg);if(S.demo)return;
   const pr=remoto().catch(async e=>{toast(msgErr(e),true);try{await A.cargar()}catch(_){}render()}).finally(()=>{PEND.delete(pr);renderSuave()});PEND.add(pr)}
@@ -791,7 +802,7 @@ async function ejemplo(){const keep=D;const tmp={productos:[],mesas:[]};D=Object
 /* ================= eventos ================= */
 document.addEventListener('click',async e=>{
   if(e.target.closest('#modal'))return;
-  const b=e.target.closest('[data-go],[data-mesa],[data-cta],[data-tab],[data-cat],[data-add],[data-del],[data-serve],[data-void],[data-act],[data-bump],[data-line],[data-agot],[data-caja],[data-split],[data-n],[data-tip],[data-pay],[data-gtab],[data-saveprod],[data-savemesa],[data-fel],[data-felv]');
+  const b=e.target.closest('[data-go],[data-mesa],[data-cta],[data-tab],[data-cat],[data-add],[data-del],[data-qm],[data-qp],[data-serve],[data-void],[data-act],[data-bump],[data-line],[data-agot],[data-caja],[data-split],[data-n],[data-tip],[data-pay],[data-gtab],[data-saveprod],[data-savemesa],[data-fel],[data-felv]');
   if(!b)return;const d=b.dataset;S.btn=b;
   if(d.felv)return felVer(+d.felv);
   if(d.fel){const c=D.pagos.find(p=>p.id===+d.fel);if(c&&!S.felEtq[c.id]){const cu=D.cuentas.find(x=>x.id===c.cuenta_id);if(cu)S.felEtq[c.id]=cu.etiqueta}return felModal(+d.fel,false)}
@@ -805,6 +816,8 @@ document.addEventListener('click',async e=>{
   if(d.tab){S.cuenta=+d.tab;return render()}
   if(d.cat){S.cat=d.cat;return render()}
   if(d.add)return addSheet(P_(+d.add));
+  if(d.qm)return cambiarCant(+d.qm,-1);
+  if(d.qp)return cambiarCant(+d.qp,1);
   if(d.del){const id=+d.del;return rapido(()=>DEMO.quitar(id),()=>A.quitar(id))}
   if(d.serve){const id=+d.serve;return rapido(()=>DEMO.servir(id),()=>A.servir(id))}
   if(d.void)return voidItem(D.lineas.find(l=>l.id===+d.void));

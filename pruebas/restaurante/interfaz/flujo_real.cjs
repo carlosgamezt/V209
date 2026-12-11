@@ -134,6 +134,11 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await mesero.waitForFunction(() => [...document.querySelectorAll('.line')].filter(l => l.textContent.includes('Churrasco')).length === 2);
   const lns = await mesero.locator('.line:has-text("Churrasco")').allInnerTexts();
   ok(lns.length === 2 && lns.some(t => /3 ×/.test(t) && !/cebolla/.test(t)) && lns.some(t => /1 ×/.test(t) && /sin cebolla/.test(t)), 'el mismo plato tocado 3 veces queda en una línea (3 ×); con «sin cebolla» va aparte: ' + JSON.stringify(lns));
+  // − y + corrigen la cantidad antes de enviar; el servidor guarda la cantidad final
+  { const l3 = mesero.locator('.line:has-text("3 × Churrasco")'); await l3.locator('[data-qp]').click(); await mesero.waitForSelector('.line:has-text("4 × Churrasco")');
+    await mesero.locator('.line:has-text("4 × Churrasco") [data-qm]').click(); await mesero.locator('.line:has-text("3 × Churrasco") [data-qm]').click(); await mesero.waitForSelector('.line:has-text("2 × Churrasco")');
+    await mesero.locator('.line:has-text("2 × Churrasco") [data-qp]').click(); await mesero.waitForSelector('.line:has-text("3 × Churrasco")');
+    ok(true, 'cantidad: + y − cambian al instante (3 → 4 → 2 → 3)'); }
   await vis(mesero, '#sendbar [data-act="send"]').click(); await mesero.waitForSelector('text=Comanda enviada a Cocina');
   await cocina.waitForFunction(() => { const t = [...document.querySelectorAll('.tk')].find(x => x.querySelector('.llvbar')); return t && [...t.querySelectorAll('li')].some(li => li.querySelector('.q').textContent === '3') });
   ok(true, 'cocina recibe 3 churrascos en una línea (el servidor guardó la cantidad final)');
