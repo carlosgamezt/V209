@@ -32,6 +32,7 @@ run creador_sql ../creador/test_creador_empresas.sh
 run creador_grupos ../creador/test_grupos_empresas.sh
 run creador_funcion deno run -A ../creador/core_accesos_nuevo_test.ts
 run creador_restaurantes ../creador/test_creador_interfaz.sh
+run creador_grupos_interfaz ../creador/test_grupos_interfaz.sh
 run creador_pisos ../creador/test_creador_pisos.sh
 run creador_hotel node ../creador/interfaz/hotel.cjs
 run cache_movil node cache_test.cjs --root $R --out $T/c.json --cache true --movil $X --caps "$C"

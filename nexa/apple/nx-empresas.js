@@ -4,6 +4,9 @@
    - Consumo: UNA consulta (api.creador_empresas) al abrir la app; el listado queda en la sesión para el cambio rápido. Sin sondeos.
    - Entrar «como creador» a una empresa sin rol llama api.creador_entrar (membresía + rol de administración del módulo, auditado). La RLS de cada módulo no cambia.
    - Usuarios de inicio: usa la función core-accesos (accion crear, nuevo = true: si el usuario ya existe NO se le da acceso). Las contraseñas temporales solo se muestran aquí.
+   - v616 (C24): «＋ Nuevo» crea la empresa con la app ya activa (api.creador_empresa_nueva) y «Unir» agrupa empresas del mismo dueño (api.creador_grupo_guardar).
+     El listado sale por grupos. El dueño recibe acceso a cada empresa con core-accesos (core.propietario + administración de la app) y, si tiene 2 o más,
+     cambia entre ellas con el mismo botón de arriba (sale de mi_contexto: 0 consultas).
    - Interruptor de apagado: localStorage nxe_off = 1 → la app se comporta como antes de v613. */
 (function () {
   'use strict';
@@ -18,6 +21,9 @@
     hotel: '<svg viewBox="0 0 48 48" width="32" height="32"><rect x="5" y="22" width="38" height="13" rx="4" fill="#dcdbf7"/><rect x="5" y="10" width="5" height="30" rx="2.5" fill="#5856d6"/><circle cx="17" cy="18" r="5" fill="#5856d6"/><path d="M24 22v-5a4 4 0 0 1 4-4h9a6 6 0 0 1 6 6v3z" fill="#5856d6"/><rect x="38" y="33" width="5" height="7" rx="2.5" fill="#5856d6"/></svg>',
     pisos: '<svg viewBox="0 0 48 48" width="32" height="32"><rect x="6" y="6" width="17" height="17" rx="3" fill="#0fa3b8"/><rect x="25" y="6" width="17" height="17" rx="3" fill="#c8edf2"/><rect x="6" y="25" width="17" height="17" rx="3" fill="#c8edf2"/><rect x="25" y="25" width="17" height="17" rx="3" fill="#0fa3b8"/></svg>'
   };
+  var ADM = { restaurante: 'administrador', hotel: 'administrador', pisos: 'gerente' };
+  var NOM = { restaurante: ['restaurante', 'restaurantes', 'Nuevo restaurante'], hotel: ['empresa', 'empresas', 'Nueva empresa'], pisos: ['empresa', 'empresas', 'Nueva empresa'] };
+  function nom(m, i) { return (NOM[m] || NOM.pisos)[i] }
   var USR = /^[a-z0-9][a-z0-9._-]{2,39}$/;
   var X = { o: null, lista: null, actual: null, abierta: null, cb: null };
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v) } catch (_) { return null } }
@@ -26,7 +32,7 @@
   function ini(n) { var w = String(n || '').replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(function (x) { return x && !/^(el|la|los|las|de|del|y|hotel|restaurante)$/i.test(x) }); var a = (w[0] || n || '?').charAt(0), b = w[1] ? w[1].charAt(0) : (w[0] || '').charAt(1); return (a + (b || '')).toUpperCase() }
   function oscuro() { var d = document.documentElement; return d.getAttribute('data-tema') === 'oscuro' || d.getAttribute('data-theme') === 'dark' }
   function tinte(id) { var h = 0, s = String(id); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; var t = TINT[h % TINT.length]; return oscuro() ? 'background:' + t[2] + ';color:' + t[3] : 'background:' + t[0] + ';color:' + t[1] }
-  function msg(e) { var m = String((e && e.message) || e || ''); if (/PLATAFORMA_REQUERIDA/.test(m)) return 'Solo el creador puede hacer esto.'; if (/EMPRESA_INACTIVA/.test(m)) return 'La empresa está suspendida.'; if (/MODULO_NO_VIGENTE/.test(m)) return 'La app no está activa en esa empresa.'; if (/MFA/.test(m)) return 'Falta la verificación de seguridad.'; if (/fetch|network|Failed/i.test(m)) return 'Sin conexión. Intenta de nuevo.'; return m.replace(/^CORE_[A-Z_]+:?\s*/, '') || 'No se pudo completar.' }
+  function msg(e) { var m = String((e && e.message) || e || ''); if (/PLATAFORMA_REQUERIDA/.test(m)) return 'Solo el creador puede hacer esto.'; if (/EMPRESA_INACTIVA/.test(m)) return 'La empresa está suspendida.'; if (/MODULO_NO_VIGENTE/.test(m)) return 'La app no está activa en esa empresa.'; if (/MFA/.test(m)) return 'Falta la verificación de seguridad.'; if (/fetch|network|Failed/i.test(m)) return 'Sin conexión. Intenta de nuevo.'; var t = m.replace(/^CORE_[A-Z_]+:?\s*/, ''); return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'No se pudo completar.' }
   function prefijo(n) {
     var w = String(n || '').normalize('NFD').replace(/[\u0300-\u036f'\u2019]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(function (x) { return x && !/^(el|la|los|las|de|del|y|sa|hotel|hoteles|hostal|restaurante|restaurantes|pizzeria|cafe|cafeteria|comedor|pisos|ceramica|ceramicas|tienda|ferreteria|herreria|distribuidora|comercial|inversiones|grupo|corporacion)$/.test(x) });
     var p = (w[0] || 'empresa').slice(0, 14); return p.length < 2 ? (p + 'nx') : p
@@ -57,7 +63,12 @@
     + '.nxe .st{display:flex;align-items:center;gap:4px;background:var(--e);border-radius:10px;padding:2px}.nxe .st button{width:36px;height:36px;border-radius:9px;border:0;background:var(--c);color:var(--t);font-size:20px;cursor:pointer}.nxe .st b{width:24px;text-align:center}'
     + '.nxe-chip{display:flex;align-items:center;gap:8px;margin:0 0 12px;max-width:100%;height:38px;border-radius:19px;border:1px solid var(--nxe-s,#e5e5ea);background:var(--nxe-c,#fff);color:inherit;padding:0 12px 0 4px;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer}'
     + '.nxe-chip .lg{width:30px;height:30px;border-radius:15px;display:grid;place-items:center;font-size:11.5px;font-weight:700;flex:none}.nxe-chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nxe-chip i{font-style:normal;opacity:.55;font-size:11px}'
-    + 'html[data-tema=oscuro] .nxe-chip,html[data-theme=dark] .nxe-chip{--nxe-s:#38383a;--nxe-c:#1c1c1e}';
+    + 'html[data-tema=oscuro] .nxe-chip,html[data-theme=dark] .nxe-chip{--nxe-s:#38383a;--nxe-c:#1c1c1e}'
+    + '.nxe .ac{display:flex;gap:10px;margin:0 18px 14px;flex:none}.nxe .ac button{flex:1;white-space:nowrap;height:46px;border-radius:13px;border:0;background:var(--c);color:var(--a);font:inherit;font-size:15.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px}.nxe .ac button:first-child{flex:2}.nxe .ac b{flex:none;width:22px;height:22px;border-radius:11px;background:var(--ab);color:#fff;display:grid;place-items:center;font-size:15px}'
+    + '.nxe .g{display:flex;align-items:center;gap:8px}.nxe .ge{margin-left:auto;border:0;background:none;color:var(--a);font:inherit;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;cursor:pointer;padding:0}'
+    + '.nxe .sg{margin:0 18px 14px;display:flex;flex-wrap:wrap;gap:7px}.nxe .sg button{height:36px;border-radius:18px;border:1px solid var(--s);background:var(--c);color:var(--t);font:inherit;font-size:14.5px;padding:0 14px;cursor:pointer}.nxe .sg button.on{background:var(--ab);border-color:var(--ab);color:#fff}'
+    + '.nxe .sw{appearance:none;-webkit-appearance:none;width:51px;height:31px;border-radius:16px;background:var(--s);position:relative;flex:none;cursor:pointer;margin:0;transition:background .2s}.nxe .sw:before{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s}.nxe .sw:checked{background:#34c759}.nxe .sw:checked:before{transform:translateX(20px)}'
+    + '.nxe .cb{appearance:none;-webkit-appearance:none;width:24px;height:24px;flex:none;margin:0;border-radius:50%;border:2px solid var(--s);background:var(--c);display:grid;place-items:center;cursor:pointer}.nxe .cb:checked{background:var(--ab);border-color:var(--ab)}.nxe .cb:checked:after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translate(0,-1px) rotate(45deg)}.nxe label.i{cursor:pointer}.nxe .b2.rj{color:#d70015}.nxe.dk .b2.rj{color:#ff6961}.nxe .pf input::placeholder{color:var(--m)}';
   function estilo() { if (document.getElementById('nxe-css')) return; var s = document.createElement('style'); s.id = 'nxe-css'; s.setAttribute('data-oscuro', 'propio'); s.textContent = CSS; document.head.appendChild(s) }
   var Q_SVG = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
 
@@ -79,41 +90,180 @@
 
   function fila(e, actual) {
     var est = !e.vigente ? '<span class="p of">' + (e.estado !== 'activa' ? 'Suspendida' : 'App inactiva') + '</span>' : e.id === actual ? '<span class="p ok">Estás aquí</span>' : e.mio ? '<span class="p ok">Tu acceso</span>' : '<span class="p cr">Como creador</span>';
-    var sub = e.usuarios ? e.usuarios + (e.usuarios === 1 ? ' usuario' : ' usuarios') : 'Aún sin usuarios';
+    var sub = (e.usuarios ? e.usuarios + (e.usuarios === 1 ? ' usuario' : ' usuarios') : 'Aún sin usuarios') + (e.nit ? ' · NIT ' + e.nit : '');
     return '<button class="i" data-nxe-id="' + esc(e.id) + '"' + (e.vigente ? '' : ' disabled') + '><div class="lg" style="' + tinte(e.id) + '">' + esc(ini(e.nombre)) + '</div><div class="t">' + esc(e.nombre) + '<small>' + esc(sub) + '</small></div>' + est + (e.vigente ? '<span class="ch">›</span>' : '') + '</button>';
   }
   function listaHtml(o, l, actual, filtro) {
-    var f = String(filtro || '').trim().toLowerCase(), v = l.filter(function (e) { return !f || String(e.nombre).toLowerCase().indexOf(f) >= 0 });
+    var f = String(filtro || '').trim().toLowerCase(), v = l.filter(function (e) { return !f || (String(e.nombre) + ' ' + (e.grupo || '') + ' ' + (e.nit || '')).toLowerCase().indexOf(f) >= 0 });
     var r = rec(o.modulo), recientes = f ? [] : r.map(function (id) { return v.filter(function (e) { return e.id === id && e.vigente })[0] }).filter(Boolean);
     var h = '';
     if (recientes.length && l.length > 3) h += '<div class="g">Recientes</div><div class="l">' + recientes.map(function (e) { return fila(e, actual) }).join('') + '</div>';
+    var gs = {}, orden = []; v.forEach(function (e) { if (e.grupo_id) { if (!gs[e.grupo_id]) { gs[e.grupo_id] = []; orden.push(e.grupo_id) } gs[e.grupo_id].push(e) } });
+    if (!f && orden.length) {
+      orden.sort(function (a, b) { return String(gs[a][0].grupo || '').localeCompare(String(gs[b][0].grupo || ''), 'es') });
+      orden.forEach(function (g) { h += '<div class="g">' + esc(gs[g][0].grupo || 'Grupo') + ' · ' + gs[g].length + (o.sb ? '<button class="ge" data-nxe="gr" data-g="' + esc(g) + '">Editar</button>' : '') + '</div><div class="l">' + gs[g].map(function (e) { return fila(e, actual) }).join('') + '</div>' });
+      var sg = v.filter(function (e) { return !e.grupo_id }); if (sg.length) h += '<div class="g">Sin grupo · ' + sg.length + '</div><div class="l">' + sg.map(function (e) { return fila(e, actual) }).join('') + '</div>';
+      return h;
+    }
     h += '<div class="g">' + (f ? 'Resultados · ' + v.length : 'Todas · ' + l.length) + '</div><div class="l">' + (v.length ? v.map(function (e) { return fila(e, actual) }).join('') : '<div class="i" style="cursor:default"><div class="t"><small>Ninguna coincide con «' + esc(filtro) + '».</small></div></div>') + '</div>';
     return h;
   }
   function selector(o, l, actual, cerrable) {
     return new Promise(function (listo) {
-      var n = l.length;
-      var el = abrir('<div class="grab"></div><div class="hd"><div class="lg" style="width:44px;height:44px;border-radius:12px;background:var(--c);display:grid;place-items:center">' + (ICO[o.modulo] || '') + '</div><h2>' + esc(o.titulo) + '<small>' + esc(o.app) + ' · ' + n + (n === 1 ? ' empresa' : ' empresas') + '</small></h2><button class="x" data-nxe="x" aria-label="' + (cerrable ? 'Cerrar' : 'Volver a Apps') + '">✕</button></div>'
-        + (n > 4 ? '<label class="q">' + Q_SVG + '<input type="search" placeholder="' + esc(o.buscar || 'Buscar empresa') + '" aria-label="Buscar" autocomplete="off"></label>' : '')
-        + '<div class="err" hidden></div><div class="bd"><div data-nxe="l">' + listaHtml(o, l, actual) + '</div>'
-        + (actual && PL[o.modulo] ? '<button class="b2" data-nxe="usr" style="margin-bottom:12px">Crear usuarios de inicio</button>' : '')
-        + '<p class="ft">Solo tú ves este listado. Entrar a una empresa donde no tienes usuario te da acceso de administración de la app y queda anotado en la bitácora de esa empresa.</p></div>', cerrable);
-      var inp = el.querySelector('input'), box = el.querySelector('[data-nxe=l]'), err = el.querySelector('.err'), ocup = false;
-      if (inp) inp.addEventListener('input', function () { box.innerHTML = listaHtml(o, l, actual, inp.value) });
-      if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var b = box.querySelector('button.i:not([disabled])'); if (b) b.click() } });
-      el.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-nxe],[data-nxe-id]'); if (!b || ocup) return;
-        if (b.dataset.nxe === 'x') { if (cerrable) { cerrar(); listo(null) } else location.href = './#apps'; return }
-        if (b.dataset.nxe === 'usr') { cerrar(true); usuarios(o); return }
-        var emp = l.filter(function (x) { return x.id === b.dataset.nxeId })[0]; if (!emp || !emp.vigente) return;
-        if (emp.id === actual) { cerrar(); listo(null); return }
-        ocup = true; err.hidden = true; var pill = b.querySelector('.p'); if (pill) { pill.className = 'p cr'; pill.textContent = 'Entrando…' }
-        (emp.mio ? Promise.resolve({ ya: true }) : o.sb.schema('api').rpc('creador_entrar', { p_empresa: emp.id, p_modulo: o.modulo }).then(function (r) { if (r.error) throw r.error; return r.data || {} }))
-          .then(function (r) { emp.mio = true; ss('nxe.l.' + o.modulo, JSON.stringify(l)); recPon(o.modulo, emp.id); listo({ id: emp.id, nombre: emp.nombre, entro: !r.ya, usuarios: emp.usuarios || 0 }) })
-          .catch(function (e2) { ocup = false; err.textContent = msg(e2); err.hidden = false; if (pill) { pill.className = 'p of'; pill.textContent = 'No se pudo' } });
-      });
-      if (inp && matchMedia('(min-width:761px)').matches) setTimeout(function () { inp.focus() }, 50);
+      var ocup = false;
+      var vista = function () {
+        var n = l.length; ocup = false;
+        var el = hoja('<div class="grab"></div><div class="hd"><div class="lg" style="width:44px;height:44px;border-radius:12px;background:var(--c);display:grid;place-items:center">' + (ICO[o.modulo] || '') + '</div><h2>' + esc(o.titulo) + '<small>' + esc(o.app) + ' · ' + n + (n === 1 ? ' empresa' : ' empresas') + '</small></h2><button class="x" data-nxe="x" aria-label="' + (cerrable ? 'Cerrar' : 'Volver a Apps') + '">✕</button></div>'
+          + '<div class="ac"><button data-nxe="nuevo"><b>＋</b>' + esc(nom(o.modulo, 2)) + '</button><button data-nxe="unir" style="color:var(--t)"><b style="background:var(--e);color:var(--a)">⧉</b>Unir…</button></div>'
+          + (n > 4 ? '<label class="q">' + Q_SVG + '<input type="search" placeholder="' + esc(o.buscar || 'Buscar empresa') + '" aria-label="Buscar" autocomplete="off"></label>' : '')
+          + '<div class="err" hidden></div><div class="bd"><div data-nxe="l">' + listaHtml(o, l, actual) + '</div>'
+          + (actual && PL[o.modulo] ? '<button class="b2" data-nxe="usr" style="margin-bottom:12px">Crear usuarios de inicio</button>' : '')
+          + '<p class="ft">Solo tú ves este listado. Entrar a una empresa donde no tienes usuario te da acceso de administración de la app y queda anotado en la bitácora de esa empresa. Unir solo agrupa: cada una conserva su NIT, sus datos, su caja y su facturación.</p></div>', cerrable);
+        var inp = el.querySelector('input'), box = el.querySelector('[data-nxe=l]'), err = el.querySelector('.err');
+        el.oninput = function () { if (inp) box.innerHTML = listaHtml(o, l, actual, inp.value) };
+        el.onkeydown = function (e) { if (inp && e.key === 'Enter') { var b = box.querySelector('button.i:not([disabled])'); if (b) b.click() } };
+        el.onchange = null;
+        el.onclick = function (e) {
+          var b = e.target.closest('[data-nxe],[data-nxe-id]'); if (!b || ocup) return;
+          if (b.dataset.nxe === 'x') { if (cerrable) { cerrar(); listo(null) } else location.href = './#apps'; return }
+          if (b.dataset.nxe === 'usr') { cerrar(true); usuarios(o); return }
+          if (b.dataset.nxe === 'nuevo') return nueva(o, l, vista, listo);
+          if (b.dataset.nxe === 'unir' || b.dataset.nxe === 'gr') return unir(o, l, b.dataset.g || null, vista);
+          var emp = l.filter(function (x) { return x.id === b.dataset.nxeId })[0]; if (!emp || !emp.vigente) return;
+          if (emp.id === actual) { cerrar(); listo(null); return }
+          ocup = true; err.hidden = true; var pill = b.querySelector('.p'); if (pill) { pill.className = 'p cr'; pill.textContent = 'Entrando…' }
+          (emp.mio ? Promise.resolve({ ya: true }) : o.sb.schema('api').rpc('creador_entrar', { p_empresa: emp.id, p_modulo: o.modulo }).then(function (r) { if (r.error) throw r.error; return r.data || {} }))
+            .then(function (r) { emp.mio = true; ss('nxe.l.' + o.modulo, JSON.stringify(l)); recPon(o.modulo, emp.id); listo({ id: emp.id, nombre: emp.nombre, entro: !r.ya, usuarios: emp.usuarios || 0 }) })
+            .catch(function (e2) { ocup = false; err.textContent = msg(e2); err.hidden = false; if (pill) { pill.className = 'p of'; pill.textContent = 'No se pudo' } });
+        };
+        if (inp && matchMedia('(min-width:761px)').matches) setTimeout(function () { inp.focus() }, 50);
+      };
+      vista();
     });
+  }
+  /* Cambia el contenido de la hoja abierta (misma ventana, misma entrada del botón ATRÁS) o abre una nueva. */
+  function hoja(html, cerrable) {
+    var a = X.abierta; if (!a) return abrir(html, cerrable);
+    var el = a.ov.firstChild; el.innerHTML = html; el.scrollTop = 0; return el;
+  }
+  function grupos(l) { var g = {}, r = []; l.forEach(function (e) { if (e.grupo_id && !g[e.grupo_id]) { g[e.grupo_id] = 1; r.push({ id: e.grupo_id, nombre: e.grupo || 'Grupo' }) } }); return r.sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es') }) }
+  function refrescar(o, l) {
+    return o.sb.schema('api').rpc('creador_empresas', { p_modulo: o.modulo }).then(function (r) { if (r.error) throw r.error; l.splice.apply(l, [0, l.length].concat(r.data || [])); X.lista = l; ss('nxe.l.' + o.modulo, JSON.stringify(l)) });
+  }
+  /* Da al dueño acceso a cada empresa (core-accesos: crea la cuenta si no existe; si existe, suma el acceso). Devuelve filas para la hoja de resultado. */
+  function darDueno(o, du, empresas) {
+    var out = [], i = 0;
+    return new Promise(function (fin) {
+      var paso = function () {
+        if (i >= empresas.length) return fin(out);
+        var e = empresas[i++];
+        invocar(o, { accion: 'crear', empresa: e.id, usuario: du, nombre: du, roles: [{ modulo: 'core', codigo: 'propietario' }, { modulo: o.modulo, codigo: ADM[o.modulo] || 'administrador' }] })
+          .then(function (r) { out.push({ e: e, u: r.usuario || du, clave: r.clave || '', existente: !!r.existente }) }, function (err) { out.push({ e: e, u: du, error: msg(err) }) }).then(paso);
+      };
+      paso();
+    });
+  }
+  function hojaDueno(o, titulo, filas, boton, alPulsar) {
+    var clave = filas.filter(function (f) { return f.clave })[0], u = filas.length ? filas[0].u : '', url = location.origin + '/';
+    var txt = 'NEXA · ' + o.app + '\nEntra en ' + url + ' con tu usuario ' + u + (clave ? ' y la contraseña temporal ' + clave.clave + '; al entrar crearás la tuya.' : '.') + '\nTus ' + nom(o.modulo, 1) + ': ' + filas.filter(function (f) { return !f.error }).map(function (f) { return f.e.nombre }).join(', ');
+    var el = hoja('<div class="grab"></div><div class="hd"><div class="lg" style="width:44px;height:44px;border-radius:12px;background:var(--okb);color:var(--ok);display:grid;place-items:center;font-size:22px;font-weight:700">✓</div><h2>' + esc(titulo) + '<small>Dueño: ' + esc(u) + '</small></h2></div><div class="bd">'
+      + '<p class="tx">' + (clave ? 'Se creó el usuario del dueño. La contraseña temporal solo se muestra ahora: <b class="mono" style="color:var(--t)">' + esc(clave.clave) + '</b>' : 'El dueño ya tenía usuario: con el mismo entra a todas.') + '</p><div class="l">'
+      + filas.map(function (f) { return '<div class="i" style="cursor:default"><div class="lg" style="' + tinte(f.e.id) + '">' + esc(ini(f.e.nombre)) + '</div><div class="t">' + esc(f.e.nombre) + '<small style="white-space:normal">' + (f.error ? '<span style="color:#d70015">' + esc(f.error) + '</span>' : 'Propietario + ' + esc(ADM[o.modulo] || 'administrador')) + '</small></div></div>' }).join('')
+      + '</div></div>' + (clave ? '<a class="b1 wa" style="display:grid;place-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(txt) + '">Enviar por WhatsApp</a>' : '') + '<button class="' + (clave ? 'b2' : 'b1') + '" data-nxe="ok">' + esc(boton) + '</button>');
+    el.oninput = el.onkeydown = el.onchange = null;
+    el.onclick = function (e) { var b = e.target.closest('[data-nxe]'); if (b && b.dataset.nxe === 'ok') alPulsar() };
+  }
+
+  /* ===== ＋ Nueva empresa (v616) ===== */
+  function nueva(o, l, volver, listo) {
+    var gs = grupos(l), gsel = '', ocup = false;
+    var el = hoja('<div class="grab"></div><div class="hd"><div class="lg" style="width:44px;height:44px;border-radius:12px;background:var(--c);display:grid;place-items:center">' + (ICO[o.modulo] || '') + '</div><h2>' + esc(nom(o.modulo, 2)) + '<small>' + esc(o.app) + '</small></h2><button class="x" data-nxe="volver" aria-label="Volver al listado">✕</button></div><div class="bd">'
+      + '<div class="g">Nombre del ' + esc(nom(o.modulo, 0)) + '</div><label class="pf"><input data-nxe="n" maxlength="120" autocomplete="off" placeholder="Ej. Trattoria Fratelli" aria-label="Nombre"></label>'
+      + '<div class="g">NIT (opcional)</div><label class="pf"><input data-nxe="nit" class="mono" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CF" aria-label="NIT"></label>'
+      + '<div class="g">¿Es del mismo dueño que otro?</div><div class="sg" data-nxe="sg"><button data-gs="" class="on">No</button>' + gs.map(function (g) { return '<button data-gs="' + esc(g.id) + '">' + esc(g.nombre) + '</button>' }).join('') + '<button data-gs="+">＋ Grupo</button></div>'
+      + '<label class="pf" data-nxe="gnw" hidden><input data-nxe="gn" maxlength="80" autocomplete="off" placeholder="Nombre del grupo, ej. Grupo Fratelli" aria-label="Nombre del grupo"></label>'
+      + '<div class="g">Dueño (opcional)</div><label class="pf"><input data-nxe="du" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="usuario o correo" aria-label="Dueño"></label>'
+      + '<p class="ft" style="margin-top:-6px;margin-bottom:12px">Con un solo usuario entra a todos sus ' + esc(nom(o.modulo, 1)) + '. Si no existe, se crea con contraseña temporal.</p>'
+      + (PL[o.modulo] ? '<div class="l"><label class="i"><div class="t">Crear usuarios de inicio al terminar<small>' + esc(PL[o.modulo].map(function (p) { return p[1].toLowerCase() }).join(', ')) + '</small></div><input type="checkbox" class="sw" data-nxe="ui" checked aria-label="Crear usuarios de inicio"></label></div>' : '')
+      + '<div class="err" hidden></div></div><button class="b1" data-nxe="crear" disabled>Crear y entrar</button>'
+      + '<p class="ft" style="margin-top:10px">Se crea la empresa, se activa ' + esc(o.app) + ' y entras como administrador. Queda anotado en la bitácora.</p>');
+    var q = function (k) { return el.querySelector('[data-nxe=' + k + ']') }, bt = q('crear'), err = el.querySelector('.err');
+    var valida = function () { bt.disabled = ocup || q('n').value.trim().length < 2 || (gsel === '+' && q('gn').value.trim().length < 2) };
+    el.oninput = valida; el.onkeydown = null; el.onchange = null;
+    if (matchMedia('(min-width:761px)').matches) setTimeout(function () { q('n').focus() }, 50);
+    el.onclick = function (e) {
+      var b = e.target.closest('[data-nxe],[data-gs]'); if (!b || ocup) return;
+      if (b.dataset.gs !== undefined) { gsel = b.dataset.gs; [].forEach.call(q('sg').children, function (c) { c.classList.toggle('on', c === b) }); q('gnw').hidden = gsel !== '+'; if (gsel === '+') q('gn').focus(); return valida() }
+      if (b.dataset.nxe === 'volver') return volver();
+      if (b.dataset.nxe !== 'crear') return;
+      var n = q('n').value.trim(), nit = q('nit').value.trim(), du = q('du').value.trim().toLowerCase(), ui = q('ui') ? q('ui').checked : false;
+      ocup = true; valida(); err.hidden = true; bt.textContent = 'Creando…';
+      o.sb.schema('api').rpc('creador_empresa_nueva', { p_modulo: o.modulo, p_nombre: n, p_nit: nit || null, p_razon: null, p_grupo: gsel && gsel !== '+' ? gsel : null, p_grupo_nombre: gsel === '+' ? q('gn').value.trim() : null })
+        .then(function (r) {
+          if (r.error) throw r.error; var d = r.data || {}; if (!d.vigente) throw new Error('Se creó «' + n + '», pero ' + o.app + ' no quedó activa. Revísala en Panel CORE.');
+          var gn = gsel === '+' ? q('gn').value.trim() : (gs.filter(function (g) { return g.id === gsel })[0] || {}).nombre || null;
+          var emp = { id: d.id, nombre: d.nombre, estado: 'activa', modulo_estado: 'activo', vigente: true, usuarios: 0, mio: true, nit: d.nit, grupo_id: d.grupo_id, grupo: d.grupo_id ? gn : null };
+          l.push(emp); X.lista = l; ss('nxe.l.' + o.modulo, JSON.stringify(l)); recPon(o.modulo, emp.id); if (ui) ss('nxe.usr.' + o.modulo, emp.id);
+          var res = { id: emp.id, nombre: emp.nombre, entro: true, usuarios: ui ? 0 : -1 };
+          if (!du) return listo(res);
+          bt.textContent = 'Dando acceso al dueño…';
+          return darDueno(o, du, [emp]).then(function (f) { hojaDueno(o, '«' + emp.nombre + '» creado', f, 'Entrar a ' + emp.nombre, function () { listo(res) }) });
+        })
+        .catch(function (e2) {
+          ocup = false; bt.textContent = 'Crear y entrar'; valida();
+          var m = msg(e2); if (/NIT_DUPLICADO/.test(String(e2 && e2.message))) m += '. Si es otra sucursal del mismo negocio, créala sin NIT y únela a su grupo.';
+          err.textContent = m; err.hidden = false; err.scrollIntoView && err.scrollIntoView({ block: 'nearest' });
+        });
+    };
+  }
+
+  /* ===== Unir (grupo del mismo dueño) / editar grupo (v616) ===== */
+  function unir(o, l, gid, volver) {
+    var g = gid ? (grupos(l).filter(function (x) { return x.id === gid })[0] || null) : null, ocup = false;
+    var marcado = function (e) { return g ? e.grupo_id === g.id : false };
+    var el = hoja('<div class="grab"></div><div class="hd"><h2>' + (g ? esc(g.nombre) + '<small>Editar grupo</small>' : 'Unir ' + esc(nom(o.modulo, 1)) + '<small>Elige los del mismo dueño</small>') + '</h2><button class="x" data-nxe="volver" aria-label="Volver al listado">✕</button></div><div class="bd">'
+      + '<div class="g">Nombre del grupo</div><label class="pf"><input data-nxe="gn" maxlength="80" autocomplete="off" placeholder="Ej. Grupo Fratelli" value="' + esc(g ? g.nombre : '') + '" aria-label="Nombre del grupo"></label>'
+      + '<div class="g">Dueño (opcional)</div><label class="pf"><input data-nxe="du" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="usuario o correo" aria-label="Dueño"></label>'
+      + '<p class="ft" style="margin-top:-6px;margin-bottom:12px">Verá todos los del grupo con un solo usuario. Déjalo vacío si ya tiene acceso.</p>'
+      + '<div class="g">' + esc(nom(o.modulo, 1).charAt(0).toUpperCase() + nom(o.modulo, 1).slice(1)) + '</div><div class="l">'
+      + l.map(function (e) { var otro = e.grupo_id && !marcado(e) ? ' · en ' + (e.grupo || 'otro grupo') : ''; return '<label class="i"><input type="checkbox" class="cb" value="' + esc(e.id) + '"' + (marcado(e) ? ' checked' : '') + '><div class="lg" style="' + tinte(e.id) + '">' + esc(ini(e.nombre)) + '</div><div class="t">' + esc(e.nombre) + '<small>' + esc((e.nit ? 'NIT ' + e.nit : 'Sin NIT') + otro) + '</small></div></label>' }).join('')
+      + '</div><p class="ft">Cada uno conserva su NIT, su carta, su caja y su facturación. Unir no mezcla datos ni facturas.</p><div class="err" hidden></div></div>'
+      + '<button class="b1" data-nxe="ok" disabled></button>' + (g ? '<button class="b2 rj" data-nxe="des">Deshacer grupo</button>' : ''));
+    var q = function (k) { return el.querySelector('[data-nxe=' + k + ']') }, bt = q('ok'), err = el.querySelector('.err');
+    var ids = function () { return [].map.call(el.querySelectorAll('.cb:checked'), function (c) { return c.value }) };
+    var pinta = function () { var n = ids().length; bt.textContent = g ? 'Guardar grupo · ' + n : (n < 2 ? 'Elige al menos 2' : 'Unir ' + n + ' ' + nom(o.modulo, 1)); bt.disabled = ocup || q('gn').value.trim().length < 2 || (!g && n < 2) };
+    pinta(); el.oninput = pinta; el.onchange = pinta; el.onkeydown = null;
+    var guardar = function (lista) {
+      var du = q('du').value.trim().toLowerCase(), nombre = q('gn').value.trim();
+      ocup = true; pinta(); err.hidden = true; bt.textContent = 'Guardando…';
+      o.sb.schema('api').rpc('creador_grupo_guardar', { p_grupo: g ? g.id : null, p_nombre: nombre, p_empresas: lista })
+        .then(function (r) { if (r.error) throw r.error; return refrescar(o, l) })
+        .then(function () {
+          if (!du || !lista.length) return volver();
+          bt.textContent = 'Dando acceso al dueño…';
+          var emps = l.filter(function (e) { return lista.indexOf(e.id) >= 0 });
+          return darDueno(o, du, emps).then(function (f) { hojaDueno(o, nombre, f, 'Listo', volver) });
+        })
+        .catch(function (e2) { ocup = false; pinta(); err.textContent = msg(e2); err.hidden = false });
+    };
+    el.onclick = function (e) {
+      var b = e.target.closest('[data-nxe]'); if (!b || ocup) return;
+      if (b.dataset.nxe === 'volver') return volver();
+      if (b.dataset.nxe === 'ok' && !bt.disabled) return guardar(ids());
+      if (b.dataset.nxe === 'des') return guardar([]);
+    };
+  }
+
+  /* ===== Dueño con varias empresas (no creador): cambia entre las suyas con lo que ya trajo mi_contexto (0 consultas) ===== */
+  function propias(o, lista, actual) {
+    var el = abrir('<div class="grab"></div><div class="hd"><div class="lg" style="width:44px;height:44px;border-radius:12px;background:var(--c);display:grid;place-items:center">' + (ICO[o.modulo] || '') + '</div><h2>Tus ' + esc(nom(o.modulo, 1)) + '<small>' + esc(o.app) + ' · ' + lista.length + '</small></h2><button class="x" data-nxe="x" aria-label="Cerrar">✕</button></div><div class="bd"><div class="l">'
+      + lista.map(function (e) { return '<button class="i" data-nxe-id="' + esc(e.id) + '"><div class="lg" style="' + tinte(e.id) + '">' + esc(ini(e.nombre)) + '</div><div class="t">' + esc(e.nombre) + '</div>' + (e.id === actual ? '<span class="p ok">Estás aquí</span>' : '<span class="ch">›</span>') + '</button>' }).join('')
+      + '</div></div>', true);
+    el.onclick = function (e) {
+      var b = e.target.closest('[data-nxe],[data-nxe-id]'); if (!b) return;
+      if (b.dataset.nxe === 'x' || b.dataset.nxeId === actual) return cerrar();
+      if (o.guardar) o.guardar(b.dataset.nxeId); cerrar(true); location.reload();
+    };
   }
 
   /* Al arrancar la app. Devuelve {id, nombre, entro} o null (seguir como antes). */
@@ -128,13 +278,15 @@
     return o.sb.schema('api').rpc('creador_empresas', { p_modulo: o.modulo }).then(function (r) {
       if (r.error) throw r.error; var l = Array.isArray(r.data) ? r.data : []; X.lista = l; ss('nxe.l.' + o.modulo, JSON.stringify(l));
       var ok = l.filter(function (e) { return e.vigente });
-      if (!ok.length || (ok.length === 1 && ok[0].mio)) return null;
+      if (ok.length === 1 && ok[0].mio) return null;   /* con 0 empresas igual se muestra: desde ahí se crea la primera (v616) */
       return selector(o, l, null, false).then(function (x) { cerrar(true); if (x) ss('nxe.ya.' + o.modulo, x.id); return x });
     }).catch(function () { cerrar(true); return null });
   }
   /* Cuando la app ya cargó la empresa: muestra el botón con el nombre arriba del contenido (solo el creador) y ofrece usuarios de inicio si está vacía. */
   function montar(o2) {
-    var o = X.o; if (!o || !o.me || !o.me.plataforma || ls('nxe_off') === '1') return;
+    var o = X.o; if (!o || !o.me || ls('nxe_off') === '1') return;
+    var crea = !!o.me.plataforma, suyas = !crea && Array.isArray(o2.lista) && o2.lista.length > 1 && o.guardar;
+    if (!crea && !suyas) return;
     X.actual = { id: o2.id, nombre: o2.nombre }; estilo();
     if (window.__NXB && !window.__NXB.__nxe) { var c0 = window.__NXB.cerrar; window.__NXB.cerrar = function () { return (X.abierta && X.abierta.cerrable && cerrar()) || c0() }; window.__NXB.__nxe = 1 }
     var host = document.querySelector(o.host || '#main'); if (!host) return;
@@ -143,10 +295,12 @@
       var ref = host.firstElementChild; if (ref && o.tras && ref.matches(o.tras)) ref = ref.nextSibling;
       var b = document.createElement('button'); b.type = 'button'; b.className = 'nxe-chip'; b.setAttribute('aria-label', 'Cambiar de empresa');
       b.innerHTML = '<span class="lg" style="' + tinte(o2.id) + '">' + esc(ini(o2.nombre)) + '</span><span>' + esc(o2.nombre) + '</span><i>▾</i>';
-      b.addEventListener('click', cambiar); host.insertBefore(b, ref || null);
+      b.addEventListener('click', crea ? cambiar : function () { propias(o, o2.lista, o2.id) }); host.insertBefore(b, ref || null);
     };
     poner(); new MutationObserver(poner).observe(host, { childList: true });
-    if (o2.entro && o2.usuarios === 0 && PL[o.modulo]) setTimeout(function () { usuarios(o) }, 400);
+    if (!crea) return;
+    var pide = ss('nxe.usr.' + o.modulo); if (pide) ss('nxe.usr.' + o.modulo, null);
+    if (PL[o.modulo] && (pide === o2.id || (o2.entro && o2.usuarios === 0))) setTimeout(function () { usuarios(o) }, 400);
   }
   function cambiar() {
     var o = X.o; if (!o) return; var l = X.lista;

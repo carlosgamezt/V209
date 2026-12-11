@@ -4,7 +4,7 @@
 const http = require('http'), { execFileSync } = require('child_process');
 const [PORT, PGPORT, DB] = process.argv.slice(2);
 const lit = v => v === null || v === undefined ? 'null' : typeof v === 'boolean' ? (v ? 'true' : 'false') : typeof v === 'number' ? String(v)
-  : Array.isArray(v) ? (v.length && v.every(x => typeof x === 'number') ? `'{${v.join(',')}}'` : `'${JSON.stringify(v).replace(/'/g, "''")}'`)
+  : Array.isArray(v) ? (v.length && v.every(x => typeof x === 'number') ? `'{${v.join(',')}}'` : v.length && v.every(x => /^[0-9a-f-]{36}$/i.test(String(x))) ? `'{${v.join(',')}}'` : `'${JSON.stringify(v).replace(/'/g, "''")}'`)
   : typeof v === 'object' ? `'${JSON.stringify(v).replace(/'/g, "''")}'` : `'${String(v).replace(/'/g, "''")}'`;
 const ident = s => { if (!/^[a-z_][a-z0-9_]*$/.test(s)) throw new Error('identificador'); return s };
 function cond(col, expr) {
