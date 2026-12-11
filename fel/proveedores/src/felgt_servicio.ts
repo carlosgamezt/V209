@@ -664,7 +664,7 @@ export class ServicioFelGt {
    *  resultado incierto ⇒ «desconocida», documento BLOQUEADO y sin reintento automático; rechazo confirmado ⇒ vuelve a certificado; jamás se anula dos veces. */
   async anular(ctx: ContextoFel, doc: DocumentoFel, a: { motivo: unknown; confirmacion: unknown }) {
     this.#exigir(ctx, "fiscal.anular"); this.#mismaEmpresa(ctx, doc);
-    if (!this.anulacionHabilitada(ctx.empresaId)) throw new ErrorFelGt("ANULACION_NO_HABILITADA", "La anulación contra Digifact TEST no está habilitada en este servidor");
+    if (!this.anulacionHabilitada(ctx.empresaId)) throw new ErrorFelGt("ANULACION_NO_HABILITADA", "La anulación contra Digifact no está habilitada en este servidor");
     const motivo = typeof a.motivo === "string" ? a.motivo.trim() : ""; if (motivo.length < 3 || motivo.length > 200) throw new ErrorFelGt("ENTRADA", "El motivo debe tener de 3 a 200 caracteres");
     if (a.confirmacion !== CONFIRMACION_ANULAR) throw new ErrorFelGt("CONFIRMACION", `Falta la confirmación explícita: escribe ${CONFIRMACION_ANULAR}`);
     const alm = this.d.almacenAnulacion!;
@@ -675,7 +675,7 @@ export class ServicioFelGt {
     if (bloquea) { await this.#aud("digifact_test.anulacion_reutilizada", ctx, { operacion: bloquea.id, estado: bloquea.estado }); return { reutilizada: true as const, anulacion: this.#publicaAnul(bloquea) }; }
     if (doc.estadoFiscal !== "certificado") throw new ErrorFelGt("ESTADO", `Solo se anula un documento certificado (este está en estado fiscal «${doc.estadoFiscal}»)`);
     const opCert = (await this.d.almacen.deDocumento(ctx.empresaId, doc.id)).find((o) => o.estado === "certificada"), aut = opCert?.resultado?.autorizacion;
-    if (!opCert || !aut || aut.toUpperCase().startsWith("SIM-")) throw new ErrorFelGt("ESTADO", "Solo se anula en Digifact TEST un documento certificado en Digifact TEST");
+    if (!opCert || !aut || aut.toUpperCase().startsWith("SIM-")) throw new ErrorFelGt("ESTADO", "Solo se anula en Digifact un documento certificado en Digifact");
     { const au = this.#autoriza(ctx.empresaId); if (au !== opCert.referencia && au !== AUTORIZACION_CICLO) throw new ErrorFelGt("PRUEBA_NO_AUTORIZADA", "Esta prueba no fue autorizada expresamente por la persona responsable: no se envió nada"); }
     const nitReceptor = doc.receptor.id.toUpperCase(), fechaEmision = opCert.fechaEmision.slice(0, 19);
     if (!/^(CF|\d{1,13}|\d{1,11}K)$/.test(nitReceptor)) throw new ErrorFelGt("VALIDACION", "Este receptor no se puede indicar en la anulación de Digifact (solo NIT o Consumidor Final)", [{ campo: "receptor", mensaje: "solo NIT o CF" }]);
@@ -727,7 +727,7 @@ export class ServicioFelGt {
   async conciliarAnulacion(ctx: ContextoFel, anulacionId: unknown) {
     this.#exigir(ctx, "fiscal.conciliar");
     if (typeof anulacionId !== "string") throw new ErrorFelGt("ENTRADA", "Falta la anulación");
-    const alm = this.d.almacenAnulacion; if (!alm) throw new ErrorFelGt("ANULACION_NO_HABILITADA", "La anulación contra Digifact TEST no está habilitada en este servidor");
+    const alm = this.d.almacenAnulacion; if (!alm) throw new ErrorFelGt("ANULACION_NO_HABILITADA", "La anulación contra Digifact no está habilitada en este servidor");
     let an = await alm.obtener(ctx.empresaId, anulacionId); if (!an) throw new ErrorFelGt("NO_ENCONTRADO", "Anulación no encontrada");
     const ahora = this.#ahora().getTime();
     if (an.estado === "anulando" && ahora - an.actualizada > (this.d.enviandoCaducaMs ?? 2 * 60_000)) an = (await alm.transicion(ctx.empresaId, an.id, ["anulando"], { estado: "desconocida", resultado: { motivoDesconocido: "proceso_interrumpido" }, actualizada: ahora })) ?? an;   // el proceso cayó a mitad

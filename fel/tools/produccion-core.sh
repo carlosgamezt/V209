@@ -92,7 +92,7 @@ print("" if "fel_api" in s else ", ".join(s + ["fel_api"]))' <<< "$cfg") || fall
       echo "FEL_DATOS=dataapi"; echo "FEL_IDENTIDAD_SESION=1"; echo "FEL_AUTH=supabase"; echo "FEL_DEMO_BD_URL=$(url_de_rol nexa_app 6543 nexa_app)"; echo "FEL_SISTEMA_URL=$PUB/functions/v1/nexa-sys"
       echo "FEL_PROXY_SECRETO=$(derivar proxy)"; echo "FEL_DEMO_HOSTS=$HOST"; echo "FEL_AUTH_APP_URL=https://$HOST"
       echo "FEL_SYS_BD_URL=$(url_de_rol nexa_sys 6543 nexa_sys)"; echo "FEL_SYS_SECRETO=$(derivar tick)"; echo "FEL_SYS_FISCAL=1"; echo "FEL_AGENTE_EN_SISTEMA=1"
-      printf "FEL_DIGIFACT_PRODUCCION='habilitado'\nFEL_DIGIFACT_PROD_EMPRESA='%s'\nDIGIFACT_PROD_NIT='%s'\nFEL_DIGIFACT_PROD_EMISOR='%s'\nFEL_DIGIFACT_PROD_HUELLA='%s'\nFEL_DIGIFACT_PROD_AUTORIZA='OPERACION'\nFEL_DIGIFACT_NIT_PRODUCCION='habilitado'\nFEL_DIGIFACT_CUI_PRODUCCION='habilitado'\n" "$EMPID" "$NIT" "$EMISOR" "$HUELLA"
+      printf "FEL_DIGIFACT_PRODUCCION='habilitado'\nFEL_DIGIFACT_PROD_EMPRESA='%s'\nDIGIFACT_PROD_NIT='%s'\nFEL_DIGIFACT_PROD_EMISOR='%s'\nFEL_DIGIFACT_PROD_HUELLA='%s'\nFEL_DIGIFACT_PROD_AUTORIZA='OPERACION'\nFEL_DIGIFACT_PROD_ANULACION='habilitado'\nFEL_DIGIFACT_NIT_PRODUCCION='habilitado'\nFEL_DIGIFACT_CUI_PRODUCCION='habilitado'\n" "$EMPID" "$NIT" "$EMISOR" "$HUELLA"
       printf "DIGIFACT_PROD_USERNAME='%s'\nDIGIFACT_PROD_PASSWORD='%s'\n" "$DIGIFACT_PROD_USERNAME" "$DIGIFACT_PROD_PASSWORD"
       # WhatsApp (Cloud API oficial de Meta, Carlos 8-dic-2026: «ya está activo el envío»): el mismo número «Nexa FEL»; identificadores NO secretos en tools/whatsapp-fel-test.ids,
       # el token solo como secreto. Ambiente PRODUCCION: sin lista cerrada de teléfonos. El webhook de estados sigue en el proyecto de pruebas (aquí no se fija su secreto).

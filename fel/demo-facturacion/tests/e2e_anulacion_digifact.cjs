@@ -32,9 +32,9 @@ const AUT = "A7220268-0BCF-4C35-9661-6791E5ADF2DC";
       if (c.documento?.estado_fiscal !== "certificado") throw new Error("no se certificó: " + JSON.stringify(c).slice(0, 200)); return d.documento.id;
     }, n);
     // Digifact TEST SUSTITUIDO: el documento figura certificado en TEST; «anular» y «conciliar-anulacion» guardan lo que la pantalla ENVÍA
-    const simular = async (p, { anulacion = "test", respuesta = "anulada", plazo = null, rechazo = null } = {}) => {
+    const simular = async (p, { anulacion = "test", respuesta = "anulada", plazo = null, rechazo = null, ambiente = "TEST" } = {}) => {
       const env = { anuls: [], posts: { anular: [], conciliar: [] } };
-      await p.route("**/api/digifact/estado", (r) => json(r, { habilitado: true, certificacion: true, consultaNit: false, consultaCui: false, correoDigifact: { habilitado: false }, ambiente: "TEST", produccion: "bloqueada", anulacion, notaCredito: "cerrada", confirmacion: "CERTIFICAR-TEST", almacenamiento: "persistente" }));
+      await p.route("**/api/digifact/estado", (r) => json(r, { habilitado: true, certificacion: true, consultaNit: false, consultaCui: false, correoDigifact: { habilitado: false }, ambiente, produccion: ambiente === "PRODUCCION" ? "habilitada" : "bloqueada", anulacion, notaCredito: "cerrada", confirmacion: "CERTIFICAR-TEST", almacenamiento: "persistente" }));
       await p.route(/\/api\/documentos\/[0-9a-f-]{36}\/digifact(\/[a-z-]+)?$/, async (r) => {
         const rq = r.request(), accion = (/digifact\/([a-z-]+)$/.exec(rq.url()) ?? [])[1], id = /documentos\/([0-9a-f-]{36})/.exec(rq.url())[1];
         if (rq.method() === "GET" && !accion) return json(r, { operaciones: [{ id: "op-1", documentoId: id, referencia: "11111111-2222-4333-8444-555555555555", estado: "certificada", total: "200.00", fechaEmision: "2026-11-24", resultado: { serie: "A7220268", numero: "198134837", autorizacion: AUT } }], anulaciones: env.anuls, plazoAnulacion: plazo });
@@ -95,6 +95,13 @@ const AUT = "A7220268-0BCF-4C35-9661-6791E5ADF2DC";
         await X.p.waitForSelector("#digifact-aviso"); assert.match(await X.p.locator("#digifact-aviso").innerText(), /Fuera de plazo para anular/); assert.equal(X.env.posts.anular.length, 1); assert.equal(await X.p.locator("#digifact-anulada").count(), 0, "el servidor rechazó: no aparece como anulado"); await X.c.close(); }
       { const noVer = { ...PLAZO_VENCIDO, estado: "no_verificable", codigo: "PLAZO_NO_VERIFICABLE", regla: null, venceDia: null, diasRestantes: null, mensaje: "No se pudo verificar el plazo de anulación: la fecha de emisión del documento no es válida. No se envió nada.", sugerencia: undefined };
         const X = await abrir(w, { respuesta: "anulada", plazo: noVer }); await X.p.waitForSelector("#plazo-anulacion"); assert.match(await X.p.locator("#plazo-anulacion").innerText(), /no se pudo verificar/); assert.equal(await X.p.locator("#digifact-anular").isDisabled(), true, "plazo no verificable: botón deshabilitado"); await X.c.close(); }
+      // ===== 6) PRODUCCIÓN (Carlos 11-dic-2026): anulación REAL ante la SAT, sin rótulo de prueba; misma confirmación reforzada y UNA sola petición
+      { const X = await abrir(w, { anulacion: "produccion", ambiente: "PRODUCCION", respuesta: "anulada", plazo: PLAZO_VIGENTE });
+        assert.match(await X.p.locator("#digifact-estado-real").innerText(), /Digifact PRODUCCIÓN.*Anulación: habilitada/s); await X.p.waitForSelector("#digifact-anular"); assert.match(await X.p.locator("#digifact-anular").innerText(), /Anular documento/);
+        await pulsar(X.p, "#digifact-anular"); await X.p.waitForSelector(".anu-dialogo"); const d = await X.p.locator(".anu-dialogo").innerText();
+        assert.match(d, /REAL ante la SAT/); assert.ok(!d.includes("PRUEBA"), "producción: sin rótulo de prueba"); assert.match(await X.p.locator("#anular-rotulo-real").innerText(), /ANULACIÓN REAL/); await sinDesborde(X.p, `${donde} · diálogo real`);
+        await X.p.fill(MOT, "Error en el monto"); await X.p.fill(PAL, "ANULAR"); await pulsar(X.p, "#anular-confirmar"); await X.p.waitForSelector("#digifact-anulada");
+        assert.equal(X.env.posts.anular.length, 1, "UNA sola petición"); const t = await X.p.locator(PANEL).innerText(); assert.ok(!t.includes(ROTULO), "sin rótulo de prueba"); assert.match(t, /Anulado ante la SAT/); await X.c.close(); }
       // ===== 4) una persona sin «fiscal.anular» (emisora) ve el botón deshabilitado
       { const A = await ctxMovil(w); await entrar(A.p, "ana"); const idM = await certificado(A.p, `m${w}`); await A.c.close();   // la emisora no puede certificar: el documento lo certifica ana
         const X = await ctxMovil(w); await entrar(X.p, "marta"); await simular(X.p, {}); await X.p.goto(`${srv.url}/#/f/${idM}`); await X.p.waitForSelector(`${PANEL} #digifact-estado-real`);

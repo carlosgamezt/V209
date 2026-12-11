@@ -20,13 +20,16 @@ export function bloquePlazo(plazo, id = "plazo-anulacion") {   // «id» distint
 }
 
 /** Resuelve con { motivo } si la persona confirma, o con null si cancela o cierra el diálogo. */
-export function confirmarAnulacion({ resumen, nombreCert, prueba = false, plazo = null }) {
+export function confirmarAnulacion({ resumen, nombreCert, prueba = false, real = false, plazo = null }) {
   return new Promise((resolve) => {
     let hecho = false, m; const fin = (v) => { if (hecho) return; hecho = true; obs.disconnect(); resolve(v); };
     const filas = [["Documento", resumen.codigo], ["Receptor", resumen.receptor], ["Total", resumen.total], ["Autorización", resumen.autorizacion]].filter(([, v]) => v);
     const ficha = h("dl", { class: "anu-ficha" }, ...filas.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, String(v))]));
     // prueba = documento certificado en Digifact TEST: anulación REAL de pruebas (rótulo obligatorio, sin valor fiscal); si no, simulación
-    const aviso = h("p", { class: "anu-aviso", role: "note", ...(prueba ? { id: "anular-rotulo-test" } : {}) }, prueba
+    // real = documento certificado en Digifact PRODUCCIÓN: anulación con valor fiscal ante la SAT
+    const aviso = h("p", { class: "anu-aviso", role: "note", ...(prueba ? { id: "anular-rotulo-test" } : real ? { id: "anular-rotulo-real" } : {}) }, real
+      ? "ANULACIÓN REAL ante la SAT. Es definitiva: se envía UNA sola vez a Digifact, el documento queda anulado y no se puede deshacer, editar ni volver a emitir. Si necesitas facturar de nuevo, emite un documento nuevo."
+      : prueba
       ? "PRUEBA (TEST) · SIN VALOR FISCAL. La anulación es definitiva: se envía UNA sola vez a Digifact TEST y el documento no vuelve a emitirse ni se puede editar."
       : `La anulación es definitiva: el documento no vuelve a emitirse ni se puede editar. Es una simulación ante ${nombreCert}; el servidor verifica el plazo de anulación.`);
     const motivo = h("textarea", { rows: 3, maxlength: MOTIVO_MAX, "aria-label": "Motivo de la anulación", placeholder: "Por qué se anula (obligatorio)", oninput: () => validar(true) });
@@ -43,7 +46,7 @@ export function confirmarAnulacion({ resumen, nombreCert, prueba = false, plazo 
       err.textContent = suave ? "" : faltaMotivo ? `Escribe un motivo de al menos ${MOTIVO_MIN} caracteres.` : faltaPalabra ? `Escribe ${PALABRA_ANULAR} para confirmar.` : "";
       return !ok.disabled;
     }
-    m = modal({ titulo: prueba ? "Anular en Digifact TEST · PRUEBA" : "Anular documento (simulado)", ancho: "sm",
+    m = modal({ titulo: real ? "Anular documento · REAL ante la SAT" : prueba ? "Anular en Digifact TEST · PRUEBA" : "Anular documento (simulado)", ancho: "sm",
       contenido: [ficha, bloquePlazo(plazo, "plazo-anulacion-dialogo"), aviso, h("label", { class: "campo" }, h("span", { class: "campo-et" }, "Motivo de la anulación"), motivo, cuenta),
         h("label", { class: "campo" }, h("span", { class: "campo-et" }, `Para confirmar, escribe ${PALABRA_ANULAR}`), palabra), err],
       pie: [boton("Cancelar", { tipo: "sec", id: "anular-cancelar", onclick: () => { m.cerrar(); fin(null); } }), ok] });
