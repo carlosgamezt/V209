@@ -174,6 +174,13 @@ main{padding:16px max(4vw,16px) calc(150px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){.pbar i{animation-duration:2.5s}}
 textarea.autoh{resize:none;overflow:hidden;line-height:1.35;min-height:44px;display:block}
 </style>
+<style>/* v615 · fluidez: respuesta visible al tocar, sin zoom por doble toque y botón «en curso» mientras el servidor confirma */
+button,a,.prod,.chip,.nav,[data-mesa]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:not(:disabled):active,.prod:active,[data-mesa]:active{transform:scale(.97);transition:transform .08s ease-out}
+button{transition:transform .14s ease-out,opacity .14s ease-out}
+button.esp{opacity:.55;pointer-events:none;cursor:progress}
+@media (prefers-reduced-motion:reduce){button:not(:disabled):active,.prod:active,[data-mesa]:active{transform:none}}
+</style>
 <style>/* v615 · Ajustes → Opciones con interruptores (cada restaurante activa lo que necesita) */
 .opc{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .opc>span{display:flex;flex-direction:column;gap:2px}.opc small{color:var(--mut);font-size:13px;line-height:1.35}
@@ -352,7 +359,7 @@ const REAL={
  async guardarConfig(c){const r=await this.t('config').update({datos:c}).eq('empresa_id',S.emp);if(r.error)throw r.error;D.config=c}
 };
 let A=REAL;
-async function hacer(fn,okMsg){if(S.busy)return false;S.busy=true;try{const r=await fn();if(okMsg)toast(typeof okMsg==='function'?okMsg(r):okMsg);return r===undefined?true:r}catch(e){toast(msgErr(e),true);try{if(!S.demo){await A.sync()}}catch(_){}return false}finally{S.busy=false;render()}}
+async function hacer(fn,okMsg){if(S.busy)return false;S.busy=true;const bt=S.btn;S.btn=null;if(bt&&bt.isConnected)bt.classList.add('esp');try{const r=await fn();if(okMsg)toast(typeof okMsg==='function'?okMsg(r):okMsg);return r===undefined?true:r}catch(e){toast(msgErr(e),true);try{if(!S.demo){await A.sync()}}catch(_){}return false}finally{S.busy=false;render()}}
 
 /* ================= vistas ================= */
 const stTag={nuevo:'<span class="tag t-mut">Por enviar</span>',enviado:'',listo:'<span class="tag t-ok">Listo para servir</span>',servido:'<span class="tag t-pri">Servido</span>',anulado:'<span class="tag t-bad">Anulado</span>'};
@@ -620,6 +627,9 @@ function addSheet(p){
 /* agregar sin esperar al servidor: la línea aparece al instante («guardando») y se reemplaza por la guardada; el mesero puede seguir tocando productos.
    Enviar / pedir la cuenta esperan a que terminen de guardarse (nada se queda fuera de la comanda). */
 const PEND=new Set();
+/* v615 · cambio al instante y el servidor confirma detrás (servir, quitar, listo, hecho, agotado): no bloquea otros toques; si el servidor lo rechaza, se avisa y se recarga lo real */
+function rapido(local,remoto,okMsg){S.btn=null;try{local()}catch(_){}render();if(okMsg)toast(okMsg);if(S.demo)return;
+  const pr=remoto().catch(async e=>{toast(msgErr(e),true);try{await A.cargar()}catch(_){}render()}).finally(()=>{PEND.delete(pr);renderSuave()});PEND.add(pr)}
 function agregarYa(cid,p,cant,mods,nota){const now=new Date().toISOString(),tmp={id:-(Date.now()+Math.random()),cuenta_id:cid,producto_id:p.id,nombre:p.nombre,precio:p.precio,cantidad:cant,modificadores:mods,nota,asiento:1,estacion:p.estacion,estado:'nuevo',hecho:false,comanda_id:null,pago_id:null,creado_en:now,actualizado_en:now,_tmp:1};
   D.lineas.push(tmp);render();toast(`${cant} × ${p.nombre} agregado`);
   const quita=()=>{const i=D.lineas.indexOf(tmp);if(i>=0)D.lineas.splice(i,1)};
@@ -690,7 +700,7 @@ async function ejemplo(){const keep=D;const tmp={productos:[],mesas:[]};D=Object
 document.addEventListener('click',async e=>{
   if(e.target.closest('#modal'))return;
   const b=e.target.closest('[data-go],[data-mesa],[data-cta],[data-tab],[data-cat],[data-add],[data-del],[data-serve],[data-void],[data-act],[data-bump],[data-line],[data-agot],[data-caja],[data-split],[data-n],[data-tip],[data-pay],[data-gtab],[data-saveprod],[data-savemesa],[data-fel],[data-felv]');
-  if(!b||S.busy)return;const d=b.dataset;
+  if(!b)return;const d=b.dataset;S.btn=b;
   if(d.felv)return felVer(+d.felv);
   if(d.fel){const c=D.pagos.find(p=>p.id===+d.fel);if(c&&!S.felEtq[c.id]){const cu=D.cuentas.find(x=>x.id===c.cuenta_id);if(cu)S.felEtq[c.id]=cu.etiqueta}return felModal(+d.fel,false)}
   if(d.go)return go(d.go);
@@ -703,12 +713,12 @@ document.addEventListener('click',async e=>{
   if(d.tab){S.cuenta=+d.tab;return render()}
   if(d.cat){S.cat=d.cat;return render()}
   if(d.add)return addSheet(P_(+d.add));
-  if(d.del)return hacer(()=>A.quitar(+d.del));
-  if(d.serve)return hacer(()=>A.servir(+d.serve));
+  if(d.del){const id=+d.del;return rapido(()=>DEMO.quitar(id),()=>A.quitar(id))}
+  if(d.serve){const id=+d.serve;return rapido(()=>DEMO.servir(id),()=>A.servir(id))}
   if(d.void)return voidItem(D.lineas.find(l=>l.id===+d.void));
-  if(d.bump){const k=D.comandas.find(x=>x.id===+d.bump);return hacer(()=>A.comandaEstado(k.id,d.to),d.to==='lista'?`${k.etiqueta}: ${k.estacion==='cocina'?'comida':'bebidas'} lista`:null)}
-  if(d.line){const l=D.lineas.find(x=>x.id===+d.line);return hacer(()=>A.hecho(l.id,!l.hecho))}
-  if(d.agot){const p=P_(+d.agot);return hacer(()=>A.agotado(p.id,!p.agotado),p.agotado?`${p.nombre} disponible otra vez`:`${p.nombre} marcado agotado`)}
+  if(d.bump){const k=D.comandas.find(x=>x.id===+d.bump);if(!k)return;const to=d.to;return rapido(()=>DEMO.comandaEstado(k.id,to),()=>A.comandaEstado(k.id,to),to==='lista'?`${k.etiqueta}: ${k.estacion==='cocina'?'comida':'bebidas'} lista`:null)}
+  if(d.line){const l=D.lineas.find(x=>x.id===+d.line);if(!l)return;const v=!l.hecho;return rapido(()=>DEMO.hecho(l.id,v),()=>A.hecho(l.id,v))}
+  if(d.agot){const p=P_(+d.agot);if(!p)return;const v=!p.agotado;return rapido(()=>DEMO.agotado(p.id,v),()=>A.agotado(p.id,v),v?`${p.nombre} marcado agotado`:`${p.nombre} disponible otra vez`)}
   if(d.caja){S.caja=+d.caja;S.sel={};S.recv='';return render()}
   if(d.split){S.split=d.split;S.sel={};return render()}
   if(d.n){S.partes[S.caja]=Math.min(30,Math.max(1,(S.partes[S.caja]||S.n)+ +d.n));return render()}
@@ -717,10 +727,10 @@ document.addEventListener('click',async e=>{
   if(d.gtab){S.gtab=d.gtab;return render()}
   if(d.saveprod){const tr=b.closest('tr'),f=k=>tr.querySelector(`[data-f="${k}"]`);const p={nombre:f('nombre').value.trim(),categoria:f('categoria').value.trim()||'General',precio:r2(parseFloat(String(f('precio').value).replace(',','.'))),estacion:f('estacion').value||null,modificadores:modsParse(f('modificadores').value),activo:f('activo').checked};
     if(!p.nombre||!(p.precio>=0))return toast('Escribe el nombre y un precio válido',true);if(d.saveprod!=='nuevo')p.id=+d.saveprod;else p.orden=D.productos.length;
-    return hacer(async()=>{await A.guardarProducto(p);if(!S.demo)await A.cargar()},d.saveprod==='nuevo'?'Producto agregado':'Producto guardado')}
+    return hacer(async()=>{await A.guardarProducto(p);if(!S.demo)await A.sync()},d.saveprod==='nuevo'?'Producto agregado':'Producto guardado')}
   if(d.savemesa){const tr=b.closest('tr'),f=k=>tr.querySelector(`[data-f="${k}"]`);const m={codigo:f('codigo').value.trim(),zona:f('zona').value.trim()||'Salón',sillas:parseInt(f('sillas').value,10)||0,redonda:f('redonda').checked,orden:parseInt(f('orden').value,10)||0,activa:f('activa').checked};
     if(!m.codigo)return toast('Escribe el código de la mesa',true);if(d.savemesa!=='nuevo')m.id=+d.savemesa;
-    return hacer(async()=>{await A.guardarMesa(m);if(!S.demo)await A.cargar();else if(!m.activa)D.mesas=D.mesas.filter(x=>x.activa!==false)},d.savemesa==='nuevo'?'Mesa agregada':'Mesa guardada')}
+    return hacer(async()=>{await A.guardarMesa(m);if(!S.demo)await A.sync();else if(!m.activa)D.mesas=D.mesas.filter(x=>x.activa!==false)},d.savemesa==='nuevo'?'Mesa agregada':'Mesa guardada')}
   const act=d.act;
   if(act==='send'){const cid=S.cuenta;return hacer(async()=>{await esperarGuardado();return A.enviar(cid)},r=>{const p=[];if(r&&r.cocina)p.push('Cocina');if(r&&r.barra)p.push('Barra');return p.length?`Comanda enviada a ${p.join(' y ')}`:'Pedido registrado'})}
   if(act==='cuenta'){const cid=S.cuenta;return hacer(async()=>{await esperarGuardado();return A.pedirCuenta(cid)},'La caja ya tiene la cuenta lista')}

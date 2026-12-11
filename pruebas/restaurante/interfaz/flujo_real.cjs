@@ -52,7 +52,11 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await cocina.waitForSelector('.tk:has(b:text-is("M1"))');
   ok(await cocina.locator('.tk:has-text("Limonada")').count() === 0, 'cocina no ve las bebidas');
   ok(await cocina.locator('.tk:has-text("Sin chirmol")').count() === 1, 'la nota llega a cocina');
-  await cocina.click('.tk:has(b:text-is("M1")) [data-bump]'); await cocina.waitForSelector('.tk:has(b:text-is("M1")) .tag:text("Preparando")');
+  // fluidez: con el servidor lento (1.5 s), el toque se ve al instante y no bloquea otros toques
+  await cocina.route('**/rest/v1/rpc/comanda_estado', async r => { await new Promise(x => setTimeout(x, 1500)); await r.continue() });
+  const t0 = Date.now(); await cocina.click('.tk:has(b:text-is("M1")) [data-bump]'); await cocina.waitForSelector('.tk:has(b:text-is("M1")) .tag:text("Preparando")', { timeout: 1200 });
+  ok(Date.now() - t0 < 1000, 'cocina: «Preparando» aparece al instante aunque el servidor tarde 1.5 s (' + (Date.now() - t0) + ' ms)');
+  await cocina.waitForTimeout(1700); await cocina.unroute('**/rest/v1/rpc/comanda_estado');
   await cocina.click('.tk:has(b:text-is("M1")) [data-bump]'); await cocina.waitForSelector('.tk:has(b:text-is("M1")) .tag:text("Lista")');
   await cocina.click('.chip[data-agot]:has-text("Pepián")'); await cocina.waitForSelector('text=Pepián de pollo marcado agotado');
   // el mesero recibe «listo» por la sincronización incremental (≤ 4 s)
