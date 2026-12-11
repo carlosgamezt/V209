@@ -188,7 +188,7 @@ textarea.autoh{resize:none;overflow:hidden;line-height:1.35;min-height:44px;disp
 <nav class="tabbar" id="tabbar" hidden></nav>
 <div id="modal"></div>
 <div id="gate"></div>
-<script src="config.js"></script><script src="supabase.js"></script>
+<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=613"></script>
 <script>
 {
 /* NEXA Restaurantes · interfaz del módulo local «restaurante» de CORE (esquema res). Misma sesión de NEXA (mismo origen).
@@ -754,10 +754,14 @@ async function boot(){verNexa();
   try{let r=await S.sb.schema('api').rpc('mi_contexto');if(r.error&&/CORE_SESION_NO_VIVA/.test(r.error.message||'')){await S.sb.auth.refreshSession().catch(()=>{});r=await S.sb.schema('api').rpc('mi_contexto')}if(r.error)throw r.error;S.me=r.data||{};const em=String(session.user&&session.user.email||'').toLowerCase();S.me.usuario=em.split('@')[0]}
   catch(e){if(/CORE_SESION_NO_VIVA|CORE_NO_AUTENTICADO/.test(String(e&&e.message)))return gate('Entra de nuevo','Tu sesión se cerró. <a href="./">Entra a NEXA</a> con tu usuario y tu contraseña.');return gate('No se pudo validar tu acceso',esc(msgErr(e)))}
   try{const r=await S.sb.schema('api').rpc('mi_debe_cambiar');if(r&&!r.error&&r.data===true)return gate('Crea tu contraseña','Entraste con una contraseña temporal. <a href="./">Entra a NEXA</a> para crear la tuya y vuelve aquí.')}catch(_){}
+  /* v613 · solo el creador: elige restaurante al entrar (una consulta; el servidor valida). Los demás siguen igual. */
+  let nxe=null;if(window.NXE){nxe=await NXE.iniciar({sb:S.sb,me:S.me,modulo:'restaurante',titulo:'¿A qué restaurante entras?',app:'NEXA Restaurantes',buscar:'Buscar restaurante',guardar:id=>{try{localStorage.setItem('mesa.emp',id)}catch(_){}}});
+    if(nxe){try{localStorage.setItem('mesa.emp',nxe.id)}catch(_){}if(nxe.entro){const r=await S.sb.schema('api').rpc('mi_contexto');if(!r.error&&r.data)S.me=Object.assign(r.data,{usuario:S.me.usuario})}}}
   const emps=(S.me.empresas||[]).filter(e=>(e.modulos||[]).some(m=>m&&m.modulo==='restaurante')&&(e.roles||[]).some(r=>String(r).startsWith('restaurante.')));
   if(!emps.length)return gate('Sin acceso a NEXA Restaurantes',S.me&&S.me.plataforma?'Ninguna empresa tiene NEXA Restaurantes activo con un rol para ti. En <a href="core.html">Panel CORE</a> activa el módulo «restaurante» para la empresa y date el rol Administrador; luego vuelve aquí.':'Ninguna de tus empresas tiene NEXA Restaurantes activo con un rol para ti. <a href="./">Volver a NEXA</a>');
   let pref=null;try{pref=localStorage.getItem('mesa.emp')}catch(_){}
   const e=emps.find(x=>x.id===pref)||emps[0];S.emp=e.id;S.empNombre=e.nombre||'';S.P=permisosDe(e);
+  if(window.NXE)NXE.montar({id:e.id,nombre:S.empNombre,entro:!!(nxe&&nxe.entro),usuarios:nxe?nxe.usuarios:1});
   try{await A.cargar()}catch(err){return gate('No se pudieron cargar los datos',esc(msgErr(err)))}
   try{A.escuchar()}catch(_){RT.ok=false}
   entrar();

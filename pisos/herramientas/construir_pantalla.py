@@ -30,7 +30,7 @@ CAMBIOS = [
   ('      <label for="rol">Ver como (prototipo)</label>\n      <select id="rol"><option value="ger">Gerente general</option><option value="ven">Vendedor</option><option value="bod">Bodega</option></select>\n',
    '      <div id="rolbox" style="display:contents"><label for="rol">Ver como (prototipo)</label>\n      <select id="rol"><option value="ger">Gerente general</option><option value="ven">Vendedor</option><option value="bod">Bodega</option></select></div>\n', 1),
   ('      <span style="margin-top:6px">Prototipo:', '      <span id="realpie"></span>\n      <span id="protonote" style="margin-top:6px">Prototipo:', 1),
-  ('<div id="modal"></div>', '<div id="modal"></div>\n<div id="gate"></div>\n<script src="config.js"></script><script src="supabase.js"></script>', 1),
+  ('<div id="modal"></div>', '<div id="modal"></div>\n<div id="gate"></div>\n<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=613"></script>', 1),
   # --- guardar: en REAL solo la sucursal elegida (los datos viven en el servidor) ---
   ("const save=()=>{try{", "const save=()=>{if(REAL){try{localStorage.setItem('pisos.ui',JSON.stringify({suc:st.suc}))}catch(e){}return}try{", 1),
   ("bod:['inicio','despachos','existencias','catalogo','como']})[st.rol].includes(k);", "bod:['inicio','despachos','existencias','catalogo','como']})[st.rol].includes(k)&&!(REAL&&(k==='como'||(R.lector&&['vender','ajustes','despachos'].includes(k))));", 1),

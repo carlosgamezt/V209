@@ -210,10 +210,14 @@ async function boot(){
   try{let r=await R.sb.schema('api').rpc('mi_contexto');if(r.error&&/CORE_SESION_NO_VIVA/.test(r.error.message||'')){await R.sb.auth.refreshSession().catch(()=>{});r=await R.sb.schema('api').rpc('mi_contexto')}if(r.error)throw r.error;R.me=r.data||{}}
   catch(e){if(/CORE_SESION_NO_VIVA|CORE_NO_AUTENTICADO/.test(String(e&&e.message)))return gate('Entre de nuevo','Su sesión se cerró. <a href="./">Entre a NEXA</a> con su usuario y contraseña.');return gate('No se pudo validar su acceso',esc(msgErr(e)))}
   try{const r=await R.sb.schema('api').rpc('mi_debe_cambiar');if(r&&!r.error&&r.data===true)return gate('Cree su contraseña','Entró con una contraseña temporal. <a href="./">Entre a NEXA</a> para crear la suya y vuelva aquí.')}catch(_){}
+  /* v613 · solo el creador: elige la empresa al entrar (una consulta; el servidor valida). Los demás siguen igual. */
+  let nxe=null;if(window.NXE){nxe=await NXE.iniciar({sb:R.sb,me:R.me,modulo:'pisos',titulo:'¿A qué empresa entra?',app:'NEXA Pisos',buscar:'Buscar empresa',tras:'.mtop',guardar:id=>{try{localStorage.setItem('pisos.emp',id)}catch(_){}}});
+    if(nxe){try{localStorage.setItem('pisos.emp',nxe.id)}catch(_){}if(nxe.entro){const r=await R.sb.schema('api').rpc('mi_contexto');if(!r.error&&r.data)R.me=r.data}}}
   const emps=(R.me.empresas||[]).filter(e=>(e.modulos||[]).some(m=>m&&m.modulo==='pisos')&&(e.roles||[]).some(r=>String(r).startsWith('pisos.')));
   if(!emps.length)return gate('Sin acceso a NEXA Pisos',R.me&&R.me.plataforma?'Ninguna empresa tiene NEXA Pisos activo con un rol para usted. En <a href="core.html">Panel CORE</a> active el módulo «pisos» para la empresa y dese el rol Gerente; luego vuelva aquí.':'Ninguna de sus empresas tiene NEXA Pisos activo con un rol para usted. <a href="./">Volver a NEXA</a>');
   let pref=null;try{pref=localStorage.getItem('pisos.emp')}catch(_){}
   const e=emps.find(x=>x.id===pref)||emps[0];R.emp=e.id;R.empNombre=e.nombre||e.nombre_comercial||'';S.emp.E1.n=S.emp.E1.c=R.empNombre;
+  if(window.NXE)NXE.montar({id:e.id,nombre:R.empNombre,entro:!!(nxe&&nxe.entro),usuarios:nxe?nxe.usuarios:1});
   const roles=(e.roles||[]).filter(r=>String(r).startsWith('pisos.')).map(r=>String(r).slice(6));R.P={};roles.forEach(r=>(ROLP[r]||[]).forEach(k=>R.P[k]=true));
   st.rol=R.P['inventario.gestionar']?'ger':R.P['venta.vender']?'ven':R.P['traslados.operar']?'bod':'ger';R.lector=!R.P['venta.vender']&&!R.P['traslados.operar'];
   pieReal();st.suc='';
