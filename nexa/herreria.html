@@ -279,13 +279,13 @@ body.sin-app .app,body.sin-app .tabbar{display:none}
   <aside class="side">
     <div class="brand"><span class="logo"><svg class="ic" viewBox="0 0 24 24"><path d="M5 3v18M19 3v18M5 8h14M5 13h14M5 18h14"/></svg></span><div>Nexa Herrería<small id="negnom"></small></div></div>
     <div id="nav"></div>
-    <div class="foot"><a class="btn sm" href="./#apps" style="justify-content:flex-start">‹ Volver a Nexa</a></div>
+    <div class="foot"><span data-nxv></span></div>
   </aside>
   <main id="main"><div class="empty">Cargando…</div></main>
 </div>
 <nav class="tabbar" id="tabbar"></nav>
 <div id="modal"></div>
-<script src="config.js"></script><script src="supabase.js"></script>
+<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-volver.js?v=614"></script>
 <script>
 /* NEXA · Herrería (R01, v600, 9-dic-2026). Pedidos de estantes, cobros con recibo, venta rápida con existencia, caja y clientes.
    Datos en Supabase de CORE por funciones api.her_* (el servidor autoriza: dueño o ayudante del negocio; el ayudante no ve precios ni dinero).
@@ -338,7 +338,7 @@ function renderNav(){
  document.getElementById('tabbar').innerHTML=tb.map(([k,l,i])=>k==='+'?`<button onclick="nuevoMenu()" aria-label="Nuevo"><span class="plus">${ic('plus')}</span></button>`:`<button class="${S.v===k||(S.v==='trabajo'&&k==='trabajos')?'on':''}" onclick="go('${k}')">${ic(i)}${l}</button>`).join('');
 }
 function go(v,id,atras){if(!atras&&(S.v!==v||S.id!==(id||null)))S.prev.push([S.v,S.id]);if(S.prev.length>30)S.prev.shift();S.v=v;S.id=id||null;render();document.getElementById('main').scrollTop=0;window.scrollTo(0,0)}
-function mtop(){return`<div class="mtop"><b>${esc(NEG.nombre||'Herrería')}</b><button class="btn sm" onclick="go('cuenta')" aria-label="Cuenta">${esc(INI())}</button></div>`}
+function mtop(){return`<div class="mtop"><span data-nxv></span><b>${esc(NEG.nombre||'Herrería')}</b><button class="btn sm" onclick="go('cuenta')" aria-label="Cuenta">${esc(INI())}</button></div>`}
 function render(){const nn=document.getElementById('negnom');if(nn)nn.textContent=NEG.nombre||'';renderNav();const m=document.getElementById('main');m.innerHTML=mtop()+(V[S.v]||V.inicio)()}
 
 function traRow(t){const c=cliOf(t),[dl,dc]=dinero(t);const ayu=S.rol==='ayu';

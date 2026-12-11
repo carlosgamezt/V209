@@ -174,9 +174,14 @@ main{padding:16px max(4vw,16px) calc(150px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){.pbar i{animation-duration:2.5s}}
 textarea.autoh{resize:none;overflow:hidden;line-height:1.35;min-height:44px;display:block}
 </style>
+<style>/* v614 · barra superior en el teléfono con «‹ NEXA» y la versión (en PC siguen en el menú lateral) */
+.rtop{display:none}
+@media(max-width:900px){.app{grid-template-rows:auto minmax(0,1fr)}.rtop{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) max(4vw,16px) 8px;background:rgba(255,255,255,.85);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--line);min-width:0}.rtop b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body.demo .rtop{display:none}}
+</style>
 <link rel="stylesheet" href="apple/nexa-apple-fijo.css?v=1">
 </head><body>
 <div class="app" id="app" hidden>
+  <header class="rtop"><span data-nxv></span><b>Nexa Restaurantes</b></header>
   <aside class="side">
     <div class="brand"><div class="logo">N</div>Nexa Restaurantes</div>
     <div id="nav"></div>
@@ -188,7 +193,7 @@ textarea.autoh{resize:none;overflow:hidden;line-height:1.35;min-height:44px;disp
 <nav class="tabbar" id="tabbar" hidden></nav>
 <div id="modal"></div>
 <div id="gate"></div>
-<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=613"></script>
+<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=613"></script><script src="apple/nx-volver.js?v=614"></script>
 <script>
 {
 /* NEXA Restaurantes · interfaz del módulo local «restaurante» de CORE (esquema res). Misma sesión de NEXA (mismo origen).
@@ -747,7 +752,7 @@ function permisosDe(e){const P={};(e.roles||[]).filter(r=>String(r).startsWith('
 function entrar(){$('#gate').innerHTML='';$('#app').hidden=false;const vs=vistas();if(!vs.length)return gate('Sin permisos en NEXA Restaurantes','Tu usuario no tiene un rol de restaurante. Pide al administrador que te lo asigne.');const h=location.hash.slice(1);S.v=vs.some(v=>v[0]===h)?h:vs[0][0];render()}
 async function verNexa(){try{const r=await fetch('version.json?_='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(/^v\d+$/.test((j&&j.v)||'')){S.ver=j.v;if(S.v)nav()}}catch(e){}}
 async function boot(){verNexa();
-  if(demoPermitido()){S.demo=true;A=DEMO;DEMO.seed();S.me={nombre:'Ana López'};S.empNombre='Restaurante de prueba';const rol=new URLSearchParams(location.search).get('rol')||'administrador';(ROLES[rol]||ROLES.administrador).forEach(k=>S.P[k]=true);return entrar()}
+  if(demoPermitido()){S.demo=true;document.body.classList.add('demo');A=DEMO;DEMO.seed();S.me={nombre:'Ana López'};S.empNombre='Restaurante de prueba';const rol=new URLSearchParams(location.search).get('rol')||'administrador';(ROLES[rol]||ROLES.administrador).forEach(k=>S.P[k]=true);return entrar()}
   const cfg=window.PA_CONFIG;if(!cfg||!window.supabase)return gate('No se pudo cargar la configuración','Recarga la página.');
   S.sb=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
   const{data:{session}}=await S.sb.auth.getSession();if(!session)return gate('Inicia sesión en NEXA','NEXA Restaurantes usa tu misma sesión de NEXA. <a href="./">Ir a NEXA</a> y vuelve aquí.');

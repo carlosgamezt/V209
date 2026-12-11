@@ -19,6 +19,7 @@ var d=t==='oscuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matc
 @keyframes pbm{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
 .pst small{display:block;margin-top:4px;font-size:12.5px;color:var(--mut)}.pst .okt{color:#1a7f37}.pst .malt{color:#b42318}
 #realpie{font-size:12.5px;color:var(--mut);line-height:1.5}
+body:not(.demo) .mtop [data-nxv]:not(:empty)+.logo{display:none}
 @media print{.side,.tabbar,#mbar,.sheet .ft,.x-btn{display:none!important}.ov{position:static!important;background:none!important}.sheet{box-shadow:none!important;max-height:none!important}}
 /* VOICE: herramienta de mostrador para vendedores de pisos: segura, rápida, sin adornos
    IDEA: la libreta del vendedor de cerámica (medidas → cajas → de qué bodega sale) hecha app
@@ -386,7 +387,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 <div id="mbar"></div>
 <div id="modal"></div>
 <div id="gate"></div>
-<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=613"></script>
+<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=613"></script><script src="apple/nx-volver.js?v=614"></script>
 <script>
 {
 const I={
@@ -1179,7 +1180,7 @@ function render(keep){
  $('#suc').innerHTML=S.suc.map(s=>`<option value="${s.id}" ${s.id===st.suc?'selected':''}>${esc(s.n)}${s.e!=='E1'?' · otra empresa':''}</option>`).join('');
  $('#rol').value=st.rol;let t='auto';try{t=localStorage.getItem('nexa_tema')||'auto'}catch(e){}$('#tema').value=t;
  const main=$('#main'),sc=main.scrollTop;
- main.innerHTML=`<div class="mtop"><span class="logo">${ic('grid')}</span><b>Nexa Pisos<small>${esc(VIEWS[st.v][0])}</small></b><select id="sucm" aria-label="Sucursal">${S.suc.map(s=>`<option value="${s.id}" ${s.id===st.suc?'selected':''}>${esc(s.n)}</option>`).join('')}</select></div>`+(REAL&&(!S.suc.length||!S.prod.length)?vacio():VIEWS[st.v][2]());
+ main.innerHTML=`<div class="mtop"><span data-nxv></span><span class="logo">${ic('grid')}</span><b>Nexa Pisos<small>${esc(VIEWS[st.v][0])}</small></b><select id="sucm" aria-label="Sucursal">${S.suc.map(s=>`<option value="${s.id}" ${s.id===st.suc?'selected':''}>${esc(s.n)}</option>`).join('')}</select></div>`+(REAL&&(!S.suc.length||!S.prod.length)?vacio():VIEWS[st.v][2]());
  if(keep)main.scrollTop=sc;
  const t2=totales(st.cart);
  $('#mbar').innerHTML=st.v==='vender'&&(st.cart.lin.length||st.cart.acc.length)?`<button class="mbar" data-act="cobroSheet"><b>Cobrar · ${st.cart.lin.length} piso(s)<small>${f2(t2.m2)} m² · ${f2(t2.kg)} kg</small></b><span>${q(t2.total)}</span></button>`:'';
