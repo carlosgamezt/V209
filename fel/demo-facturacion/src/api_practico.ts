@@ -19,7 +19,8 @@ import { EXTRA, esMaestro } from "./mundo_practico.ts";
 import { Sesiones } from "./sesiones.ts";
 import type { Persona } from "./almacen.ts";
 import { contextoActual } from "./identidad_sesion.ts";
-import { FORMATOS_PDF, type FormatoPdf, ivaIncluidoPdf, pdfDemo } from "./pdf_demo.ts";
+import { FORMATOS_PDF, type FormatoFactura, type FormatoPdf, ivaIncluidoPdf, normalizarFormato, pdfDemo } from "./pdf_demo.ts";
+import { deBase64 } from "./logotipo.ts";
 import { leerDteCertificado } from "../../proveedores/src/xml_certificado.ts";
 import { urlVerificadorSat } from "./qr.ts";
 /** Suma de importes decimales en texto (centavos exactos, sin flotantes). */
@@ -163,6 +164,17 @@ export function crearPractico(bd: BdDemo, d: Deps) {
       const { m, ruta, a } = c; let r: RegExpExecArray | null; const E = d.emp();
       // WhatsApp tras certificar: solo si el servidor lo ofrece (FEL_WHATSAPP_AUTOMATICO) Y quien certifica marcó la casilla. Va en segundo plano: la certificación no espera a Meta.
       /** El PDF con formato de NEXA (carta, a4, ticket) de un documento de la empresa de la sesión: el de «PDF de NEXA» y el que se envía por WhatsApp (identidad de NEXA, Carlos 7-dic). */
+      /** Formato de factura de la empresa (M-Z29, Ajustes › Formato de factura). Sin la función en la base o sin fila: el formato por defecto. */
+      let formatoMemo: FormatoFactura | undefined;
+      const formatoEmpresa = async (): Promise<FormatoFactura> => { if (formatoMemo) return formatoMemo; try { formatoMemo = normalizarFormato(bd.lecturaApi ? await bd.lecturaApi("formato_factura") : null); } catch { formatoMemo = normalizarFormato(null); } return formatoMemo; };
+      /** Logotipo de la empresa para el PDF, solo si es JPEG (el PDF lo inserta tal cual). Cualquier fallo: sin logotipo. */
+      const logoJpeg = async (): Promise<Uint8Array | undefined> => { try {
+        const meta = await bd.rpc("fel_op_logotipo_meta", { p_actor: a.id, p_empresa: E }) as { existe?: boolean; mime?: string; sha256?: string } | null;
+        if (!meta?.existe || meta.mime !== "image/jpeg" || !meta.sha256) return undefined;
+        const l = await bd.rpc("fel_op_logotipo_leer", { p_actor: a.id, p_empresa: E, p_sha256: meta.sha256 }) as { base64?: string } | null; return l?.base64 ? deBase64(l.base64) : undefined;
+      } catch { return undefined; } };
+      /** PDF que se ENVÍA (WhatsApp, aviso de anulación): carta o ticket según el formato de la empresa. */
+      const pdfEnvio = async (docId: string) => (await pdfNexaDe(docId, (await formatoEmpresa()).envio === "ticket" ? "ticket" : "carta")).bytes;
       const pdfNexaDe = async (docId: string, fmt: FormatoPdf): Promise<{ bytes: Uint8Array; borrador: unknown }> => {
         const det = await c.detalle(docId) as { documento: Obj; lineas: Obj[] }; const emp = bd.lecturaApi ? (({ razon_social, nit }) => ({ razon_social, nit }))(((await bd.lecturaApi("empresa_contexto")) as { empresa: { razon_social: string; nit: string } }).empresa) : (await bd.filas<Obj>("select razon_social, nit from public.empresas where id = $1", [E]))[0]; const dc = det.documento;
         const ESTADO: Record<string, string> = { ninguno: "Sin estado fiscal", pendiente_certificacion: "Pendiente de certificación (simulación)", por_verificar: "Por verificar (simulación)", certificado: "Certificado en SIMULACIÓN", rechazado: "Rechazado (simulación)", anulado: "Anulado (simulación)", anulacion_solicitada: "Anulación solicitada (simulación)" };
@@ -177,6 +189,8 @@ export function crearPractico(bd: BdDemo, d: Deps) {
           xml: { comercial: x.emisor.nombreComercial, establecimiento: x.emisor.establecimiento, direccion: x.emisor.direccion ?? "", receptorDireccion: x.receptor.direccion ?? "", fechaEmision: x.fechaEmision, moneda: x.moneda }, subtotal: sumaDec(x.items.map((i) => i.precio)), descuento: sumaDec(x.items.map((i) => i.descuento)),
           fiscal: { impuestos: x.totales.impuestos, total: x.totales.granTotal, frases: x.frases.map((f) => f.texto ?? `Frase ${f.tipo}, escenario ${f.escenario}`), ...(x.abonos ? { abonos: x.abonos } : {}) },
           certificador: { nombre: x.certificacion.nombre, nit: x.certificacion.nit, fecha: x.certificacion.fecha }, ...(x.emisor.nit && x.receptor.id ? { qr: urlVerificadorSat({ autorizacion: x.certificacion.autorizacion, nitEmisor: x.emisor.nit, idReceptor: x.receptor.id, granTotal: x.totales.granTotal }) } : {}) } : {};   // QR del verificador de la SAT: solo con datos del XML
+        // documento certificado de verdad: con el formato elegido por la empresa (estilo, color, logotipo) — solo diseño, el contenido fiscal sigue siendo el del XML
+        const est = modoPdf === "oficial" ? await formatoEmpresa() : undefined, conEstilo = est ? { estilo: est, ...(est.sinLogo ? {} : { logo: await logoJpeg() }) } : {};
         return { borrador: dc.numero_borrador, bytes: pdfDemo({ empresa: String(emp.razon_social), nit: String(emp.nit), receptor: String(dc.cliente_nombre ?? "Sin receptor"), receptorId: `${dc.cliente_tipo ?? ""} ${dc.cliente_numero ?? ""}`.trim(), fecha: f || "—", numeroBorrador: `BR-${String(dc.numero_borrador).padStart(4, "0")}`,
           estado: dc.estado_fiscal === "ninguno" ? (dc.estado_preparacion === "revisado" ? "Revisado" : "Borrador") : (ESTADO[String(dc.estado_fiscal)] ?? String(dc.estado_fiscal)).replace(/\(simulación\)$/, modoPdf === "prueba" ? "(prueba TEST)" : modoPdf === "oficial" ? "" : "(simulación)").replace(/en SIMULACIÓN$/, modoPdf === "prueba" ? "en TEST (pruebas)" : modoPdf === "oficial" ? "" : "en SIMULACIÓN").trim(), serie: dc.serie as string | null, numero: dc.numero_fiscal as string | null, autorizacion: dc.autorizacion_sat as string | null, formato: fmt, modo: modoPdf,
           tipo: (() => { const t = tipoDte(String(dc.tipo_dte ?? "FACT")); const ro = dc.referencia_origen as Obj | null;
@@ -186,13 +200,13 @@ export function crearPractico(bd: BdDemo, d: Deps) {
           fechaAnulacion: dc.anulado_en ? new Date(String(dc.anulado_en)).toISOString().slice(0, 10).split("-").reverse().join("/") : undefined,
           lineas: det.lineas.map((l) => ({ descripcion: String(l.descripcion), cantidad: String(l.cantidad), precio: String(l.precio_unitario), neto: String((l.importes as Obj)?.neto ?? "0") })), subtotal: String(dc.subtotal ?? dc.base_imponible), descuento: String(dc.descuento_total ?? "0"), base: String(dc.base_imponible), ...(() => { const iv = ivaIncluidoPdf(det.lineas.map((l) => String((l.importes as Obj)?.neto ?? "0"))), ex = tipoDte(String(dc.tipo_dte ?? "FACT"));
             if (ex?.sinImpuestos) return { iva: { gravable: iv.total, iva: "0.00", total: iv.total }, sinIva: true, exento: (ex.frasesPropias ?? []).map((f) => FRASES_SAT[`${f.tipo}/${f.escenario}`]?.[0] ?? "").filter(Boolean) };   // FPEQ: sin IVA, con su frase de la SAT
-            return ex?.itemsExentos ? { iva: { gravable: iv.total, iva: "0.00", total: iv.total }, exento: ex.leyendasExencion ?? ["Exento del IVA"] } : { iva: iv }; })(), ...xmlPdf }) };   // RECI: exento del IVA (igual que lo enviado a Digifact)
+            return ex?.itemsExentos ? { iva: { gravable: iv.total, iva: "0.00", total: iv.total }, exento: ex.leyendasExencion ?? ["Exento del IVA"] } : { iva: iv }; })(), ...xmlPdf, ...conEstilo }) };   // RECI: exento del IVA (igual que lo enviado a Digifact)
       };
-      const alCertificar = (docId: string, b: Record<string, unknown>) => { if (d.whatsapp?.automatico && b.enviar_whatsapp === true) d.whatsapp.enviarEnSegundoPlano({ empresaId: E, actorId: a.id, permisos: [] }, { documentoId: docId, telefono: typeof b.telefono === "string" ? b.telefono : undefined, clave: `auto:${docId}`, pdfNexa: async () => (await pdfNexaDe(docId, "carta")).bytes }); };
-      const alAnular = (docId: string) => { d.whatsapp?.avisarAnulacion({ empresaId: E, actorId: a.id, permisos: [] }, docId, async () => (await pdfNexaDe(docId, "carta")).bytes); };   // solo si ya salió por WhatsApp y hay plantilla de anulación
+      const alCertificar = (docId: string, b: Record<string, unknown>) => { if (d.whatsapp?.automatico && b.enviar_whatsapp === true) d.whatsapp.enviarEnSegundoPlano({ empresaId: E, actorId: a.id, permisos: [] }, { documentoId: docId, telefono: typeof b.telefono === "string" ? b.telefono : undefined, clave: `auto:${docId}`, pdfNexa: async () => await pdfEnvio(docId) }); };
+      const alAnular = (docId: string) => { d.whatsapp?.avisarAnulacion({ empresaId: E, actorId: a.id, permisos: [] }, docId, async () => await pdfEnvio(docId)); };   // solo si ya salió por WhatsApp y hay plantilla de anulación
       { const x = await rutasDigifact({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos, detalle: c.detalle, revisar: c.revisar, alcance: c.alcance, alCertificar, alAnular }, bd, d.digifact, d.digifactNit, d.digifactCui, d.digifactCorreo, d.correoDigifactPosterior); if (x) return x; }
       { const x = await rutasCorreo({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos }, d.correo, { bd, regla: d.reglaDestinatarios }); if (x) return x; }   // envío de facturas por correo (nuestro propio servicio; Digifact solo certifica)   // Digifact TEST: solo desde el servidor, con la empresa de la sesión
-      { const x = await rutasWhatsApp({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos }, d.whatsapp, async (docId) => (await pdfNexaDe(docId, "carta")).bytes); if (x) return x; }   // envío de facturas por WhatsApp (Cloud API de Meta)
+      { const x = await rutasWhatsApp({ m, ruta, a, empresa: E, cuerpo: c.cuerpo, id: c.id, json: c.json, permisos: c.permisos }, d.whatsapp, pdfEnvio); if (x) return x; }   // envío de facturas por WhatsApp (Cloud API de Meta)
       { const x = await rutasLogotipo({ req: c.req, m, ruta, a, empresa: E, json: c.json, permisos: c.permisos }, bd); if (x) return x; }   // logotipo de la empresa (PNG/JPEG/WebP; subir, reemplazar, quitar, leer con ETag)
       if (m === "POST" && ruta === "/api/cuenta/clave") {   // «Mi cuenta»: cambiar la propia contraseña; cierra todas las sesiones de la persona
         const b = await c.cuerpo(), S = d.sesiones; if (!S) throw new ErrorPr(404, "No disponible en este modo", "no_disponible");

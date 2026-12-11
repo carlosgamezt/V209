@@ -1,3 +1,4 @@
+import { FORMATO_POR_DEFECTO, normalizarFormato } from "./pdf_demo.ts";
 import type { DelegarSistema } from "./delegacion_cliente.ts";
 import { tiposCertificablesTest } from "./tipos_prueba.ts";
 import { leerLote } from "./lote.ts";
@@ -530,6 +531,12 @@ export function crearApi(bdBase: BdDemo, mundo: Sembrado, extras: { identidadSes
       const b = await cuerpo(); const cOp = await referencia("operacion_de_conciliacion", id(r[1])); const c = cOp ? { operacion_id: cOp } : undefined; if (!c) throw new ErrorHttp(404, "Conciliación no encontrada", "no_encontrado");
       await bd.rpc("fel_op_conciliacion_decidir", { p_actor: a.id, p_empresa: emp(), p_conciliacion: r[1], p_aprobar: b.aprobar === true, p_nota: typeof b.nota === "string" ? b.nota : "" });
       await pr?.sincronizar(); const op = await bd.rpc("fel_sys_operacion", { p_empresa: emp(), p_op: c.operacion_id }) as Obj; return json(await detalle(op.documento_id as string));
+    }
+    // M-Z29 (Carlos 11-dic): formato de factura de la empresa (Ajustes › Formato de factura). La base exige la empresa de la sesión; guardar, el permiso empresa.logotipo (propietario y administrador).
+    if (ruta === "/api/empresa/formato-factura" && (m === "GET" || m === "POST")) {
+      if (!bd.lecturaApi) return json({ ...FORMATO_POR_DEFECTO, guardado: false, puede_administrar: false, disponible: false });
+      if (m === "GET") return json({ ...((await bd.lecturaApi("formato_factura")) as object ?? FORMATO_POR_DEFECTO), disponible: true });
+      const b = await cuerpo(); return json({ ...((await bd.lecturaApi("formato_factura_guardar", { p_datos: normalizarFormato(b) })) as object), disponible: true });
     }
     // M-Z28 (Carlos 9-dic): «Marcar como revisada» una factura con respuesta dudosa de Digifact. La base exige permiso, empresa y alcance de la sesión y guarda el registro para siempre (solo insertar).
     if ((r = /^\/api\/documentos\/([^/]+)\/(revisado|revision)$/.exec(ruta)) && ((m === "POST" && r[2] === "revisado") || (m === "GET" && r[2] === "revision"))) {
