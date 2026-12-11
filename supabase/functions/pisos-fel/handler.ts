@@ -1,4 +1,4 @@
-// 11-dic-2026: el PDF (../hotel-fel/pdf_hotel.ts) lleva la franja de Nexa con el logotipo oficial, la invitación y el teléfono (Carlos, opción 3).
+// 11-dic-2026: el PDF (../hotel-fel/pdf_hotel.ts) lleva la franja de Nexa con el logotipo oficial, la invitación y el teléfono (Carlos, opción 3); en carta la franja va más destacada (logo mayor, «Nexa» y teléfono en azul).
 // NEXA Pisos · factura FEL de PRUEBAS (Digifact TEST) de una venta cobrada, consulta de NIT/DPI y envío por WhatsApp. Lógica pura con dependencias inyectables (pruebas: pruebas/pisos/pisos_fel_test.ts).
 // Igual que Restaurantes y Hotel: quién puede y qué se factura lo decide PostgreSQL con la sesión de la persona (pis.fel_contexto, SECURITY INVOKER + RLS + pis.puede);
 // el envío lo hace el MOTOR DE FEL (copia literal en ../hotel-fel/_fel): preparación previa, huella del emisor, un solo envío, resultado incierto ⇒ conciliar, nunca reenviar.
