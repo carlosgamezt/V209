@@ -22,7 +22,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await shot(cel, 'p1-cel-oscuro-pisos');
   await cel.locator('.nxe button.i', { hasText: 'Cerámicas del Valle' }).click();
   await cel.waitForSelector('.nxe h2:has-text("Usuarios de inicio")', { timeout: 20000 });
-  ok(/valle\.vendedor1/.test(await cel.locator('.nxe').innerText()) && (await cel.locator('.nxe [data-nxe=crear]').innerText()) === 'Crear 3 usuarios', 'Pisos: propone valle.vendedor1, vendedor2 y bodega1');
+  ok(/vallevendedor1/.test(await cel.locator('.nxe').innerText()) && (await cel.locator('.nxe [data-nxe=crear]').innerText()) === 'Crear 4 usuarios', 'Pisos: propone vallevendedor1, vendedor2, bodega1 y gerente1');
   await cel.click('.nxe [data-nxe=x]');
   ok(await cel.locator('.nxe-chip', { hasText: 'Cerámicas del Valle' }).count() === 1, 'Pisos: botón con el nombre de la empresa arriba');
   await shot(cel, 'p2-cel-oscuro-dentro');

@@ -15,7 +15,7 @@ const srv = http.createServer((q, r) => { const p = decodeURIComponent(q.url.spl
     await p.locator('.nxe button.i', { hasText: "God's Blessing" }).click();
     await p.waitForFunction(() => typeof S !== 'undefined' && S.hotel, null, { timeout: 15000 }); await p.waitForTimeout(600);
     ok(await p.evaluate(() => S.real.emps.length === 1 && S.real.emps[0].id === 'E2' && __log.includes('rpc creador_entrar E2')), `${D}: entra como creador y Hotel queda solo con los hoteles de esa empresa`);
-    ok(await p.locator('.nxe h2:has-text("Usuarios de inicio")').count() === 1 && /blessing\.recepcion1|gods\.recepcion1/.test(await p.locator('.nxe').innerText()), `${D}: ofrece usuarios de inicio de Hotel (recepción ×2, caja, limpieza ×2)`);
+    ok(await p.locator('.nxe h2:has-text("Usuarios de inicio")').count() === 1 && /blessingrecepcion1|godsrecepcion1/.test(await p.locator('.nxe').innerText()), `${D}: ofrece usuarios de inicio de Hotel (recepción ×2, caja, limpieza ×2)`);
     await p.click('.nxe [data-nxe=x]'); await p.waitForTimeout(300);
     ok(await p.locator('.nxe-chip', { hasText: "God's Blessing" }).count() === 1, `${D}: arriba el botón con la empresa para cambiar`);
     if (CAP) await p.screenshot({ path: CAP + `/h-${movil ? 'cel' : 'pc'}-dentro.png` });
