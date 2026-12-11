@@ -1,6 +1,7 @@
 // Vista previa del documento. Siempre marcada «SIMULADO - SIN VALOR FISCAL». Con un formulario abierto muestra lo escrito; con un documento certificado
 // (simulado) muestra lo guardado, incluidos serie, número y autorización SIMULADOS (prefijo SIM). Estructura de la referencia aprobada (emisor con contacto,
 // comprador, líneas, observaciones y totales).
+import { formatoEmpresa } from "./formato_factura.js";
 import { tAmb, enProduccion } from "./ambiente.js";
 import { h, boton, modal, quetzales, fechaLarga } from "/app/js/ui.js";
 import { descargarArchivo } from "./descarga.js";
@@ -139,7 +140,13 @@ export function vistaPrevia(args) {
   const selector = h("div", { class: "seg", role: "radiogroup", "aria-label": "Formato de impresión" }, opcion("carta", "Carta"), opcion("mediacarta", "Media carta"), opcion("a4", "A4"), opcion("ticket", "Ticket 80 mm"), opcion("ticket58", "Ticket 58 mm"));
   const nombre = () => enProduccion() && args.doc.estado_fiscal === "certificado" && args.doc.serie ? `FACTURA-NEXA-${args.doc.serie}-${args.doc.numero_fiscal}${formato === "carta" ? "" : `-${formato.toUpperCase()}`}.pdf`.replace(/[^A-Za-z0-9._-]/g, "_") : `${enProduccion() ? "VISTA-PREVIA" : "NO-FISCAL-DEMO"}-${formato.toUpperCase()}-${args.doc.numero_borrador ? codigoBorrador(args.doc.numero_borrador) : "BR"}.pdf`;
   const ruta = () => `/api/documentos/${args.doc.id}/pdf-demo?formato=${formato}`;
+  // factura certificada de verdad: se imprime el PDF de NEXA (con el formato de la empresa: estilo, color y logotipo), no la vista de la pantalla
+  const pdfReal = () => guardado && enProduccion() && args.doc.estado_fiscal === "certificado" && !!args.doc.serie;
+  const imprimirPdf = async () => {   // descarga (o abre en el teléfono) el PDF con el formato de la empresa: desde ahí se imprime
+    try { await descargarArchivo(ruta(), nombre()); aviso.textContent = "Listo: abre el PDF descargado e imprímelo. Sale con el formato de tu empresa."; } catch (e) { aviso.textContent = e.message || "No se pudo generar el PDF."; }
+  };
   const imprimir = () => {
+    if (pdfReal()) return void imprimirPdf();
     document.body.classList.add("imprimiendo"); const hecho = () => { document.body.classList.remove("imprimiendo"); window.removeEventListener("afterprint", hecho); };
     window.addEventListener("afterprint", hecho); window.print(); setTimeout(hecho, 1500);
   };
@@ -154,4 +161,7 @@ export function vistaPrevia(args) {
   const bComp = boton("Compartir", { tipo: "sec", id: "previa-compartir", disabled: !guardado, title: guardado ? null : "Guarda el borrador primero", onclick: compartir });
   const m = modal({ titulo: "Vista previa", ancho: "lg", contenido: [selector, aviso, cont], pie: [bPdf, bComp, boton("Imprimir", { id: "previa-imprimir", onclick: imprimir })] });
   m.caja.classList.add("previa-modal"); pintar();
+  // papel por defecto de la empresa (Configuración › Formato de factura), si la persona todavía no eligió otro
+  let tocado = false; selector.addEventListener("change", () => { tocado = true; });
+  formatoEmpresa().then((x) => { if (tocado || !x?.papel || x.papel === formato) return; formato = x.papel; selector.querySelectorAll("input").forEach((i) => { i.checked = i.value === formato; }); pintar(); });
 }

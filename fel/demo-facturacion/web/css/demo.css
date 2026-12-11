@@ -788,3 +788,23 @@ input[readonly]{background:var(--soft);color:var(--mut)}
 .papel-corp .pc-cert{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#f5f5f7;border-radius:10px;padding:12px 14px}
 .papel-corp .pc-nexa{display:flex;align-items:center;gap:6px}.papel-corp .pc-nexa{flex-wrap:wrap}.papel-corp .pc-nexa img{display:block;width:18px;height:18px;border-radius:4px}.papel-corp .pc-nexa b{font-size:11px}
 @media (max-width:560px){.papel-corp .pc-info,.papel-corp .pc-pie{grid-template-columns:1fr}.papel-corp .pc-tit{align-items:flex-start;text-align:left}}
+/* Formato de factura (Configuración › Formato de factura, 11-dic-2026) */
+.ff{display:flex;flex-direction:column;gap:16px;padding-bottom:84px}.ff-intro{max-width:70ch;margin:0}
+.ff-paso{display:flex;flex-direction:column;gap:10px}.ff-tit{display:flex;gap:10px;align-items:center}.ff-tit .card-t{margin:0}
+.ff-num{flex:none;width:26px;height:26px;border-radius:50%;background:var(--pri);color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center}
+.ff-grid{display:grid;gap:12px}.ff-grid-carta{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.ff-grid-ticket{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+@media(max-width:600px){.ff-grid-carta,.ff-grid-ticket{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ff-op{font:inherit;color:inherit;text-align:left;background:var(--card,#fff);border:1.5px solid var(--line);border-radius:14px;padding:8px;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-width:0}
+.ff-op[aria-checked=true]{border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 22%,transparent)}.ff-op:disabled{cursor:default}
+.ff-mini{display:block;background:#f2f2f4;border-radius:8px;overflow:hidden}.ff-mini img{display:block;width:100%;height:auto}
+.ff-mini-ticket{height:190px;display:flex;justify-content:center;align-items:flex-start;padding-top:6px}.ff-mini-ticket img{width:auto;height:auto;max-width:100%;max-height:none}
+.ff-nom{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:14px}.ff-nom em{font-style:normal;font-weight:700;font-size:12px;background:var(--pri);color:#fff;border-radius:6px;padding:0 6px}
+.ff-op[aria-checked=false] .ff-nom em{background:var(--line);color:inherit}.ff-op small{font-size:12px;line-height:1.35}
+.ff-fila{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}.ff-colores{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ff-color{width:34px;height:34px;border-radius:50%;border:3px solid #fff;outline:1.5px solid var(--line);cursor:pointer;padding:0}.ff-color[aria-checked=true]{outline:2.5px solid var(--tx,#1d1d1f)}
+.ff-color-libre{display:flex;gap:6px;align-items:center;font-size:14px}.ff-color-libre input{width:38px;height:34px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;min-height:0}
+.ff-chk{display:flex;gap:8px;align-items:center;font-size:15px}.ff-chk input{width:20px;height:20px;min-height:0}
+.ff-op-fila{display:flex;flex-direction:column;gap:6px}.ff-op-fila h3{font-size:15px;margin:0}.ff-op-fila p{margin:0}.ff-op-fila .seg{flex-wrap:wrap}
+.ff-barra{position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:12px 16px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--card,#fff) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.ff-res{font-size:14px;color:var(--mut)}@media(max-width:600px){.ff-res{display:none}.ff-barra{justify-content:flex-end}}
+@media(max-width:900px){.ff-barra{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}

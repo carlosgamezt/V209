@@ -6,8 +6,9 @@ import { api } from "./api.js";
 import { etiquetaDisponibilidad } from "./tipos.js";
 import { panelCorreoConfig } from "./correo_destinatarios.js";
 import { panelLogotipo } from "./logotipo.js";
+import { panelFormatoFactura } from "./formato_factura.js";
 
-const PESTANAS = [["empresa", "Empresa", "building"], ["establecimientos", "Establecimientos", "building"], ["canal", "Canal de emisión", "shield"], ["tipos", "Tipos de documento", "file"], ["numeracion", "Numeración", "file"], ["impuestos", "Impuestos", "info"], ["correo", "Correo de facturas", "info"], ["preferencias", "Preferencias", "pencil"]];
+const PESTANAS = [["empresa", "Empresa", "building"], ["formato", "Formato de factura", "file"], ["establecimientos", "Establecimientos", "building"], ["canal", "Canal de emisión", "shield"], ["tipos", "Tipos de documento", "file"], ["numeracion", "Numeración", "file"], ["impuestos", "Impuestos", "info"], ["correo", "Correo de facturas", "info"], ["preferencias", "Preferencias", "pencil"]];
 const ETIQUETA_PARAM = { espera_conciliacion_manual_min: "Espera mínima antes de una conciliación manual", ventana_tardia_min: "Ventana de respuestas tardías tras una conciliación manual", umbral_recuperacion_min: "Antigüedad para recuperar operaciones tras una caída", ventana_auditoria_min: "Ventana de auditoría de respuestas tardías" };
 
 export function pantallaConfig(ctx) {
@@ -107,6 +108,7 @@ export function pantallaConfig(ctx) {
           h("p", { class: "mut" }, "El agente local aún no existe; no hay conexión real ni simulada. Los demás estados se añadirán cuando se implemente.")));
     }
     if (pestana === "tipos") return pintarTipos();
+    if (pestana === "formato") return poner(cuerpo, panelFormatoFactura());
     if (pestana === "correo") return poner(cuerpo, panelCorreoConfig(ctx));
     if (pestana === "numeracion") return poner(cuerpo, h("div", { class: "card" }, h("h2", { class: "card-t" }, "Numeración"), h("div", { class: "datos" }, dato("Último número de borrador", String(cfg.ultimo_borrador)), dato("Serie y número fiscales", "Los asigna el proveedor al certificar (en simulación: serie SIMA, autorización SIM-…)")),
       solo("El número de borrador es interno y no es un número fiscal.")));

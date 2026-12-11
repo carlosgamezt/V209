@@ -111,6 +111,8 @@ export const api = {
   historialDestinatariosPrueba: () => llamar("GET", "/api/correo/destinatarios-prueba/historial"),
   // logotipo de la empresa (PNG/JPEG/WebP): cualquier rol con «empresa.ver» lo ve; administrarlo exige «empresa.logotipo». El archivo viaja en bruto; la dirección de la imagen lleva el hash vigente (el navegador no la vuelve a pedir mientras no cambie).
   logotipoEstado: () => llamar("GET", "/api/empresa/logotipo/estado"),
+  formatoFactura: () => llamar("GET", "/api/empresa/formato-factura"),
+  guardarFormatoFactura: (f) => llamar("POST", "/api/empresa/formato-factura", f),
   logotipoUrl: (sha) => `/api/empresa/logotipo?v=${encodeURIComponent(sha)}`,
   subirLogotipo: (archivo) => llamar("POST", "/api/empresa/logotipo", archivo),
   quitarLogotipo: () => llamar("POST", "/api/empresa/logotipo/quitar", {}),

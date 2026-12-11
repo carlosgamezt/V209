@@ -1,5 +1,6 @@
 // Pantalla posterior a la certificación: una tarjeta compacta con el resultado (total, serie, número, UUID, ambiente) y las acciones de entrega.
 // Nada se simula: cada acción llama al servidor o al dispositivo; si no está disponible se muestra deshabilitada y se dice por qué.
+import { formatoEmpresa } from "./formato_factura.js";
 import { h, boton, quetzales, toast, mensajeError } from "/app/js/ui.js";
 import { icono } from "/app/js/icons.js";
 import { api } from "./api.js";
@@ -36,7 +37,7 @@ export function tarjetaEmitido({ ctx, doc, abrirPrevia, nueva, volver }) {
     h("div", { class: "em-datos" }, dato("Serie", doc.serie), dato("Número fiscal", doc.numero_fiscal)),
     h("div", { class: "em-uuid" }, h("span", { class: "mut" }, "UUID (autorización)"), h("div", { class: "em-uuid-fila" }, h("strong", { class: "mono", id: "emitido-uuid" }, doc.autorizacion_sat ?? "—"), h("button", { type: "button", class: "icon-btn", "aria-label": "Copiar UUID", title: "Copiar UUID", id: "emitido-copiar", onclick: copiar }, icono("copy")))),
     h("div", { class: "em-acciones" },
-      boton("PDF de NEXA", { tipo: "sec", icon: "download", id: "emitido-pdf", title: "Representación generada por NEXA (carta). El PDF original está en el panel de Digifact.", onclick: descargar("carta") }),
+      boton("PDF de NEXA", { tipo: "sec", icon: "download", id: "emitido-pdf", title: "Representación generada por NEXA (carta). El PDF original está en el panel de Digifact.", onclick: async () => descargar((await formatoEmpresa()).papel || "carta")() }),
       boton("Imprimir", { tipo: "sec", icon: "printer", id: "emitido-imprimir", onclick: abrirPrevia }),
       boton("Ticket 80 mm", { tipo: "sec", icon: "receipt", id: "emitido-ticket", onclick: descargar("ticket") }),
       boton("Compartir", { tipo: "sec", icon: "share", id: "emitido-compartir", disabled: !puedeCompartir, title: puedeCompartir ? "" : "Este navegador no permite compartir", onclick: compartir }),
