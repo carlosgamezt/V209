@@ -95,6 +95,9 @@ main{overflow:auto;padding:22px max(3vw,16px) 40px}
 .tk{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .tk .hd{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--okb)}
 .tk.warn .hd{background:var(--warnb)}
+.llv{display:inline-block;background:#ff9500;color:#fff;font-size:11.5px;font-weight:800;letter-spacing:.04em;border-radius:6px;padding:2px 7px;white-space:nowrap}
+.llvbar{background:#ff9500;color:#fff;font-weight:800;font-size:13px;letter-spacing:.06em;text-align:center;padding:5px 8px}
+.tk li .llv{margin-left:6px;vertical-align:1px}
 .tk.bad .hd{background:var(--badb)}
 .tk.done{opacity:.6}
 .tk .hd b{font-size:18px;letter-spacing:-.02em}
@@ -449,6 +452,8 @@ function vComanda(){
    <p class="note">Cada producto va solo a su pantalla: comida a Cocina, bebidas a Barra.</p>
   </div></div>`;
 }
+/* v619 · distintivo naranja «PARA LLEVAR» en Cocina y Barra (ticket completo o plato a plato); la nota «Para llevar» no se repite */
+const notaSin=n=>String(n||'').replace(/para llevar[\s,.;·-]*/ig,'').trim();
 function vKDS(s){
   const viejo=Date.now()-30*MIN;
   const list=D.comandas.filter(x=>x.estacion===s&&(x.estado!=='lista'||!x.lista_en||ts(x.lista_en)>viejo)).sort((a,b)=>(a.estado==='lista')-(b.estado==='lista')||ts(a.creada_en)-ts(b.creada_en));
@@ -459,9 +464,10 @@ function vKDS(s){
   return `<div class="top"><h1>${s==='cocina'?'Cocina':'Barra'}</h1><div class="right"><button class="btn sm ${nAg?'bad':''}" data-act="agotados" data-st="${s}">Agotados${nAg?' · '+nAg:''}</button></div><div class="sub">Comandas en orden de llegada. Verde hasta ${a} min, ámbar hasta ${b}, rojo después. Toca un plato para tacharlo.</div></div>
   <div class="allday">${Object.keys(agg).length?Object.entries(agg).map(([n,c])=>`<span><b>${c}</b> ${esc(n)}</span>`).join(''):'<span>Sin pendientes</span>'}</div>
   <div class="kds">${list.length?list.map(x=>{const L=x.estado==='lista'?'done':lv(x);const ls=D.lineas.filter(l=>l.comanda_id===x.id);
-   return `<div class="tk ${L}"><div class="hd"><b>${esc(x.etiqueta)}</b><span class="tag ${x.estado==='nueva'?'t-pri':x.estado==='preparando'?'t-warn':'t-ok'}">${x.estado==='nueva'?'Nueva':x.estado==='preparando'?'Preparando':'Lista'}</span><span class="tm" data-at="${esc(x.creada_en)}">${clock(x.creada_en)}</span></div>
+   const llv=/^para llevar/i.test(x.etiqueta||'');
+   return `<div class="tk ${L}"><div class="hd"><b>${esc(x.etiqueta)}</b><span class="tag ${x.estado==='nueva'?'t-pri':x.estado==='preparando'?'t-warn':'t-ok'}">${x.estado==='nueva'?'Nueva':x.estado==='preparando'?'Preparando':'Lista'}</span><span class="tm" data-at="${esc(x.creada_en)}">${clock(x.creada_en)}</span></div>${llv?'<div class="llvbar">🛍 PARA LLEVAR</div>':''}
    <div class="who">#${x.id} · ${esc(x.mesero_nombre||'')}</div>
-   <ul>${ls.map(l=>`<li class="${l.estado==='anulado'?'an':l.hecho?'dn':''}" ${l.estado==='anulado'||x.estado==='lista'?'':`data-line="${l.id}"`}><span class="q">${l.cantidad}</span><span>${esc(l.nombre)}${l.estado==='anulado'?'<span class="m">ANULADO</span>':''}${l.modificadores?`<span class="m">${esc(l.modificadores)}</span>`:''}${l.nota?`<span class="m">${esc(l.nota)}</span>`:''}</span></li>`).join('')}</ul>
+   <ul>${ls.map(l=>`<li class="${l.estado==='anulado'?'an':l.hecho?'dn':''}" ${l.estado==='anulado'||x.estado==='lista'?'':`data-line="${l.id}"`}><span class="q">${l.cantidad}</span><span>${esc(l.nombre)}${l.estado==='anulado'?'<span class="m">ANULADO</span>':''}${l.modificadores?`<span class="m">${esc(l.modificadores)}</span>`:''}${!llv&&/para llevar/i.test(l.nota||'')?'<span class="llv">PARA LLEVAR</span>':''}${notaSin(l.nota)?`<span class="m">${esc(notaSin(l.nota))}</span>`:''}</span></li>`).join('')}</ul>
    <div class="ft">${x.estado==='nueva'?`<button class="btn pri" data-bump="${x.id}" data-to="preparando">Empezar</button>`:x.estado==='preparando'?`<button class="btn ok" data-bump="${x.id}" data-to="lista">Listo</button>`:`<button class="btn" data-bump="${x.id}" data-to="preparando">Recuperar</button>`}</div></div>`}).join(''):'<div class="empty">No hay comandas.</div>'}</div>`;
 }
 /* v619 · Agotados en una hoja aparte (botón «Agotados · n» arriba): Cocina y Barra quedan libres para las comandas */
