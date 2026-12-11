@@ -62,6 +62,8 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
   const n = normalizarUsuario(b.usuario); if (!n) return mal(400, "Escribe un usuario (3 a 40 letras, números, punto o guion) o un correo válido.");
   let actor: string; try { actor = await d.validar(jwt, empresa, roles); } catch (e) { return mal(403, codigo(e)); }
   const ex = await d.buscar(n.correo);
+  // «Usuarios de inicio» (C23, 11-dic-2026): con nuevo = true solo se crean cuentas nuevas; si el usuario ya existe NO se le da acceso a esta empresa.
+  if (ex && b.nuevo === true) return mal(409, "El usuario " + n.usuario + " ya existe en Nexa. Usa otro nombre corto.");
   if (ex) {
     try { await d.otorgar(actor, empresa, ex.id, roles, false); } catch (e) { return mal(400, codigo(e)); }
     return { status: 200, json: { ok: true, existente: true, usuario: n.usuario } };
