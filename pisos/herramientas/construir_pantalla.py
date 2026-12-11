@@ -17,6 +17,7 @@ CSS = """@font-face{font-family:"Inter";src:url("apple/InterVariable.woff2") for
 @keyframes pbm{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
 .pst small{display:block;margin-top:4px;font-size:12.5px;color:var(--mut)}.pst .okt{color:#1a7f37}.pst .malt{color:#b42318}
 #realpie{font-size:12.5px;color:var(--mut);line-height:1.5}
+body:not(.demo) .mtop [data-nxv]:not(:empty)+.logo{display:none}
 @media print{.side,.tabbar,#mbar,.sheet .ft,.x-btn{display:none!important}.ov{position:static!important;background:none!important}.sheet{box-shadow:none!important;max-height:none!important}}
 """
 
@@ -30,7 +31,9 @@ CAMBIOS = [
   ('      <label for="rol">Ver como (prototipo)</label>\n      <select id="rol"><option value="ger">Gerente general</option><option value="ven">Vendedor</option><option value="bod">Bodega</option></select>\n',
    '      <div id="rolbox" style="display:contents"><label for="rol">Ver como (prototipo)</label>\n      <select id="rol"><option value="ger">Gerente general</option><option value="ven">Vendedor</option><option value="bod">Bodega</option></select></div>\n', 1),
   ('      <span style="margin-top:6px">Prototipo:', '      <span id="realpie"></span>\n      <span id="protonote" style="margin-top:6px">Prototipo:', 1),
-  ('<div id="modal"></div>', '<div id="modal"></div>\n<div id="gate"></div>\n<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=613"></script>', 1),
+  ('<div id="modal"></div>', '<div id="modal"></div>\n<div id="gate"></div>\n<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=613"></script><script src="apple/nx-volver.js?v=614"></script>', 1),
+  # --- v614: «‹ NEXA» con la versión en la barra del teléfono (en PC siguen en el pie del menú) ---
+  ('<div class="mtop"><span class="logo">', '<div class="mtop"><span data-nxv></span><span class="logo">', 1),
   # --- guardar: en REAL solo la sucursal elegida (los datos viven en el servidor) ---
   ("const save=()=>{try{", "const save=()=>{if(REAL){try{localStorage.setItem('pisos.ui',JSON.stringify({suc:st.suc}))}catch(e){}return}try{", 1),
   ("bod:['inicio','despachos','existencias','catalogo','como']})[st.rol].includes(k);", "bod:['inicio','despachos','existencias','catalogo','como']})[st.rol].includes(k)&&!(REAL&&(k==='como'||(R.lector&&['vender','ajustes','despachos'].includes(k))));", 1),
