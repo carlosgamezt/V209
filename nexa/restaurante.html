@@ -212,7 +212,7 @@ label.opc input.sw:checked{background:var(--ok)}label.opc input.sw:checked::afte
 <nav class="tabbar" id="tabbar" hidden></nav>
 <div id="modal"></div>
 <div id="gate"></div>
-<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=613"></script><script src="apple/nx-volver.js?v=614"></script>
+<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=618"></script><script src="apple/nx-volver.js?v=614"></script>
 <script>
 {
 /* NEXA Restaurantes · interfaz del módulo local «restaurante» de CORE (esquema res). Misma sesión de NEXA (mismo origen).
@@ -799,7 +799,7 @@ async function boot(){verNexa();
   if(!emps.length)return gate('Sin acceso a NEXA Restaurantes',S.me&&S.me.plataforma?'Ninguna empresa tiene NEXA Restaurantes activo con un rol para ti. En <a href="core.html">Panel CORE</a> activa el módulo «restaurante» para la empresa y date el rol Administrador; luego vuelve aquí.':'Ninguna de tus empresas tiene NEXA Restaurantes activo con un rol para ti. <a href="./">Volver a NEXA</a>');
   let pref=null;try{pref=localStorage.getItem('mesa.emp')}catch(_){}
   const e=emps.find(x=>x.id===pref)||emps[0];S.emp=e.id;S.empNombre=e.nombre||'';S.P=permisosDe(e);
-  if(window.NXE)NXE.montar({id:e.id,nombre:S.empNombre,entro:!!(nxe&&nxe.entro),usuarios:nxe?nxe.usuarios:1});
+  if(window.NXE)NXE.montar({id:e.id,nombre:S.empNombre,entro:!!(nxe&&nxe.entro),usuarios:nxe?nxe.usuarios:1,lista:emps.map(x=>({id:x.id,nombre:x.nombre||""}))});
   try{await A.cargar()}catch(err){return gate('No se pudieron cargar los datos',esc(msgErr(err)))}
   try{A.escuchar()}catch(_){RT.ok=false}
   entrar();

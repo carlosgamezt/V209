@@ -387,7 +387,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 <div id="mbar"></div>
 <div id="modal"></div>
 <div id="gate"></div>
-<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=613"></script><script src="apple/nx-volver.js?v=614"></script>
+<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=618"></script><script src="apple/nx-volver.js?v=614"></script>
 <script>
 {
 const I={
@@ -650,7 +650,7 @@ async function boot(){
   if(!emps.length)return gate('Sin acceso a NEXA Pisos',R.me&&R.me.plataforma?'Ninguna empresa tiene NEXA Pisos activo con un rol para usted. En <a href="core.html">Panel CORE</a> active el módulo «pisos» para la empresa y dese el rol Gerente; luego vuelva aquí.':'Ninguna de sus empresas tiene NEXA Pisos activo con un rol para usted. <a href="./">Volver a NEXA</a>');
   let pref=null;try{pref=localStorage.getItem('pisos.emp')}catch(_){}
   const e=emps.find(x=>x.id===pref)||emps[0];R.emp=e.id;R.empNombre=e.nombre||e.nombre_comercial||'';S.emp.E1.n=S.emp.E1.c=R.empNombre;
-  if(window.NXE)NXE.montar({id:e.id,nombre:R.empNombre,entro:!!(nxe&&nxe.entro),usuarios:nxe?nxe.usuarios:1});
+  if(window.NXE)NXE.montar({id:e.id,nombre:R.empNombre,entro:!!(nxe&&nxe.entro),usuarios:nxe?nxe.usuarios:1,lista:emps.map(x=>({id:x.id,nombre:x.nombre||x.nombre_comercial||""}))});
   const roles=(e.roles||[]).filter(r=>String(r).startsWith('pisos.')).map(r=>String(r).slice(6));R.P={};roles.forEach(r=>(ROLP[r]||[]).forEach(k=>R.P[k]=true));
   st.rol=R.P['inventario.gestionar']?'ger':R.P['venta.vender']?'ven':R.P['traslados.operar']?'bod':'ger';R.lector=!R.P['venta.vender']&&!R.P['traslados.operar'];
   pieReal();st.suc='';
