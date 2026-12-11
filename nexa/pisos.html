@@ -387,7 +387,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 <div id="mbar"></div>
 <div id="modal"></div>
 <div id="gate"></div>
-<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=618"></script><script src="apple/nx-volver.js?v=614"></script>
+<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=618"></script><script src="apple/nx-volver.js?v=614"></script><script src="apple/nx-formato-factura.js?v=620"></script>
 <script>
 {
 const I={
@@ -462,7 +462,7 @@ async function cargar(){const E=R.emp;
   const[cf,ub,pr]=await Promise.all([filas(T_('config').select('datos').eq('empresa_id',E).limit(1)),
     filas(T_('ubicaciones').select('id,codigo,nombre,tipo,zona,orden').eq('empresa_id',E).eq('activa',true).order('orden').order('id')),
     filas(T_('productos').select('id,tipo,codigo,nombre,categoria,ancho_cm,largo_cm,m2_caja,piezas_caja,kg_caja,precio_m2,promo,unidad,precio_unidad,rinde_m2,minimo_cajas,acabado,uso,pegamento_id,textura').eq('empresa_id',E).eq('activo',true).order('nombre'))]);
-  const d=(cf[0]&&cf[0].datos)||{};
+  const d=(cf[0]&&cf[0].datos)||{};R.cfgDatos=d;if(window.NXFormato)NXFormato.usar(d);
   S.cfg={pat:Object.assign({recto:5,trabado:10,diagonal:15,espiga:20},d.desperdicio||{}),desc:d.descuento_max!=null?+d.descuento_max:5,apartado:d.apartado_dias!=null?+d.apartado_dias:3,flete:{base:0,kg:500,extra:0},cap:+d.capacidad||3500,fondo:d.fondo!=null?+d.fondo:500,meta:+d.meta||0};
   if(Array.isArray(d.listas)&&d.listas.length)LISTAS.splice(0,LISTAS.length,...d.listas.map(l=>[String(l[0]),String(l[1]),+l[2]||0]));
   const orden=[...ub.filter(u=>u.tipo!=='bodega'),...ub.filter(u=>u.tipo==='bodega')];
@@ -529,7 +529,7 @@ function pdfBajar(r){const bin=atob(r.base64),u8=new Uint8Array(bin.length);for(
 const FELB={};
 function felBox(vid){const s=FELB[vid]||{},v=S.ven.find(x=>x.id===vid)||{cli:{}};
   if(s.k==='ok'){const d=s.doc;return`<div class="banner ok">${ic('doc')}<div><b>Factura certificada · Serie ${esc(d.serie)} · No. ${esc(d.numero)}</b>PRUEBAS (Digifact TEST), sin validez fiscal · ${esc((d.receptor&&d.receptor.nombre)||'')} · ${q(+d.total)}</div></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" data-act="felPdf" data-k="ticket" data-v="${vid}">${ic('doc')} Ticket</button><button class="btn" data-act="felPdf" data-k="carta" data-v="${vid}">${ic('doc')} Carta</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" data-act="felPdf" data-k="${NXFormato.tipo('ticket')}" data-v="${vid}">${ic('doc')} ${NXFormato.nombre('ticket')}</button><button class="btn" data-act="felPdf" data-k="${NXFormato.tipo('carta')}" data-v="${vid}">${ic('doc')} ${NXFormato.nombre('carta')}</button></div>
     ${R.felT&&R.felT.whatsapp?`<div class="field" style="margin:12px 0 0"><label for="fwa">Enviar la factura por WhatsApp</label><div style="display:flex;gap:8px"><input id="fwa" inputmode="tel" autocomplete="off" placeholder="5555 1234" value="${esc(s.tel!=null?s.tel:(v.cli.tel||''))}" style="flex:1"><button class="btn ok" data-act="felWa" data-v="${vid}">${ic('wa')} Enviar</button></div><div class="pst" id="fwa-st">${pstHtml(s.wa)}</div></div>`:'<p class="small mut">El envío por WhatsApp no está disponible ahora.</p>'}`}
   if(s.k==='mal')return`<div class="banner">${ic('warn')}<div><b>No se pudo certificar la factura</b>${esc(s.err||'')}</div></div><button class="btn pri" style="margin-top:8px" data-act="felRetry" data-v="${vid}">Reintentar</button>`;
   return`<div class="banner info">${ic('doc')}<div><b>Certificando la factura…</b>Digifact (pruebas). Espere unos segundos.</div></div><div class="pst">${pstHtml({k:'busca',t:''})}</div>`}
@@ -578,7 +578,7 @@ function resultadoReal(v,r,fac){const V=v.tipo==='V',cur=SU(v.suc);
 /* ---------- otras operaciones ---------- */
 async function hacer(fn,ok){if(R.busy)return;R.busy=true;try{await fn();try{await recargar()}catch(e){}if(ok)toast(ok)}catch(e){toast(msgErr(e))}finally{R.busy=false;render(true)}}
 let cfgT=0;
-function cfgCambio(){if(!REAL)return;clearTimeout(cfgT);cfgT=setTimeout(async()=>{const c=S.cfg;try{const{error}=await T_('config').update({datos:{desperdicio:c.pat,descuento_max:c.desc,apartado_dias:c.apartado,fondo:c.fondo,meta:c.meta,listas:LISTAS}}).eq('empresa_id',R.emp);if(error)throw error;toast('Ajustes guardados')}catch(e){toast(msgErr(e))}},700)}
+function cfgCambio(){if(!REAL)return;clearTimeout(cfgT);cfgT=setTimeout(async()=>{const c=S.cfg;try{const{error}=await T_('config').update({datos:{...(R.cfgDatos||{}),desperdicio:c.pat,descuento_max:c.desc,apartado_dias:c.apartado,fondo:c.fondo,meta:c.meta,listas:LISTAS}}).eq('empresa_id',R.emp);if(error)throw error;toast('Ajustes guardados')}catch(e){toast(msgErr(e))}},700)}
 function nuevoSheet(){const cats=[...new Set(S.prod.map(p=>p.cat))];
   const fld=(k,l,t='text',v='',x='')=>`<div class="field"><label for="np-${k}">${l}</label><input id="np-${k}" type="${t}" ${t==='number'?'step="0.01" min="0"':''} autocomplete="off" value="${esc(v)}" ${x}></div>`;
   sheet(`<div class="hd"><h2>Nuevo piso</h2><button class="x-btn" data-act="close" aria-label="Cerrar">${ic('x')}</button></div>
@@ -620,6 +620,7 @@ const ACTR={
   ejemplo:()=>hacer(async()=>{await rpc('cargar_ejemplo',{p_empresa:R.emp});await cargar()},'Datos de ejemplo cargados'),
   felV:d=>felAbrir(d.k),
   felRetry:d=>felEmitir(+d.v),
+  ffac:()=>NXFormato.abrir({sb:R.sb,esquema:'pis',empresa:R.emp,alGuardar:(f,dd)=>{R.cfgDatos=dd;toast('Formato de factura guardado');render()}}),
   felPdf:async(d,e,el)=>{const t=el.textContent;el.disabled=true;el.textContent='…';try{pdfBajar(await felFn({accion:'descargar',venta:+d.v,tipo:d.k}))}catch(err){toast(err.message)}finally{el.disabled=false;el.innerHTML=t}},
   felWa:async(d,e,el)=>{const vid=+d.v,i=$('#fwa'),tel=(i&&i.value||'').replace(/\D/g,'');const s=FELB[vid]||(FELB[vid]={});s.tel=i?i.value:'';if(tel.length<8)return toast('Escriba el teléfono (8 dígitos)');
     el.disabled=true;s.wa={k:'busca',t:'Enviando por WhatsApp…'};const w=$('#fwa-st');if(w)w.innerHTML=pstHtml(s.wa);
@@ -1136,7 +1137,7 @@ function ventaSheet(num){const v=S.ven.find(x=>x.num===num);const ab=v.tipo==='C
 function vAjustes(){const c=S.cfg;const sw=(id,on)=>`<span class="sw"><input type="checkbox" id="${id}" ${on?'checked':''}><i></i></span>`;
  return`<div class="top"><h1>Ajustes</h1><div class="sub">Solo el gerente general. Los cambios llegan a todas las sucursales.</div></div>
  <div class="grid2e"><div class="stack">
- ${REAL?`<div class="card"><h2>Facturación</h2><div class="set"><div class="x"><b>${esc(S.emp.E1.n)}</b><span>Recibos siempre activos. Factura FEL integrada en el cobro: ${felOn()?'disponible (PRUEBAS, Digifact TEST)':'no disponible'+(R.felT&&R.felT.motivo?' · '+esc(R.felT.motivo):'')}. La activa NEXA por empresa.</span></div></div></div>`:`<div class="card"><h2>Empresas y facturación</h2>${Object.entries(S.emp).map(([k,e])=>`<div class="set"><div class="x"><b>${esc(e.n)}</b><span>Recibos siempre activos. Factura con NEXA FEL: ${e.fel?'activada':'apagada'}. Sucursales: ${S.suc.filter(s=>s.e===k).map(s=>esc(s.n)).join(', ')}</span></div>${sw('fel-'+k,e.fel)}</div>`).join('')}</div>`}
+ ${REAL?`<div class="card"><h2>Facturación</h2><div class="set"><div class="x"><b>${esc(S.emp.E1.n)}</b><span>Recibos siempre activos. Factura FEL integrada en el cobro: ${felOn()?'disponible (PRUEBAS, Digifact TEST)':'no disponible'+(R.felT&&R.felT.motivo?' · '+esc(R.felT.motivo):'')}. La activa NEXA por empresa.</span></div></div><div class="set"><div class="x"><b>Formato de factura</b><span>Estilo de carta y ticket, color, logotipo y papel. Hoy: ${esc(NXFormato.resumen())}.</span></div><button class="btn" data-act="ffac">Elegir</button></div></div>`:`<div class="card"><h2>Empresas y facturación</h2>${Object.entries(S.emp).map(([k,e])=>`<div class="set"><div class="x"><b>${esc(e.n)}</b><span>Recibos siempre activos. Factura con NEXA FEL: ${e.fel?'activada':'apagada'}. Sucursales: ${S.suc.filter(s=>s.e===k).map(s=>esc(s.n)).join(', ')}</span></div>${sw('fel-'+k,e.fel)}</div>`).join('')}</div>`}
  <div class="card"><h2>Desperdicio por forma de instalación</h2>${PATS.map(([k,t])=>`<div class="set"><div class="x"><b>${t}</b><span>${{recto:'Piezas alineadas',trabado:'Desfasadas a la mitad o a un tercio',diagonal:'A 45°, más cortes en orillas',espiga:'Espina de pez o chevron'}[k]}</span></div><input id="cp-${k}" type="number" min="0" max="50" value="${c.pat[k]}"> <span class="mut">%</span></div>`).join('')}</div>
  </div><div class="stack">
  <div class="card"><h2>Ventas</h2><div class="set"><div class="x"><b>Descuento máximo del vendedor</b><span>Más que esto lo autoriza el gerente</span></div><input id="cf-desc" type="number" min="0" value="${c.desc}"> <span class="mut">%</span></div><div class="set"><div class="x"><b>Días que aparta una cotización</b><span>Luego se libera solo</span></div><input id="cf-apartado" type="number" min="0" value="${c.apartado}"></div>${REAL?`<div class="set"><div class="x"><b>Fondo de caja</b><span>Se propone al cerrar el día</span></div><input id="cf-fondo" type="number" min="0" value="${c.fondo}"></div><div class="set"><div class="x"><b>Meta de venta del mes</b><span>Todas las sucursales (Q)</span></div><input id="cf-meta" type="number" min="0" value="${c.meta||0}"></div>`:''}<div class="set"><div class="x"><b>Listas de precios</b><span>${LISTAS.map(l=>l[1]+(l[2]?' −'+l[2]+'%':'')).join(' · ')}</span></div></div></div>

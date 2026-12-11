@@ -5,13 +5,14 @@
 //  · «prueba»: certificado en el ambiente de PRUEBAS de un certificador (Digifact TEST): «DOCUMENTO DE PRUEBAS · SIN VALOR FISCAL».
 //  · «oficial»: solo para documentos certificados DE VERDAD cuando exista la certificación real. Exige serie, número, autorización e importes entregados por el certificador y NUNCA admite una autorización simulada (SIM-…):
 //    este programa no inventa ningún dato fiscal. El servidor no lo usa mientras la emisión real esté deshabilitada.
-export type FormatoPdf = "carta" | "a4" | "ticket" | "ticket58";
-export const FORMATOS_PDF: readonly FormatoPdf[] = ["carta", "a4", "ticket", "ticket58"];
+export type FormatoPdf = "carta" | "mediacarta" | "a4" | "ticket" | "ticket58";
+export const FORMATOS_PDF: readonly FormatoPdf[] = ["carta", "mediacarta", "a4", "ticket", "ticket58"];
 export type ModoPdf = "simulado" | "prueba" | "oficial";
 export interface DatosPdf { empresa: string; nit: string; receptor: string; receptorId: string; fecha: string; numeroBorrador: string; estado: string; serie?: string | null; numero?: string | null; autorizacion?: string | null;
   lineas: { descripcion: string; cantidad: string; precio: string; neto: string }[]; subtotal: string; descuento: string; base: string;
   formato?: FormatoPdf; modo?: ModoPdf; impuestos?: string; total?: string;
   /** Hotel: logo en el encabezado (JPEG, tamaño en píxeles para la proporción). */ logo?: { jpeg: Uint8Array; w: number; h: number };
+  /** Formato de factura de la empresa (Ajustes › Formato de factura, guardado en config.datos.formato_factura). Con él, un documento certificado sale con el estilo elegido (pdf_estilos.ts); sin él, el diseño de siempre. */ estilo?: Partial<FormatoFactura>;
   /** Solo vista de demostración o prueba: IVA 12 % INCLUIDO en el precio (estimado, misma política que el documento enviado a Digifact). Si falta, se indica que los impuestos están pendientes. */ iva?: { gravable: string; iva: string; total: string };
   /** Marca de anulación: «anulado» (hecho confirmado, definitivo) o «solicitada» (pendiente de conciliar). `fechaAnulacion` ya viene formateada dd/mm/aaaa. */
   anulacion?: "anulado" | "solicitada"; fechaAnulacion?: string;
@@ -51,6 +52,8 @@ const ROJO = "0.85 0.12 0.18", ROJO_CLARO = "0.97 0.72 0.74", AMBAR = "0.7 0.33 
 const R = (x: number, top: number, w: number, h: number, rgb: string): Cmd => (H) => `q ${rgb} rg ${x} ${(H - top - h).toFixed(2)} ${w} ${h} re f Q`;
 
 import { LOGO_NEXA_COLOR, LOGO_NEXA_GRIS, type ImagenJpeg } from "./logo_nexa.ts";
+import { pdfEstilo, type FormatoFactura } from "./pdf_estilos.ts";
+export { normalizarFormato, FORMATO_POR_DEFECTO, type FormatoFactura } from "./pdf_estilos.ts";
 let LOGO: DatosPdf["logo"];   // logo del documento en curso (lo fija pdfDemo)
 /** Dibuja el logo: x y top en puntos, ancho w; la altura sale de la proporción. */
 const IMG = (x: number, top: number, w: number, h: number): Cmd => (H) => `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${(H - top - h).toFixed(2)} cm /Im1 Do Q`;
@@ -99,6 +102,8 @@ export function pdfDemo(d: DatosPdf): Uint8Array {
   const { modo, sim } = rotulos(d);
   const f = d.formato ?? "carta";
   if (!FORMATOS_PDF.includes(f)) throw new Error(`Formato de PDF no válido: ${f}`);
+  if ((d.estilo || f === "mediacarta") && modo === "prueba" && d.serie && d.numero && d.autorizacion) return conEstilo(d, f);   // media carta solo existe en los estilos (sin formato guardado: «H · Corporativa»)
+  if (f === "mediacarta") throw new Error("La media carta solo se genera para un documento certificado.");
   LOGO = d.logo;
   try { return f === "ticket" ? ticket(d, modo, sim, ANCHO_TICKET) : f === "ticket58" ? ticket(d, modo, sim, ANCHO_TICKET58) : carta(d, modo, sim, f === "a4" ? A4 : CARTA); } finally { LOGO = undefined; }
 }
@@ -211,4 +216,15 @@ export function ivaIncluidoPdf(netos: string[]): { gravable: string; iva: string
   const cent = (m: bigint) => { const c = (m + 5_000n) / 10_000n; return `${c / 100n}.${String(c % 100n).padStart(2, "0")}`; };
   let total = 0n, iva = 0n; for (const n of netos) { const m = micro(n); total += m; iva += (m * 12n + 56n) / 112n; }
   return { gravable: cent(total - iva), iva: cent(iva), total: cent(total) };
+}
+
+/** Documento certificado en PRUEBAS con el estilo de la empresa: los mismos importes de siempre (IVA 12 % incluido, por línea) pasados al motor de estilos de NEXA FEL. */
+function conEstilo(d: DatosPdf, f: FormatoPdf): Uint8Array {
+  const iva = d.iva ?? ivaIncluidoPdf(d.lineas.map((l) => l.neto)), fecha = (d.fecha || "").split("/").reverse().join("-");
+  return pdfEstilo({ empresa: d.empresa, nit: d.nit, receptor: d.receptor, receptorId: d.receptorId, fecha: d.fecha, numeroBorrador: d.numeroBorrador, estado: d.estado, serie: d.serie, numero: d.numero, autorizacion: d.autorizacion,
+    lineas: d.lineas, subtotal: d.subtotal, descuento: d.descuento, base: d.base, formato: f, modo: "prueba", estilo: d.estilo ?? {}, ...(d.logo ? { logo: d.logo.jpeg } : {}),
+    fiscal: { impuestos: [{ nombre: "IVA", monto: iva.iva }], total: iva.total, frases: [] },
+    xml: { comercial: d.empresa, establecimiento: "1", direccion: "", receptorDireccion: "", fechaEmision: /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : "", moneda: "GTQ" },
+    certificador: { nombre: "Digifact (ambiente de PRUEBAS)", nit: "", fecha: "" },
+    ...(d.anulacion ? { anulacion: d.anulacion, fechaAnulacion: d.fechaAnulacion } : {}), ...(d.tipo ? { tipo: d.tipo } : {}) });
 }
