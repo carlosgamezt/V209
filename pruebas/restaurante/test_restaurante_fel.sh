@@ -69,4 +69,46 @@ Q -At -f supabase/auto/restaurante_r07_propina_en_factura.sql >/dev/null 2>$D/er
 [ "$(Q -At -c "select count(*) from res.config where datos ->> 'propina_fel' = 'false'")" = 1 ] || fallo "R07 repetido no debe pisar a quien la apagó después"
 Q -c "update res.config set datos = datos - 'propina_fel'" >/dev/null
 ok "R07: propina en la factura por omisión; los restaurantes existentes quedan encendidos una sola vez ($O7)"
+O8=$(Q -At -f supabase/auto/restaurante_r08_historial_anulacion_cierre.sql 2>$D/err.txt) || { grep -v NOTICE $D/err.txt | head -4; fallo "no carga R08"; }
+echo "$O8" | grep -q '"cobros_con_recibo": 4' || fallo "R08: los 4 cobros debían quedar con recibo: $O8"
+[ "$(Q -At -c "select string_agg(recibo::text, ',' order by creado_en, id) from res.pagos")" = "1,2,3,4" ] || fallo "R08: correlativo por fecha"
+Q -At -f supabase/auto/restaurante_r08_historial_anulacion_cierre.sql >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | head -4; fallo "R08 no es idempotente"; }
+ok "R08 carga, numera los cobros existentes (R-1…R-4) y es idempotente ($O8)"
 cd pruebas/restaurante && RES_FEL_PG="postgres://postgres@127.0.0.1:$PORT/r" "$DENO" test -A restaurante_fel_test.ts
+cd ../..
+# --- R08 en la base: recibo al cobrar, anular cobro (permiso, motivo, una vez), cobro inmutable, cierre con arqueo, historial y tablero ---
+cat > $D/r8.sql <<'SQL'
+\set ON_ERROR_STOP 1
+do $$ declare e1 uuid := (select id::uuid from t.res_ids where clave = 'e1'); m bigint; pl bigint; c5 bigint; r jsonb; p5 bigint; ok boolean; tu bigint; h jsonb; esp numeric; begin
+  perform t.como('mesero@t.co'); select id into pl from res.productos where nombre = 'Limonada';
+  c5 := res.abrir_cuenta(e1, null, 1, 'Luis'); insert into res.lineas (empresa_id, cuenta_id, producto_id, cantidad) values (e1, c5, pl, 2); perform res.enviar(c5);
+  perform t.como('caja@t.co'); r := res.cobrar(c5, null, 30, 3, 'efectivo', '{}', 'CF', null, 'Ana'); p5 := (r->>'pago')::bigint;
+  if (select recibo from res.pagos where id = p5) <> 5 then raise exception 'FALLO: el cobro nuevo debía ser R-5'; end if;
+  ok := false; begin perform res.anular_cobro(p5, 'Cliente se fue'); exception when others then ok := sqlerrm like '%encargado%'; end; if not ok then raise exception 'FALLO: el cajero no anula cobros'; end if;
+  ok := false; begin update res.pagos set fel_serie = 'ABCD1234', fel_numero = '12345678' where id = (select id::bigint from t.res_ids where clave = 'p4') ; exception when others then ok := sqlerrm like '%ya tiene su factura%'; end;
+  if not ok then raise exception 'FALLO: una factura vigente no se reemplaza'; end if;
+  perform t.como('dueno@t.co');
+  ok := false; begin perform res.anular_cobro(p5, 'x'); exception when others then ok := sqlerrm like '%motivo%'; end; if not ok then raise exception 'FALLO: motivo obligatorio'; end if;
+  r := res.anular_cobro(p5, 'Cliente se fue sin consumir'); if (r->>'devolucion')::numeric <> 33 then raise exception 'FALLO: devolución %', r; end if;
+  ok := false; begin perform res.anular_cobro(p5, 'Otra vez'); exception when others then ok := sqlerrm like '%ya está anulado%'; end; if not ok then raise exception 'FALLO: un cobro se anula una vez'; end if;
+  ok := false; begin perform res.anular_cobro((select id::bigint from t.res_ids where clave = 'p3'), 'Pendiente'); exception when others then ok := sqlerrm like '%pendiente de confirmar%'; end;
+  if not ok then raise exception 'FALLO: con factura incierta no se anula el cobro'; end if;
+  -- historial y tablero
+  perform t.como('caja@t.co'); h := res.historial(e1, now() - interval '1 day', now() + interval '1 minute');
+  if jsonb_array_length(h) <> 5 or (h -> 0 ->> 'recibo')::int <> 5 or not (h -> 0 ->> 'anulado')::boolean then raise exception 'FALLO: historial %', h -> 0; end if;
+  if (select count(*) from jsonb_array_elements(h) x where jsonb_array_length(coalesce(x -> 'anuladas', '[]')) > 0) <> 2 then raise exception 'FALLO: historial debía listar 2 facturas anuladas'; end if;
+  h := res.tablero(e1, now() - interval '1 day', now() + interval '1 minute', 'hora');
+  if (h -> 'actual' ->> 'cobros')::int <> 3 or (h -> 'devoluciones' ->> 'n')::int <> 2 then raise exception 'FALLO: tablero %', h; end if;   -- P2 y P5 anulados no cuentan
+  perform t.como('mesero@t.co'); ok := false; begin perform res.tablero(e1, now() - interval '1 day', now(), 'dia'); exception when others then ok := sqlerrm like '%reportes%'; end; if not ok then raise exception 'FALLO: el mesero no ve el tablero'; end if;
+  -- cierre: esperado = fondo 500 + efectivo (215 + 50 + 30 + 33) − devoluciones en efectivo (33) − salidas (45) = 750
+  perform t.como('caja@t.co'); select id into tu from res.turnos where empresa_id = e1 and cerrado_en is null;
+  ok := false; begin perform res.turno_cierre(tu, '{"conteo":{"200":3,"100":1},"salidas":[{"concepto":"Hielo","monto":45}]}'); exception when others then ok := sqlerrm like '%nota%'; end; if not ok then raise exception 'FALLO: con diferencia la nota es obligatoria'; end if;
+  ok := false; begin perform res.turno_cierre(tu, '{"conteo":{"3":1}}'); exception when others then ok := sqlerrm like '%denominación%'; end; if not ok then raise exception 'FALLO: denominación inválida'; end if;
+  r := res.turno_cierre(tu, '{"conteo":{"200":3,"100":1,"50":1},"salidas":[{"concepto":"Hielo","monto":45}],"voucher":5,"cerrado_por_nombre":"Ana"}');
+  if (r->>'esperado')::numeric <> 750 or (r->>'diferencia')::numeric <> 0 or (r->'cierre'->'conteo'->>'200')::int <> 3 then raise exception 'FALLO: cierre %', r; end if;
+  if (select cierre ->> 'nota' from res.turnos where id = tu) is not null then raise exception 'FALLO: sin diferencia la nota es opcional'; end if;
+end $$;
+SQL
+Q -f $D/r8.sql >/dev/null 2>$D/err.txt || { grep -E "ERROR|FALLO" $D/err.txt | head -5; fallo "R08 en la base"; }
+ok "R08 en la base: R-5 al cobrar; anular cobro solo encargado, con motivo, una vez y con devolución; factura vigente no se reemplaza; historial, tablero y cierre (750 esperado, nota obligatoria si difiere)"
+echo "NEXA RESTAURANTES FEL + R08 OK"
