@@ -121,6 +121,15 @@ T("descargar: ticket, ticket 58 mm y carta con rótulo de PRUEBAS; sin factura n
     assertEquals(r.status, 200, JSON.stringify(r.json)); const txt = atob(r.json.base64); assert(txt.startsWith("%PDF") && txt.includes("PRUEBAS") && txt.includes("A1B2C3D4"), tipo);
   }
   assertEquals((await llamar("dueno@t.co", { accion: "descargar", pago: P3 })).status, 409);
+  assert(!atob((await llamar("dueno@t.co", { accion: "descargar", pago: P1, tipo: "ticket" })).json.base64).includes("/Im1"), "Los Fratelli no tiene logo");
+  // La Casa del Marisco: su logo va en ticket y carta (mismo restaurante de prueba con otro nombre comercial)
+  await sql`update core.empresas set nombre_comercial = 'La Casa del Marisco' where id = ${ids.e1}::uuid`;
+  try {
+    for (const tipo of ["ticket", "carta"]) {
+      const r = await llamar("dueno@t.co", { accion: "descargar", pago: P1, tipo }); const txt = atob(r.json.base64);
+      assert(r.status === 200 && txt.includes("/Subtype /Image") && txt.includes("/DCTDecode") && txt.includes("/Im1 Do"), "logo en " + tipo);
+    }
+  } finally { await sql`update core.empresas set nombre_comercial = 'Los Fratelli' where id = ${ids.e1}::uuid`; }
 });
 T("WhatsApp: plantilla con PDF y 5 datos; teléfono validado; registro sin exponer el número; tope por minuto", async () => {
   assertEquals((await llamar("caja@t.co", { accion: "whatsapp", pago: P3, telefono: "55551234" })).status, 409, "sin factura no se envía");
