@@ -49,6 +49,16 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await mesero.waitForSelector('.line:has-text("Churrasco")');
   await mesero.click('[data-cat="Bebidas"]'); await mesero.click('[data-add]:has-text("Limonada")'); await mesero.click('[data-confirm]'); await mesero.waitForSelector('.line:has-text("Limonada")');
   await vis(mesero, '#sendbar [data-act="send"]').click(); await mesero.waitForSelector('text=Comanda enviada a Cocina y Barra');
+  // «Para llevar» a la cuenta de una mesa: por omisión es cuenta nueva; «A una mesa» suma a M1 y lo agregado sale con la nota «Para llevar»
+  await vis(mesero, '[data-go="salon"]').click(); await mesero.click('[data-act="llevar"]');
+  ok(await mesero.locator('.sheet [data-lmodo="nueva"].on').count() === 1 && await mesero.locator('.sheet #etq').count() === 1, 'Para llevar: por omisión es una cuenta nueva');
+  await mesero.click('[data-lmodo="mesa"]'); await mesero.click('.sheet [data-lcta]:has-text("M1")'); await mesero.click('[data-lok]');
+  await mesero.waitForSelector('text=Pedido · M1'); await mesero.waitForSelector('text=lo que agregues ahora sale con la nota');
+  await mesero.click('[data-cat="Bebidas"]'); await mesero.click('[data-add]:has-text("Limonada")');
+  ok(await mesero.inputValue('#note') === 'Para llevar', 'Para llevar a una mesa: la nota viene puesta');
+  await mesero.click('[data-confirm]'); await mesero.waitForSelector('.line:has-text("Para llevar") [data-del]');
+  await mesero.click('.line:has-text("Para llevar") [data-del]'); await mesero.waitForFunction(() => !document.querySelector('.line .s span') || ![...document.querySelectorAll('.line')].some(l => l.textContent.includes('Para llevar')));
+  await mesero.click('[data-act="llevarfin"]'); ok(await mesero.locator('text=lo que agregues ahora sale con la nota').count() === 0, 'Para llevar: «Listo» vuelve al pedido normal');
   const cocina = await persona('cocina@t.co', 1400, 900);
   ok((await cocina.locator('#nav .nav').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Cocina', 'cocina: solo su pantalla');
   await cocina.waitForSelector('.tk:has(b:text-is("M1"))');

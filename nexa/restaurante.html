@@ -174,6 +174,20 @@ main{padding:16px max(4vw,16px) calc(150px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){.pbar i{animation-duration:2.5s}}
 textarea.autoh{resize:none;overflow:hidden;line-height:1.35;min-height:44px;display:block}
 </style>
+<style>/* v619 · botones con color (Carlos: «los botones están muy grises»): secundarios en azul suave con texto azul, selección en azul */
+.btn{background:var(--prib);color:var(--pri)}
+.btn:hover:not(:disabled){background:#dbe8fb}
+.btn.pri:hover:not(:disabled){background:#0062c4}
+.btn.ok:hover:not(:disabled){background:#198a4a}
+.btn.bad{background:var(--badb);color:var(--bad)}
+.chip{border-color:#d2dcea;color:var(--ink)}
+.chip:hover{border-color:var(--pri)}
+.chip.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.seg{background:#e8edf5}
+.seg button{color:#3a4a60}
+.seg button.on{color:var(--pri);box-shadow:0 1px 4px rgba(0,60,140,.16)}
+.btn:disabled{opacity:.5}
+</style>
 <style>/* v617 · logo del restaurante */
 .emplogo{display:block;max-width:100%;max-height:92px;object-fit:contain;margin:-6px auto 14px;padding:0 10px}
 .emplogo-t{height:30px;max-width:40vw;object-fit:contain;margin-left:auto}
@@ -419,6 +433,7 @@ function vComanda(){
   $('#sendbar').hidden=false;
   $('#sendbar').innerHTML=`<button class="btn" data-act="cuenta" ${env.length&&c.estado!=='cuenta'?'':'disabled'}>Pedir cuenta</button><button class="btn pri" data-act="send" ${n?'':'disabled'}>Enviar ${n?'('+n+')':''}</button>`;
   return `<div class="top"><h1>Pedido · ${esc(c.etiqueta)}</h1><div class="sub">${c.comensales} comensales · mesero ${esc(c.mesero_nombre||'—')} · abierta hace ${mins(c.abierta_en)} min${c.estado==='cuenta'?' · <b style="color:var(--warn)">pidió la cuenta</b>':''}</div></div>
+  ${S.llevar===c.id?`<div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:12px;background:var(--warnb);border-color:transparent"><span style="flex:1"><b>Para llevar</b> · lo que agregues ahora sale con la nota «Para llevar»</span><button class="btn sm" data-act="llevarfin">Listo</button></div>`:''}
   <div class="chips">${abiertas.map(x=>`<button class="chip ${x.id===c.id?'on':''}" data-tab="${x.id}">${esc(x.etiqueta)}</button>`).join('')}</div>
   <div class="grid2"><div>
    <div class="chips">${cats.map(k=>`<button class="chip ${S.cat===k?'on':''}" data-cat="${esc(k)}">${esc(k)}</button>`).join('')}</div>
@@ -620,7 +635,7 @@ function go(v){if(!vistas().some(x=>x[0]===v))return;S.v=v;render();$('#main').s
 /* ================= hojas ================= */
 function addSheet(p){
   const st={o:(p.modificadores||[]).map(g=>g[1]),q:1,seat:1};
-  const draw=()=>{const n=$('#note')?$('#note').value:'';modal(`<h2>${esc(p.nombre)}</h2><div class="sub">${q(p.precio)} · ${p.estacion==='barra'?'va a Barra':p.estacion==='cocina'?'va a Cocina':'se sirve directo'}</div>
+  let ini=S.llevar&&S.llevar===S.cuenta?'Para llevar':'';const draw=()=>{const n=$('#note')?$('#note').value:ini;ini='';modal(`<h2>${esc(p.nombre)}</h2><div class="sub">${q(p.precio)} · ${p.estacion==='barra'?'va a Barra':p.estacion==='cocina'?'va a Cocina':'se sirve directo'}</div>
    ${(p.modificadores||[]).map((g,gi)=>`<div class="fld"><label>${esc(g[0])}</label><div class="opts">${g.slice(1).map(o=>`<button class="chip ${st.o[gi]===o?'on':''}" data-mo="${gi}" data-ov="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`).join('')}
    <div class="fld"><label for="note">Nota</label><input id="note" maxlength="140" placeholder="Ej.: sin cebolla, poco hielo"></div>
    <div class="row" style="margin-top:6px"><button class="btn" data-mq="-1">−</button><b style="min-width:26px;text-align:center">${st.q}</b><button class="btn" data-mq="1">+</button><button class="btn pri" style="flex:1" data-confirm="1">Agregar ${q(p.precio*st.q)}</button></div>`);$('#note').value=n};
@@ -644,14 +659,23 @@ function agregarYa(cid,p,cant,mods,nota){const now=new Date().toISOString(),tmp=
   const pr=A.agregar(cid,p.id,cant,mods,nota,1).then(()=>{quita();renderSuave()},e=>{quita();toast(msgErr(e),true);render()}).finally(()=>PEND.delete(pr));PEND.add(pr)}
 async function esperarGuardado(){if(PEND.size)await Promise.allSettled([...PEND])}
 function openTable(m,etq){
-  let g=m?Math.min(2,m.sillas||2):1;
-  const draw=()=>modal(`<h2>${m?'Abrir '+esc(m.codigo):'Para llevar'}</h2><div class="sub">${m?esc(m.zona)+' · '+m.sillas+' sillas':'Pedido sin mesa'}</div>
+  let g=m?Math.min(2,m.sillas||2):1,modo='nueva',sel=null;
+  /* v619 · «Para llevar»: cuenta nueva o agregar a la cuenta de una mesa ya abierta (lo que se agregue sale con la nota «Para llevar») */
+  const abiertas=m?[]:D.cuentas.filter(c=>c.estado!=='cerrada'&&c.mesa_id);
+  const draw=()=>modal(`<h2>${m?'Abrir '+esc(m.codigo):'Para llevar'}</h2><div class="sub">${m?esc(m.zona)+' · '+m.sillas+' sillas':'¿Es una cuenta nueva o va a la cuenta de una mesa?'}</div>
+   ${abiertas.length?`<div class="seg" style="margin:0 0 12px"><button class="${modo==='nueva'?'on':''}" data-lmodo="nueva">Cuenta nueva</button><button class="${modo==='mesa'?'on':''}" data-lmodo="mesa">A una mesa</button></div>`:''}
+   ${modo==='mesa'?`<div class="fld"><label>Cuenta de la mesa</label><div class="opts">${abiertas.map(c=>`<button class="chip ${sel===c.id?'on':''}" data-lcta="${c.id}">${esc(c.etiqueta)} · ${q(totalCuenta(c.id))}</button>`).join('')}</div></div>
+   <p class="note" style="margin:0 0 10px">Se suma a la cuenta de esa mesa (un solo cobro). Lo que agregues sale con la nota «Para llevar» para que cocina y barra lo empaquen.</p>
+   <button class="btn pri full" data-lok="1" ${sel?'':'disabled'}>Agregar a esta cuenta</button>`:`
    ${m?'':`<div class="fld"><label for="etq">Nombre del pedido</label><input id="etq" maxlength="40" value="${esc(etq)}"></div>`}
    <div class="fld"><label>Comensales</label><div class="row"><button class="btn" data-g="-1">−</button><b style="min-width:26px;text-align:center">${g}</b><button class="btn" data-g="1">+</button></div></div>
-   <button class="btn pri full" data-ok="1">Abrir y tomar comanda</button>`);
+   <button class="btn pri full" data-ok="1">Abrir y tomar comanda</button>`}`);
   draw();
   $('#modal').onclick=async e=>{const b=e.target.closest('button,[data-close]');if(!b)return;
     if(b.dataset.close){if(e.target===b)close();return}
+    if(b.dataset.lmodo){const v=$('#etq')?$('#etq').value:null;if(v!=null)etq=v;modo=b.dataset.lmodo;draw();return}
+    if(b.dataset.lcta){sel=+b.dataset.lcta;draw();return}
+    if(b.dataset.lok){if(!sel||!C_(sel))return;close();S.cuenta=sel;S.llevar=sel;go('comanda');return}
     if(b.dataset.g){const v=$('#etq')?$('#etq').value:null;g=Math.min(60,Math.max(1,g+ +b.dataset.g));draw();if(v!=null)$('#etq').value=v}
     if(b.dataset.ok){const et=$('#etq')?$('#etq').value.trim():null;close();const id=await hacer(()=>A.abrirCuenta(m?m.id:null,g,et));if(id){S.cuenta=id;go('comanda')}}};
 }
@@ -742,6 +766,7 @@ document.addEventListener('click',async e=>{
   const act=d.act;
   if(act==='send'){const cid=S.cuenta;return hacer(async()=>{await esperarGuardado();return A.enviar(cid)},r=>{const p=[];if(r&&r.cocina)p.push('Cocina');if(r&&r.barra)p.push('Barra');return p.length?`Comanda enviada a ${p.join(' y ')}`:'Pedido registrado'})}
   if(act==='cuenta'){const cid=S.cuenta;return hacer(async()=>{await esperarGuardado();return A.pedirCuenta(cid)},'La caja ya tiene la cuenta lista')}
+  if(act==='llevarfin'){S.llevar=null;return render()}
   if(act==='llevar')return openTable(null,'Para llevar '+(D.cuentas.filter(c=>!c.mesa_id).length+1));
   if(act==='cobrar')return cobrar();
   if(act==='nitbus'){const nit=(($('#nit')&&$('#nit').value)||'').trim().toUpperCase().replace(/[^0-9K]/g,'');const n=await nitBuscar(nit,b);if(n){S.nit=nit;S.nitName=n;render()}return}
