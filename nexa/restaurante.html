@@ -174,6 +174,10 @@ main{padding:16px max(4vw,16px) calc(150px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){.pbar i{animation-duration:2.5s}}
 textarea.autoh{resize:none;overflow:hidden;line-height:1.35;min-height:44px;display:block}
 </style>
+<style>/* v617 · logo del restaurante */
+.emplogo{display:block;max-width:100%;max-height:92px;object-fit:contain;margin:-6px auto 14px;padding:0 10px}
+.emplogo-t{height:30px;max-width:40vw;object-fit:contain;margin-left:auto}
+</style>
 <style>/* v615 · fluidez: respuesta visible al tocar, sin zoom por doble toque y botón «en curso» mientras el servidor confirma */
 button,a,.prod,.chip,.nav,[data-mesa]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button:not(:disabled):active,.prod:active,[data-mesa]:active{transform:scale(.97);transition:transform .08s ease-out}
@@ -195,9 +199,10 @@ label.opc input.sw:checked{background:var(--ok)}label.opc input.sw:checked::afte
 <link rel="stylesheet" href="apple/nexa-apple-fijo.css?v=1">
 </head><body>
 <div class="app" id="app" hidden>
-  <header class="rtop"><span data-nxv></span><b>Nexa Restaurantes</b></header>
+  <header class="rtop"><span data-nxv></span><b>Nexa Restaurantes</b><img class="emplogo-t" id="emplogo-t" alt="" hidden></header>
   <aside class="side">
     <div class="brand"><div class="logo">N</div>Nexa Restaurantes</div>
+    <img class="emplogo" id="emplogo" alt="" hidden>
     <div id="nav"></div>
     <div class="foot" id="foot"></div>
   </aside>
@@ -365,7 +370,10 @@ async function hacer(fn,okMsg){if(S.busy)return false;S.busy=true;const bt=S.btn
 const stTag={nuevo:'<span class="tag t-mut">Por enviar</span>',enviado:'',listo:'<span class="tag t-ok">Listo para servir</span>',servido:'<span class="tag t-pri">Servido</span>',anulado:'<span class="tag t-bad">Anulado</span>'};
 const estTag=l=>l.estado==='enviado'?(l.estacion==='barra'?'<span class="tag t-pur">En barra</span>':'<span class="tag t-warn">En cocina</span>'):stTag[l.estado];
 const mesaState={libre:['Libre','#c7c7cc'],ocupada:['Ocupada','#0071e3'],cuenta:['Pidió la cuenta','#c77700'],limpiar:['Por limpiar','#8e8e93']};
-function nav(){
+/* v617 · logo del restaurante (archivo estático en nexa/logos/, guardado en Ajustes como «logo»): 0 consultas extra */
+function logoUrl(){const l=D.config&&D.config.logo;return typeof l==='string'&&/^logos\/[a-z0-9-]+\.(png|webp|svg)$/.test(l)?l:''}
+function pintarLogo(){const u=logoUrl();[['#emplogo',1],['#emplogo-t',0]].forEach(([sel])=>{const el=$(sel);if(!el)return;if(!u){el.hidden=true;el.removeAttribute('src');return}if(el.getAttribute('src')!==u){el.src=u}el.alt=S.empNombre||'';el.hidden=false})}
+function nav(){pintarLogo();
   const badge={cocina:pendientes('cocina'),barra:pendientes('barra'),caja:D.cuentas.filter(c=>c.estado==='cuenta').length};
   const vs=vistas();
   $('#nav').innerHTML=vs.map(([k,n])=>`<button class="nav ${S.v===k?'on':''}" data-go="${k}">${IC[k]}${n}<span class="n">${badge[k]||''}</span></button>`).join('');
@@ -740,7 +748,7 @@ document.addEventListener('click',async e=>{
   if(act==='cierre')return cierre();
   if(act==='turno'){const f=parseFloat(String($('#fondo').value).replace(',','.'));if(!(f>=0))return toast('Escribe el fondo inicial',true);return hacer(()=>A.turnoAbrir(r2(f)),'Turno abierto')}
   if(act==='ejemplo')return ejemplo();
-  if(act==='cfg'){const n=id=>parseFloat(String($(id).value).replace(',','.'));const c={propina:n('#cf-p'),cocina:[n('#cf-c1'),n('#cf-c2')],barra:[n('#cf-b1'),n('#cf-b2')],propina_fel:!!($('#cf-pf')&&$('#cf-pf').checked),fel:!!($('#cf-fel')&&$('#cf-fel').checked),limpiar:!!($('#cf-lim')&&$('#cf-lim').checked),whatsapp:!!($('#cf-wa')&&$('#cf-wa').checked)};if(!(c.propina>=0&&c.propina<=30)||c.cocina.concat(c.barra).some(x=>!(x>0)))return toast('Revisa los valores',true);return hacer(()=>A.guardarConfig(c),'Ajustes guardados')}
+  if(act==='cfg'){const n=id=>parseFloat(String($(id).value).replace(',','.'));const c=Object.assign({},D.config,{propina:n('#cf-p'),cocina:[n('#cf-c1'),n('#cf-c2')],barra:[n('#cf-b1'),n('#cf-b2')],propina_fel:!!($('#cf-pf')&&$('#cf-pf').checked),fel:!!($('#cf-fel')&&$('#cf-fel').checked),limpiar:!!($('#cf-lim')&&$('#cf-lim').checked),whatsapp:!!($('#cf-wa')&&$('#cf-wa').checked)});if(!(c.propina>=0&&c.propina<=30)||c.cocina.concat(c.barra).some(x=>!(x>0)))return toast('Revisa los valores',true);return hacer(()=>A.guardarConfig(c),'Ajustes guardados')}
 });
 document.addEventListener('input',e=>{const t=e.target;if(t.classList&&t.classList.contains('autoh'))altoAuto();if((t.id==='nit'||t.id==='fnit')&&felOn())autoNombre(t);
   if(t.id==='recv'){S.recv=t.value;const c=C_(S.caja);if(!c)return;const b=bill(c);const v=+String(S.recv).replace(',','.')-b.tot;$('#chg').textContent=+S.recv>0&&v>=0?q(v):'—'}

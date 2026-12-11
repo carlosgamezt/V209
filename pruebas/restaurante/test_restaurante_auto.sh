@@ -69,4 +69,31 @@ S -d nexa -f restaurante/migraciones/R00_reversion.sql >/dev/null 2>$D/err.txt |
 ok "reversión: retira res (y sus tablas de Realtime) y conserva los datos en res_respaldo_r00, invisible para la app"
 S -d nexa -At -f $F >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | head -4; fallo "reinstalar tras revertir"; }
 ok "se puede volver a instalar después de revertir"
+# --- R06: «La Casa del Marisco» como copia de Los Fratelli (empresa, módulos, creador, config + logo, mesas, carta, factura de pruebas) ---
+for f in restaurante_r01_nombre restaurante_r03_fel_pruebas; do S -d nexa -At -f $A/$f.sql >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | head -4; fallo "no se instala $f"; }; done
+Q >/dev/null <<SQL
+do \$x\$ declare f uuid; begin
+  insert into core.empresas (nombre_comercial, creado_por) values ('Los Fratelli', '$AID') returning id into f;
+  insert into core.empresa_modulos (empresa_id, modulo, estado, origen, activado_en) values (f, 'restaurante', 'activo', 'manual', now());
+  insert into core.membresias (empresa_id, user_id) values (f, '$AID'), (f, (select auth_id from public.pa_profiles where user_id <> 'admin' limit 1));
+  insert into core.membresia_roles (empresa_id, user_id, rol_id) select f, '$AID', id from core.roles where empresa_id is null and modulo = 'restaurante' and codigo = 'administrador';
+  insert into core.membresia_roles (empresa_id, user_id, rol_id) select f, (select auth_id from public.pa_profiles where user_id <> 'admin' limit 1), id from core.roles where empresa_id is null and modulo = 'restaurante' and codigo = 'mesero';
+  insert into res.config (empresa_id, datos) values (f, '{"propina":12,"cocina":[10,15],"barra":[4,7],"whatsapp":true}');
+  insert into res.mesas (empresa_id, codigo, zona) values (f, 'M1', 'Salón'), (f, 'T1', 'Terraza');
+  insert into res.productos (empresa_id, nombre, precio) values (f, 'Pizza', 85);
+  insert into res.fel_habilitadas (empresa_id, nota) values (f, 'prueba') on conflict do nothing;
+end \$x\$;
+SQL
+F6=$A/restaurante_r06_la_casa_del_marisco.sql
+O6=$(S -d nexa -At -f $F6 2>$D/err.txt) || { grep -v NOTICE $D/err.txt | head -4; fallo "no se instala R06"; }
+echo "$O6" | tail -1 | python3 -c "
+import sys,json; j=json.loads(sys.stdin.read()); print(j)
+assert j['empresas']==1 and j['restaurante_vigente'] is True and j['modulos']==1 and j['miembros']==1 and j['productos']==250 and j['categorias']==21 and j['mesas']==2 and j['fel_pruebas']==1 and j['fratelli_productos']==1, j" || fallo "R06: resultado inesperado"
+[ "$(Q -At -c "select c.datos->>'logo' || '|' || (c.datos->>'propina') || '|' || (c.datos->>'whatsapp') from res.config c join core.empresas e on e.id = c.empresa_id where e.nombre_comercial = 'La Casa del Marisco'")" = "logos/la-casa-del-marisco.png|12|true" ] || fallo "R06: config + logo"
+[ "$(Q -At -c "select count(*) from core.membresia_roles mr join core.empresas e on e.id = mr.empresa_id where e.nombre_comercial = 'La Casa del Marisco' and mr.user_id = '$AID'")" = 1 ] || fallo "R06: el creador debía entrar con su rol de administrador"
+[ "$(Q -At -c "select count(*) from res.config c join core.empresas e on e.id = c.empresa_id where e.nombre_comercial = 'Los Fratelli' and c.datos ? 'logo'")" = 0 ] || fallo "R06 tocó Los Fratelli"
+[ "$(Q -At -c "select count(*) from core.auditoria a join core.empresas e on e.id = a.empresa_id where e.nombre_comercial = 'La Casa del Marisco' and a.accion = 'empresa_creada'")" = 1 ] || fallo "R06: auditoría"
+S -d nexa -At -f $F6 >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | head -4; fallo "repetir R06"; }
+[ "$(Q -At -c "select count(*) from core.empresas where nombre_comercial = 'La Casa del Marisco'")" = 1 ] && [ "$(Q -At -c "select count(*) from res.productos p join core.empresas e on e.id = p.empresa_id where e.nombre_comercial = 'La Casa del Marisco'")" = 250 ] || fallo "repetir R06 duplicó"
+ok "R06: La Casa del Marisco creada como copia de Los Fratelli (solo el creador, 250 productos, 21 categorías, mesas, logo, factura de pruebas); repetir no duplica ni toca Los Fratelli"
 echo "NEXA MESA AUTO OK"
