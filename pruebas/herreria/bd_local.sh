@@ -41,6 +41,28 @@ G=$A/herreria_r01.sql
 S -d nexa -At -f $G >$D/g.txt 2>$D/err.txt || { head -8 $D/err.txt; fallo "no se instala herreria_r01"; }
 grep -q '"funciones": 11' $D/g.txt && ok "herreria_r01 se instala (11 funciones, verificación de seguridad de CORE ok, public sin cambios)" || { cat $D/g.txt; fallo "resumen de herreria_r01"; }
 S -d nexa -At -f $G >/dev/null 2>$D/err.txt && ok "herreria_r01: repetirlo es seguro (idempotente)" || { head -4 $D/err.txt; fallo "idempotencia"; }
+# NEXA FEL simulado (columnas reales de fel en CORE) con la primera factura real (CF, Q1.00), una anulada, un borrador y otra empresa; luego R02
+P -d nexa >/dev/null <<'SQL'
+create schema fel;
+create table fel.empresas (id uuid primary key default gen_random_uuid(), nombre_comercial text, nit text unique);
+create table fel.documentos (id uuid primary key default gen_random_uuid(), empresa_id uuid not null references fel.empresas, tipo_dte text not null default 'FPEQ', estado_preparacion text not null default 'borrador',
+  estado_fiscal text not null default 'ninguno', cliente_snapshot jsonb, total numeric, serie text, numero_fiscal text, autorizacion_sat text, certificacion_verificada_en timestamptz,
+  anulado_en timestamptz, anulacion_motivo text, documento_origen_id uuid, creado_en timestamptz not null default now());
+create table fel.documento_lineas (id uuid primary key default gen_random_uuid(), documento_id uuid not null, empresa_id uuid not null, orden int not null, descripcion text not null, cantidad numeric not null, precio_unitario numeric not null);
+alter table fel.empresas enable row level security; alter table fel.documentos enable row level security; alter table fel.documento_lineas enable row level security;
+alter schema fel owner to postgres; alter table fel.empresas owner to postgres; alter table fel.documentos owner to postgres; alter table fel.documento_lineas owner to postgres;
+insert into fel.empresas (id, nombre_comercial, nit) values ('00000000-0000-4000-8000-000000000001', 'HERRERÍA LA BENDICION', '000117461059'), ('00000000-0000-4000-8000-000000000002', 'OTRA', '1234567');
+insert into fel.documentos (id, empresa_id, estado_preparacion, estado_fiscal, total, serie, numero_fiscal, autorizacion_sat, certificacion_verificada_en, anulado_en, anulacion_motivo, cliente_snapshot) values
+  ('00000000-0000-4000-9000-000000000001', '00000000-0000-4000-8000-000000000001', 'revisado', 'certificado', 1, 'CDF0A574', '1211190196', 'CDF0A574-4832-4E3C-A1B2-000000000001', now() - interval '3 days', null, null, null),
+  ('00000000-0000-4000-9000-000000000003', '00000000-0000-4000-8000-000000000001', 'revisado', 'anulado', 75, 'CDF0A574', '1211190250', 'CDF0A574-4832-4E3C-A1B2-000000000003', now() - interval '2 days', now() - interval '2 days', 'Error en el precio', null),
+  ('00000000-0000-4000-9000-000000000002', '00000000-0000-4000-8000-000000000001', 'revisado', 'certificado', 2715, 'CDF0A574', '1211190300', 'CDF0A574-4832-4E3C-A1B2-000000000002', now() - interval '1 hour', null, null, '{"numero_identificacion":"1122334-5","nombre":"FARMACIA SAN RAFAEL"}'),
+  ('00000000-0000-4000-9000-000000000004', '00000000-0000-4000-8000-000000000001', 'borrador', 'ninguno', 50, null, null, null, null, null, null, null),
+  ('00000000-0000-4000-9000-000000000005', '00000000-0000-4000-8000-000000000002', 'revisado', 'certificado', 9, 'AAAA0000', '1', 'AAAA0000-0000-4000-8000-000000000009', now(), null, null, null);
+insert into fel.documento_lineas (documento_id, empresa_id, orden, descripcion, cantidad, precio_unitario) values
+  ('00000000-0000-4000-9000-000000000001', '00000000-0000-4000-8000-000000000001', 1, 'ESTANTE METÁLICO', 1, 1);
+SQL
+S -d nexa -At -f $A/herreria_r02.sql >$D/g2.txt 2>$D/err.txt || { head -8 $D/err.txt; fallo "no se instala herreria_r02"; }
+grep -q '"documentos_certificados": 3' $D/g2.txt && ok "herreria_r02 sobre NEXA FEL simulado (3 documentos certificados)" || { cat $D/g2.txt; fallo "resumen de herreria_r02"; }
 # personas: creador (admin), Damián (dueño), ayudante y otro usuario sin acceso
 mapfile -t U < <(Q -At -c "select auth_id from public.pa_profiles where user_id <> 'admin' order by user_id limit 3")
 Q -c "update auth.users set email = 'damian@planes.sistegua.com' where id = '${U[0]}'; update auth.users set email = 'ayudante@planes.sistegua.com' where id = '${U[1]}'" >/dev/null
