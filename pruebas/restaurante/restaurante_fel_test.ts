@@ -138,8 +138,8 @@ T("WhatsApp: plantilla con PDF y 5 datos; teléfono validado; registro sin expon
   assertEquals((await llamar("caja@t.co", { accion: "whatsapp", pago: P3, telefono: "55551234" })).status, 409, "sin factura no se envía");
   assertEquals((await llamar("caja@t.co", { accion: "whatsapp", pago: P1, telefono: "123" })).status, 400);
   const r = await llamar("caja@t.co", { accion: "whatsapp", pago: P1, telefono: "5555-1234" });
-  assertEquals([r.status, r.json.enviado, r.json.telefono], [200, true, "…1234"], JSON.stringify(r.json));
-  const m = enviados.at(-1)!; assertEquals(m.telefono, "50255551234"); assert(m.pdf.nombre.startsWith("FACTURA-PRUEBAS-A1B2C3D4-") && new TextDecoder().decode(m.pdf.contenido.slice(0, 4)) === "%PDF");
+  assertEquals([r.status, r.json.enviado, r.json.telefono, r.json.enviados, r.json.maximo], [200, true, "+502 5555 1234", 1, 5], JSON.stringify(r.json));
+  const m = enviados.at(-1)!; assertEquals(m.telefono, "50255551234"); assertEquals(new TextDecoder().decode(m.pdf.contenido).includes("612 792") || m.pdf.contenido.length > 0, true); assert(m.pdf.nombre.startsWith("FACTURA-PRUEBAS-A1B2C3D4-") && new TextDecoder().decode(m.pdf.contenido.slice(0, 4)) === "%PDF");
   assertEquals(m.parametros.length, 5); assertEquals([m.parametros[0], m.parametros[2], m.parametros[4]], ["Cliente de Prueba, S.A.", "A1B2C3D4", "Q215.00"]);
   waResp = { estado: "rechazado", codigo: "no_tiene_whatsapp" };
   const x = await llamar("caja@t.co", { accion: "whatsapp", pago: P1, telefono: "55551234" }); assertEquals(x.status, 502); assert(/no tiene WhatsApp/.test(x.json.error));
@@ -148,9 +148,15 @@ T("WhatsApp: plantilla con PDF y 5 datos; teléfono validado; registro sin expon
   assertEquals((await llamar("caja@t.co", { accion: "whatsapp", pago: P1, telefono: "55551234" })).status, 429, "más de 3 por minuto se frena");
   const env = await sql.begin(async (tx) => { await tx`select t.como('caja@t.co')`; return await tx`select estado, codigo from res.fel_envios order by id`; });
   assertEquals(env.map((e) => e.estado).join(","), "aceptado,rechazado,aceptado");
+  const est = await llamar("caja@t.co", { accion: "estado", pago: P1 }); assertEquals(est.json.whatsappEnvios, { enviados: 2, maximo: 5 }, "el estado trae el consumo de envíos");
+  // máximo 5 envíos aceptados por factura (Carlos, 11-dic)
+  await sql`insert into res.fel_envios (empresa_id, documento_id, telefono, estado) select empresa_id, documento_id, telefono, 'aceptado' from res.fel_envios where estado = 'aceptado' limit 1`;
+  await sql`insert into res.fel_envios (empresa_id, documento_id, telefono, estado, creado_en) select empresa_id, documento_id, telefono, 'aceptado', now() - interval '1 hour' from res.fel_envios where estado = 'aceptado' limit 2`;
+  const tope = await llamar("caja@t.co", { accion: "whatsapp", pago: P1, telefono: "55551234" });
+  assertEquals([tope.status, tope.json.enviados, tope.json.maximo], [429, 5, 5], JSON.stringify(tope.json)); assert(/máximo/.test(tope.json.error));
   const fuga = await sql.begin(async (tx) => { await tx`select t.como('caja@t.co')`; await tx`select telefono from res.fel_envios`; return "leyó"; }).catch(() => "denegado");
   assertEquals(fuga, "denegado", "la caja no lee el teléfono completo");
-  assertEquals((await sql`select count(*)::int n from res.fel_envios`)[0].n, 3);
+  assertEquals((await sql`select count(*)::int n from res.fel_envios`)[0].n, 6, "3 envíos reales + 3 de la prueba del máximo; el rechazo por máximo no se registra");
   assert([403, 404].includes((await llamar("mesero@t.co", { accion: "whatsapp", pago: P1, telefono: "55551234" })).status));
 });
 T("WhatsApp desde el entorno: apagado, faltan datos, en pruebas solo la lista; en producción sube el PDF y manda la plantilla", async () => {

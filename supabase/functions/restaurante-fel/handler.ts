@@ -68,6 +68,9 @@ function receptorDe(r: unknown): ReceptorGt {
   return { tipoId: "NIT", id, nombre };
 }
 /** Teléfono a E.164 sin «+»: 8 dígitos = Guatemala (502). */
+// Carlos (11-dic): se ve el número COMPLETO al que se envió (para verificar que es el correcto) y el consumo de envíos por factura (máximo 5).
+export const MAX_WHATSAPP = 5;
+export const telefonoVisible = (e164: string) => e164.length === 11 && e164.startsWith("502") ? `+502 ${e164.slice(3, 7)} ${e164.slice(7)}` : "+" + e164;
 export function telefonoE164(t: unknown): string | null {
   const d = String(t ?? "").replace(/\D/g, "");
   const n = d.length === 8 ? "502" + d : d;
@@ -103,7 +106,8 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
   try {
     if (accion === "estado") {
       const doc = porEmpresa ? null : await leerDoc();
-      return { status: 200, json: { ok: true, habilitado: hab, ...(hab ? {} : { motivo }), whatsapp: "enviar" in wa, puedeCertificar: ctx.puede_certificar, ambiente: "test", documento: publicoDoc(doc), ...(porEmpresa ? {} : { lineas: ctx.lineas, total: ctx.total }) } };
+      const wEnv = doc ? Number((await d.filas<{ n: string }>("select count(*)::text as n from res.fel_envios where documento_id = $1::uuid and estado = 'aceptado'", [doc.id]))[0]?.n ?? 0) : 0;
+      return { status: 200, json: { ok: true, ...(doc ? { whatsappEnvios: { enviados: wEnv, maximo: MAX_WHATSAPP } } : {}), habilitado: hab, ...(hab ? {} : { motivo }), whatsapp: "enviar" in wa, puedeCertificar: ctx.puede_certificar, ambiente: "test", documento: publicoDoc(doc), ...(porEmpresa ? {} : { lineas: ctx.lineas, total: ctx.total }) } };
     }
     if (!hab) return { status: 409, json: { ok: false, error: motivo } };
     const s = servicioDe(canal as Canal, d);
@@ -139,15 +143,17 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
       if (!("enviar" in wa)) return { status: 409, json: { ok: false, error: wa.motivo } };
       const tel = telefonoE164(b.telefono); if (!tel) return { status: 400, json: { ok: false, error: "Escribe un teléfono válido (8 dígitos o con código de país)." } };
       const doc = await leerDoc(); if (!doc || doc.estado_fiscal !== "certificado") return { status: 409, json: { ok: false, error: "Primero certifica la factura." } };
+      const hechos = Number((await d.filas<{ n: string }>("select count(*)::text as n from res.fel_envios where documento_id = $1::uuid and estado = 'aceptado'", [doc.id]))[0]?.n ?? 0);
+      if (hechos >= MAX_WHATSAPP) return { status: 429, json: { ok: false, enviados: hechos, maximo: MAX_WHATSAPP, error: `Esta factura ya se envió ${MAX_WHATSAPP} veces por WhatsApp (máximo).` } };
       const recientes = await d.filas<{ n: string }>("select count(*)::text as n from res.fel_envios where documento_id = $1::uuid and creado_en > now() - interval '1 minute'", [doc.id]);
       if (Number(recientes[0]?.n ?? 0) >= 3) return { status: 429, json: { ok: false, error: "Espera un minuto antes de volver a enviar." } };
       const em = (canal as Canal).emisor.emisor;
-      const r = await wa.enviar({ telefono: tel, pdf: { nombre: `FACTURA-PRUEBAS-${doc.serie}-${doc.numero}.pdf`, contenido: await pdfDe(doc, "ticket") },
+      const r = await wa.enviar({ telefono: tel, pdf: { nombre: `FACTURA-PRUEBAS-${doc.serie}-${doc.numero}.pdf`, contenido: await pdfDe(doc, b.tipo === "ticket" ? "ticket" : "carta") },
         parametros: [doc.receptor.nombre, em.establecimiento.nombre || em.nombre, String(doc.serie), String(doc.numero), `Q${doc.total}`], leyenda: `Factura de pruebas ${doc.serie}-${doc.numero} por Q${doc.total}` });
       await d.filas("insert into res.fel_envios (empresa_id, documento_id, telefono, estado, codigo, mensaje_id, actor_id) values ($1::uuid, $2::uuid, $3::text, $4::text, $5::text, $6::text, $7::uuid)",
         [ctx.empresa_id, doc.id, tel, r.estado, "codigo" in r ? r.codigo : null, "mensajeId" in r ? r.mensajeId : null, ctx.actor]);
       if (r.estado !== "aceptado") return { status: 502, json: { ok: false, codigo: r.codigo, error: r.codigo === "telefono_no_autorizado_en_prueba" ? "Ese teléfono no está autorizado en la cuenta de WhatsApp." : r.codigo === "no_tiene_whatsapp" ? "Ese número no tiene WhatsApp." : "WhatsApp no aceptó el envío (" + r.codigo + ")." } };
-      return { status: 200, json: { ok: true, enviado: true, telefono: "…" + tel.slice(-4) } };
+      return { status: 200, json: { ok: true, enviado: true, telefono: telefonoVisible(tel), enviados: hechos + 1, maximo: MAX_WHATSAPP } };
     }
     // emitir: un documento por cobro; si ya está certificado se devuelve el mismo (nunca dos facturas por un cobro)
     if (b.confirmacion !== CONFIRMACION_TEST) return { status: 400, json: { ok: false, codigo: "CONFIRMACION", error: `Falta la confirmación explícita: ${CONFIRMACION_TEST}` } };

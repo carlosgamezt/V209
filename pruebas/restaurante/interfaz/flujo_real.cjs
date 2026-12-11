@@ -18,7 +18,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
       const b = JSON.parse(r.request().postData() || '{}'); (global.__FN = global.__FN || []).push(b);
       const doc = { estadoFiscal: 'certificado', total: '95.00', receptor: { tipoId: 'NIT', id: '12345678', nombre: 'CLIENTE DE PRUEBA, S.A.' }, serie: 'A1B2C3D4', numero: '1001', autorizacion: 'X' };
       const j = b.accion === 'estado' ? { ok: true, habilitado: true, whatsapp: true, puedeCertificar: true, ambiente: 'test', documento: null } : b.accion === 'nit' ? { ok: true, nit: b.nit, nombre: 'CLIENTE DE PRUEBA, S.A.' } : b.accion === 'cui' ? { ok: true, encontrado: true, nombre: 'JUAN PEREZ DE PRUEBA' }
-        : b.accion === 'emitir' ? { ok: true, operacion: 'certificada', documento: doc } : b.accion === 'whatsapp' ? { ok: true, enviado: true, telefono: '…' + String(b.telefono).slice(-4) } : { ok: false, error: 'no simulado' };
+        : b.accion === 'emitir' ? { ok: true, operacion: 'certificada', documento: doc } : b.accion === 'whatsapp' ? { ok: true, enviado: true, telefono: '+502 ' + String(b.telefono).replace(/\D/g, '').slice(-8, -4) + ' ' + String(b.telefono).replace(/\D/g, '').slice(-4), enviados: global.__FN.filter(x => x.accion === 'whatsapp').length, maximo: 5 } : b.accion === 'descargar' ? { ok: true, nombre: 'FACTURA.pdf', mime: 'application/pdf', base64: Buffer.from('%PDF-1.4\n%%EOF').toString('base64') } : { ok: false, error: 'no simulado' };
       return r.fulfill({ status: 200, headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify(j) });
     });
     await ctx.route(/\/config\.js(\?|$)/, r => r.fulfill({ contentType: 'application/javascript', body: `window.PA_CONFIG={url:'${API}',key:'clave-local-de-prueba'};` }));
@@ -95,10 +95,10 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   ok(true, 'caja cobra por producto y queda el saldo correcto');
   await caja.waitForSelector('.sheet:has-text("¿Emitimos la factura FEL")'); ok(true, 'al cobrar ofrece la factura FEL'); await caja.click('.sheet [data-x]');
   await caja.fill('#nit', '1234567-8'); await caja.waitForSelector('#nit-st .pbar'); await caja.waitForFunction(() => document.querySelector('#nitn') && document.querySelector('#nitn').value === 'CLIENTE DE PRUEBA, S.A.');
-  ok((await caja.locator('#nit-st').innerText()).includes('CLIENTE DE PRUEBA'), 'NIT: al escribirlo aparece la barra y luego el nombre, sin botón');
-  await caja.fill('#nit', '1234567890101'); await caja.waitForFunction(() => /JUAN PEREZ/.test(document.querySelector('#nit-st').innerText));
+  await caja.waitForSelector('#nitn.nmok'); ok(!(await caja.locator('#nit-st').innerText()).includes('CLIENTE DE PRUEBA'), 'NIT: aparece la barra y el nombre sale UNA vez, en la casilla Nombre con ✓ (sin botón)');
+  await caja.fill('#nit', '1234567890101'); await caja.waitForFunction(() => /JUAN PEREZ/.test(document.querySelector('#nitn').value));
   ok(global.__FN.some(x => x.accion === 'cui' && x.cui === '1234567890101') && (await caja.inputValue('#nitn')) === 'JUAN PEREZ DE PRUEBA', '13 dígitos = DPI: busca por CUI');
-  await caja.fill('#nit', '1234567-8'); await caja.waitForFunction(() => /CLIENTE DE PRUEBA/.test(document.querySelector('#nit-st').innerText));
+  await caja.fill('#nit', '1234567-8'); await caja.waitForFunction(() => /CLIENTE DE PRUEBA/.test(document.querySelector('#nitn').value));
   await caja.click('[data-split="una"]'); await caja.click('[data-tip="10"]'); await caja.click('[data-pay="efectivo"]'); await caja.fill('#recv', '200');
   ok((await caja.locator('#chg').innerText()) === 'Q95.50', 'el cambio se calcula (200 − 104.50)');
   await caja.click('[data-act="cobrar"]'); await caja.waitForSelector('text=Cuenta cerrada');
@@ -119,7 +119,10 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   const em = global.__FN.find(x => x.accion === 'emitir');
   ok(em && em.confirmacion === 'CERTIFICAR-TEST' && em.receptor.tipoId === 'NIT' && em.receptor.id === '12345678' && em.receptor.nombre === 'CLIENTE DE PRUEBA, S.A.' && Number.isInteger(em.pago), 'certifica la factura de prueba con el NIT y el nombre confirmados: ' + JSON.stringify(em));
   ok((await caja.locator('.sheet').innerText()).includes('A1B2C3D4'), 'muestra serie y número');
-  await caja.waitForSelector('#fwa-auto:has-text("Enviada al")');
+  await caja.waitForSelector('#fwa-auto:has-text("Enviada al +502 5555 1234")'); await caja.waitForSelector('#fwa-cnt:has-text("1 de 5")');
+  ok(true, 'WhatsApp: se ve el número completo y el consumo de envíos (1 de 5)');
+  await caja.click('.sheet [data-pdf="ticket"]'); await caja.waitForSelector('iframe#prnpdf', { state: 'attached' }); ok(true, 'Ticket abre directo la impresión (marco de impresión, sin descargar)');
+  ok(global.__FN.filter(x => x.accion === 'whatsapp').every(x => x.tipo === 'carta'), 'WhatsApp: por omisión se envía en tamaño carta');
   ok(global.__FN.filter(x => x.accion === 'whatsapp' && x.telefono === '55551234' && x.pago === em.pago).length === 1, 'al certificar, envía la factura por WhatsApp sola (una vez) al número del cobro');
   await caja.click('.sheet [data-x]');
   await vis(caja, '[data-go="salon"]').click(); ok(/limpiar/.test(await caja.locator('[data-mesa]:has-text("M1")').getAttribute('class')), 'la mesa M1 queda por limpiar');
@@ -135,9 +138,10 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   const lns = await mesero.locator('.line:has-text("Churrasco")').allInnerTexts();
   ok(lns.length === 2 && lns.some(t => /3 ×/.test(t) && !/cebolla/.test(t)) && lns.some(t => /1 ×/.test(t) && /sin cebolla/.test(t)), 'el mismo plato tocado 3 veces queda en una línea (3 ×); con «sin cebolla» va aparte: ' + JSON.stringify(lns));
   // − y + corrigen la cantidad antes de enviar; el servidor guarda la cantidad final
-  { const l3 = mesero.locator('.line:has-text("3 × Churrasco")'); await l3.locator('[data-qp]').click(); await mesero.waitForSelector('.line:has-text("4 × Churrasco")');
-    await mesero.locator('.line:has-text("4 × Churrasco") [data-qm]').click(); await mesero.locator('.line:has-text("3 × Churrasco") [data-qm]').click(); await mesero.waitForSelector('.line:has-text("2 × Churrasco")');
-    await mesero.locator('.line:has-text("2 × Churrasco") [data-qp]').click(); await mesero.waitForSelector('.line:has-text("3 × Churrasco")');
+  { await mesero.waitForSelector('.line:has-text("3 × Churrasco") [data-qp]'); await mesero.waitForFunction(() => !document.body.innerText.includes('Guardando'));
+    /* un toque justo cuando la lista se redibuja (sincronización cada 3 s aquí) puede perderse: se reintenta como lo haría la persona */
+    const toca = async (de, btn, a) => { for (let k = 0; k < 4; k++) { await mesero.locator(`.line:has-text("${de} × Churrasco"):not(:has-text("cebolla")) [${btn}]`).click(); try { await mesero.waitForSelector(`.line:has-text("${a} × Churrasco"):not(:has-text("cebolla"))`, { timeout: 2500 }); return } catch (_) {} } throw new Error('cantidad: no cambió de ' + de + ' a ' + a) };
+    await toca(3, 'data-qp', 4); await toca(4, 'data-qm', 3); await toca(3, 'data-qm', 2); await toca(2, 'data-qp', 3);
     ok(true, 'cantidad: + y − cambian al instante (3 → 4 → 2 → 3)'); }
   await vis(mesero, '#sendbar [data-act="send"]').click(); await mesero.waitForSelector('text=Comanda enviada a Cocina');
   await cocina.waitForFunction(() => { const t = [...document.querySelectorAll('.tk')].find(x => x.querySelector('.llvbar')); return t && [...t.querySelectorAll('li')].some(li => li.querySelector('.q').textContent === '3') });
