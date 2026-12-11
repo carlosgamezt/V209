@@ -35,7 +35,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await vis(admin, '[data-go="gestion"]').click(); await admin.click('[data-act="ejemplo"]');
   await admin.waitForSelector('text=Carta y mesas de ejemplo cargadas', { timeout: 30000 });
   ok(await admin.locator('tr[data-pid]').count() === 22, 'administrador: carga la carta de ejemplo (21 productos + fila nueva)');
-  await admin.click('[data-gtab="ajustes"]'); ok(await admin.locator('#cf-lim').count() === 1 && await admin.locator('#cf-wa').count() === 1 && !(await admin.isChecked('#cf-lim')) && !(await admin.isChecked('#cf-wa')) && await admin.isChecked('#cf-fel'), 'Opciones: FEL encendida; «Por limpiar» y WhatsApp vienen apagados');
+  await admin.click('[data-gtab="ajustes"]'); ok(await admin.locator('#cf-lim').count() === 1 && await admin.locator('#cf-wa').count() === 1 && !(await admin.isChecked('#cf-lim')) && !(await admin.isChecked('#cf-wa')) && await admin.isChecked('#cf-fel') && await admin.isChecked('#cf-pf'), 'Opciones: FEL y propina en la factura encendidas; «Por limpiar» y WhatsApp vienen apagados');
   await admin.check('#cf-lim'); await admin.check('#cf-wa'); await admin.click('[data-act="cfg"]'); await admin.waitForSelector('text=Ajustes guardados'); ok(true, 'el administrador activa «Por limpiar» y WhatsApp');
   await admin.reload(); await admin.waitForSelector('#main .top');
   ok(await admin.locator('#emplogo').isVisible() && (await admin.getAttribute('#emplogo', 'src')) === 'logos/la-casa-del-marisco.png' && await admin.evaluate(() => document.querySelector('#emplogo').naturalWidth > 0), 'el logo del restaurante se ve y sigue ahí después de guardar Ajustes');
@@ -49,6 +49,16 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await mesero.waitForSelector('.line:has-text("Churrasco")');
   await mesero.click('[data-cat="Bebidas"]'); await mesero.click('[data-add]:has-text("Limonada")'); await mesero.click('[data-confirm]'); await mesero.waitForSelector('.line:has-text("Limonada")');
   await vis(mesero, '#sendbar [data-act="send"]').click(); await mesero.waitForSelector('text=Comanda enviada a Cocina y Barra');
+  // «Para llevar» a la cuenta de una mesa: por omisión es cuenta nueva; «A una mesa» suma a M1 y lo agregado sale con la nota «Para llevar»
+  await vis(mesero, '[data-go="salon"]').click(); await mesero.click('[data-act="llevar"]');
+  ok(await mesero.locator('.sheet [data-lmodo="nueva"].on').count() === 1 && await mesero.locator('.sheet #etq').count() === 1, 'Para llevar: por omisión es una cuenta nueva');
+  await mesero.click('[data-lmodo="mesa"]'); await mesero.click('.sheet [data-lcta]:has-text("M1")'); await mesero.click('[data-lok]');
+  await mesero.waitForSelector('text=Pedido · M1'); await mesero.waitForSelector('text=lo que agregues ahora sale con la nota');
+  await mesero.click('[data-cat="Bebidas"]'); await mesero.click('[data-add]:has-text("Limonada")');
+  ok(await mesero.inputValue('#note') === 'Para llevar', 'Para llevar a una mesa: la nota viene puesta');
+  await mesero.click('[data-confirm]'); await mesero.waitForSelector('.line:has-text("Para llevar") [data-del]');
+  await mesero.click('.line:has-text("Para llevar") [data-del]'); await mesero.waitForFunction(() => !document.querySelector('.line .s span') || ![...document.querySelectorAll('.line')].some(l => l.textContent.includes('Para llevar')));
+  await mesero.click('[data-act="llevarfin"]'); ok(await mesero.locator('text=lo que agregues ahora sale con la nota').count() === 0, 'Para llevar: «Listo» vuelve al pedido normal');
   const cocina = await persona('cocina@t.co', 1400, 900);
   ok((await cocina.locator('#nav .nav').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Cocina', 'cocina: solo su pantalla');
   await cocina.waitForSelector('.tk:has(b:text-is("M1"))');
@@ -60,7 +70,11 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   ok(Date.now() - t0 < 1000, 'cocina: «Preparando» aparece al instante aunque el servidor tarde 1.5 s (' + (Date.now() - t0) + ' ms)');
   await cocina.waitForTimeout(1700); await cocina.unroute('**/rest/v1/rpc/comanda_estado');
   await cocina.click('.tk:has(b:text-is("M1")) [data-bump]'); await cocina.waitForSelector('.tk:has(b:text-is("M1")) .tag:text("Lista")');
-  await cocina.click('.chip[data-agot]:has-text("Pepián")'); await cocina.waitForSelector('text=Pepián de pollo marcado agotado');
+  ok(await cocina.locator('#main [data-agot]').count() === 0 && await cocina.locator('[data-act="agotados"]').count() === 1, 'cocina: los agotados ya no ocupan la pantalla (botón «Agotados»)');
+  await cocina.click('[data-act="agotados"]'); await cocina.fill('#agq', 'pepian');
+  ok(await cocina.locator('#agl [data-agot]:visible').count() === 1, 'Agotados: el buscador filtra (sin tildes)');
+  await cocina.click('#agl [data-agot]:visible'); await cocina.waitForSelector('text=Pepián de pollo marcado agotado'); await cocina.click('.sheet [data-x]');
+  await cocina.waitForSelector('[data-act="agotados"]:has-text("Agotados · 1")'); ok(true, 'el botón muestra cuántos hay agotados');
   // el mesero recibe «listo» por la sincronización incremental (≤ 4 s)
   await mesero.waitForSelector('.line:has-text("Churrasco") .tag:text("Listo para servir")', { timeout: 12000 });
   ok(true, 'el mesero ve el churrasco listo sin recargar');
@@ -68,7 +82,13 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await mesero.click('[data-serve]'); await mesero.waitForSelector('.line:has-text("Churrasco") .tag:text("Servido")');
   await vis(mesero, '[data-void]').click(); await mesero.waitForSelector('text=Anularlo requiere al encargado'); await mesero.click('[data-x]');
   await vis(mesero, '#sendbar [data-act="cuenta"]').click(); await mesero.waitForSelector('text=La caja ya tiene la cuenta lista');
+  await mesero.waitForSelector('[data-act="reabrir"]'); ok(true, 'pidió la cuenta: el mesero ve «Agregar más»');
+  await mesero.evaluate(() => { window.__imp = 0; window.print = () => { window.__imp++ } }); await mesero.click('[data-act="precuenta"]');
+  { const t = await mesero.evaluate(() => document.querySelector('#prn').innerText);
+    ok(await mesero.evaluate(() => window.__imp) === 1 && /PRECUENTA/.test(t) && /OPCIONAL/.test(t) && /Total sin propina/.test(t) && /Total con propina/.test(t) && /No es factura/.test(t), 'precuenta: se imprime con total sin propina y propina OPCIONAL'); }
   // caja: cobra la limonada pendiente (aún en barra) por producto y luego el resto
+  await caja.reload(); await caja.waitForSelector('#main .top'); /* aquí no hay Realtime: el borrado del plato de prueba se ve al recargar */
+  if (!(await caja.locator('[data-caja]').count())) await vis(caja, '[data-go="caja"]').click();
   await caja.waitForSelector('[data-caja]:has-text("M1") .tag:text("Pidió la cuenta")', { timeout: 15000 }); await caja.click('[data-caja]:has-text("M1")');
   await caja.click('[data-split="producto"]'); await caja.locator('.cl:has-text("Limonada") [data-sel]').check(); await caja.click('[data-tip="0"]'); await caja.click('[data-pay="tarjeta"]');
   await caja.click('[data-act="cobrar"]'); await caja.waitForSelector('text=Saldo Q95.00');
@@ -88,7 +108,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await caja.click('.sheet [data-abre]'); const href = await caja.evaluate(() => window.__felHref); const pop = { url: () => href };
   const pre = JSON.parse(Buffer.from(href.split('pre=')[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
   const totPre = pre.l.reduce((a, l) => a + Number(l.c) * Number(l.p), 0);
-  ok(pop.url().startsWith('https://nexa-fel.pages.dev/#/nueva?pre=') && pre.r.tipo === 'NIT' && pre.r.numero === '12345678' && Math.abs(totPre - 95) < 0.01 && pre.l.some(l => /Churrasco/.test(l.d)) && !pre.l.some(l => /Propina/.test(l.d)), 'NEXA FEL se abre con NIT y productos (Q95.00, sin propina): ' + JSON.stringify(pre));
+  ok(pop.url().startsWith('https://nexa-fel.pages.dev/#/nueva?pre=') && pre.r.tipo === 'NIT' && pre.r.numero === '12345678' && Math.abs(totPre - 104.5) < 0.01 && pre.l.some(l => /Churrasco/.test(l.d)) && pre.l.some(l => /Propina/.test(l.d) && Number(l.p) === 9.5), 'NEXA FEL se abre con NIT y productos (Q95.00 + propina Q9.50, que va en la factura por omisión): ' + JSON.stringify(pre));
   await caja.waitForSelector('.sheet:has-text("Anotar la factura")'); await caja.fill('#fse', 'cdf0a574'); await caja.fill('#fnu', '1211190196'); await caja.click('[data-fok]');
   await caja.waitForSelector('.tag:text("Factura CDF0A574-1211190196")'); ok(true, 'el cobro queda con su factura anotada');
   ok((await caja.locator('[data-fel]').count()) === 1, 'el otro cobro sigue disponible para facturar');
@@ -106,6 +126,25 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await caja.click('[data-mesa]:has-text("M1")'); await caja.waitForSelector('text=M1 lista para nuevos clientes');
   await vis(caja, '[data-go="caja"]').click(); await caja.click('[data-act="cierre"]'); await caja.fill('#cnt', '604.50'); await caja.click('[data-cok]');
   await caja.waitForSelector('text=Turno cerrado'); ok((await caja.locator('.sheet .tot.big .money').innerText()) === 'Q0.00', 'cierre de turno cuadra (fondo 500 + efectivo 104.50)');
+  // distintivo «PARA LLEVAR» (Carlos, 11-dic): cocina y barra saben qué va para llevar
+  await vis(mesero, '[data-go="salon"]').click(); await mesero.click('[data-act="llevar"]'); await mesero.click('.sheet [data-ok]'); await mesero.waitForSelector('text=Pedido · Para llevar');
+  await mesero.click('[data-cat="Platos fuertes"]');
+  for (let i = 0; i < 3; i++) { await mesero.click('[data-add]:has-text("Churrasco")'); await mesero.click('[data-confirm]'); }
+  await mesero.click('[data-add]:has-text("Churrasco")'); await mesero.fill('#note', 'sin cebolla'); await mesero.click('[data-confirm]');
+  await mesero.waitForFunction(() => [...document.querySelectorAll('.line')].filter(l => l.textContent.includes('Churrasco')).length === 2);
+  const lns = await mesero.locator('.line:has-text("Churrasco")').allInnerTexts();
+  ok(lns.length === 2 && lns.some(t => /3 ×/.test(t) && !/cebolla/.test(t)) && lns.some(t => /1 ×/.test(t) && /sin cebolla/.test(t)), 'el mismo plato tocado 3 veces queda en una línea (3 ×); con «sin cebolla» va aparte: ' + JSON.stringify(lns));
+  await vis(mesero, '#sendbar [data-act="send"]').click(); await mesero.waitForSelector('text=Comanda enviada a Cocina');
+  await cocina.waitForFunction(() => { const t = [...document.querySelectorAll('.tk')].find(x => x.querySelector('.llvbar')); return t && [...t.querySelectorAll('li')].some(li => li.querySelector('.q').textContent === '3') });
+  ok(true, 'cocina recibe 3 churrascos en una línea (el servidor guardó la cantidad final)');
+  // después de pedir la cuenta se puede agregar más: la cuenta se reabre sola
+  await vis(mesero, '#sendbar [data-act="cuenta"]').click(); await mesero.waitForSelector('[data-act="reabrir"]');
+  await mesero.click('[data-cat="Bebidas"]'); await mesero.click('[data-add]:has-text("Limonada")'); await mesero.click('[data-confirm]');
+  await mesero.waitForFunction(() => !document.querySelector('[data-act="reabrir"]')); await mesero.waitForSelector('.line:has-text("Limonada") [data-del]');
+  await mesero.reload(); await mesero.waitForSelector('#main .top'); await vis(mesero, '[data-go="salon"]').click(); await mesero.click('[data-cta]:has-text("Para llevar")');
+  await mesero.waitForSelector('.line:has-text("Limonada")'); ok(await mesero.locator('[data-act="reabrir"]').count() === 0, 'tras pedir la cuenta, agregar un producto la reabre (queda guardado)');
+  await cocina.waitForSelector('.tk .llvbar', { timeout: 12000 });
+  ok(/^Para llevar/.test(await cocina.locator('.tk:has(.llvbar) .hd b').innerText()) && /PARA LLEVAR/.test(await cocina.locator('.llvbar').innerText()) && await cocina.locator('.tk:has(b:text-is("M1")) .llvbar, .tk:has(b:text-is("M1")) .llv').count() === 0, 'cocina: lo para llevar sale con la etiqueta naranja «PARA LLEVAR» (y M1 no)');
   // teléfono bloqueado y desbloqueado (Carlos, 11-dic): al volver se pide al instante lo pendiente y se rehace el canal, sin esperar ni recargar
   { let reqs = 0; cocina.on('request', r => { if (/\/rest\/v1\//.test(r.url())) reqs++ });
     await cocina.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); ocultoDesde = Date.now() - 60000; });

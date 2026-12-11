@@ -95,6 +95,9 @@ main{overflow:auto;padding:22px max(3vw,16px) 40px}
 .tk{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .tk .hd{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--okb)}
 .tk.warn .hd{background:var(--warnb)}
+.llv{display:inline-block;background:#ff9500;color:#fff;font-size:11.5px;font-weight:800;letter-spacing:.04em;border-radius:6px;padding:2px 7px;white-space:nowrap}
+.llvbar{background:#ff9500;color:#fff;font-weight:800;font-size:13px;letter-spacing:.06em;text-align:center;padding:5px 8px}
+.tk li .llv{margin-left:6px;vertical-align:1px}
 .tk.bad .hd{background:var(--badb)}
 .tk.done{opacity:.6}
 .tk .hd b{font-size:18px;letter-spacing:-.02em}
@@ -174,6 +177,26 @@ main{padding:16px max(4vw,16px) calc(150px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){.pbar i{animation-duration:2.5s}}
 textarea.autoh{resize:none;overflow:hidden;line-height:1.35;min-height:44px;display:block}
 </style>
+<style>/* v619 · precuenta imprimible (ticket 80 mm): en pantalla no se ve; al imprimir solo sale ella */
+#prn{display:none}
+@media print{@page{size:80mm auto;margin:4mm}body>*:not(#prn){display:none!important}#prn{display:block;font:12.5px/1.35 Inter,system-ui,sans-serif;color:#000;width:72mm}
+ #prn .c{text-align:center}#prn img{max-width:40mm;max-height:22mm;display:block;margin:0 auto 4px}#prn h3{font-size:15px;margin:2px 0}#prn .big{font-size:17px;font-weight:800;letter-spacing:.08em;margin:6px 0 2px}
+ #prn hr{border:0;border-top:1px dashed #000;margin:6px 0}#prn .r{display:flex;justify-content:space-between;gap:8px}#prn .r b{white-space:nowrap}#prn .op{border:1.5px solid #000;border-radius:6px;padding:6px 8px;margin:6px 0}#prn .s{font-size:11px}}
+</style>
+<style>/* v619 · botones con color (Carlos: «los botones están muy grises»): secundarios en azul suave con texto azul, selección en azul */
+.btn{background:var(--prib);color:var(--pri)}
+.btn:hover:not(:disabled){background:#dbe8fb}
+.btn.pri:hover:not(:disabled){background:#0062c4}
+.btn.ok:hover:not(:disabled){background:#198a4a}
+.btn.bad{background:var(--badb);color:var(--bad)}
+.chip{border-color:#d2dcea;color:var(--ink)}
+.chip:hover{border-color:var(--pri)}
+.chip.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.seg{background:#e8edf5}
+.seg button{color:#3a4a60}
+.seg button.on{color:var(--pri);box-shadow:0 1px 4px rgba(0,60,140,.16)}
+.btn:disabled{opacity:.5}
+</style>
 <style>/* v617 · logo del restaurante */
 .emplogo{display:block;max-width:100%;max-height:92px;object-fit:contain;margin:-6px auto 14px;padding:0 10px}
 .emplogo-t{height:30px;max-width:40vw;object-fit:contain;margin-left:auto}
@@ -211,6 +234,7 @@ label.opc input.sw:checked{background:var(--ok)}label.opc input.sw:checked::afte
 <div class="sendbar" id="sendbar" hidden></div>
 <nav class="tabbar" id="tabbar" hidden></nav>
 <div id="modal"></div>
+<div id="prn" aria-hidden="true"></div>
 <div id="gate"></div>
 <script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=618"></script><script src="apple/nx-volver.js?v=614"></script>
 <script>
@@ -279,10 +303,12 @@ const DEMO={
  async abrirCuenta(mesa,g,etq){const m=mesa&&M_(mesa);if(m&&m.cuenta_id)return m.cuenta_id;const c={id:DEMO.id(),mesa_id:mesa||null,etiqueta:etq||(m&&m.codigo)||'Para llevar',comensales:g,mesero_nombre:nombreYo(),estado:'abierta',abierta_en:Date.now()};D.cuentas.push(c);if(m){m.estado='ocupada';m.cuenta_id=c.id}return c.id},
  async agregar(cid,pid,cant,mods,nota,asiento){const p=P_(pid);if(p.agotado)throw new Error('MESA_AGOTADO: '+p.nombre+' está agotado');D.lineas.push({id:DEMO.id(),cuenta_id:cid,producto_id:pid,nombre:p.nombre,precio:p.precio,cantidad:cant,modificadores:mods,nota,asiento,estacion:p.estacion,estado:'nuevo',hecho:false,comanda_id:null,pago_id:null,motivo:null,creado_en:Date.now()})},
  async quitar(lid){D.lineas=D.lineas.filter(l=>l.id!==lid)},
+ async cantidad(lid,n){const l=D.lineas.find(x=>x.id===lid);if(l&&l.estado==='nuevo')l.cantidad=n},
  async enviar(cid){const c=C_(cid),r={};['cocina','barra'].forEach(e=>{const ls=lineasDe(cid).filter(l=>l.estado==='nuevo'&&l.estacion===e);if(ls.length){const k={id:DEMO.id(),cuenta_id:cid,estacion:e,etiqueta:c.etiqueta,mesero_nombre:c.mesero_nombre,estado:'nueva',creada_en:Date.now(),lista_en:null};D.comandas.push(k);ls.forEach(l=>{l.estado='enviado';l.comanda_id=k.id});r[e]=ls.length}});lineasDe(cid).filter(l=>l.estado==='nuevo'&&!l.estacion).forEach(l=>{l.estado='servido';r.directo=(r.directo||0)+1});return r},
  async servir(lid){D.lineas.find(l=>l.id===lid).estado='servido'},
  async anular(lid,mot){if(!puede('comanda.anular'))throw new Error('MESA_SIN_PERMISO: anular un plato enviado requiere al encargado');const l=D.lineas.find(x=>x.id===lid);l.estado='anulado';l.motivo=mot},
  async pedirCuenta(cid){const c=C_(cid);c.estado='cuenta';const m=c.mesa_id&&M_(c.mesa_id);if(m)m.estado='cuenta'},
+ async reabrir(cid){const c=C_(cid);if(c.estado!=='cuenta')return;c.estado='abierta';const m=c.mesa_id&&M_(c.mesa_id);if(m&&m.estado==='cuenta')m.estado='ocupada'},
  async comandaEstado(kid,est){const k=D.comandas.find(x=>x.id===kid);k.estado=est;k.lista_en=est==='lista'?Date.now():null;D.lineas.filter(l=>l.comanda_id===kid).forEach(l=>{if(est==='lista'&&l.estado==='enviado'){l.estado='listo';l.hecho=true}if(est!=='lista'&&l.estado==='listo'){l.estado='enviado';l.hecho=false}})},
  async hecho(lid,v){D.lineas.find(l=>l.id===lid).hecho=v},
  async agotado(pid,v){P_(pid).agotado=v},
@@ -344,10 +370,13 @@ const REAL={
  async abrirCuenta(mesa,g,etq){const id=await this.rpc('abrir_cuenta',{p_empresa:S.emp,p_mesa:mesa||null,p_comensales:g,p_mesero:nombreYo(),p_etiqueta:etq||null});const[c,m]=await Promise.all([this.t('cuentas').select(COLS.cuentas).eq('id',id),mesa?this.t('mesas').select(COLS.mesas).eq('id',mesa):Promise.resolve({data:[]})]);this.merge(D.cuentas,this.chk(c));this.merge(D.mesas,this.chk(m));return id},
  async agregar(cid,pid,cant,mods,nota,asiento){const r=await this.t('lineas').insert({empresa_id:S.emp,cuenta_id:cid,producto_id:pid,cantidad:cant,modificadores:mods,nota,asiento}).select(COLS.lineas).single();if(r.error)throw r.error;this.merge(D.lineas,[num(r.data)])},
  async quitar(lid){const r=await this.t('lineas').delete().eq('id',lid);if(r.error)throw r.error;D.lineas=D.lineas.filter(l=>l.id!==lid)},
+ async cantidad(lid,n){const r=await this.t('lineas').update({cantidad:n}).eq('id',lid).select(COLS.lineas).single();if(r.error)throw r.error;this.merge(D.lineas,[num(r.data)])},
  async enviar(cid){const r=await this.rpc('enviar',{p_cuenta:cid});if(RT.ok)lineasDe(cid).filter(l=>l.estado==='nuevo').forEach(l=>l.estado=l.estacion?'enviado':'servido');else await this.sync();return r||{}},
  async servir(lid){const r=await this.t('lineas').update({estado:'servido'}).eq('id',lid);if(r.error)throw r.error;loc(D.lineas,lid,{estado:'servido'})},
  async anular(lid,mot){const r=await this.t('lineas').update({estado:'anulado',motivo:mot}).eq('id',lid);if(r.error)throw r.error;loc(D.lineas,lid,{estado:'anulado',motivo:mot})},
  async pedirCuenta(cid){const c=C_(cid);let r=await this.t('cuentas').update({estado:'cuenta'}).eq('id',cid);if(r.error)throw r.error;if(c&&c.mesa_id){r=await this.t('mesas').update({estado:'cuenta'}).eq('id',c.mesa_id);if(r.error)throw r.error;loc(D.mesas,c.mesa_id,{estado:'cuenta'})}loc(D.cuentas,cid,{estado:'cuenta'})},
+ /* v619 · después de pedir la cuenta se pueden agregar más productos: la cuenta vuelve a «abierta» (la caja ve el total nuevo) */
+ async reabrir(cid){const c=C_(cid);if(!c)return;let r=await this.t('cuentas').update({estado:'abierta'}).eq('id',cid).eq('estado','cuenta');if(r.error)throw r.error;if(c.mesa_id){r=await this.t('mesas').update({estado:'ocupada'}).eq('id',c.mesa_id).eq('estado','cuenta');if(r.error)throw r.error;loc(D.mesas,c.mesa_id,{estado:'ocupada'})}loc(D.cuentas,cid,{estado:'abierta'})},
  async comandaEstado(kid,est){await this.rpc('comanda_estado',{p_comanda:kid,p_estado:est});loc(D.comandas,kid,{estado:est,lista_en:est==='lista'?new Date().toISOString():null});D.lineas.filter(l=>l.comanda_id===kid).forEach(l=>{if(est==='lista'&&l.estado==='enviado'){l.estado='listo';l.hecho=true}if(est!=='lista'&&l.estado==='listo'){l.estado='enviado';l.hecho=false}})},
  async hecho(lid,v){const r=await this.t('lineas').update({hecho:v}).eq('id',lid);if(r.error)throw r.error;loc(D.lineas,lid,{hecho:v})},
  async agotado(pid,v){const r=await this.t('productos').update({agotado:v}).eq('id',pid);if(r.error)throw r.error;loc(D.productos,pid,{agotado:v})},
@@ -419,6 +448,8 @@ function vComanda(){
   $('#sendbar').hidden=false;
   $('#sendbar').innerHTML=`<button class="btn" data-act="cuenta" ${env.length&&c.estado!=='cuenta'?'':'disabled'}>Pedir cuenta</button><button class="btn pri" data-act="send" ${n?'':'disabled'}>Enviar ${n?'('+n+')':''}</button>`;
   return `<div class="top"><h1>Pedido · ${esc(c.etiqueta)}</h1><div class="sub">${c.comensales} comensales · mesero ${esc(c.mesero_nombre||'—')} · abierta hace ${mins(c.abierta_en)} min${c.estado==='cuenta'?' · <b style="color:var(--warn)">pidió la cuenta</b>':''}</div></div>
+  ${c.estado==='cuenta'?`<div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:12px;background:var(--warnb);border-color:transparent"><span style="flex:1"><b>Pidió la cuenta</b> · si piden algo más, agrégalo aquí: la cuenta se reabre sola y la caja ve el total nuevo</span><button class="btn sm" data-act="precuenta">Imprimir precuenta</button><button class="btn sm" data-act="reabrir">Agregar más</button></div>`:''}
+  ${S.llevar===c.id?`<div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:12px;background:var(--warnb);border-color:transparent"><span style="flex:1"><b>Para llevar</b> · lo que agregues ahora sale con la nota «Para llevar»</span><button class="btn sm" data-act="llevarfin">Listo</button></div>`:''}
   <div class="chips">${abiertas.map(x=>`<button class="chip ${x.id===c.id?'on':''}" data-tab="${x.id}">${esc(x.etiqueta)}</button>`).join('')}</div>
   <div class="grid2"><div>
    <div class="chips">${cats.map(k=>`<button class="chip ${S.cat===k?'on':''}" data-cat="${esc(k)}">${esc(k)}</button>`).join('')}</div>
@@ -434,23 +465,52 @@ function vComanda(){
    <p class="note">Cada producto va solo a su pantalla: comida a Cocina, bebidas a Barra.</p>
   </div></div>`;
 }
+/* v619 · distintivo naranja «PARA LLEVAR» en Cocina y Barra (ticket completo o plato a plato); la nota «Para llevar» no se repite */
+const notaSin=n=>String(n||'').replace(/para llevar[\s,.;·-]*/ig,'').trim();
 function vKDS(s){
   const viejo=Date.now()-30*MIN;
   const list=D.comandas.filter(x=>x.estacion===s&&(x.estado!=='lista'||!x.lista_en||ts(x.lista_en)>viejo)).sort((a,b)=>(a.estado==='lista')-(b.estado==='lista')||ts(a.creada_en)-ts(b.creada_en));
   const [a,b]=D.config[s]||[10,15];const lv=k=>{const m=mins(k.creada_en);return m>=b?'bad':m>=a?'warn':'ok'};
   const agg={};list.filter(x=>x.estado!=='lista').forEach(x=>D.lineas.filter(l=>l.comanda_id===x.id&&!l.hecho&&l.estado!=='anulado').forEach(l=>{agg[l.nombre]=(agg[l.nombre]||0)+l.cantidad}));
   const prods=D.productos.filter(p=>p.estacion===s&&p.activo);
-  return `<div class="top"><h1>${s==='cocina'?'Cocina':'Barra'}</h1><div class="sub">Comandas en orden de llegada. Verde hasta ${a} min, ámbar hasta ${b}, rojo después. Toca un plato para tacharlo.</div></div>
+  const nAg=prods.filter(p=>p.agotado).length;
+  return `<div class="top"><h1>${s==='cocina'?'Cocina':'Barra'}</h1><div class="right"><button class="btn sm ${nAg?'bad':''}" data-act="agotados" data-st="${s}">Agotados${nAg?' · '+nAg:''}</button></div><div class="sub">Comandas en orden de llegada. Verde hasta ${a} min, ámbar hasta ${b}, rojo después. Toca un plato para tacharlo.</div></div>
   <div class="allday">${Object.keys(agg).length?Object.entries(agg).map(([n,c])=>`<span><b>${c}</b> ${esc(n)}</span>`).join(''):'<span>Sin pendientes</span>'}</div>
   <div class="kds">${list.length?list.map(x=>{const L=x.estado==='lista'?'done':lv(x);const ls=D.lineas.filter(l=>l.comanda_id===x.id);
-   return `<div class="tk ${L}"><div class="hd"><b>${esc(x.etiqueta)}</b><span class="tag ${x.estado==='nueva'?'t-pri':x.estado==='preparando'?'t-warn':'t-ok'}">${x.estado==='nueva'?'Nueva':x.estado==='preparando'?'Preparando':'Lista'}</span><span class="tm" data-at="${esc(x.creada_en)}">${clock(x.creada_en)}</span></div>
+   const llv=/^para llevar/i.test(x.etiqueta||'');
+   return `<div class="tk ${L}"><div class="hd"><b>${esc(x.etiqueta)}</b><span class="tag ${x.estado==='nueva'?'t-pri':x.estado==='preparando'?'t-warn':'t-ok'}">${x.estado==='nueva'?'Nueva':x.estado==='preparando'?'Preparando':'Lista'}</span><span class="tm" data-at="${esc(x.creada_en)}">${clock(x.creada_en)}</span></div>${llv?'<div class="llvbar">🛍 PARA LLEVAR</div>':''}
    <div class="who">#${x.id} · ${esc(x.mesero_nombre||'')}</div>
-   <ul>${ls.map(l=>`<li class="${l.estado==='anulado'?'an':l.hecho?'dn':''}" ${l.estado==='anulado'||x.estado==='lista'?'':`data-line="${l.id}"`}><span class="q">${l.cantidad}</span><span>${esc(l.nombre)}${l.estado==='anulado'?'<span class="m">ANULADO</span>':''}${l.modificadores?`<span class="m">${esc(l.modificadores)}</span>`:''}${l.nota?`<span class="m">${esc(l.nota)}</span>`:''}</span></li>`).join('')}</ul>
-   <div class="ft">${x.estado==='nueva'?`<button class="btn pri" data-bump="${x.id}" data-to="preparando">Empezar</button>`:x.estado==='preparando'?`<button class="btn ok" data-bump="${x.id}" data-to="lista">Listo</button>`:`<button class="btn" data-bump="${x.id}" data-to="preparando">Recuperar</button>`}</div></div>`}).join(''):'<div class="empty">No hay comandas.</div>'}</div>
-  <div class="card" style="margin-top:16px"><h2>Agotados</h2><p class="note" style="margin:0 0 10px">Lo que marques aquí deja de aparecer para los meseros al momento.</p>
-  <div class="agot">${prods.map(p=>`<button class="chip ${p.agotado?'on':''}" data-agot="${p.id}">${p.agotado?'Agotado: ':''}${esc(p.nombre)}</button>`).join('')||'<span class="note">Sin productos de esta estación.</span>'}</div></div>`;
+   <ul>${ls.map(l=>`<li class="${l.estado==='anulado'?'an':l.hecho?'dn':''}" ${l.estado==='anulado'||x.estado==='lista'?'':`data-line="${l.id}"`}><span class="q">${l.cantidad}</span><span>${esc(l.nombre)}${l.estado==='anulado'?'<span class="m">ANULADO</span>':''}${l.modificadores?`<span class="m">${esc(l.modificadores)}</span>`:''}${!llv&&/para llevar/i.test(l.nota||'')?'<span class="llv">PARA LLEVAR</span>':''}${notaSin(l.nota)?`<span class="m">${esc(notaSin(l.nota))}</span>`:''}</span></li>`).join('')}</ul>
+   <div class="ft">${x.estado==='nueva'?`<button class="btn pri" data-bump="${x.id}" data-to="preparando">Empezar</button>`:x.estado==='preparando'?`<button class="btn ok" data-bump="${x.id}" data-to="lista">Listo</button>`:`<button class="btn" data-bump="${x.id}" data-to="preparando">Recuperar</button>`}</div></div>`}).join(''):'<div class="empty">No hay comandas.</div>'}</div>`;
 }
+/* v619 · Agotados en una hoja aparte (botón «Agotados · n» arriba): Cocina y Barra quedan libres para las comandas */
+function agotSheet(s){const nrm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const ps=D.productos.filter(p=>p.estacion===s&&p.activo).sort((a,b)=>(b.agotado-a.agotado)||a.nombre.localeCompare(b.nombre));
+  const chip=p=>`<button class="chip ${p.agotado?'on':''}" data-agot="${p.id}" data-n="${esc(nrm(p.nombre+' '+p.categoria))}">${p.agotado?'Agotado: ':''}${esc(p.nombre)}</button>`;
+  modal(`<h2>Agotados · ${s==='cocina'?'Cocina':'Barra'}</h2><div class="sub">Toca un producto para marcarlo agotado o disponible. Los meseros lo ven al momento.</div>
+   <div class="fld"><input id="agq" placeholder="Buscar producto o categoría" autocomplete="off"></div>
+   <div class="agot" id="agl" style="max-height:52vh;overflow:auto;align-content:flex-start">${ps.map(chip).join('')||'<span class="note">Sin productos de esta estación.</span>'}</div>
+   <button class="btn pri full" data-x="1">Listo</button>`);
+  $('#agq').addEventListener('input',e=>{const v=nrm(e.target.value.trim());document.querySelectorAll('#agl [data-agot]').forEach(c=>{c.hidden=!!v&&!c.dataset.n.includes(v)})});
+  $('#modal').onclick=e=>{const b=e.target.closest('button,[data-close]');if(!b)return;
+    if(b.dataset.x||(b.dataset.close&&e.target===b)){close();return}
+    if(b.dataset.agot){const p=P_(+b.dataset.agot);if(!p)return;const v=!p.agotado;rapido(()=>DEMO.agotado(p.id,v),()=>A.agotado(p.id,v),v?`${p.nombre} marcado agotado`:`${p.nombre} disponible otra vez`);
+      b.classList.toggle('on',v);b.textContent=(v?'Agotado: ':'')+p.nombre}}}
 function tipOpts(){const c=Number(D.config.propina)||0;return [...new Set([0,c,c?15:10])].sort((a,b)=>a-b)}
+/* v619 · precuenta (Carlos, 11-dic): se imprime al pedir la cuenta para que el cliente decida con o sin propina; la propina es OPCIONAL */
+/* v619 · propina dentro de la factura por omisión (R07); solo queda fuera si el restaurante la apaga */
+const propFel=()=>D.config.propina_fel!==false;
+function precuentaHTML(cid){const c=C_(cid);if(!c)return'';const ls=lineasDe(cid).filter(l=>cobrable(l)&&!l.pago_id);const ya=pagado(cid),cons=saldo(cid);
+  const pct=Number(D.config.propina)||10,tip=r2(cons*pct/100),u=logoUrl(),f=new Date();
+  return `<div class="c">${u?`<img src="${esc(u)}" alt="">`:''}<h3>${esc(S.empNombre)}</h3><div class="big">PRECUENTA</div><div class="s">No es factura · la factura se emite al pagar</div></div><hr>
+  <div class="r"><span>${esc(c.etiqueta)} · ${c.comensales} pers.</span><span>${f.toLocaleDateString('es-GT')} ${f.toLocaleTimeString('es-GT',{hour:'2-digit',minute:'2-digit'})}</span></div><div class="s">Atendió: ${esc(c.mesero_nombre||'')}</div><hr>
+  ${ls.map(l=>`<div class="r"><span>${l.cantidad} × ${esc(l.nombre)}</span><b>${q(l.precio*l.cantidad)}</b></div>`).join('')}<hr>
+  ${ya>0?`<div class="r"><span>Ya pagado</span><b>−${q(ya)}</b></div>`:''}
+  <div class="r" style="font-size:15px"><span><b>Total sin propina</b></span><b>${q(cons)}</b></div><div class="s">IVA incluido</div>
+  <div class="op"><div class="r"><span>Propina sugerida ${pct}% <b>(OPCIONAL)</b></span><b>${q(tip)}</b></div><div class="r" style="font-size:14px;margin-top:3px"><span><b>Total con propina</b></span><b>${q(cons+tip)}</b></div></div>
+  <div class="s">La propina es voluntaria. Indique a su mesero si desea pagar con propina o sin propina.</div>
+  <div class="s" style="margin-top:6px">Al pagar: NIT ____________________ o CF</div><hr><div class="c s">Gracias por su visita</div>`}
+function imprimirPrecuenta(cid){const h=precuentaHTML(cid);if(!h)return;$('#prn').innerHTML=h;const im=$('#prn img');const go_=()=>{try{window.print()}catch(_){toast('No se pudo abrir la impresión',true)}};if(im&&!im.complete){im.onload=im.onerror=go_}else go_()}
 function bill(c){
   const s=saldo(c.id);let sub;
   if(S.split==='producto')sub=lineasDe(c.id).filter(l=>cobrable(l)&&!l.pago_id&&S.sel[l.id]).reduce((a,l)=>a+l.precio*l.cantidad,0);
@@ -481,6 +541,8 @@ function vCaja(){
    ${pagado(c.id)>0?`<div class="tot"><span>Ya pagado</span><span class="money">−${q(pagado(c.id))}</span></div>`:''}
    <div class="tot"><span><b>Saldo</b></span><span class="money"><b>${q(b.s)}</b></span></div>
    ${S.split==='producto'?'<p class="note">Marca lo que paga esta persona. Lo demás queda en la mesa para la siguiente cuenta.</p>':''}
+   <button class="btn full" style="margin-top:8px" data-act="precuenta" data-cid="${c.id}">Imprimir precuenta (propina opcional)</button>
+   ${puede('comanda.tomar')?`<button class="btn full" style="margin-top:8px" data-act="agregarmas">＋ Agregar productos a esta cuenta</button>`:''}
    ${pendEnv?'<p class="note" style="color:var(--warn)">Hay productos sin enviar en esta mesa: el mesero debe enviarlos o quitarlos antes de cobrar.</p>':''}
   </div>
   <div class="card pay"><h2>Cobro${S.split==='iguales'?' (1 de '+(S.partes[c.id]||S.n)+')':''}</h2>
@@ -507,7 +569,7 @@ function cobrosTurno(){const P=D.pagos.slice().sort((a,b)=>ts(b.creado_en)-ts(a.
   return `<div class="card" style="margin-top:14px"><h2>Cobros del turno · facturas</h2><div class="sub" style="margin:-4px 0 8px">${pf?pf+' sin factura anotada':'Todos con factura anotada'}</div>${P.map(p=>{const c=D.cuentas.find(x=>x.id===p.cuenta_id);return `<div class="cl"><span style="flex:1"><b>${q(p.total)}</b> <span style="color:var(--mut);font-size:13px">${new Date(ts(p.creado_en)).toLocaleTimeString('es-GT',{hour:'2-digit',minute:'2-digit'})} · ${esc(c?c.etiqueta:(S.felEtq[p.id]||'Cuenta cerrada'))} · ${esc(p.nit||'CF')}</span><br>${p.fel_serie?`<span class="tag t-ok">Factura ${esc(p.fel_serie)}-${esc(p.fel_numero)}</span>`:'<span class="tag t-warn">Sin factura</span>'}</span>${!puede('caja.cobrar')?'':p.fel_serie?(felOn()?`<button class="btn sm" data-felv="${p.id}">Ticket / WhatsApp</button>`:''):`<button class="btn sm" data-fel="${p.id}">Facturar</button>`}</div>`}).join('')}</div>`}
 function itemsPago(p){const ls=(S.felItems[p.id]||D.lineas.filter(l=>l.pago_id===p.id&&l.estado!=='anulado').map(l=>({d:l.nombre,c:Number(l.cantidad),p:Number(l.precio)})));const sm=r2(ls.reduce((a,l)=>a+l.c*l.p,0));
   const it=ls.length&&Math.abs(sm-Number(p.consumo))<0.01?ls.map(l=>({...l})):[{d:'Consumo de alimentos y bebidas',c:1,p:Number(p.consumo)}];
-  if(D.config.propina_fel&&Number(p.propina)>0)it.push({d:'Propina',c:1,p:Number(p.propina)});return it}
+  if(propFel()&&Number(p.propina)>0)it.push({d:'Propina',c:1,p:Number(p.propina)});return it}
 function felLink(p,nit,nom){const it=itemsPago(p);const pre={r:!nit||nit==='CF'?{tipo:'CF',nombre:nom||'CONSUMIDOR FINAL'}:{tipo:'NIT',numero:nit,nombre:nom},l:it.map(l=>({d:l.d,c:String(l.c),p:String(r2(l.p))})),o:('Nexa Restaurantes · '+(S.felEtq[p.id]||'cobro')+' · '+p.id).slice(0,80)};
   return FEL_URL+'#/nueva?pre='+btoa(unescape(encodeURIComponent(JSON.stringify(pre)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid);if(!p)return;const it=itemsPago(p),T=r2(it.reduce((a,l)=>a+l.c*l.p,0));
@@ -518,7 +580,7 @@ function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid);if(!p)return;c
    ${waAuto()?'<div class="fld"><label for="fwa0">WhatsApp del cliente</label><input id="fwa0" inputmode="tel" placeholder="Opcional · la factura se envía sola al certificar"></div>':''}
    ${it.map(l=>`<div class="tot"><span>${l.c} × ${esc(l.d)}</span><span class="money">${q(l.c*l.p)}</span></div>`).join('')}
    <div class="tot big"><span>Total de la factura</span><span class="money">${q(T)}</span></div>
-   ${Number(p.propina)>0&&!D.config.propina_fel?`<p class="note">La propina (${q(p.propina)}) no va en la factura; queda en el cobro. Se cambia en Ajustes → Opciones.</p>`:''}
+   ${Number(p.propina)>0&&!propFel()?`<p class="note">La propina (${q(p.propina)}) no va en la factura; queda en el cobro. Se cambia en Ajustes → Opciones.</p>`:''}
    ${felOn()?`<div class="row" style="margin-top:6px"><button class="btn" style="flex:1" data-x="1">${recien?'Solo recibo':'Después'}</button><button class="btn pri" style="flex:1.4" data-fprueba="1">Certificar factura</button></div>
    <p class="note" style="margin:10px 0 0">Factura real: <a href="${FEL_URL}" target="_blank" rel="noopener" data-abre="1">abrir en NEXA FEL</a> · <a href="#" data-anota="1">anotar serie y número</a></p>`:`<div class="row" style="margin-top:6px"><button class="btn" style="flex:1" data-x="1">${recien?'Solo recibo':'Después'}</button><a class="btn pri" style="flex:1.4;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="${FEL_URL}" data-abre="1">Abrir en NEXA FEL</a></div>
    <button class="btn full" style="margin-top:8px" data-anota="1">Ya la certifiqué: anotar serie y número</button>`}`);
@@ -594,7 +656,7 @@ function vGestion(){
   if(t==='ajustes'){const c=D.config;body=`<div class="card" style="max-width:560px"><h2>Facturación</h2>
    <label class="opc"><span><b>Facturar con NEXA FEL</b><small>Al cobrar se ofrece la factura electrónica dentro de la caja (hoy en pruebas, Digifact TEST).</small></span><input type="checkbox" class="sw" id="cf-fel" ${c.fel!==false?'checked':''}></label>
    <label class="opc"><span><b>Enviar la factura por WhatsApp</b><small>Automático: al certificar se envía sola al WhatsApp que escribas en el cobro.</small></span><input type="checkbox" class="sw" id="cf-wa" ${c.whatsapp?'checked':''}></label>
-   <label class="opc"><span><b>Propina dentro de la factura</b><small>Como línea «Propina». Confírmalo con tu contador; por defecto no se incluye.</small></span><input type="checkbox" class="sw" id="cf-pf" ${c.propina_fel?'checked':''}></label>
+   <label class="opc"><span><b>Propina dentro de la factura</b><small>Encendida por omisión: el cliente que pide factura tiene derecho a ver la propina. Sale como línea «Propina» (servicio, con IVA según la SAT).</small></span><input type="checkbox" class="sw" id="cf-pf" ${c.propina_fel!==false?'checked':''}></label>
    <h2 style="margin-top:18px">Servicio</h2>
    <label class="opc"><span><b>Mesas «Por limpiar»</b><small>Al cobrar, la mesa queda por limpiar hasta que alguien la libera. Apagado, queda libre al instante.</small></span><input type="checkbox" class="sw" id="cf-lim" ${c.limpiar?'checked':''}></label>
    <div class="fld" style="margin-top:10px"><label for="cf-p">Propina sugerida (%)</label><input id="cf-p" inputmode="decimal" value="${esc(c.propina)}"></div>
@@ -620,7 +682,7 @@ function go(v){if(!vistas().some(x=>x[0]===v))return;S.v=v;render();$('#main').s
 /* ================= hojas ================= */
 function addSheet(p){
   const st={o:(p.modificadores||[]).map(g=>g[1]),q:1,seat:1};
-  const draw=()=>{const n=$('#note')?$('#note').value:'';modal(`<h2>${esc(p.nombre)}</h2><div class="sub">${q(p.precio)} · ${p.estacion==='barra'?'va a Barra':p.estacion==='cocina'?'va a Cocina':'se sirve directo'}</div>
+  let ini=S.llevar&&S.llevar===S.cuenta?'Para llevar':'';const draw=()=>{const n=$('#note')?$('#note').value:ini;ini='';modal(`<h2>${esc(p.nombre)}</h2><div class="sub">${q(p.precio)} · ${p.estacion==='barra'?'va a Barra':p.estacion==='cocina'?'va a Cocina':'se sirve directo'}</div>
    ${(p.modificadores||[]).map((g,gi)=>`<div class="fld"><label>${esc(g[0])}</label><div class="opts">${g.slice(1).map(o=>`<button class="chip ${st.o[gi]===o?'on':''}" data-mo="${gi}" data-ov="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`).join('')}
    <div class="fld"><label for="note">Nota</label><input id="note" maxlength="140" placeholder="Ej.: sin cebolla, poco hielo"></div>
    <div class="row" style="margin-top:6px"><button class="btn" data-mq="-1">−</button><b style="min-width:26px;text-align:center">${st.q}</b><button class="btn" data-mq="1">+</button><button class="btn pri" style="flex:1" data-confirm="1">Agregar ${q(p.precio*st.q)}</button></div>`);$('#note').value=n};
@@ -638,20 +700,42 @@ const PEND=new Set();
 /* v615 · cambio al instante y el servidor confirma detrás (servir, quitar, listo, hecho, agotado): no bloquea otros toques; si el servidor lo rechaza, se avisa y se recarga lo real */
 function rapido(local,remoto,okMsg){S.btn=null;try{local()}catch(_){}render();if(okMsg)toast(okMsg);if(S.demo)return;
   const pr=remoto().catch(async e=>{toast(msgErr(e),true);try{await A.cargar()}catch(_){}render()}).finally(()=>{PEND.delete(pr);renderSuave()});PEND.add(pr)}
-function agregarYa(cid,p,cant,mods,nota){const now=new Date().toISOString(),tmp={id:-(Date.now()+Math.random()),cuenta_id:cid,producto_id:p.id,nombre:p.nombre,precio:p.precio,cantidad:cant,modificadores:mods,nota,asiento:1,estacion:p.estacion,estado:'nuevo',hecho:false,comanda_id:null,pago_id:null,creado_en:now,actualizado_en:now,_tmp:1};
-  D.lineas.push(tmp);render();toast(`${cant} × ${p.nombre} agregado`);
-  const quita=()=>{const i=D.lineas.indexOf(tmp);if(i>=0)D.lineas.splice(i,1)};
-  const pr=A.agregar(cid,p.id,cant,mods,nota,1).then(()=>{quita();renderSuave()},e=>{quita();toast(msgErr(e),true);render()}).finally(()=>PEND.delete(pr));PEND.add(pr)}
+/* v619 · el mismo plato con las mismas opciones y la misma nota se junta en una sola línea (2 ×, 3 ×…) mientras no se haya enviado;
+   si cambia algo (p. ej. «sin cebolla») va en su propia línea. Los toques seguidos se encadenan: el servidor recibe la cantidad final. */
+const TG={},CH={},SRV={};
+const mismaLinea=(l,cid,pid,mods,nota)=>l.cuenta_id===cid&&l.producto_id===pid&&l.estado==='nuevo'&&!l.pago_id&&(l.modificadores||'')===(mods||'')&&(l.nota||'')===(nota||'');
+function agregarYa(cid,p,cant,mods,nota){const cu=C_(cid);if(cu&&cu.estado==='cuenta'&&!S.demo){loc(D.cuentas,cid,{estado:'abierta'});const m=cu.mesa_id&&M_(cu.mesa_id);if(m&&m.estado==='cuenta')m.estado='ocupada';const rp=A.reabrir(cid).catch(e=>toast(msgErr(e),true)).finally(()=>PEND.delete(rp));PEND.add(rp)}else if(cu&&cu.estado==='cuenta')DEMO.reabrir(cid);const now=new Date().toISOString(),k=[cid,p.id,mods||'',nota||''].join('|');
+  let ver=D.lineas.find(l=>mismaLinea(l,cid,p.id,mods,nota));
+  if(TG[k]==null)TG[k]=ver?Number(ver.cantidad):0;
+  const meta=Math.min(99,TG[k]+cant);if(meta===TG[k]){toast('Máximo 99 por línea',true);return}TG[k]=meta;
+  if(ver)ver.cantidad=meta;else D.lineas.push({id:-(Date.now()+Math.random()),cuenta_id:cid,producto_id:p.id,nombre:p.nombre,precio:p.precio,cantidad:meta,modificadores:mods,nota,asiento:1,estacion:p.estacion,estado:'nuevo',hecho:false,comanda_id:null,pago_id:null,creado_en:now,actualizado_en:now,_tmp:1});
+  render();toast(`${cant} × ${p.nombre} agregado`);
+  const paso=async()=>{const quieren=TG[k];const real=D.lineas.find(l=>!l._tmp&&mismaLinea(l,cid,p.id,mods,nota));
+    if(!real)await A.agregar(cid,p.id,quieren,mods,nota,1);else if(SRV[k]!==quieren)await A.cantidad(real.id,quieren);SRV[k]=quieren;
+    D.lineas=D.lineas.filter(l=>!(l._tmp&&mismaLinea(l,cid,p.id,mods,nota)));
+    const r2_=D.lineas.find(l=>mismaLinea(l,cid,p.id,mods,nota));if(r2_&&TG[k]!=null)r2_.cantidad=TG[k]};
+  const pr=(CH[k]||Promise.resolve()).then(paso).then(()=>renderSuave(),async e=>{toast(msgErr(e),true);D.lineas=D.lineas.filter(l=>!(l._tmp&&mismaLinea(l,cid,p.id,mods,nota)));delete TG[k];delete SRV[k];try{await A.cargar()}catch(_){}render();throw e})
+    .finally(()=>{PEND.delete(pr);if(CH[k]===ch){delete CH[k];delete TG[k];delete SRV[k]}});
+  const ch=pr.catch(()=>{});CH[k]=ch;PEND.add(pr)}
 async function esperarGuardado(){if(PEND.size)await Promise.allSettled([...PEND])}
 function openTable(m,etq){
-  let g=m?Math.min(2,m.sillas||2):1;
-  const draw=()=>modal(`<h2>${m?'Abrir '+esc(m.codigo):'Para llevar'}</h2><div class="sub">${m?esc(m.zona)+' · '+m.sillas+' sillas':'Pedido sin mesa'}</div>
+  let g=m?Math.min(2,m.sillas||2):1,modo='nueva',sel=null;
+  /* v619 · «Para llevar»: cuenta nueva o agregar a la cuenta de una mesa ya abierta (lo que se agregue sale con la nota «Para llevar») */
+  const abiertas=m?[]:D.cuentas.filter(c=>c.estado!=='cerrada'&&c.mesa_id);
+  const draw=()=>modal(`<h2>${m?'Abrir '+esc(m.codigo):'Para llevar'}</h2><div class="sub">${m?esc(m.zona)+' · '+m.sillas+' sillas':'¿Es una cuenta nueva o va a la cuenta de una mesa?'}</div>
+   ${abiertas.length?`<div class="seg" style="margin:0 0 12px"><button class="${modo==='nueva'?'on':''}" data-lmodo="nueva">Cuenta nueva</button><button class="${modo==='mesa'?'on':''}" data-lmodo="mesa">A una mesa</button></div>`:''}
+   ${modo==='mesa'?`<div class="fld"><label>Cuenta de la mesa</label><div class="opts">${abiertas.map(c=>`<button class="chip ${sel===c.id?'on':''}" data-lcta="${c.id}">${esc(c.etiqueta)} · ${q(totalCuenta(c.id))}</button>`).join('')}</div></div>
+   <p class="note" style="margin:0 0 10px">Se suma a la cuenta de esa mesa (un solo cobro). Lo que agregues sale con la nota «Para llevar» para que cocina y barra lo empaquen.</p>
+   <button class="btn pri full" data-lok="1" ${sel?'':'disabled'}>Agregar a esta cuenta</button>`:`
    ${m?'':`<div class="fld"><label for="etq">Nombre del pedido</label><input id="etq" maxlength="40" value="${esc(etq)}"></div>`}
    <div class="fld"><label>Comensales</label><div class="row"><button class="btn" data-g="-1">−</button><b style="min-width:26px;text-align:center">${g}</b><button class="btn" data-g="1">+</button></div></div>
-   <button class="btn pri full" data-ok="1">Abrir y tomar comanda</button>`);
+   <button class="btn pri full" data-ok="1">Abrir y tomar comanda</button>`}`);
   draw();
   $('#modal').onclick=async e=>{const b=e.target.closest('button,[data-close]');if(!b)return;
     if(b.dataset.close){if(e.target===b)close();return}
+    if(b.dataset.lmodo){const v=$('#etq')?$('#etq').value:null;if(v!=null)etq=v;modo=b.dataset.lmodo;draw();return}
+    if(b.dataset.lcta){sel=+b.dataset.lcta;draw();return}
+    if(b.dataset.lok){if(!sel||!C_(sel))return;close();S.cuenta=sel;S.llevar=sel;go('comanda');return}
     if(b.dataset.g){const v=$('#etq')?$('#etq').value:null;g=Math.min(60,Math.max(1,g+ +b.dataset.g));draw();if(v!=null)$('#etq').value=v}
     if(b.dataset.ok){const et=$('#etq')?$('#etq').value.trim():null;close();const id=await hacer(()=>A.abrirCuenta(m?m.id:null,g,et));if(id){S.cuenta=id;go('comanda')}}};
 }
@@ -742,6 +826,11 @@ document.addEventListener('click',async e=>{
   const act=d.act;
   if(act==='send'){const cid=S.cuenta;return hacer(async()=>{await esperarGuardado();return A.enviar(cid)},r=>{const p=[];if(r&&r.cocina)p.push('Cocina');if(r&&r.barra)p.push('Barra');return p.length?`Comanda enviada a ${p.join(' y ')}`:'Pedido registrado'})}
   if(act==='cuenta'){const cid=S.cuenta;return hacer(async()=>{await esperarGuardado();return A.pedirCuenta(cid)},'La caja ya tiene la cuenta lista')}
+  if(act==='agotados')return agotSheet(b.dataset.st);
+  if(act==='llevarfin'){S.llevar=null;return render()}
+  if(act==='reabrir'){const cid=S.cuenta;return rapido(()=>DEMO.reabrir(cid),()=>A.reabrir(cid),'Cuenta reabierta: agrega lo que pidan')}
+  if(act==='precuenta')return imprimirPrecuenta(b.dataset.cid?+b.dataset.cid:S.cuenta);
+  if(act==='agregarmas'){S.cuenta=S.caja;return go('comanda')}
   if(act==='llevar')return openTable(null,'Para llevar '+(D.cuentas.filter(c=>!c.mesa_id).length+1));
   if(act==='cobrar')return cobrar();
   if(act==='nitbus'){const nit=(($('#nit')&&$('#nit').value)||'').trim().toUpperCase().replace(/[^0-9K]/g,'');const n=await nitBuscar(nit,b);if(n){S.nit=nit;S.nitName=n;render()}return}

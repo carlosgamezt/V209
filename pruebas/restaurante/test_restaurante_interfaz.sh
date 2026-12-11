@@ -29,7 +29,7 @@ Q -c "insert into res.config (empresa_id, datos) select id, '{\"propina\":10,\"c
 MP_LOG=1 node pruebas/restaurante/interfaz/mini_postgrest.cjs $API $PORT r >$D/api.log 2>&1 & PIDS="$PIDS $!"
 (cd nexa && python3 -m http.server $WEB >/dev/null 2>&1) & PIDS="$PIDS $!"
 sleep 1.5
-node pruebas/restaurante/interfaz/flujo_real.cjs http://localhost:$WEB http://localhost:$API || { grep -v " ok$" $D/api.log | head -8; cp $D/api.log /tmp/claude-0/-home-user/4830596a-3f77-583a-b29a-1bd17fb8bf24/scratchpad/ui/api.log; echo "FALLO interfaz de NEXA Mesa"; exit 1; }
+node pruebas/restaurante/interfaz/flujo_real.cjs http://localhost:$WEB http://localhost:$API || { cp $D/api.log /tmp/claude-0/-home-user/4830596a-3f77-583a-b29a-1bd17fb8bf24/scratchpad/ui/api.log; grep -v " ok$" $D/api.log | head -8; echo "FALLO interfaz de NEXA Mesa"; exit 1; }
 N=$(Q -At -c "select count(*)||' pagos, '||(select count(*) from res.cuentas where estado='cerrada')||' cuenta cerrada, '||(select count(*) from res.turnos where cerrado_en is not null)||' turno cerrado' from res.pagos")
 echo "OK    en la base local: $N"
 echo "NEXA MESA INTERFAZ OK"
