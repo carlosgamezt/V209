@@ -83,6 +83,9 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await vis(mesero, '[data-void]').click(); await mesero.waitForSelector('text=Anularlo requiere al encargado'); await mesero.click('[data-x]');
   await vis(mesero, '#sendbar [data-act="cuenta"]').click(); await mesero.waitForSelector('text=La caja ya tiene la cuenta lista');
   await mesero.waitForSelector('[data-act="reabrir"]'); ok(true, 'pidió la cuenta: el mesero ve «Agregar más»');
+  await mesero.evaluate(() => { window.__imp = 0; window.print = () => { window.__imp++ } }); await mesero.click('[data-act="precuenta"]');
+  { const t = await mesero.evaluate(() => document.querySelector('#prn').innerText);
+    ok(await mesero.evaluate(() => window.__imp) === 1 && /PRECUENTA/.test(t) && /OPCIONAL/.test(t) && /Total sin propina/.test(t) && /Total con propina/.test(t) && /No es factura/.test(t), 'precuenta: se imprime con total sin propina y propina OPCIONAL'); }
   // caja: cobra la limonada pendiente (aún en barra) por producto y luego el resto
   await caja.reload(); await caja.waitForSelector('#main .top'); /* aquí no hay Realtime: el borrado del plato de prueba se ve al recargar */
   if (!(await caja.locator('[data-caja]').count())) await vis(caja, '[data-go="caja"]').click();

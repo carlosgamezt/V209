@@ -177,6 +177,12 @@ main{padding:16px max(4vw,16px) calc(150px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){.pbar i{animation-duration:2.5s}}
 textarea.autoh{resize:none;overflow:hidden;line-height:1.35;min-height:44px;display:block}
 </style>
+<style>/* v619 · precuenta imprimible (ticket 80 mm): en pantalla no se ve; al imprimir solo sale ella */
+#prn{display:none}
+@media print{@page{size:80mm auto;margin:4mm}body>*:not(#prn){display:none!important}#prn{display:block;font:12.5px/1.35 Inter,system-ui,sans-serif;color:#000;width:72mm}
+ #prn .c{text-align:center}#prn img{max-width:40mm;max-height:22mm;display:block;margin:0 auto 4px}#prn h3{font-size:15px;margin:2px 0}#prn .big{font-size:17px;font-weight:800;letter-spacing:.08em;margin:6px 0 2px}
+ #prn hr{border:0;border-top:1px dashed #000;margin:6px 0}#prn .r{display:flex;justify-content:space-between;gap:8px}#prn .r b{white-space:nowrap}#prn .op{border:1.5px solid #000;border-radius:6px;padding:6px 8px;margin:6px 0}#prn .s{font-size:11px}}
+</style>
 <style>/* v619 · botones con color (Carlos: «los botones están muy grises»): secundarios en azul suave con texto azul, selección en azul */
 .btn{background:var(--prib);color:var(--pri)}
 .btn:hover:not(:disabled){background:#dbe8fb}
@@ -228,6 +234,7 @@ label.opc input.sw:checked{background:var(--ok)}label.opc input.sw:checked::afte
 <div class="sendbar" id="sendbar" hidden></div>
 <nav class="tabbar" id="tabbar" hidden></nav>
 <div id="modal"></div>
+<div id="prn" aria-hidden="true"></div>
 <div id="gate"></div>
 <script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=613"></script><script src="apple/nx-volver.js?v=614"></script>
 <script>
@@ -441,7 +448,7 @@ function vComanda(){
   $('#sendbar').hidden=false;
   $('#sendbar').innerHTML=`<button class="btn" data-act="cuenta" ${env.length&&c.estado!=='cuenta'?'':'disabled'}>Pedir cuenta</button><button class="btn pri" data-act="send" ${n?'':'disabled'}>Enviar ${n?'('+n+')':''}</button>`;
   return `<div class="top"><h1>Pedido · ${esc(c.etiqueta)}</h1><div class="sub">${c.comensales} comensales · mesero ${esc(c.mesero_nombre||'—')} · abierta hace ${mins(c.abierta_en)} min${c.estado==='cuenta'?' · <b style="color:var(--warn)">pidió la cuenta</b>':''}</div></div>
-  ${c.estado==='cuenta'?`<div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:12px;background:var(--warnb);border-color:transparent"><span style="flex:1"><b>Pidió la cuenta</b> · si piden algo más, agrégalo aquí: la cuenta se reabre sola y la caja ve el total nuevo</span><button class="btn sm" data-act="reabrir">Agregar más</button></div>`:''}
+  ${c.estado==='cuenta'?`<div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:12px;background:var(--warnb);border-color:transparent"><span style="flex:1"><b>Pidió la cuenta</b> · si piden algo más, agrégalo aquí: la cuenta se reabre sola y la caja ve el total nuevo</span><button class="btn sm" data-act="precuenta">Imprimir precuenta</button><button class="btn sm" data-act="reabrir">Agregar más</button></div>`:''}
   ${S.llevar===c.id?`<div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:12px;background:var(--warnb);border-color:transparent"><span style="flex:1"><b>Para llevar</b> · lo que agregues ahora sale con la nota «Para llevar»</span><button class="btn sm" data-act="llevarfin">Listo</button></div>`:''}
   <div class="chips">${abiertas.map(x=>`<button class="chip ${x.id===c.id?'on':''}" data-tab="${x.id}">${esc(x.etiqueta)}</button>`).join('')}</div>
   <div class="grid2"><div>
@@ -490,6 +497,18 @@ function agotSheet(s){const nrm=t=>String(t||'').normalize('NFD').replace(/[\u03
     if(b.dataset.agot){const p=P_(+b.dataset.agot);if(!p)return;const v=!p.agotado;rapido(()=>DEMO.agotado(p.id,v),()=>A.agotado(p.id,v),v?`${p.nombre} marcado agotado`:`${p.nombre} disponible otra vez`);
       b.classList.toggle('on',v);b.textContent=(v?'Agotado: ':'')+p.nombre}}}
 function tipOpts(){const c=Number(D.config.propina)||0;return [...new Set([0,c,c?15:10])].sort((a,b)=>a-b)}
+/* v619 · precuenta (Carlos, 11-dic): se imprime al pedir la cuenta para que el cliente decida con o sin propina; la propina es OPCIONAL */
+function precuentaHTML(cid){const c=C_(cid);if(!c)return'';const ls=lineasDe(cid).filter(l=>cobrable(l)&&!l.pago_id);const ya=pagado(cid),cons=saldo(cid);
+  const pct=Number(D.config.propina)||10,tip=r2(cons*pct/100),u=logoUrl(),f=new Date();
+  return `<div class="c">${u?`<img src="${esc(u)}" alt="">`:''}<h3>${esc(S.empNombre)}</h3><div class="big">PRECUENTA</div><div class="s">No es factura · la factura se emite al pagar</div></div><hr>
+  <div class="r"><span>${esc(c.etiqueta)} · ${c.comensales} pers.</span><span>${f.toLocaleDateString('es-GT')} ${f.toLocaleTimeString('es-GT',{hour:'2-digit',minute:'2-digit'})}</span></div><div class="s">Atendió: ${esc(c.mesero_nombre||'')}</div><hr>
+  ${ls.map(l=>`<div class="r"><span>${l.cantidad} × ${esc(l.nombre)}</span><b>${q(l.precio*l.cantidad)}</b></div>`).join('')}<hr>
+  ${ya>0?`<div class="r"><span>Ya pagado</span><b>−${q(ya)}</b></div>`:''}
+  <div class="r" style="font-size:15px"><span><b>Total sin propina</b></span><b>${q(cons)}</b></div><div class="s">IVA incluido</div>
+  <div class="op"><div class="r"><span>Propina sugerida ${pct}% <b>(OPCIONAL)</b></span><b>${q(tip)}</b></div><div class="r" style="font-size:14px;margin-top:3px"><span><b>Total con propina</b></span><b>${q(cons+tip)}</b></div></div>
+  <div class="s">La propina es voluntaria. Indique a su mesero si desea pagar con propina o sin propina.</div>
+  <div class="s" style="margin-top:6px">Al pagar: NIT ____________________ o CF</div><hr><div class="c s">Gracias por su visita</div>`}
+function imprimirPrecuenta(cid){const h=precuentaHTML(cid);if(!h)return;$('#prn').innerHTML=h;const im=$('#prn img');const go_=()=>{try{window.print()}catch(_){toast('No se pudo abrir la impresión',true)}};if(im&&!im.complete){im.onload=im.onerror=go_}else go_()}
 function bill(c){
   const s=saldo(c.id);let sub;
   if(S.split==='producto')sub=lineasDe(c.id).filter(l=>cobrable(l)&&!l.pago_id&&S.sel[l.id]).reduce((a,l)=>a+l.precio*l.cantidad,0);
@@ -520,6 +539,7 @@ function vCaja(){
    ${pagado(c.id)>0?`<div class="tot"><span>Ya pagado</span><span class="money">−${q(pagado(c.id))}</span></div>`:''}
    <div class="tot"><span><b>Saldo</b></span><span class="money"><b>${q(b.s)}</b></span></div>
    ${S.split==='producto'?'<p class="note">Marca lo que paga esta persona. Lo demás queda en la mesa para la siguiente cuenta.</p>':''}
+   <button class="btn full" style="margin-top:8px" data-act="precuenta" data-cid="${c.id}">Imprimir precuenta (propina opcional)</button>
    ${puede('comanda.tomar')?`<button class="btn full" style="margin-top:8px" data-act="agregarmas">＋ Agregar productos a esta cuenta</button>`:''}
    ${pendEnv?'<p class="note" style="color:var(--warn)">Hay productos sin enviar en esta mesa: el mesero debe enviarlos o quitarlos antes de cobrar.</p>':''}
   </div>
@@ -807,6 +827,7 @@ document.addEventListener('click',async e=>{
   if(act==='agotados')return agotSheet(b.dataset.st);
   if(act==='llevarfin'){S.llevar=null;return render()}
   if(act==='reabrir'){const cid=S.cuenta;return rapido(()=>DEMO.reabrir(cid),()=>A.reabrir(cid),'Cuenta reabierta: agrega lo que pidan')}
+  if(act==='precuenta')return imprimirPrecuenta(b.dataset.cid?+b.dataset.cid:S.cuenta);
   if(act==='agregarmas'){S.cuenta=S.caja;return go('comanda')}
   if(act==='llevar')return openTable(null,'Para llevar '+(D.cuentas.filter(c=>!c.mesa_id).length+1));
   if(act==='cobrar')return cobrar();
