@@ -50,18 +50,35 @@ const TC = (x: number, top: number, t: string, tam: number, rgb: string, rot = 0
 const ROJO = "0.85 0.12 0.18", ROJO_CLARO = "0.97 0.72 0.74", AMBAR = "0.7 0.33 0.04", AMBAR_CLARO = "0.98 0.84 0.6";
 const R = (x: number, top: number, w: number, h: number, rgb: string): Cmd => (H) => `q ${rgb} rg ${x} ${(H - top - h).toFixed(2)} ${w} ${h} re f Q`;
 
+import { LOGO_NEXA_COLOR, LOGO_NEXA_GRIS, type ImagenJpeg } from "./logo_nexa.ts";
 let LOGO: DatosPdf["logo"];   // logo del documento en curso (lo fija pdfDemo)
 /** Dibuja el logo: x y top en puntos, ancho w; la altura sale de la proporción. */
 const IMG = (x: number, top: number, w: number, h: number): Cmd => (H) => `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${(H - top - h).toFixed(2)} cm /Im1 Do Q`;
-function ensamblar(W: number, H: number, cmds: Cmd[], pie: Cmd[] = []): Uint8Array { return ensamblarN(W, H, [[...cmds, ...pie]]); }
+/** Logotipo OFICIAL de Nexa (/Im2), recortado con esquinas redondeadas como el ícono de la marca (Carlos, 11-dic-2026). */
+const IMG_NEXA = (x: number, top: number, lado: number): Cmd => (H) => { const y = H - top - lado, r = lado * 0.22, c = r * 0.4477, x1 = x + lado, y1 = y + lado, f = (n: number) => n.toFixed(2);
+  return `q ${f(x + r)} ${f(y)} m ${f(x1 - r)} ${f(y)} l ${f(x1 - c)} ${f(y)} ${f(x1)} ${f(y + c)} ${f(x1)} ${f(y + r)} c ${f(x1)} ${f(y1 - r)} l ${f(x1)} ${f(y1 - c)} ${f(x1 - c)} ${f(y1)} ${f(x1 - r)} ${f(y1)} c ${f(x + r)} ${f(y1)} l ${f(x + c)} ${f(y1)} ${f(x)} ${f(y1 - c)} ${f(x)} ${f(y1 - r)} c ${f(x)} ${f(y + r)} l ${f(x)} ${f(y + c)} ${f(x + c)} ${f(y)} ${f(x + r)} ${f(y)} c W n ${f(lado)} 0 0 ${f(lado)} ${f(x)} ${f(y)} cm /Im2 Do Q`; };
+/** Franja de Nexa al pie (opción 3 elegida por Carlos el 11-dic-2026): «Procesado por [logo] Nexa · ¿Te gusta esta factura? Pide Nexa para tu negocio · Tel. 4226 5795». */
+export const LEMA_NEXA = "¿Te gusta esta factura? Pide Nexa para tu negocio", TEL_NEXA = "Tel. 4226 5795";
+const ANCHO_HELV = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500];
+const ANCHO_HELV_B = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,556,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556];
+const anchoTxt = (t: string, tam: number, neg = false) => { const a = neg ? ANCHO_HELV_B : ANCHO_HELV; let w = 0; for (const ch of t) { const c = ch.codePointAt(0)!; w += c >= 32 && c < 256 ? a[c - 32] : 556; } return (w * tam) / 1000; };   // ancho real (Helvetica, WinAnsi)
+function franjaNexa(cx: number, top: number, lg: number, tam: number): Cmd[] {
+  const p1 = "Procesado por", p2 = "Nexa", p3 = `·  ${LEMA_NEXA}  ·`, sep = 5, a1 = anchoTxt(p1, tam), a2 = anchoTxt(p2, tam + 2, true), a3 = anchoTxt(p3, tam), a4 = anchoTxt(TEL_NEXA, tam, true);
+  let x = cx - (a1 + sep + lg + 4 + a2 + sep + a3 + sep + a4) / 2; const ym = top + lg / 2, yb = ym + tam * 0.36, out: Cmd[] = [];
+  out.push(T(x, yb, p1, tam, false, 0.35)); x += a1 + sep; out.push(IMG_NEXA(x, top, lg)); x += lg + 4; out.push(T(x, ym + (tam + 2) * 0.36, p2, tam + 2, true)); x += a2 + sep;
+  out.push(T(x, yb, p3, tam, false, 0.25)); x += a3 + sep; out.push(T(x, yb, TEL_NEXA, tam, true)); return out;
+}
+function ensamblar(W: number, H: number, cmds: Cmd[], pie: Cmd[] = [], nexa?: ImagenJpeg): Uint8Array { return ensamblarN(W, H, [[...cmds, ...pie]], nexa); }
 /** PDF de una o varias páginas del mismo tamaño (objetos: 1 catálogo, 2 páginas, 3 y 4 fuentes; luego, por página, su objeto y su contenido). */
-function ensamblarN(W: number, H: number, paginas: Cmd[][]): Uint8Array {
+function ensamblarN(W: number, H: number, paginas: Cmd[][], nexa?: ImagenJpeg): Uint8Array {
   const n = paginas.length, objs: string[] = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${paginas.map((_, k) => `${5 + 2 * k} 0 R`).join(" ")}] /Count ${n} >>`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"];
   paginas.forEach((cmds, k) => { const cont = cmds.map((c) => c(H)).join("\n");
-    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${LOGO ? ` /XObject << /Im1 ${5 + 2 * n} 0 R >>` : ""} >> /Contents ${6 + 2 * k} 0 R >>`, `<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`); });
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${LOGO || nexa ? ` /XObject <<${LOGO ? ` /Im1 ${5 + 2 * n} 0 R` : ""}${nexa ? ` /Im2 ${5 + 2 * n + (LOGO ? 1 : 0)} 0 R` : ""} >>` : ""} >> /Contents ${6 + 2 * k} 0 R >>`, `<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`); });
   if (LOGO) { let bin = ""; for (let i = 0; i < LOGO.jpeg.length; i += 0x8000) bin += String.fromCharCode(...LOGO.jpeg.subarray(i, i + 0x8000));
     objs.push(`<< /Type /XObject /Subtype /Image /Width ${LOGO.w} /Height ${LOGO.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${LOGO.jpeg.length} >>\nstream\n${bin}\nendstream`); }
+  if (nexa) { let bin = ""; for (let i = 0; i < nexa.datos.length; i++) bin += String.fromCharCode(nexa.datos[i]);
+    objs.push(`<< /Type /XObject /Subtype /Image /Width ${nexa.ancho} /Height ${nexa.alto} /ColorSpace /${nexa.gris ? "DeviceGray" : "DeviceRGB"} /BitsPerComponent 8 /Filter /DCTDecode /Length ${nexa.datos.length} >>\nstream\n${bin}\nendstream`); }
   let out = "%PDF-1.4\n"; const pos: number[] = [];
   objs.forEach((o, i) => { pos.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
   const xref = out.length; out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${pos.map((p) => String(p).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
@@ -135,8 +152,9 @@ function carta(d: DatosPdf, modo: ModoPdf, sim: boolean, dim: { w: number; h: nu
   else c.push(T(380, t + 38, "Base imponible", 11, true), TD(555, t + 38, q(d.base), 11, true), T(48, t + 64, "Impuestos y total: pendientes (régimen fiscal sin verificar). Este documento NO es una factura ni un DTE.", 8.5, false, 0.35));
   const textoPie = modo === "simulado" ? "Generado por NEXA Hotel en modo demostración. Sin firma electrónica, sin autorización de SAT, sin certificador. No lo uses como comprobante." : "Representación generada por NEXA Hotel de un documento certificado en el ambiente de PRUEBAS. Sin valor fiscal. El PDF original del certificador se descarga desde el panel de Digifact.";
   const pie: Cmd[] = oficial ? [] : envolver(textoPie, 100).map((x, k) => (h: number) => T(48, h - 52 + k * 11, x, 8, false, 0.45)(h));
-  const n = paginas.length, num = (k: number): Cmd => (h) => T(W - 110, h - 24, `Hoja ${k + 1} de ${n}`, 8, false, 0.45)(h);
-  return ensamblarN(W, H, paginas.map((cm, k) => [...cm, ...pie, ...(n > 1 ? [num(k)] : [])]));
+  const n = paginas.length, num = (k: number): Cmd => (h) => T(W - 110, 16, `Hoja ${k + 1} de ${n}`, 8, false, 0.45)(h);   // arriba: el pie lleva la franja de Nexa
+  const franja: Cmd[] = [L(40, W - 40, H - 34, 0.5, 0.8), ...franjaNexa(W / 2, H - 28, 16, 7.5)];
+  return ensamblarN(W, H, paginas.map((cm, k) => [...cm, ...pie, ...(k === n - 1 ? franja : []), ...(n > 1 ? [num(k)] : [])]), LOGO_NEXA_COLOR);
 }
 
 function ticket(d: DatosPdf, modo: ModoPdf, sim: boolean, W: number): Uint8Array {
@@ -176,8 +194,14 @@ function ticket(d: DatosPdf, modo: ModoPdf, sim: boolean, W: number): Uint8Array
   if (!oficial) { lineas(d.iva ? (modo === "prueba" ? "Importes de una factura certificada en el ambiente de PRUEBAS." : "IVA 12 % incluido en el precio (estimado). El importe definitivo lo fija el certificador.") : "Impuestos y total: pendientes (régimen fiscal sin verificar).", S(50), 7, false, 0.35, 9); lineas("NO es una factura ni un DTE.", S(50), 7, false, 0.35, 9); t += 2;
     lineas(modo === "simulado" ? "Generado por NEXA Hotel en modo demostración. Sin firma electrónica, sin autorización de SAT, sin certificador. No lo uses como comprobante." : "Representación generada por NEXA de un documento certificado en PRUEBAS. Sin valor fiscal. El PDF original está en el panel de Digifact.", S(54), 6.5, false, 0.45, 8);
     t += 4; c.push(R(M, t, W - 2 * M, 16, "1 0.93 0.75"), T(M + 6, t + 11, "SIN VALOR FISCAL", 8.5, true, 0.3)); t += 16; }
+  // franja de Nexa (opción 3, Carlos 11-dic-2026): logotipo oficial, invitación y teléfono, centrados
+  t += 6; c.push(L(M, X2, t, 0.6, 0)); t += 8;
+  const lg = chico ? 14 : 16, a1 = anchoTxt("Procesado por", 7), a2 = anchoTxt("Nexa", 9.5, true), x0 = (W - (a1 + 5 + lg + 4 + a2)) / 2;
+  c.push(T(x0, t + lg / 2 + 2.5, "Procesado por", 7, false, 0.25), IMG_NEXA(x0 + a1 + 5, t, lg), T(x0 + a1 + 5 + lg + 4, t + lg / 2 + 3.4, "Nexa", 9.5, true)); t += lg + 6;
+  const centro = (txt: string, tam: number, neg = false) => { c.push(T(Math.max(M, (W - anchoTxt(txt, tam, neg)) / 2), t + tam, txt, tam, neg)); t += tam + 3; };
+  centro("¿Te gusta esta factura?", chico ? 7 : 7.5); centro("Pide Nexa para tu negocio", chico ? 7 : 7.5); centro(TEL_NEXA, chico ? 8.5 : 9.5, true);
   t += 10;
-  return ensamblar(W, Math.ceil(t), c);
+  return ensamblar(W, Math.ceil(t), c, [], LOGO_NEXA_GRIS);
 }
 
 /** IVA 12 % INCLUIDO en el precio a partir de los netos de cada línea (texto decimal): misma política y redondeo que el documento enviado a Digifact (por línea, 6 decimales, mitad hacia arriba). Los importes salen a 2 decimales. */
