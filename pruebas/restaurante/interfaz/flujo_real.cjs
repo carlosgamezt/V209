@@ -35,12 +35,14 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await vis(admin, '[data-go="gestion"]').click(); await admin.click('[data-act="ejemplo"]');
   await admin.waitForSelector('text=Carta y mesas de ejemplo cargadas', { timeout: 30000 });
   ok(await admin.locator('tr[data-pid]').count() === 22, 'administrador: carga la carta de ejemplo (21 productos + fila nueva)');
+  await admin.click('[data-gtab="ajustes"]'); ok(await admin.locator('#cf-lim').count() === 1 && await admin.locator('#cf-wa').count() === 1 && !(await admin.isChecked('#cf-lim')) && !(await admin.isChecked('#cf-wa')) && await admin.isChecked('#cf-fel'), 'Opciones: FEL encendida; «Por limpiar» y WhatsApp vienen apagados');
+  await admin.check('#cf-lim'); await admin.check('#cf-wa'); await admin.click('[data-act="cfg"]'); await admin.waitForSelector('text=Ajustes guardados'); ok(true, 'el administrador activa «Por limpiar» y WhatsApp');
   const caja = await persona('caja@t.co', 1400, 900);
-  ok((await caja.locator('#nav .nav').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Salón,Caja', 'cajero: solo Salón y Caja');
+  ok((await caja.locator('#nav .nav').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Mesas,Caja', 'cajero: solo Mesas y Caja');
   await vis(caja, '[data-go="caja"]').click(); await caja.fill('#fondo', '500'); await caja.click('[data-act="turno"]'); await caja.waitForSelector('text=Turno abierto');
   const mesero = await persona('mesero@t.co', 390, 844);
-  ok((await mesero.locator('#tabbar button').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Salón,Comanda', 'mesero (celular): solo Salón y Comanda');
-  await mesero.click('[data-mesa]:has-text("M1")'); await mesero.click('[data-ok]'); await mesero.waitForSelector('text=Comanda · M1');
+  ok((await mesero.locator('#tabbar button').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Mesas,Pedido', 'mesero (celular): solo Mesas y Pedido');
+  await mesero.click('[data-mesa]:has-text("M1")'); await mesero.click('[data-ok]'); await mesero.waitForSelector('text=Pedido · M1');
   await mesero.click('[data-cat="Platos fuertes"]'); await mesero.click('[data-add]:has-text("Churrasco")'); await mesero.fill('#note', 'Sin chirmol'); await mesero.click('[data-confirm]');
   await mesero.waitForSelector('.line:has-text("Churrasco")');
   await mesero.click('[data-cat="Bebidas"]'); await mesero.click('[data-add]:has-text("Limonada")'); await mesero.click('[data-confirm]'); await mesero.waitForSelector('.line:has-text("Limonada")');
@@ -50,7 +52,11 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await cocina.waitForSelector('.tk:has(b:text-is("M1"))');
   ok(await cocina.locator('.tk:has-text("Limonada")').count() === 0, 'cocina no ve las bebidas');
   ok(await cocina.locator('.tk:has-text("Sin chirmol")').count() === 1, 'la nota llega a cocina');
-  await cocina.click('.tk:has(b:text-is("M1")) [data-bump]'); await cocina.waitForSelector('.tk:has(b:text-is("M1")) .tag:text("Preparando")');
+  // fluidez: con el servidor lento (1.5 s), el toque se ve al instante y no bloquea otros toques
+  await cocina.route('**/rest/v1/rpc/comanda_estado', async r => { await new Promise(x => setTimeout(x, 1500)); await r.continue() });
+  const t0 = Date.now(); await cocina.click('.tk:has(b:text-is("M1")) [data-bump]'); await cocina.waitForSelector('.tk:has(b:text-is("M1")) .tag:text("Preparando")', { timeout: 1200 });
+  ok(Date.now() - t0 < 1000, 'cocina: «Preparando» aparece al instante aunque el servidor tarde 1.5 s (' + (Date.now() - t0) + ' ms)');
+  await cocina.waitForTimeout(1700); await cocina.unroute('**/rest/v1/rpc/comanda_estado');
   await cocina.click('.tk:has(b:text-is("M1")) [data-bump]'); await cocina.waitForSelector('.tk:has(b:text-is("M1")) .tag:text("Lista")');
   await cocina.click('.chip[data-agot]:has-text("Pepián")'); await cocina.waitForSelector('text=Pepián de pollo marcado agotado');
   // el mesero recibe «listo» por la sincronización incremental (≤ 4 s)
@@ -87,12 +93,12 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   // factura de PRUEBAS (Digifact TEST) desde la caja: buscar NIT → certificar → ticket / WhatsApp
   await caja.click('[data-fel]'); await caja.waitForSelector('.sheet:has-text("Factura de prueba")'); await caja.fill('#fnom', ''); await caja.fill('#fnit', '1234567-8');
   await caja.waitForFunction(() => document.querySelector('#fnom').value === 'CLIENTE DE PRUEBA, S.A.'); ok(true, 'en la factura, el nombre del NIT aparece solo');
-  await caja.click('[data-fprueba]'); await caja.waitForSelector('.sheet:has-text("Factura de prueba certificada")');
+  await caja.fill('#fwa0', '5555 1234'); await caja.click('[data-fprueba]'); await caja.waitForSelector('.sheet:has-text("Factura de prueba certificada")');
   const em = global.__FN.find(x => x.accion === 'emitir');
   ok(em && em.confirmacion === 'CERTIFICAR-TEST' && em.receptor.tipoId === 'NIT' && em.receptor.id === '12345678' && em.receptor.nombre === 'CLIENTE DE PRUEBA, S.A.' && Number.isInteger(em.pago), 'certifica la factura de prueba con el NIT y el nombre confirmados: ' + JSON.stringify(em));
   ok((await caja.locator('.sheet').innerText()).includes('A1B2C3D4'), 'muestra serie y número');
-  await caja.fill('#fwa', '5555 1234'); await caja.click('[data-wa]'); await caja.waitForSelector('text=Factura enviada por WhatsApp al …1234');
-  ok(global.__FN.some(x => x.accion === 'whatsapp' && x.telefono === '55551234' && x.pago === em.pago), 'envía la factura por WhatsApp al teléfono escrito');
+  await caja.waitForSelector('#fwa-auto:has-text("Enviada al")');
+  ok(global.__FN.filter(x => x.accion === 'whatsapp' && x.telefono === '55551234' && x.pago === em.pago).length === 1, 'al certificar, envía la factura por WhatsApp sola (una vez) al número del cobro');
   await caja.click('.sheet [data-x]');
   await vis(caja, '[data-go="salon"]').click(); ok(/limpiar/.test(await caja.locator('[data-mesa]:has-text("M1")').getAttribute('class')), 'la mesa M1 queda por limpiar');
   await caja.click('[data-mesa]:has-text("M1")'); await caja.waitForSelector('text=M1 lista para nuevos clientes');
