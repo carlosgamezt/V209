@@ -236,7 +236,7 @@ label.opc input.sw:checked{background:var(--ok)}label.opc input.sw:checked::afte
 <div id="modal"></div>
 <div id="prn" aria-hidden="true"></div>
 <div id="gate"></div>
-<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=618"></script><script src="apple/nx-volver.js?v=614"></script>
+<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=618"></script><script src="apple/nx-volver.js?v=614"></script><script src="apple/nx-formato-factura.js?v=620"></script>
 <script>
 {
 /* NEXA Restaurantes · interfaz del módulo local «restaurante» de CORE (esquema res). Misma sesión de NEXA (mismo origen).
@@ -338,7 +338,7 @@ const REAL={
  async cargar(){const e=S.emp,T=n=>this.t(n),pend=Promise.resolve({data:[]});D.since={};
   const ver=puede('salon.ver')||puede('comanda.tomar')||puede('caja.cobrar')||puede('carta.gestionar'),kds=puede('cocina.operar')||puede('barra.operar');
   const [cf,me,pr,cu,tu]=await Promise.all([T('config').select('datos').eq('empresa_id',e).maybeSingle(),ver?T('mesas').select(COLS.mesas).eq('empresa_id',e).order('orden').order('codigo').limit(500):pend,T('productos').select(COLS.productos).eq('empresa_id',e).order('orden').order('nombre').limit(1000),ver?T('cuentas').select(COLS.cuentas).eq('empresa_id',e).neq('estado','cerrada').limit(500):pend,(puede('caja.cobrar')||puede('caja.operar'))?T('turnos').select('id,fondo,abierto_en,abierto_por_nombre').eq('empresa_id',e).is('cerrado_en',null).maybeSingle():Promise.resolve({data:null})]);
-  if(cf.error)throw cf.error;D.config=Object.assign({propina:10,cocina:[10,15],barra:[4,7]},(cf.data&&cf.data.datos)||{});
+  if(cf.error)throw cf.error;D.config=Object.assign({propina:10,cocina:[10,15],barra:[4,7]},(cf.data&&cf.data.datos)||{});if(window.NXFormato)NXFormato.usar(D.config);
   D.mesas=this.chk(me);D.productos=this.chk(pr);D.cuentas=this.chk(cu);if(tu.error)throw tu.error;D.turno=tu.data?num(tu.data):null;this.marca('mesas',D.mesas);this.marca('productos',D.productos);this.marca('cuentas',D.cuentas);
   const ids=D.cuentas.map(c=>c.id);
   const [li,co,pa]=await Promise.all([ids.length?T('lineas').select(COLS.lineas).in('cuenta_id',ids).limit(3000):pend,(kds||ver)?T('comandas').select(COLS.comandas).eq('empresa_id',e).gte('creada_en',this.hace(14)).or('estado.neq.lista,lista_en.gte.'+this.hace(.5)).order('creada_en').limit(300):pend,(puede('caja.cobrar')||puede('reportes.ver')||puede('caja.operar'))?(D.turno?T('pagos').select(COLS.pagos).eq('turno_id',D.turno.id).limit(2000):(ids.length?T('pagos').select(COLS.pagos).in('cuenta_id',ids).limit(500):pend)):pend]);
@@ -620,7 +620,7 @@ function felHecha(pid,doc,tel){
   modal(`<h2>Factura de prueba certificada</h2><div class="pst" style="margin:-2px 0 8px">${pstHtml({k:'ok',t:'Certificada'})}</div><div class="sub"><span class="tag t-warn">PRUEBAS · Digifact TEST</span> Sin validez fiscal</div>
    <div class="tot"><span>Serie</span><span class="money">${esc(doc.serie||'')}</span></div><div class="tot"><span>Número</span><span class="money">${esc(doc.numero||'')}</span></div>
    <div class="tot"><span>Cliente</span><span>${esc((doc.receptor&&doc.receptor.nombre)||'')}</span></div><div class="tot big"><span>Total</span><span class="money">${q(Number(doc.total))}</span></div>
-   <div class="row" style="margin-top:6px"><button class="btn" style="flex:1" data-pdf="ticket">Ticket</button><button class="btn" style="flex:1" data-pdf="carta">Carta</button></div>
+   <div class="row" style="margin-top:6px"><button class="btn" style="flex:1" data-pdf="${NXFormato.tipo('ticket')}">${NXFormato.nombre('ticket')}</button><button class="btn" style="flex:1" data-pdf="${NXFormato.tipo('carta')}">${NXFormato.nombre('carta')}</button></div>
    ${tel?`<div class="fld" style="margin-top:12px"><label>WhatsApp</label><div class="pst" id="fwa-auto">${pstHtml({k:'busca',t:'Enviando al '+tel+'…'})}</div></div>`:''}
    ${S.felT&&S.felT.whatsapp&&D.config.whatsapp?`<div class="fld" style="margin-top:12px"><label for="fwa">${tel?'Enviar a otro número':'Enviar por WhatsApp'}</label><div class="row" style="gap:8px;margin:0"><input id="fwa" style="flex:1" inputmode="tel" placeholder="Teléfono, ej. 5555 1234"><button class="btn pri" data-wa="1">Enviar</button></div><div class="pst" id="fwa-st"></div></div>`:''}
    <button class="btn full" style="margin-top:10px" data-x="1">Listo</button>`);
@@ -657,6 +657,7 @@ function vGestion(){
    <label class="opc"><span><b>Facturar con NEXA FEL</b><small>Al cobrar se ofrece la factura electrónica dentro de la caja (hoy en pruebas, Digifact TEST).</small></span><input type="checkbox" class="sw" id="cf-fel" ${c.fel!==false?'checked':''}></label>
    <label class="opc"><span><b>Enviar la factura por WhatsApp</b><small>Automático: al certificar se envía sola al WhatsApp que escribas en el cobro.</small></span><input type="checkbox" class="sw" id="cf-wa" ${c.whatsapp?'checked':''}></label>
    <label class="opc"><span><b>Propina dentro de la factura</b><small>Encendida por omisión: el cliente que pide factura tiene derecho a ver la propina. Sale como línea «Propina» (servicio, con IVA según la SAT).</small></span><input type="checkbox" class="sw" id="cf-pf" ${c.propina_fel!==false?'checked':''}></label>
+   ${S.demo?'':`<div class="opc"><span><b>Formato de factura</b><small>Estilo de carta y ticket, color, logotipo y papel. Hoy: ${esc(NXFormato.resumen())}.</small></span><button class="btn" data-act="ffac">Elegir</button></div>`}
    <h2 style="margin-top:18px">Servicio</h2>
    <label class="opc"><span><b>Mesas «Por limpiar»</b><small>Al cobrar, la mesa queda por limpiar hasta que alguien la libera. Apagado, queda libre al instante.</small></span><input type="checkbox" class="sw" id="cf-lim" ${c.limpiar?'checked':''}></label>
    <div class="fld" style="margin-top:10px"><label for="cf-p">Propina sugerida (%)</label><input id="cf-p" inputmode="decimal" value="${esc(c.propina)}"></div>
@@ -837,6 +838,7 @@ document.addEventListener('click',async e=>{
   if(act==='cierre')return cierre();
   if(act==='turno'){const f=parseFloat(String($('#fondo').value).replace(',','.'));if(!(f>=0))return toast('Escribe el fondo inicial',true);return hacer(()=>A.turnoAbrir(r2(f)),'Turno abierto')}
   if(act==='ejemplo')return ejemplo();
+  if(act==='ffac'){NXFormato.abrir({sb:S.sb,esquema:'res',empresa:S.emp,alGuardar:(f,d)=>{D.config.formato_factura=d.formato_factura;toast('Formato de factura guardado');render()}});return}
   if(act==='cfg'){const n=id=>parseFloat(String($(id).value).replace(',','.'));const c=Object.assign({},D.config,{propina:n('#cf-p'),cocina:[n('#cf-c1'),n('#cf-c2')],barra:[n('#cf-b1'),n('#cf-b2')],propina_fel:!!($('#cf-pf')&&$('#cf-pf').checked),fel:!!($('#cf-fel')&&$('#cf-fel').checked),limpiar:!!($('#cf-lim')&&$('#cf-lim').checked),whatsapp:!!($('#cf-wa')&&$('#cf-wa').checked)});if(!(c.propina>=0&&c.propina<=30)||c.cocina.concat(c.barra).some(x=>!(x>0)))return toast('Revisa los valores',true);return hacer(()=>A.guardarConfig(c),'Ajustes guardados')}
 });
 document.addEventListener('input',e=>{const t=e.target;if(t.classList&&t.classList.contains('autoh'))altoAuto();if((t.id==='nit'||t.id==='fnit')&&felOn())autoNombre(t);

@@ -6,7 +6,7 @@
 import { AUTORIZACION_CICLO, CONFIRMACION_TEST, ErrorFelGt, ServicioFelGt, type ContextoFel, type DocumentoFel } from "../hotel-fel/_fel/felgt_servicio.ts";
 import type { ReceptorGt } from "../hotel-fel/_fel/nuc_gt.ts";
 import { ErrorDigifact } from "../hotel-fel/_fel/digifact_gt.ts";
-import { ivaIncluidoPdf, pdfDemo, type FormatoPdf } from "../hotel-fel/pdf_hotel.ts";
+import { ivaIncluidoPdf, normalizarFormato, pdfDemo, type FormatoFactura, type FormatoPdf } from "../hotel-fel/pdf_hotel.ts";
 import { AlmacenPisos, type Filas } from "./almacen.ts";
 import type { Canal } from "./entorno.ts";
 import type { Whatsapp } from "./whatsapp.ts";
@@ -119,16 +119,20 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
       return { status: 200, json: { ok: true, encontrado: r.encontrado, ...(r.encontrado ? { nombre: r.nombre } : {}) } };
     }
     const c = ctx as CtxVenta;
-    const pdfDe = (doc: DocFila, fmt: FormatoPdf) => {
-      const em = (canal as Canal).emisor.emisor, netos = doc.lineas.map((l) => centavos(l.cantidad, l.precioUnitario, l.descuento));
-      return pdfDemo({ formato: fmt, modo: "prueba", empresa: em.establecimiento.nombre || em.nombre, nit: em.nit, receptor: doc.receptor.nombre, receptorId: doc.receptor.tipoId === "CF" ? "CF" : doc.receptor.tipoId === "CUI" ? "CUI" : `${doc.receptor.tipoId} ${doc.receptor.id}`,
+    let formatoMemo: Promise<Partial<FormatoFactura> | undefined> | null = null;
+    const formatoEmpresa = () => formatoMemo ??= (async (): Promise<Partial<FormatoFactura> | undefined> => {   // Ajustes › Formato de factura (config.datos.formato_factura); sin él, el diseño de siempre. Un error al leerlo nunca impide la factura
+      try { const f = (await d.filas<{ f: unknown }>("select datos->'formato_factura' as f from pis.config where empresa_id = $1::uuid", [ctx.empresa_id]))[0]?.f; return f && typeof f === "object" ? normalizarFormato(f) : undefined; } catch { return undefined; }
+    })();
+    const pdfDe = async (doc: DocFila, fmt: FormatoPdf) => {
+      const em = (canal as Canal).emisor.emisor, netos = doc.lineas.map((l) => centavos(l.cantidad, l.precioUnitario, l.descuento)), estilo = await formatoEmpresa();
+      return pdfDemo({ ...(estilo ? { estilo } : {}), formato: fmt, modo: "prueba", empresa: em.establecimiento.nombre || em.nombre, nit: em.nit, receptor: doc.receptor.nombre, receptorId: doc.receptor.tipoId === "CF" ? "CF" : doc.receptor.tipoId === "CUI" ? "CUI" : `${doc.receptor.tipoId} ${doc.receptor.id}`,
         fecha: String(doc.fecha_certificacion ?? "").slice(0, 10).split("-").reverse().join("/") || "—", numeroBorrador: c.etiqueta || "—", estado: "Certificado en PRUEBAS (Digifact TEST)", serie: doc.serie, numero: doc.numero, autorizacion: doc.autorizacion,
         lineas: doc.lineas.map((l, i) => ({ descripcion: l.descripcion, cantidad: l.cantidad, precio: l.precioUnitario, neto: netos[i] })), subtotal: doc.total, descuento: "0", base: doc.total, iva: ivaIncluidoPdf(netos), total: doc.total });
     };
     if (accion === "descargar") {
       const doc = await leerDoc(); if (!doc || doc.estado_fiscal !== "certificado") return { status: 409, json: { ok: false, error: "Esta venta aún no tiene factura certificada." } };
-      const fmt = (["carta", "ticket", "ticket58"].includes(String(b.tipo)) ? String(b.tipo) : "ticket") as FormatoPdf;
-      return { status: 200, json: { ok: true, nombre: `FACTURA-PRUEBAS-${doc.serie}-${doc.numero}.pdf`, mime: "application/pdf", base64: b64(pdfDe(doc, fmt)) } };
+      const fmt = (["carta", "mediacarta", "ticket", "ticket58"].includes(String(b.tipo)) ? String(b.tipo) : "ticket") as FormatoPdf;
+      return { status: 200, json: { ok: true, nombre: `FACTURA-PRUEBAS-${doc.serie}-${doc.numero}.pdf`, mime: "application/pdf", base64: b64(await pdfDe(doc, fmt)) } };
     }
     if (!c.puede_certificar) return { status: 403, json: { ok: false, error: "Tu rol no puede emitir facturas (requiere cobrar)." } };
     if (accion === "whatsapp") {
@@ -138,7 +142,7 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
       const recientes = await d.filas<{ n: string }>("select count(*)::text as n from pis.fel_envios where documento_id = $1::uuid and creado_en > now() - interval '1 minute'", [doc.id]);
       if (Number(recientes[0]?.n ?? 0) >= 3) return { status: 429, json: { ok: false, error: "Espera un minuto antes de volver a enviar." } };
       const em = (canal as Canal).emisor.emisor;
-      const r = await wa.enviar({ telefono: tel, pdf: { nombre: `FACTURA-PRUEBAS-${doc.serie}-${doc.numero}.pdf`, contenido: pdfDe(doc, "ticket") },
+      const r = await wa.enviar({ telefono: tel, pdf: { nombre: `FACTURA-PRUEBAS-${doc.serie}-${doc.numero}.pdf`, contenido: await pdfDe(doc, b.tipo === "ticket" || b.tipo === "carta" ? b.tipo : (await formatoEmpresa())?.envio === "ticket" ? "ticket" : "carta") },
         parametros: [doc.receptor.nombre, em.establecimiento.nombre || em.nombre, String(doc.serie), String(doc.numero), `Q${doc.total}`], leyenda: `Factura de pruebas ${doc.serie}-${doc.numero} por Q${doc.total}` });
       await d.filas("insert into pis.fel_envios (empresa_id, documento_id, telefono, estado, codigo, mensaje_id, actor_id) values ($1::uuid, $2::uuid, $3::text, $4::text, $5::text, $6::text, $7::uuid)",
         [ctx.empresa_id, doc.id, tel, r.estado, "codigo" in r ? r.codigo : null, "mensajeId" in r ? r.mensajeId : null, ctx.actor]);

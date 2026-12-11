@@ -4,7 +4,7 @@
 import { AUTORIZACION_CICLO, CONFIRMACION_TEST, ErrorFelGt, ServicioFelGt, type ContextoFel, type DocumentoFel } from "./_fel/felgt_servicio.ts";
 import type { ReceptorGt } from "./_fel/nuc_gt.ts";
 import { ErrorDigifact } from "./_fel/digifact_gt.ts";
-import { ivaIncluidoPdf, pdfDemo, type FormatoPdf } from "./pdf_hotel.ts";
+import { ivaIncluidoPdf, normalizarFormato, pdfDemo, type FormatoFactura, type FormatoPdf } from "./pdf_hotel.ts";
 import { logoDe } from "./marcas.ts";
 import { AlmacenHotel, type Filas } from "./almacen.ts";
 import type { Canal } from "./entorno.ts";
@@ -132,13 +132,18 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
     }
     if (accion === "descargar") {
       const doc = await leerDoc(); if (!doc) return { status: 404, json: { ok: false, error: "Esta reserva aún no tiene factura." } };
-      if (["carta", "ticket", "ticket58"].includes(String(b.tipo))) {   // impresión en hoja carta o ticket térmico (80/58 mm), igual que NEXA FEL: la genera NEXA con los datos GUARDADOS de la factura certificada (rótulo «PRUEBAS»)
+      if (["carta", "mediacarta", "ticket", "ticket58"].includes(String(b.tipo))) {   // impresión en hoja carta o ticket térmico (80/58 mm), igual que NEXA FEL: la genera NEXA con los datos GUARDADOS de la factura certificada (rótulo «PRUEBAS»)
         if (doc.estado_fiscal !== "certificado") return { status: 409, json: { ok: false, error: "La factura aún no está certificada." } };
         const em = (canal as Canal).emisor.emisor, fmt = String(b.tipo) as FormatoPdf;
         const netos = doc.lineas.map((l) => centavos(l.cantidad, l.precioUnitario, l.descuento));
         const nombres = (await d.filas<{ hotel: string; empresa: string }>("select h.nombre as hotel, coalesce(e.nombre_comercial, '') || ' ' || coalesce(e.razon_social, '') as empresa from hot.hoteles h left join core.empresas e on e.id = h.empresa_id where h.id = $1::bigint", [ctx.hotel_id]))[0];
         const logo = logoDe(nombres?.hotel ?? "", nombres?.empresa ?? "", em.establecimiento.nombre ?? "");
-        const bytes = pdfDemo({ ...(logo ? { logo } : {}), formato: fmt, modo: "prueba", empresa: em.establecimiento.nombre || em.nombre, nit: em.nit, receptor: doc.receptor.nombre, receptorId: doc.receptor.tipoId === "CF" ? "CF" : `${doc.receptor.tipoId} ${doc.receptor.id}`,
+        let formatoMemo: Promise<Partial<FormatoFactura> | undefined> | null = null;
+    const formatoEmpresa = () => formatoMemo ??= (async (): Promise<Partial<FormatoFactura> | undefined> => {   // Ajustes › Formato de factura (config.datos.formato_factura); sin él, el diseño de siempre. Un error al leerlo nunca impide la factura
+          try { const f = (await d.filas<{ f: unknown }>("select datos->'formato_factura' as f from hot.config where empresa_id = $1::uuid", [ctx.empresa_id]))[0]?.f; return f && typeof f === "object" ? normalizarFormato(f) : undefined; } catch { return undefined; }
+        })();
+        const estilo = await formatoEmpresa();
+        const bytes = pdfDemo({ ...(logo ? { logo } : {}), ...(estilo ? { estilo } : {}), formato: fmt, modo: "prueba", empresa: em.establecimiento.nombre || em.nombre, nit: em.nit, receptor: doc.receptor.nombre, receptorId: doc.receptor.tipoId === "CF" ? "CF" : `${doc.receptor.tipoId} ${doc.receptor.id}`,
           fecha: String(doc.fecha_certificacion ?? "").slice(0, 10).split("-").reverse().join("/") || "—", numeroBorrador: ctx.codigo || "—", estado: "Certificado en PRUEBAS (Digifact TEST)", serie: doc.serie, numero: doc.numero, autorizacion: doc.autorizacion,
           lineas: doc.lineas.map((l, i) => ({ descripcion: l.descripcion, cantidad: l.cantidad, precio: l.precioUnitario, neto: netos[i] })), subtotal: doc.total, descuento: "0", base: doc.total, iva: ivaIncluidoPdf(netos), total: doc.total });
         await d.filas("insert into hot.fel_bitacora (empresa_id, actor_id, evento, detalle) values ($1::uuid, $2::uuid, 'documento.impreso', $3::text::jsonb)", [ctx.empresa_id, ctx.actor, JSON.stringify({ documento: doc.id, formato: fmt })]);

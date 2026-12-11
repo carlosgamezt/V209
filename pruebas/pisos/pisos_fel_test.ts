@@ -121,6 +121,19 @@ T("descargar: ticket, ticket 58 mm y carta con rótulo de PRUEBAS; sin factura n
   }
   assertEquals((await llamar("dueno@t.co", { accion: "descargar", venta: V3 })).status, 409);
 });
+T("Formato de factura de la empresa (config.datos.formato_factura): estilo elegido, media carta y marca de PRUEBAS; sin guardar, el diseño de siempre", async () => {
+  const sin = atob((await llamar("dueno@t.co", { accion: "descargar", venta: V1, tipo: "carta" })).json.base64);
+  assert(!sin.includes("Certificador: Digifact"), "sin formato guardado no cambia el diseño");
+  await sql`update pis.config set datos = datos || '{"formato_factura":{"carta":"C","ticket":"3","color":"#B42318","papel":"mediacarta","envio":"carta"}}'::jsonb`;
+  try {
+    for (const tipo of ["carta", "mediacarta", "ticket", "ticket58"]) {
+      const r = await llamar("dueno@t.co", { accion: "descargar", venta: V1, tipo });
+      assertEquals(r.status, 200, JSON.stringify(r.json)); const txt = atob(r.json.base64);
+      assert(txt.startsWith("%PDF") && txt.includes("A1B2C3D4") && txt.includes("SIN VALOR FISCAL") && txt.includes("Certificador: Digifact"), tipo);
+      if (tipo === "mediacarta") assert(txt.includes("/MediaBox [0 0 612 396]"), "media carta");
+    }
+  } finally { await sql`update pis.config set datos = datos - 'formato_factura'`; }
+});
 T("WhatsApp: PDF y 5 datos; teléfono validado; registro sin exponer el número; tope por minuto", async () => {
   assertEquals((await llamar("vende@t.co", { accion: "whatsapp", venta: V3, telefono: "55551234" })).status, 409);
   assertEquals((await llamar("vende@t.co", { accion: "whatsapp", venta: V1, telefono: "123" })).status, 400);
