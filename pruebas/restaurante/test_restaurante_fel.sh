@@ -61,4 +61,12 @@ Q -At -f supabase/auto/restaurante_r03_fel_pruebas.sql >/dev/null 2>$D/err.txt |
 [ "$(Q -At -c 'select count(*) from res.fel_habilitadas')" = 1 ] || fallo "R03 duplicó la empresa habilitada"
 [ "$(Q -At -c "select estado from res.mesas where codigo = 'M1'")" = libre ] || fallo "R05: con «Por limpiar» apagado la mesa debía quedar libre"; ok "R05: «Por limpiar» apagado por omisión, la mesa queda libre al cobrar"
 ok "R03 carga sin y con Los Fratelli, es idempotente y solo habilita esa empresa ($OUT)"
+Q -c "update res.config set datos = datos || '{\"propina_fel\": false}'::jsonb where empresa_id = (select empresa_id from res.config limit 1)" >/dev/null
+O7=$(Q -At -f supabase/auto/restaurante_r07_propina_en_factura.sql 2>$D/err.txt) || { grep -v NOTICE $D/err.txt | head -4; fallo "no carga R07"; }
+echo "$O7" | grep -q '"propina_en_factura_por_omision": true' && [ "$(Q -At -c "select count(*) from res.config where datos ->> 'propina_fel' = 'false'")" = 0 ] || fallo "R07: la propina debía quedar en la factura: $O7"
+Q -c "update res.config set datos = datos || '{\"propina_fel\": false}'::jsonb where empresa_id = (select empresa_id from res.config limit 1)" >/dev/null
+Q -At -f supabase/auto/restaurante_r07_propina_en_factura.sql >/dev/null 2>$D/err.txt || fallo "R07 no es idempotente"
+[ "$(Q -At -c "select count(*) from res.config where datos ->> 'propina_fel' = 'false'")" = 1 ] || fallo "R07 repetido no debe pisar a quien la apagó después"
+Q -c "update res.config set datos = datos - 'propina_fel'" >/dev/null
+ok "R07: propina en la factura por omisión; los restaurantes existentes quedan encendidos una sola vez ($O7)"
 cd pruebas/restaurante && RES_FEL_PG="postgres://postgres@127.0.0.1:$PORT/r" "$DENO" test -A restaurante_fel_test.ts

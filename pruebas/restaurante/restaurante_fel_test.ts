@@ -106,8 +106,11 @@ T("emitir: exige confirmación; UN envío; serie y número quedan en el cobro; r
   const m = await sql.begin(async (tx) => { await tx`select t.como('mesero@t.co')`; return await tx`select count(*)::int n from res.fel_documentos`; });
   assertEquals(m[0].n, 0, "el mesero no la ve");
 });
-T("cobro por monto (sin platillos) y propina incluida por ajuste: una línea de consumo + Propina (Servicio)", async () => {
-  await sql`update res.config set datos = datos || '{"propina_fel":true}'::jsonb where empresa_id = ${ids.e1}::uuid`;
+T("cobro por monto (sin platillos): la propina va en la factura POR OMISIÓN (R07) como Propina (Servicio); apagada no va", async () => {
+  await sql`update res.config set datos = datos || '{"propina_fel":false}'::jsonb where empresa_id = ${ids.e1}::uuid`;
+  const f = await llamar("caja@t.co", { accion: "estado", pago: P2 });
+  assertEquals(Number(f.json.total), 50, "apagada: la propina no entra");
+  await sql`update res.config set datos = datos - 'propina_fel' where empresa_id = ${ids.e1}::uuid`;
   const r = await llamar("caja@t.co", { accion: "estado", pago: P2 });
   assertEquals(r.json.lineas.map((l: any) => `${l.tipo}:${l.descripcion}:${l.precioUnitario}`).join("|"), "Bien:Consumo de alimentos y bebidas:50.00|Servicio:Propina:5.00");
   assertEquals(Number(r.json.total), 55);

@@ -498,6 +498,8 @@ function agotSheet(s){const nrm=t=>String(t||'').normalize('NFD').replace(/[\u03
       b.classList.toggle('on',v);b.textContent=(v?'Agotado: ':'')+p.nombre}}}
 function tipOpts(){const c=Number(D.config.propina)||0;return [...new Set([0,c,c?15:10])].sort((a,b)=>a-b)}
 /* v619 · precuenta (Carlos, 11-dic): se imprime al pedir la cuenta para que el cliente decida con o sin propina; la propina es OPCIONAL */
+/* v619 · propina dentro de la factura por omisión (R07); solo queda fuera si el restaurante la apaga */
+const propFel=()=>D.config.propina_fel!==false;
 function precuentaHTML(cid){const c=C_(cid);if(!c)return'';const ls=lineasDe(cid).filter(l=>cobrable(l)&&!l.pago_id);const ya=pagado(cid),cons=saldo(cid);
   const pct=Number(D.config.propina)||10,tip=r2(cons*pct/100),u=logoUrl(),f=new Date();
   return `<div class="c">${u?`<img src="${esc(u)}" alt="">`:''}<h3>${esc(S.empNombre)}</h3><div class="big">PRECUENTA</div><div class="s">No es factura · la factura se emite al pagar</div></div><hr>
@@ -567,7 +569,7 @@ function cobrosTurno(){const P=D.pagos.slice().sort((a,b)=>ts(b.creado_en)-ts(a.
   return `<div class="card" style="margin-top:14px"><h2>Cobros del turno · facturas</h2><div class="sub" style="margin:-4px 0 8px">${pf?pf+' sin factura anotada':'Todos con factura anotada'}</div>${P.map(p=>{const c=D.cuentas.find(x=>x.id===p.cuenta_id);return `<div class="cl"><span style="flex:1"><b>${q(p.total)}</b> <span style="color:var(--mut);font-size:13px">${new Date(ts(p.creado_en)).toLocaleTimeString('es-GT',{hour:'2-digit',minute:'2-digit'})} · ${esc(c?c.etiqueta:(S.felEtq[p.id]||'Cuenta cerrada'))} · ${esc(p.nit||'CF')}</span><br>${p.fel_serie?`<span class="tag t-ok">Factura ${esc(p.fel_serie)}-${esc(p.fel_numero)}</span>`:'<span class="tag t-warn">Sin factura</span>'}</span>${!puede('caja.cobrar')?'':p.fel_serie?(felOn()?`<button class="btn sm" data-felv="${p.id}">Ticket / WhatsApp</button>`:''):`<button class="btn sm" data-fel="${p.id}">Facturar</button>`}</div>`}).join('')}</div>`}
 function itemsPago(p){const ls=(S.felItems[p.id]||D.lineas.filter(l=>l.pago_id===p.id&&l.estado!=='anulado').map(l=>({d:l.nombre,c:Number(l.cantidad),p:Number(l.precio)})));const sm=r2(ls.reduce((a,l)=>a+l.c*l.p,0));
   const it=ls.length&&Math.abs(sm-Number(p.consumo))<0.01?ls.map(l=>({...l})):[{d:'Consumo de alimentos y bebidas',c:1,p:Number(p.consumo)}];
-  if(D.config.propina_fel&&Number(p.propina)>0)it.push({d:'Propina',c:1,p:Number(p.propina)});return it}
+  if(propFel()&&Number(p.propina)>0)it.push({d:'Propina',c:1,p:Number(p.propina)});return it}
 function felLink(p,nit,nom){const it=itemsPago(p);const pre={r:!nit||nit==='CF'?{tipo:'CF',nombre:nom||'CONSUMIDOR FINAL'}:{tipo:'NIT',numero:nit,nombre:nom},l:it.map(l=>({d:l.d,c:String(l.c),p:String(r2(l.p))})),o:('Nexa Restaurantes · '+(S.felEtq[p.id]||'cobro')+' · '+p.id).slice(0,80)};
   return FEL_URL+'#/nueva?pre='+btoa(unescape(encodeURIComponent(JSON.stringify(pre)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid);if(!p)return;const it=itemsPago(p),T=r2(it.reduce((a,l)=>a+l.c*l.p,0));
@@ -578,7 +580,7 @@ function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid);if(!p)return;c
    ${waAuto()?'<div class="fld"><label for="fwa0">WhatsApp del cliente</label><input id="fwa0" inputmode="tel" placeholder="Opcional · la factura se envía sola al certificar"></div>':''}
    ${it.map(l=>`<div class="tot"><span>${l.c} × ${esc(l.d)}</span><span class="money">${q(l.c*l.p)}</span></div>`).join('')}
    <div class="tot big"><span>Total de la factura</span><span class="money">${q(T)}</span></div>
-   ${Number(p.propina)>0&&!D.config.propina_fel?`<p class="note">La propina (${q(p.propina)}) no va en la factura; queda en el cobro. Se cambia en Ajustes → Opciones.</p>`:''}
+   ${Number(p.propina)>0&&!propFel()?`<p class="note">La propina (${q(p.propina)}) no va en la factura; queda en el cobro. Se cambia en Ajustes → Opciones.</p>`:''}
    ${felOn()?`<div class="row" style="margin-top:6px"><button class="btn" style="flex:1" data-x="1">${recien?'Solo recibo':'Después'}</button><button class="btn pri" style="flex:1.4" data-fprueba="1">Certificar factura</button></div>
    <p class="note" style="margin:10px 0 0">Factura real: <a href="${FEL_URL}" target="_blank" rel="noopener" data-abre="1">abrir en NEXA FEL</a> · <a href="#" data-anota="1">anotar serie y número</a></p>`:`<div class="row" style="margin-top:6px"><button class="btn" style="flex:1" data-x="1">${recien?'Solo recibo':'Después'}</button><a class="btn pri" style="flex:1.4;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="${FEL_URL}" data-abre="1">Abrir en NEXA FEL</a></div>
    <button class="btn full" style="margin-top:8px" data-anota="1">Ya la certifiqué: anotar serie y número</button>`}`);
@@ -654,7 +656,7 @@ function vGestion(){
   if(t==='ajustes'){const c=D.config;body=`<div class="card" style="max-width:560px"><h2>Facturación</h2>
    <label class="opc"><span><b>Facturar con NEXA FEL</b><small>Al cobrar se ofrece la factura electrónica dentro de la caja (hoy en pruebas, Digifact TEST).</small></span><input type="checkbox" class="sw" id="cf-fel" ${c.fel!==false?'checked':''}></label>
    <label class="opc"><span><b>Enviar la factura por WhatsApp</b><small>Automático: al certificar se envía sola al WhatsApp que escribas en el cobro.</small></span><input type="checkbox" class="sw" id="cf-wa" ${c.whatsapp?'checked':''}></label>
-   <label class="opc"><span><b>Propina dentro de la factura</b><small>Como línea «Propina». Confírmalo con tu contador; por defecto no se incluye.</small></span><input type="checkbox" class="sw" id="cf-pf" ${c.propina_fel?'checked':''}></label>
+   <label class="opc"><span><b>Propina dentro de la factura</b><small>Encendida por omisión: el cliente que pide factura tiene derecho a ver la propina. Sale como línea «Propina» (servicio, con IVA según la SAT).</small></span><input type="checkbox" class="sw" id="cf-pf" ${c.propina_fel!==false?'checked':''}></label>
    <h2 style="margin-top:18px">Servicio</h2>
    <label class="opc"><span><b>Mesas «Por limpiar»</b><small>Al cobrar, la mesa queda por limpiar hasta que alguien la libera. Apagado, queda libre al instante.</small></span><input type="checkbox" class="sw" id="cf-lim" ${c.limpiar?'checked':''}></label>
    <div class="fld" style="margin-top:10px"><label for="cf-p">Propina sugerida (%)</label><input id="cf-p" inputmode="decimal" value="${esc(c.propina)}"></div>
