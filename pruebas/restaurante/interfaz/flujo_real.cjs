@@ -37,6 +37,8 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   ok(await admin.locator('tr[data-pid]').count() === 22, 'administrador: carga la carta de ejemplo (21 productos + fila nueva)');
   await admin.click('[data-gtab="ajustes"]'); ok(await admin.locator('#cf-lim').count() === 1 && await admin.locator('#cf-wa').count() === 1 && !(await admin.isChecked('#cf-lim')) && !(await admin.isChecked('#cf-wa')) && await admin.isChecked('#cf-fel'), 'Opciones: FEL encendida; «Por limpiar» y WhatsApp vienen apagados');
   await admin.check('#cf-lim'); await admin.check('#cf-wa'); await admin.click('[data-act="cfg"]'); await admin.waitForSelector('text=Ajustes guardados'); ok(true, 'el administrador activa «Por limpiar» y WhatsApp');
+  await admin.reload(); await admin.waitForSelector('#main .top');
+  ok(await admin.locator('#emplogo').isVisible() && (await admin.getAttribute('#emplogo', 'src')) === 'logos/la-casa-del-marisco.png' && await admin.evaluate(() => document.querySelector('#emplogo').naturalWidth > 0), 'el logo del restaurante se ve y sigue ahí después de guardar Ajustes');
   const caja = await persona('caja@t.co', 1400, 900);
   ok((await caja.locator('#nav .nav').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Mesas,Caja', 'cajero: solo Mesas y Caja');
   await vis(caja, '[data-go="caja"]').click(); await caja.fill('#fondo', '500'); await caja.click('[data-act="turno"]'); await caja.waitForSelector('text=Turno abierto');

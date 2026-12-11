@@ -250,6 +250,9 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
   Interruptores: secretos RESTAURANTE_FEL_TEST=apagado / RESTAURANTE_WHATSAPP=apagado. Usa los secretos de Digifact TEST y WhatsApp que CORE ya tiene.
   Pruebas: pruebas/restaurante/test_restaurante_fel.sh (11 OK, PostgreSQL real, Digifact/WhatsApp simulados), interfaz OK.
 - Pendiente: factura REAL (producción) por la función cuando Carlos lo pida; hoy la real sigue por NEXA FEL (precarga).
+- v608/v609/v612 y R04 (carta real de Los Fratelli, 89 productos) PUBLICADOS 10/11-dic.
+- v615 + R05 PUBLICADO 11-dic (PR #83, merge 884b375): nombres Mesas/Pedido/Cocina/Barra/Caja/Ajustes (Menú, Mesas, Opciones); opciones por restaurante en `res.config.datos`: `fel` (encendida por omisión), `whatsapp` (envío AUTOMÁTICO al certificar, al número escrito en el cobro), `propina_fel`, `limpiar` (R05: `res.cobrar` deja la mesa libre salvo que esté encendido). Fluidez: servir/quitar/Preparando-Lista/hecho/agotado cambian al instante (el servidor confirma detrás), la navegación no se bloquea mientras se guarda.
+- v617 + R06 (rama `claude/restaurantes-casa-marisco-*`): segundo restaurante «La Casa del Marisco» = copia de Los Fratelli (empresa en core, módulos activos manual, límites, SOLO el creador con sus roles globales, config + mesas + factura de pruebas) con su carta real (250 productos, 21 categorías, del PDF «NUEVO MENÚ 2026»). Logo: `nexa/logos/la-casa-del-marisco.png` referido en `res.config.datos.logo` (archivo estático, 0 consultas); Ajustes conserva claves que no edita. Pruebas: test_restaurante_auto (R06 idempotente, no toca Los Fratelli), interfaz (logo visible tras guardar). Pendiente tras publicar: Carlos crea el personal de La Casa del Marisco desde la app; el hilo de empresas (v616) puede agruparla con Los Fratelli.
 
 ## NEXA Pisos · app de venta de pisos y cerámica con factura integrada (10-dic-2026, rama `claude/project-thread-rge32m`)
 
