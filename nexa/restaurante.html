@@ -305,6 +305,7 @@ const DEMO={
  async agregar(cid,pid,cant,mods,nota,asiento){const p=P_(pid);if(p.agotado)throw new Error('MESA_AGOTADO: '+p.nombre+' está agotado');D.lineas.push({id:DEMO.id(),cuenta_id:cid,producto_id:pid,nombre:p.nombre,precio:p.precio,cantidad:cant,modificadores:mods,nota,asiento,estacion:p.estacion,estado:'nuevo',hecho:false,comanda_id:null,pago_id:null,motivo:null,creado_en:Date.now()})},
  async quitar(lid){D.lineas=D.lineas.filter(l=>l.id!==lid)},
  async cantidad(lid,n){const l=D.lineas.find(x=>x.id===lid);if(l&&l.estado==='nuevo')l.cantidad=n},
+ async editar(lid,mods,nota){const l=D.lineas.find(x=>x.id===lid);if(l&&l.estado==='nuevo'){l.modificadores=mods;l.nota=nota}},
  async enviar(cid){const c=C_(cid),r={};['cocina','barra'].forEach(e=>{const ls=lineasDe(cid).filter(l=>l.estado==='nuevo'&&l.estacion===e);if(ls.length){const k={id:DEMO.id(),cuenta_id:cid,estacion:e,etiqueta:c.etiqueta,mesero_nombre:c.mesero_nombre,estado:'nueva',creada_en:Date.now(),lista_en:null};D.comandas.push(k);ls.forEach(l=>{l.estado='enviado';l.comanda_id=k.id});r[e]=ls.length}});lineasDe(cid).filter(l=>l.estado==='nuevo'&&!l.estacion).forEach(l=>{l.estado='servido';r.directo=(r.directo||0)+1});return r},
  async servir(lid){D.lineas.find(l=>l.id===lid).estado='servido'},
  async anular(lid,mot){if(!puede('comanda.anular'))throw new Error('MESA_SIN_PERMISO: anular un plato enviado requiere al encargado');const l=D.lineas.find(x=>x.id===lid);l.estado='anulado';l.motivo=mot},
@@ -372,6 +373,7 @@ const REAL={
  async agregar(cid,pid,cant,mods,nota,asiento){const r=await this.t('lineas').insert({empresa_id:S.emp,cuenta_id:cid,producto_id:pid,cantidad:cant,modificadores:mods,nota,asiento}).select(COLS.lineas).single();if(r.error)throw r.error;this.merge(D.lineas,[num(r.data)])},
  async quitar(lid){const r=await this.t('lineas').delete().eq('id',lid);if(r.error)throw r.error;D.lineas=D.lineas.filter(l=>l.id!==lid)},
  async cantidad(lid,n){const r=await this.t('lineas').update({cantidad:n}).eq('id',lid).select(COLS.lineas).single();if(r.error)throw r.error;this.merge(D.lineas,[num(r.data)])},
+ async editar(lid,mods,nota){const r=await this.t('lineas').update({modificadores:mods,nota}).eq('id',lid).select(COLS.lineas).single();if(r.error)throw r.error;this.merge(D.lineas,[num(r.data)])},
  async enviar(cid){const r=await this.rpc('enviar',{p_cuenta:cid});if(RT.ok)lineasDe(cid).filter(l=>l.estado==='nuevo').forEach(l=>l.estado=l.estacion?'enviado':'servido');else await this.sync();return r||{}},
  async servir(lid){const r=await this.t('lineas').update({estado:'servido'}).eq('id',lid);if(r.error)throw r.error;loc(D.lineas,lid,{estado:'servido'})},
  async anular(lid,mot){const r=await this.t('lineas').update({estado:'anulado',motivo:mot}).eq('id',lid);if(r.error)throw r.error;loc(D.lineas,lid,{estado:'anulado',motivo:mot})},
@@ -444,7 +446,7 @@ function vComanda(){
   const cats=[...new Set(D.productos.filter(p=>p.activo).map(p=>p.categoria))];if(!S.cat||!cats.includes(S.cat))S.cat=cats[0];
   const lineHTML=l=>{const cq=DES[l.id]!=null?DES[l.id]:l.cantidad;return `<div class="line ${l.estado==='anulado'?'anul':''}"><span class="t">${cq} × ${esc(l.nombre)}</span><span class="money">${q(l.precio*cq)}</span>
     <span class="s">${l.modificadores?`<span>${esc(l.modificadores)}</span>`:''}${l.nota?`<span style="color:var(--bad)">${esc(l.nota)}</span>`:''}${estTag(l)}${l.estado==='anulado'&&l.motivo?`<span>${esc(l.motivo)}</span>`:''}
-    ${l._tmp?'<span class="x" style="opacity:.6">Guardando…</span>':l.estado==='nuevo'?`<span class="qst"><button class="qb" data-qm="${l.id}" aria-label="Uno menos">−</button><b>${cq}</b><button class="qb" data-qp="${l.id}" aria-label="Uno más">+</button></span><button class="x" data-del="${l.id}">Quitar</button>`:l.estado==='listo'?`<button class="x" data-serve="${l.id}">Marcar servido</button>`:''}${['enviado','listo','servido'].includes(l.estado)&&!l.pago_id?`<button class="x" data-void="${l.id}">Anular</button>`:''}</span></div>`};
+    ${l._tmp?'<span class="x" style="opacity:.6">Guardando…</span>':l.estado==='nuevo'?`<span class="qst"><button class="qb" data-qm="${l.id}" aria-label="Uno menos">−</button><b>${cq}</b><button class="qb" data-qp="${l.id}" aria-label="Uno más">+</button></span><button class="x" data-edit="${l.id}">Editar</button><button class="x" data-del="${l.id}">Quitar</button>`:l.estado==='listo'?`<button class="x" data-serve="${l.id}">Marcar servido</button>`:''}${['enviado','listo','servido'].includes(l.estado)&&!l.pago_id?`<button class="x" data-void="${l.id}">Anular</button>`:''}</span></div>`};
   const n=nuevos.length;
   $('#sendbar').hidden=false;
   $('#sendbar').innerHTML=`<button class="btn" data-act="cuenta" ${env.length&&c.estado!=='cuenta'?'':'disabled'}>Pedir cuenta</button><button class="btn pri" data-act="send" ${n?'':'disabled'}>Enviar ${n?'('+n+')':''}</button>`;
@@ -696,6 +698,25 @@ function close(){$('#modal').innerHTML='';$('#modal').onclick=null}
 function go(v){if(!vistas().some(x=>x[0]===v))return;S.v=v;render();$('#main').scrollTop=0;try{history.replaceState(null,'','#'+v)}catch(_){}}
 
 /* ================= hojas ================= */
+/* v622 · editar un plato aún no enviado: opciones y nota. Si la línea tiene varios (3 ×), se elige a cuántos aplica: esos salen en su propia línea. */
+async function editSheet(id){await esperarGuardado();const l=D.lineas.find(x=>x.id===id);if(!l||l.estado!=='nuevo')return;const p=P_(l.producto_id)||{nombre:l.nombre,precio:l.precio,modificadores:[]};
+  const tiene=String(l.modificadores||'').split(' · ');const st={o:(p.modificadores||[]).map((g,gi)=>g.slice(1).includes(tiene[gi])?tiene[gi]:g[1]),n:1};const tot=Number(l.cantidad);let nota0=l.nota||'';
+  const draw=()=>{const n=$('#note')?$('#note').value:nota0;modal(`<h2>Editar ${esc(l.nombre)}</h2><div class="sub">${tot>1?'Hay '+tot+' en esta línea':'1 en esta línea'} · aún no enviado</div>
+   ${(p.modificadores||[]).map((g,gi)=>`<div class="fld"><label>${esc(g[0])}</label><div class="opts">${g.slice(1).map(o=>`<button class="chip ${st.o[gi]===o?'on':''}" data-mo="${gi}" data-ov="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`).join('')}
+   <div class="fld"><label for="note">Nota</label><input id="note" maxlength="140" placeholder="Ej.: sin cebolla, poco hielo"></div>
+   ${tot>1?`<div class="fld"><label>¿A cuántos aplica?</label><div class="row" style="margin:0"><button class="btn" data-mq="-1">−</button><b style="min-width:26px;text-align:center">${st.n}</b><button class="btn" data-mq="1">+</button><span class="note" style="margin:0">de ${tot}${st.n<tot?' · los demás quedan como están':''}</span></div></div>`:''}
+   <div class="row" style="margin-top:8px"><button class="btn" style="flex:1" data-close="1">Cancelar</button><button class="btn pri" style="flex:1" data-esave="1">Guardar cambio</button></div>`);$('#note').value=n};
+  draw();
+  $('#modal').onclick=async e=>{const b=e.target.closest('button,[data-close]');if(!b)return;
+    if(b.dataset.close){if(e.target===b||b.tagName==='BUTTON')close();return}
+    if(b.dataset.mo!=null){nota0=$('#note').value;st.o[+b.dataset.mo]=b.dataset.ov;draw();return}
+    if(b.dataset.mq){nota0=$('#note').value;st.n=Math.min(tot,Math.max(1,st.n+ +b.dataset.mq));draw();return}
+    if(b.dataset.esave){const nota=$('#note').value.trim().slice(0,140),mods=st.o.join(' · ').slice(0,200);close();
+      if(mods===(l.modificadores||'')&&nota===(l.nota||''))return;
+      if(st.n>=tot)return rapido(()=>DEMO.editar(id,mods,nota),()=>A.editar(id,mods,nota),'Cambio guardado');
+      const pp=P_(l.producto_id);if(!pp)return toast('Ese producto ya no está en el menú',true);
+      rapido(()=>DEMO.cantidad(id,tot-st.n),()=>A.cantidad(id,tot-st.n));agregarYa(l.cuenta_id,pp,st.n,mods,nota)}};
+}
 function addSheet(p){
   const st={o:(p.modificadores||[]).map(g=>g[1]),q:1,seat:1};
   let ini=S.llevar&&S.llevar===S.cuenta?'Para llevar':'';const draw=()=>{const n=$('#note')?$('#note').value:ini;ini='';modal(`<h2>${esc(p.nombre)}</h2><div class="sub">${q(p.precio)} · ${p.estacion==='barra'?'va a Barra':p.estacion==='cocina'?'va a Cocina':'se sirve directo'}</div>
@@ -817,7 +838,7 @@ async function ejemplo(){const keep=D;const tmp={productos:[],mesas:[]};D=Object
 /* ================= eventos ================= */
 document.addEventListener('click',async e=>{
   if(e.target.closest('#modal'))return;
-  const b=e.target.closest('[data-go],[data-mesa],[data-cta],[data-tab],[data-cat],[data-add],[data-del],[data-qm],[data-qp],[data-serve],[data-void],[data-act],[data-bump],[data-line],[data-agot],[data-caja],[data-split],[data-n],[data-tip],[data-pay],[data-gtab],[data-saveprod],[data-savemesa],[data-fel],[data-felv]');
+  const b=e.target.closest('[data-go],[data-mesa],[data-cta],[data-tab],[data-cat],[data-add],[data-del],[data-qm],[data-qp],[data-edit],[data-serve],[data-void],[data-act],[data-bump],[data-line],[data-agot],[data-caja],[data-split],[data-n],[data-tip],[data-pay],[data-gtab],[data-saveprod],[data-savemesa],[data-fel],[data-felv]');
   if(!b)return;const d=b.dataset;S.btn=b;
   if(d.felv)return felVer(+d.felv);
   if(d.fel){const c=D.pagos.find(p=>p.id===+d.fel);if(c&&!S.felEtq[c.id]){const cu=D.cuentas.find(x=>x.id===c.cuenta_id);if(cu)S.felEtq[c.id]=cu.etiqueta}return felModal(+d.fel,false)}
@@ -830,7 +851,10 @@ document.addEventListener('click',async e=>{
   if(d.cta){const c=C_(+d.cta);if(puede('comanda.tomar')){S.cuenta=c.id;return go('comanda')}if(puede('caja.cobrar')){S.caja=c.id;return go('caja')}return}
   if(d.tab){S.cuenta=+d.tab;return render()}
   if(d.cat){S.cat=d.cat;return render()}
-  if(d.add)return addSheet(P_(+d.add));
+  if(d.add){const p=P_(+d.add);if(!p)return;if(p.agotado)return toast(p.nombre+' está agotado',true);
+    /* v622 · un toque agrega el plato (opciones por omisión); los cambios («sin cebolla») se hacen con «Editar» en la línea del pedido */
+    return agregarYa(S.cuenta,p,1,(p.modificadores||[]).map(g=>g[1]).join(' · ').slice(0,200),S.llevar&&S.llevar===S.cuenta?'Para llevar':'')}
+  if(d.edit)return editSheet(+d.edit);
   if(d.qm)return cambiarCant(+d.qm,-1);
   if(d.qp)return cambiarCant(+d.qp,1);
   if(d.del){const id=+d.del;return rapido(()=>DEMO.quitar(id),()=>A.quitar(id))}

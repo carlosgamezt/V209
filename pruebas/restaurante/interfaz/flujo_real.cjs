@@ -45,9 +45,11 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   const mesero = await persona('mesero@t.co', 390, 844);
   ok((await mesero.locator('#tabbar button').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Mesas,Pedido', 'mesero (celular): solo Mesas y Pedido');
   await mesero.click('[data-mesa]:has-text("M1")'); await mesero.click('[data-ok]'); await mesero.waitForSelector('text=Pedido · M1');
-  await mesero.click('[data-cat="Platos fuertes"]'); await mesero.click('[data-add]:has-text("Churrasco")'); await mesero.fill('#note', 'Sin chirmol'); await mesero.click('[data-confirm]');
-  await mesero.waitForSelector('.line:has-text("Churrasco")');
-  await mesero.click('[data-cat="Bebidas"]'); await mesero.click('[data-add]:has-text("Limonada")'); await mesero.click('[data-confirm]'); await mesero.waitForSelector('.line:has-text("Limonada")');
+  await mesero.click('[data-cat="Platos fuertes"]'); await mesero.click('[data-add]:has-text("Churrasco")');
+  await mesero.waitForSelector('.line:has-text("Churrasco") [data-edit]'); ok(await mesero.locator('.sheet').count() === 0, 'un toque agrega el plato directo (sin ventana)');
+  await mesero.click('.line:has-text("Churrasco") [data-edit]'); await mesero.fill('#note', 'Sin chirmol'); await mesero.click('[data-esave]');
+  await mesero.waitForSelector('.line:has-text("Sin chirmol")'); ok(true, '«Editar» en la línea cambia la nota del plato');
+  await mesero.click('[data-cat="Bebidas"]'); await mesero.click('[data-add]:has-text("Limonada")'); await mesero.waitForSelector('.line:has-text("Limonada")');
   await vis(mesero, '#sendbar [data-act="send"]').click(); await mesero.waitForSelector('text=Comanda enviada a Cocina y Barra');
   // «Para llevar» a la cuenta de una mesa: por omisión es cuenta nueva; «A una mesa» suma a M1 y lo agregado sale con la nota «Para llevar»
   await vis(mesero, '[data-go="salon"]').click(); await mesero.click('[data-act="llevar"]');
@@ -55,8 +57,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await mesero.click('[data-lmodo="mesa"]'); await mesero.click('.sheet [data-lcta]:has-text("M1")'); await mesero.click('[data-lok]');
   await mesero.waitForSelector('text=Pedido · M1'); await mesero.waitForSelector('text=lo que agregues ahora sale con la nota');
   await mesero.click('[data-cat="Bebidas"]'); await mesero.click('[data-add]:has-text("Limonada")');
-  ok(await mesero.inputValue('#note') === 'Para llevar', 'Para llevar a una mesa: la nota viene puesta');
-  await mesero.click('[data-confirm]'); await mesero.waitForSelector('.line:has-text("Para llevar") [data-del]');
+  await mesero.waitForSelector('.line:has-text("Para llevar") [data-del]'); ok(true, 'Para llevar a una mesa: la nota viene puesta');
   await mesero.click('.line:has-text("Para llevar") [data-del]'); await mesero.waitForFunction(() => !document.querySelector('.line .s span') || ![...document.querySelectorAll('.line')].some(l => l.textContent.includes('Para llevar')));
   await mesero.click('[data-act="llevarfin"]'); ok(await mesero.locator('text=lo que agregues ahora sale con la nota').count() === 0, 'Para llevar: «Listo» vuelve al pedido normal');
   const cocina = await persona('cocina@t.co', 1400, 900);
@@ -132,11 +133,12 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   // distintivo «PARA LLEVAR» (Carlos, 11-dic): cocina y barra saben qué va para llevar
   await vis(mesero, '[data-go="salon"]').click(); await mesero.click('[data-act="llevar"]'); await mesero.click('.sheet [data-ok]'); await mesero.waitForSelector('text=Pedido · Para llevar');
   await mesero.click('[data-cat="Platos fuertes"]');
-  for (let i = 0; i < 3; i++) { await mesero.click('[data-add]:has-text("Churrasco")'); await mesero.click('[data-confirm]'); }
-  await mesero.click('[data-add]:has-text("Churrasco")'); await mesero.fill('#note', 'sin cebolla'); await mesero.click('[data-confirm]');
+  for (let i = 0; i < 4; i++) await mesero.click('[data-add]:has-text("Churrasco")');
+  await mesero.waitForSelector('.line:has-text("4 × Churrasco") [data-edit]'); await mesero.waitForFunction(() => !document.body.innerText.includes('Guardando'));
+  await mesero.click('.line:has-text("4 × Churrasco") [data-edit]'); await mesero.waitForSelector('.sheet:has-text("¿A cuántos aplica?")'); await mesero.fill('#note', 'sin cebolla'); await mesero.click('[data-esave]');
   await mesero.waitForFunction(() => [...document.querySelectorAll('.line')].filter(l => l.textContent.includes('Churrasco')).length === 2);
   const lns = await mesero.locator('.line:has-text("Churrasco")').allInnerTexts();
-  ok(lns.length === 2 && lns.some(t => /3 ×/.test(t) && !/cebolla/.test(t)) && lns.some(t => /1 ×/.test(t) && /sin cebolla/.test(t)), 'el mismo plato tocado 3 veces queda en una línea (3 ×); con «sin cebolla» va aparte: ' + JSON.stringify(lns));
+  ok(lns.length === 2 && lns.some(t => /3 ×/.test(t) && !/cebolla/.test(t)) && lns.some(t => /1 ×/.test(t) && /sin cebolla/.test(t)), '4 toques = una línea (4 ×); «Editar» a 1 con «sin cebolla» la separa (3 × y 1 ×): ' + JSON.stringify(lns));
   // − y + corrigen la cantidad antes de enviar; el servidor guarda la cantidad final
   { await mesero.waitForSelector('.line:has-text("3 × Churrasco") [data-qp]'); await mesero.waitForFunction(() => !document.body.innerText.includes('Guardando'));
     /* un toque justo cuando la lista se redibuja (sincronización cada 3 s aquí) puede perderse: se reintenta como lo haría la persona */
@@ -148,7 +150,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   ok(true, 'cocina recibe 3 churrascos en una línea (el servidor guardó la cantidad final)');
   // después de pedir la cuenta se puede agregar más: la cuenta se reabre sola
   await vis(mesero, '#sendbar [data-act="cuenta"]').click(); await mesero.waitForSelector('[data-act="reabrir"]');
-  await mesero.click('[data-cat="Bebidas"]'); await mesero.click('[data-add]:has-text("Limonada")'); await mesero.click('[data-confirm]');
+  await mesero.click('[data-cat="Bebidas"]'); await mesero.click('[data-add]:has-text("Limonada")');
   await mesero.waitForFunction(() => !document.querySelector('[data-act="reabrir"]')); await mesero.waitForSelector('.line:has-text("Limonada") [data-del]');
   await mesero.reload(); await mesero.waitForSelector('#main .top'); await vis(mesero, '[data-go="salon"]').click(); await mesero.click('[data-cta]:has-text("Para llevar")');
   await mesero.waitForSelector('.line:has-text("Limonada")'); ok(await mesero.locator('[data-act="reabrir"]').count() === 0, 'tras pedir la cuenta, agregar un producto la reabre (queda guardado)');
