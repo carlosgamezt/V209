@@ -98,6 +98,13 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await caja.click('[data-mesa]:has-text("M1")'); await caja.waitForSelector('text=M1 lista para nuevos clientes');
   await vis(caja, '[data-go="caja"]').click(); await caja.click('[data-act="cierre"]'); await caja.fill('#cnt', '604.50'); await caja.click('[data-cok]');
   await caja.waitForSelector('text=Turno cerrado'); ok((await caja.locator('.sheet .tot.big .money').innerText()) === 'Q0.00', 'cierre de turno cuadra (fondo 500 + efectivo 104.50)');
+  // teléfono bloqueado y desbloqueado (Carlos, 11-dic): al volver se pide al instante lo pendiente y se rehace el canal, sin esperar ni recargar
+  { let reqs = 0; cocina.on('request', r => { if (/\/rest\/v1\//.test(r.url())) reqs++ });
+    await cocina.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); ocultoDesde = Date.now() - 60000; });
+    await cocina.waitForTimeout(300); reqs = 0;
+    await cocina.evaluate(() => { ultimo = Date.now(); Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+    await cocina.waitForTimeout(1200);
+    ok(reqs > 0, 'al desbloquear, la pantalla se pone al día sola en menos de 1.2 s (' + reqs + ' consultas)'); }
   for (const [n, p] of [['admin', admin], ['caja', caja], ['mesero', mesero], ['cocina', cocina]]) ok(!p.errs.length, n + ': sin errores de JavaScript ' + p.errs.join(' | '));
   await br.close(); process.exit(fallos ? 1 : 0);
 })().catch(async e => { console.log('FALLO', e.message.split('\n')[0]); try{for(const p of (global.__P||[])){console.log('TOAST:', await p.locator('.toast').allInnerTexts(), 'ERR:', p.errs);await p.screenshot({path:'/tmp/claude-0/-home-user/4830596a-3f77-583a-b29a-1bd17fb8bf24/scratchpad/ui/falla-'+(global.__P.indexOf(p))+'.png'})}}catch(_){} process.exit(1) });
