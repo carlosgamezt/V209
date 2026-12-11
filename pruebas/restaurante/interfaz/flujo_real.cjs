@@ -31,7 +31,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   }
   const vis = (p, s) => p.locator(s).locator('visible=true').first();
   const admin = await persona('dueno@t.co', 1400, 900);
-  ok(await admin.locator('#nav .nav').count() === 6, 'administrador: ve las 6 secciones');
+  ok(await admin.locator('#nav .nav').count() === 8, 'administrador: ve las 8 secciones (v623: + Historial y Dashboard)');
   await vis(admin, '[data-go="gestion"]').click(); await admin.click('[data-act="ejemplo"]');
   await admin.waitForSelector('text=Carta y mesas de ejemplo cargadas', { timeout: 30000 });
   ok(await admin.locator('tr[data-pid]').count() === 22, 'administrador: carga la carta de ejemplo (21 productos + fila nueva)');
@@ -40,11 +40,11 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await admin.reload(); await admin.waitForSelector('#main .top');
   ok(await admin.locator('#emplogo').isVisible() && (await admin.getAttribute('#emplogo', 'src')) === 'logos/la-casa-del-marisco.png' && await admin.evaluate(() => document.querySelector('#emplogo').naturalWidth > 0), 'el logo del restaurante se ve y sigue ahí después de guardar Ajustes');
   const caja = await persona('caja@t.co', 1400, 900);
-  ok((await caja.locator('#nav .nav').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Mesas,Caja', 'cajero: solo Mesas y Caja');
+  ok((await caja.locator('#nav .nav').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Mesas,Caja,Historial,Dashboard', 'cajero: Mesas, Caja, Historial y Dashboard (reportes.ver del manifiesto)');
   await vis(caja, '[data-go="caja"]').click(); await caja.fill('#fondo', '500'); await caja.click('[data-act="turno"]'); await caja.waitForSelector('text=Turno abierto');
   const mesero = await persona('mesero@t.co', 390, 844);
   ok((await mesero.locator('#tabbar button').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Mesas,Pedido', 'mesero (celular): solo Mesas y Pedido');
-  await mesero.click('[data-mesa]:has-text("M1")'); await mesero.click('[data-ok]'); await mesero.waitForSelector('text=Pedido · M1');
+  await mesero.click('[data-mesa]:has-text("M1")'); await mesero.click('[data-ok]'); await mesero.waitForSelector('text=Pedido · Mesa M1');
   await mesero.click('[data-cat="Platos fuertes"]'); await mesero.click('[data-add]:has-text("Churrasco")');
   await mesero.waitForSelector('.line:has-text("Churrasco") [data-edit]'); ok(await mesero.locator('.sheet').count() === 0, 'un toque agrega el plato directo (sin ventana)');
   await mesero.click('.line:has-text("Churrasco") [data-edit]'); await mesero.fill('#note', 'Sin chirmol'); await mesero.click('[data-esave]');
@@ -55,7 +55,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await vis(mesero, '[data-go="salon"]').click(); await mesero.click('[data-act="llevar"]');
   ok(await mesero.locator('.sheet [data-lmodo="nueva"].on').count() === 1 && await mesero.locator('.sheet #etq').count() === 1, 'Para llevar: por omisión es una cuenta nueva');
   await mesero.click('[data-lmodo="mesa"]'); await mesero.click('.sheet [data-lcta]:has-text("M1")'); await mesero.click('[data-lok]');
-  await mesero.waitForSelector('text=Pedido · M1'); await mesero.waitForSelector('text=lo que agregues ahora sale con la nota');
+  await mesero.waitForSelector('text=Pedido · Mesa M1'); await mesero.waitForSelector('text=lo que agregues ahora sale con la nota');
   await mesero.click('[data-cat="Bebidas"]'); await mesero.click('[data-add]:has-text("Limonada")');
   await mesero.waitForSelector('.line:has-text("Para llevar") [data-del]'); ok(true, 'Para llevar a una mesa: la nota viene puesta');
   await mesero.click('.line:has-text("Para llevar") [data-del]'); await mesero.waitForFunction(() => !document.querySelector('.line .s span') || ![...document.querySelectorAll('.line')].some(l => l.textContent.includes('Para llevar')));
@@ -128,10 +128,18 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await caja.click('.sheet [data-x]');
   await vis(caja, '[data-go="salon"]').click(); ok(/limpiar/.test(await caja.locator('[data-mesa]:has-text("M1")').getAttribute('class')), 'la mesa M1 queda por limpiar');
   await caja.click('[data-mesa]:has-text("M1")'); await caja.waitForSelector('text=M1 lista para nuevos clientes');
-  await vis(caja, '[data-go="caja"]').click(); await caja.click('[data-act="cierre"]'); await caja.fill('#cnt', '604.50'); await caja.click('[data-cok]');
-  await caja.waitForSelector('text=Turno cerrado'); ok((await caja.locator('.sheet .tot.big .money').innerText()) === 'Q0.00', 'cierre de turno cuadra (fondo 500 + efectivo 104.50)');
+  await vis(caja, '[data-go="caja"]').click(); await caja.click('[data-act="cierre"]'); await caja.waitForSelector('h1:has-text("Cierre de caja")');
+  await caja.fill('[data-cz="200"]', '3'); await caja.fill('[data-cz="1"]', '4'); await caja.fill('[data-cz="0.5"]', '1');
+  ok((await caja.locator('#cz-cuadre tr').first().innerText()).includes('Cuadrado'), 'cierre (v623): el arqueo por denominaciones cuadra en pantalla (fondo 500 + efectivo 104.50 = 604.50)');
+  await caja.click('[data-hx="czcerrar"]'); await caja.waitForSelector('.sheet:has-text("Caja cerrada")');
+  ok((await caja.locator('.sheet .tot.big').innerText()).includes('Cuadrado'), 'cierre de caja guardado en el servidor: esperado 604.50, contado 604.50, cuadrado');
+  await caja.click('.sheet [data-czt="c"]'); ok((await caja.locator('#prn').innerText()).includes('CORTE DE CAJA') && await caja.locator('#prn.carta').count() === 1, 'corte de caja imprimible en carta');
+  await caja.click('.sheet [data-x]');
+  await vis(caja, '[data-go="historial"]').click(); await caja.waitForSelector('table.xg tbody tr[data-hr]');
+  ok((await caja.locator('table.xg tbody tr[data-hr]').count()) >= 1 && (await caja.locator('table.xg tfoot').innerText()).includes('Q'), 'Historial (v623): cobros del día con recibo y suma');
+  await caja.click('table.xg tbody tr[data-hr]'); await caja.waitForSelector('.sheet:has-text("R-0000")'); await caja.click('.sheet [data-x]');
   // distintivo «PARA LLEVAR» (Carlos, 11-dic): cocina y barra saben qué va para llevar
-  await vis(mesero, '[data-go="salon"]').click(); await mesero.click('[data-act="llevar"]'); await mesero.click('.sheet [data-ok]'); await mesero.waitForSelector('text=Pedido · Para llevar');
+  await vis(mesero, '[data-go="salon"]').click(); await mesero.click('[data-act="llevar"]'); await mesero.click('.sheet [data-ok]'); await mesero.waitForSelector('h1:has-text("PARA LLEVAR")');
   await mesero.click('[data-cat="Platos fuertes"]');
   for (let i = 0; i < 4; i++) await mesero.click('[data-add]:has-text("Churrasco")');
   await mesero.waitForSelector('.line:has-text("4 × Churrasco") [data-edit]'); await mesero.waitForFunction(() => !document.body.innerText.includes('Guardando'));

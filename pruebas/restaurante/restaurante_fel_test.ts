@@ -15,7 +15,7 @@ const HUELLA = await huellaEmisor(EMISOR);
 const ids = Object.fromEntries((await sql`select clave, id from t.res_ids`).map((r) => [r.clave, String(r.id)]));
 const [P1, P2, P3, P4] = [Number(ids.p1), Number(ids.p2), Number(ids.p3), Number(ids.p4)];
 
-const sim = { nuc: 0, formato: "", caido: false };
+const sim = { nuc: 0, formato: "", caido: false, anular: 0, anulados: new Set<string>() };
 const b64 = (s: string) => btoa(s);
 const fetchFalso: typeof fetch = async (input, init) => {
   const u = new URL(String(input)); const body = init?.body ? String(init.body) : "";
@@ -31,7 +31,9 @@ const fetchFalso: typeof fetch = async (input, init) => {
     if (d1 === "SHARED_GETINFOCUI") return json({ RESPONSE: [{ CUI: d2.split("|")[1], NOMBRE: "JUAN PEREZ DE PRUEBA" }] });
     if (d1 === "SHARED_GETINFONITcom") return json({ RESPONSE: [{ NIT: d2.split("|")[1], NOMBRE: "CLIENTE DE PRUEBA, S.A." }] });
     if (d1 === "SHARED_GETREPORTDAILYACUSES") return json({ REQUEST_DATA: [{ Respuesta: "0" }], RESPONSE: [] });
+    if (d1 === "SHARED_GETDTEINFO") { const g = d2.split("|")[1]; return json({ RESPONSE: [{ GUID: g, ESTATUS: sim.anulados.has(g) ? "ANULADO" : "" }] }); }
   }
+  if (u.pathname.endsWith("/CancelFelGT")) { sim.anular++; const j = JSON.parse(body); sim.anulados.add(j.Autorizacion); return json({ Codigo: 1, Mensaje: "Anulado", Autorizacion: j.Autorizacion }); }
   return json({ message: "ruta no simulada" }, 404);
 };
 const ENT: Record<string, string> = { DIGIFACT_TEST_USERNAME: "USUARIO", DIGIFACT_TEST_PASSWORD: CLAVE, DIGIFACT_TEST_NIT: "000005888492", FEL_DIGIFACT_TEST_EMISOR: JSON.stringify(EMISOR), FEL_DIGIFACT_TEST_HUELLA: HUELLA };
@@ -184,6 +186,38 @@ T("Digifact sin respuesta: queda incierta, NO se reenvía ni se marca el cobro",
 T("emitir con DPI (CUI) como receptor", async () => {
   const c = await llamar("caja@t.co", { accion: "emitir", pago: P4, receptor: { tipoId: "CUI", id: "1234567890101", nombre: "JUAN PEREZ DE PRUEBA" }, confirmacion: "CERTIFICAR-TEST" });
   assertEquals([c.status, c.json.documento?.receptor?.tipoId, c.json.documento?.estadoFiscal], [200, "CUI", "certificado"], JSON.stringify(c.json));
+});
+T("R08 anular factura y corregir: permiso del encargado, motivo y ANULAR; el cobro queda sin factura; nueva factura «Por consumo» en el mismo cobro", async () => {
+  const st0 = await llamar("dueno@t.co", { accion: "estado", pago: P1 });
+  assertEquals([st0.json.anulacion, st0.json.puedeAnular], [true, true], JSON.stringify(st0.json));
+  assertEquals((await llamar("caja@t.co", { accion: "anular", pago: P1, motivo: "NIT equivocado", confirmacion: "ANULAR" })).status, 403, "el cajero no anula");
+  assert((await llamar("dueno@t.co", { accion: "anular", pago: P1, motivo: "x", confirmacion: "ANULAR" })).status >= 400, "motivo corto");
+  assert((await llamar("dueno@t.co", { accion: "anular", pago: P1, motivo: "NIT equivocado" })).status >= 400, "sin ANULAR");
+  assertEquals(sim.anular, 0);
+  const a = await llamar("dueno@t.co", { accion: "anular", pago: P1, motivo: "NIT equivocado", confirmacion: "ANULAR" });
+  assertEquals([a.status, a.json.anulacion?.estado, sim.anular], [200, "anulada", 1], JSON.stringify(a.json));
+  assertEquals((await sql`select fel_serie from res.pagos where id = ${P1}`)[0].fel_serie, null, "el cobro queda sin factura vigente");
+  assertEquals((await llamar("dueno@t.co", { accion: "anular", pago: P1, motivo: "NIT equivocado", confirmacion: "ANULAR" })).status, 409, "no se anula dos veces");
+  assertEquals(sim.anular, 1);
+  const e = await llamar("caja@t.co", { accion: "estado", pago: P1 });
+  assertEquals([e.json.documento, e.json.anuladas.length], [null, 1], JSON.stringify(e.json));
+  const c = await llamar("caja@t.co", { accion: "emitir", pago: P1, detalle: "consumo", texto_consumo: "  Por consumo de alimentos y bebidas\n· Almuerzo <b>equipo</b> ventas ", receptor: { tipoId: "NIT", id: "89083539", nombre: "CARLOS GAMEZ" }, confirmacion: "CERTIFICAR-TEST" });
+  assertEquals([c.status, c.json.documento?.estadoFiscal, c.json.documento?.total], [200, "certificado", "215.00"], JSON.stringify(c.json));
+  const docs = await sql`select estado_fiscal, lineas from res.fel_documentos where pago_id = ${P1} order by creado_en`;
+  assertEquals(docs.map((x) => x.estado_fiscal).join(","), "anulado,certificado");
+  assertEquals(docs[1].lineas.map((l: any) => `${l.descripcion}:${l.precioUnitario}`).join("|"), "Por consumo de alimentos y bebidas · Almuerzo b equipo /b ventas:215.00");
+  assertEquals((await sql`select fel_numero from res.pagos where id = ${P1}`)[0].fel_numero, c.json.documento.numero, "la factura nueva queda en el cobro");
+});
+T("R08 anular cobro con factura: primero la factura; después la devolución; un cobro anulado no se factura", async () => {
+  const como = (q: string) => sql.begin(async (tx) => { await tx`select t.como('dueno@t.co')`; return await tx.unsafe(q); });
+  let err = ""; try { await como(`select res.anular_cobro(${P2}, 'Cliente devolvió')`); } catch (x) { err = String((x as Error).message); }
+  assert(/primero anula la factura/.test(err), err);
+  const a = await llamar("dueno@t.co", { accion: "anular", pago: P2, motivo: "Cobro duplicado", confirmacion: "ANULAR" });
+  assertEquals(a.json.anulacion?.estado, "anulada", JSON.stringify(a.json));
+  const r = await como(`select res.anular_cobro(${P2}, 'Cobro duplicado') as r`);
+  assertEquals(Number(r[0].r.devolucion), 55);
+  const f = await llamar("caja@t.co", { accion: "emitir", pago: P2, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST" });
+  assertEquals(f.status, 403, JSON.stringify(f.json));
 });
 T("bitácora escrita, sin contraseña ni token en respuestas ni registros", async () => {
   const n = await sql`select count(*)::int as n, bool_or(detalle::text like ${"%" + CLAVE + "%"}) as fuga from res.fel_bitacora`;
