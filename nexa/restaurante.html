@@ -455,16 +455,28 @@ function vKDS(s){
   const [a,b]=D.config[s]||[10,15];const lv=k=>{const m=mins(k.creada_en);return m>=b?'bad':m>=a?'warn':'ok'};
   const agg={};list.filter(x=>x.estado!=='lista').forEach(x=>D.lineas.filter(l=>l.comanda_id===x.id&&!l.hecho&&l.estado!=='anulado').forEach(l=>{agg[l.nombre]=(agg[l.nombre]||0)+l.cantidad}));
   const prods=D.productos.filter(p=>p.estacion===s&&p.activo);
-  return `<div class="top"><h1>${s==='cocina'?'Cocina':'Barra'}</h1><div class="sub">Comandas en orden de llegada. Verde hasta ${a} min, ámbar hasta ${b}, rojo después. Toca un plato para tacharlo.</div></div>
+  const nAg=prods.filter(p=>p.agotado).length;
+  return `<div class="top"><h1>${s==='cocina'?'Cocina':'Barra'}</h1><div class="right"><button class="btn sm ${nAg?'bad':''}" data-act="agotados" data-st="${s}">Agotados${nAg?' · '+nAg:''}</button></div><div class="sub">Comandas en orden de llegada. Verde hasta ${a} min, ámbar hasta ${b}, rojo después. Toca un plato para tacharlo.</div></div>
   <div class="allday">${Object.keys(agg).length?Object.entries(agg).map(([n,c])=>`<span><b>${c}</b> ${esc(n)}</span>`).join(''):'<span>Sin pendientes</span>'}</div>
   <div class="kds">${list.length?list.map(x=>{const L=x.estado==='lista'?'done':lv(x);const ls=D.lineas.filter(l=>l.comanda_id===x.id);
    return `<div class="tk ${L}"><div class="hd"><b>${esc(x.etiqueta)}</b><span class="tag ${x.estado==='nueva'?'t-pri':x.estado==='preparando'?'t-warn':'t-ok'}">${x.estado==='nueva'?'Nueva':x.estado==='preparando'?'Preparando':'Lista'}</span><span class="tm" data-at="${esc(x.creada_en)}">${clock(x.creada_en)}</span></div>
    <div class="who">#${x.id} · ${esc(x.mesero_nombre||'')}</div>
    <ul>${ls.map(l=>`<li class="${l.estado==='anulado'?'an':l.hecho?'dn':''}" ${l.estado==='anulado'||x.estado==='lista'?'':`data-line="${l.id}"`}><span class="q">${l.cantidad}</span><span>${esc(l.nombre)}${l.estado==='anulado'?'<span class="m">ANULADO</span>':''}${l.modificadores?`<span class="m">${esc(l.modificadores)}</span>`:''}${l.nota?`<span class="m">${esc(l.nota)}</span>`:''}</span></li>`).join('')}</ul>
-   <div class="ft">${x.estado==='nueva'?`<button class="btn pri" data-bump="${x.id}" data-to="preparando">Empezar</button>`:x.estado==='preparando'?`<button class="btn ok" data-bump="${x.id}" data-to="lista">Listo</button>`:`<button class="btn" data-bump="${x.id}" data-to="preparando">Recuperar</button>`}</div></div>`}).join(''):'<div class="empty">No hay comandas.</div>'}</div>
-  <div class="card" style="margin-top:16px"><h2>Agotados</h2><p class="note" style="margin:0 0 10px">Lo que marques aquí deja de aparecer para los meseros al momento.</p>
-  <div class="agot">${prods.map(p=>`<button class="chip ${p.agotado?'on':''}" data-agot="${p.id}">${p.agotado?'Agotado: ':''}${esc(p.nombre)}</button>`).join('')||'<span class="note">Sin productos de esta estación.</span>'}</div></div>`;
+   <div class="ft">${x.estado==='nueva'?`<button class="btn pri" data-bump="${x.id}" data-to="preparando">Empezar</button>`:x.estado==='preparando'?`<button class="btn ok" data-bump="${x.id}" data-to="lista">Listo</button>`:`<button class="btn" data-bump="${x.id}" data-to="preparando">Recuperar</button>`}</div></div>`}).join(''):'<div class="empty">No hay comandas.</div>'}</div>`;
 }
+/* v619 · Agotados en una hoja aparte (botón «Agotados · n» arriba): Cocina y Barra quedan libres para las comandas */
+function agotSheet(s){const nrm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const ps=D.productos.filter(p=>p.estacion===s&&p.activo).sort((a,b)=>(b.agotado-a.agotado)||a.nombre.localeCompare(b.nombre));
+  const chip=p=>`<button class="chip ${p.agotado?'on':''}" data-agot="${p.id}" data-n="${esc(nrm(p.nombre+' '+p.categoria))}">${p.agotado?'Agotado: ':''}${esc(p.nombre)}</button>`;
+  modal(`<h2>Agotados · ${s==='cocina'?'Cocina':'Barra'}</h2><div class="sub">Toca un producto para marcarlo agotado o disponible. Los meseros lo ven al momento.</div>
+   <div class="fld"><input id="agq" placeholder="Buscar producto o categoría" autocomplete="off"></div>
+   <div class="agot" id="agl" style="max-height:52vh;overflow:auto;align-content:flex-start">${ps.map(chip).join('')||'<span class="note">Sin productos de esta estación.</span>'}</div>
+   <button class="btn pri full" data-x="1">Listo</button>`);
+  $('#agq').addEventListener('input',e=>{const v=nrm(e.target.value.trim());document.querySelectorAll('#agl [data-agot]').forEach(c=>{c.hidden=!!v&&!c.dataset.n.includes(v)})});
+  $('#modal').onclick=e=>{const b=e.target.closest('button,[data-close]');if(!b)return;
+    if(b.dataset.x||(b.dataset.close&&e.target===b)){close();return}
+    if(b.dataset.agot){const p=P_(+b.dataset.agot);if(!p)return;const v=!p.agotado;rapido(()=>DEMO.agotado(p.id,v),()=>A.agotado(p.id,v),v?`${p.nombre} marcado agotado`:`${p.nombre} disponible otra vez`);
+      b.classList.toggle('on',v);b.textContent=(v?'Agotado: ':'')+p.nombre}}}
 function tipOpts(){const c=Number(D.config.propina)||0;return [...new Set([0,c,c?15:10])].sort((a,b)=>a-b)}
 function bill(c){
   const s=saldo(c.id);let sub;
@@ -766,6 +778,7 @@ document.addEventListener('click',async e=>{
   const act=d.act;
   if(act==='send'){const cid=S.cuenta;return hacer(async()=>{await esperarGuardado();return A.enviar(cid)},r=>{const p=[];if(r&&r.cocina)p.push('Cocina');if(r&&r.barra)p.push('Barra');return p.length?`Comanda enviada a ${p.join(' y ')}`:'Pedido registrado'})}
   if(act==='cuenta'){const cid=S.cuenta;return hacer(async()=>{await esperarGuardado();return A.pedirCuenta(cid)},'La caja ya tiene la cuenta lista')}
+  if(act==='agotados')return agotSheet(b.dataset.st);
   if(act==='llevarfin'){S.llevar=null;return render()}
   if(act==='llevar')return openTable(null,'Para llevar '+(D.cuentas.filter(c=>!c.mesa_id).length+1));
   if(act==='cobrar')return cobrar();

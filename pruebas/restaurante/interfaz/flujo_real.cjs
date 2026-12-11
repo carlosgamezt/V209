@@ -70,7 +70,11 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   ok(Date.now() - t0 < 1000, 'cocina: «Preparando» aparece al instante aunque el servidor tarde 1.5 s (' + (Date.now() - t0) + ' ms)');
   await cocina.waitForTimeout(1700); await cocina.unroute('**/rest/v1/rpc/comanda_estado');
   await cocina.click('.tk:has(b:text-is("M1")) [data-bump]'); await cocina.waitForSelector('.tk:has(b:text-is("M1")) .tag:text("Lista")');
-  await cocina.click('.chip[data-agot]:has-text("Pepián")'); await cocina.waitForSelector('text=Pepián de pollo marcado agotado');
+  ok(await cocina.locator('#main [data-agot]').count() === 0 && await cocina.locator('[data-act="agotados"]').count() === 1, 'cocina: los agotados ya no ocupan la pantalla (botón «Agotados»)');
+  await cocina.click('[data-act="agotados"]'); await cocina.fill('#agq', 'pepian');
+  ok(await cocina.locator('#agl [data-agot]:visible').count() === 1, 'Agotados: el buscador filtra (sin tildes)');
+  await cocina.click('#agl [data-agot]:visible'); await cocina.waitForSelector('text=Pepián de pollo marcado agotado'); await cocina.click('.sheet [data-x]');
+  await cocina.waitForSelector('[data-act="agotados"]:has-text("Agotados · 1")'); ok(true, 'el botón muestra cuántos hay agotados');
   // el mesero recibe «listo» por la sincronización incremental (≤ 4 s)
   await mesero.waitForSelector('.line:has-text("Churrasco") .tag:text("Listo para servir")', { timeout: 12000 });
   ok(true, 'el mesero ve el churrasco listo sin recargar');
