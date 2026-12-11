@@ -4,6 +4,7 @@
    - Consumo: UNA consulta (api.creador_empresas) al abrir la app; el listado queda en la sesión para el cambio rápido. Sin sondeos.
    - Entrar «como creador» a una empresa sin rol llama api.creador_entrar (membresía + rol de administración del módulo, auditado). La RLS de cada módulo no cambia.
    - Usuarios de inicio: usa la función core-accesos (accion crear, nuevo = true: si el usuario ya existe NO se le da acceso). Las contraseñas temporales solo se muestran aquí.
+   - v624: usuarios de inicio sin punto (casamesero1) y con Gerente (Carlos, 11-dic).
    - v618 (C24): «＋ Nuevo» crea la empresa con la app ya activa (api.creador_empresa_nueva) y «Unir» agrupa empresas del mismo dueño (api.creador_grupo_guardar).
      El listado sale por grupos. El dueño recibe acceso a cada empresa con core-accesos (core.propietario + administración de la app) y, si tiene 2 o más,
      cambia entre ellas con el mismo botón de arriba (sale de mi_contexto: 0 consultas).
@@ -11,9 +12,9 @@
 (function () {
   'use strict';
   var PL = {
-    restaurante: [['mesero', 'Meseros', 'mesero', 'Mesero', 2], ['cocina', 'Cocina', 'cocina', 'Cocina', 1], ['barra', 'Barra', 'bartender', 'Bartender', 1], ['caja', 'Caja', 'cajero', 'Cajero', 1], ['encargado', 'Encargado', 'encargado', 'Encargado de turno', 1]],
-    hotel: [['recepcion', 'Recepción', 'recepcion', 'Recepción', 2], ['caja', 'Caja', 'cajero', 'Cajero', 1], ['limpieza', 'Limpieza', 'limpieza', 'Limpieza', 2]],
-    pisos: [['vendedor', 'Vendedores', 'vendedor', 'Vendedor', 2], ['bodega', 'Bodega', 'bodega', 'Bodega', 1]]
+    restaurante: [['mesero', 'Meseros', 'mesero', 'Mesero', 2], ['cocina', 'Cocina', 'cocina', 'Cocina', 1], ['barra', 'Barra', 'bartender', 'Bartender', 1], ['caja', 'Caja', 'cajero', 'Cajero', 1], ['encargado', 'Encargado', 'encargado', 'Encargado de turno', 1], ['gerente', 'Gerente', 'administrador', 'Gerente', 1]],
+    hotel: [['recepcion', 'Recepción', 'recepcion', 'Recepción', 2], ['caja', 'Caja', 'cajero', 'Cajero', 1], ['limpieza', 'Limpieza', 'limpieza', 'Limpieza', 2], ['gerente', 'Gerente', 'gerente', 'Gerente', 1]],
+    pisos: [['vendedor', 'Vendedores', 'vendedor', 'Vendedor', 2], ['bodega', 'Bodega', 'bodega', 'Bodega', 1], ['gerente', 'Gerente', 'gerente', 'Gerente', 1]]
   };
   var TINT = [['#fbd9d6', '#c4302b', '#4a1e1b', '#ff8179'], ['#ffe3b8', '#9a5b00', '#4a3410', '#ffb340'], ['#cdeed6', '#1a7f37', '#163d22', '#30d158'], ['#dcdbf7', '#4b48c8', '#2e2d5a', '#a3a1ff'], ['#cfe3fb', '#0058b0', '#1f3a5c', '#5daeff'], ['#c8edf2', '#0b7285', '#123d45', '#40c8e0']];
   var ICO = {
@@ -318,15 +319,15 @@
   function usuarios(o) {
     var emp = X.actual; if (!emp || !PL[o.modulo]) return;
     var pl = PL[o.modulo].map(function (p) { return { k: p[0], n: p[1], rol: p[2], rn: p[3], c: p[4] } }), pre = prefijo(emp.nombre);
-    var nombres = function () { var out = []; pl.forEach(function (p) { for (var i = 1; i <= p.c; i++) out.push({ u: pre + '.' + p.k + i, rol: p.rol, rn: p.rn }) }); return out };
+    var nombres = function () { var out = []; pl.forEach(function (p) { for (var i = 1; i <= p.c; i++) out.push({ u: pre + p.k + i, rol: p.rol, rn: p.rn }) }); return out };
     var el = abrir('<div class="grab"></div><div class="hd"><h2>Usuarios de inicio<small>' + esc(emp.nombre) + ' · ' + esc(o.app) + '</small></h2><button class="x" data-nxe="x" aria-label="Cerrar">✕</button></div><div class="bd">'
       + '<p class="tx">Cada usuario lleva delante el nombre corto de la empresa, porque un usuario no se repite en todo Nexa. Al entrar por primera vez, cada persona crea su contraseña.</p>'
       + '<div class="g">Nombre corto</div><label class="pf"><input class="mono" data-nxe="pre" value="' + esc(pre) + '" maxlength="14" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Nombre corto"><span data-nxe="ej"></span></label>'
       + '<div class="g">Cuántos de cada uno</div><div class="l" data-nxe="pl"></div><div class="err" hidden></div></div><button class="b1" data-nxe="crear"></button>', true);
     var ePl = el.querySelector('[data-nxe=pl]'), ePre = el.querySelector('[data-nxe=pre]'), eEj = el.querySelector('[data-nxe=ej]'), bt = el.querySelector('[data-nxe=crear]'), err = el.querySelector('.err');
     var pinta = function () {
-      ePl.innerHTML = pl.map(function (p, i) { var ej = []; for (var j = 1; j <= Math.min(p.c, 2); j++) ej.push(pre + '.' + p.k + j); return '<div class="i" style="cursor:default"><div class="t">' + esc(p.n) + '<small class="mono">' + esc(ej.join(', ') || 'ninguno') + (p.c > 2 ? '…' : '') + '</small></div><div class="st"><button data-nxe="m" data-i="' + i + '" aria-label="Menos">−</button><b>' + p.c + '</b><button data-nxe="p" data-i="' + i + '" aria-label="Más">+</button></div></div>' }).join('');
-      var n = nombres().length, okp = /^[a-z0-9][a-z0-9_-]{1,13}$/.test(pre); eEj.textContent = okp ? pre + '.' + pl[0].k + '1' : 'solo letras y números';
+      ePl.innerHTML = pl.map(function (p, i) { var ej = []; for (var j = 1; j <= Math.min(p.c, 2); j++) ej.push(pre + p.k + j); return '<div class="i" style="cursor:default"><div class="t">' + esc(p.n) + '<small class="mono">' + esc(ej.join(', ') || 'ninguno') + (p.c > 2 ? '…' : '') + '</small></div><div class="st"><button data-nxe="m" data-i="' + i + '" aria-label="Menos">−</button><b>' + p.c + '</b><button data-nxe="p" data-i="' + i + '" aria-label="Más">+</button></div></div>' }).join('');
+      var n = nombres().length, okp = /^[a-z0-9][a-z0-9_-]{1,13}$/.test(pre); eEj.textContent = okp ? pre + pl[0].k + '1' : 'solo letras y números';
       bt.textContent = n ? 'Crear ' + n + (n === 1 ? ' usuario' : ' usuarios') : 'Elige al menos uno'; bt.disabled = !n || !okp;
     };
     pinta();

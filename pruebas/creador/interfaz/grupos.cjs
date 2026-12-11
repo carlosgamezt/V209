@@ -57,7 +57,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await shot(cel, '3-cel-creado-duenio');
   await cel.click('.nxe [data-nxe=ok]'); await cel.waitForSelector('.nxe h2:has-text("Usuarios de inicio")', { timeout: 15000 });
   ok(await cel.locator('.nxe-chip', { hasText: 'Trattoria Fratelli' }).count() === 1, 'nuevo: entra a Trattoria Fratelli (botón arriba con su nombre)');
-  ok(/trattoria\.mesero1/.test(await cel.locator('.nxe').innerText()), 'nuevo: ofrece los usuarios de inicio (trattoria.mesero1…)');
+  ok(/trattoriamesero1/.test(await cel.locator('.nxe').innerText()), 'nuevo: ofrece los usuarios de inicio (trattoriamesero1…)');
   await cel.click('.nxe [data-nxe=x]'); await cel.waitForSelector('#main .top', { timeout: 15000 });
   // 2) Editar el grupo: sumar El Portal
   await cel.click('.nxe-chip'); await cel.waitForSelector('.nxe .i');

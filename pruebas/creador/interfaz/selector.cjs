@@ -17,8 +17,8 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
       if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: H, body: 'ok' });
       const b = JSON.parse(r.request().postData() || '{}');
       if (/core-accesos/.test(r.request().url())) {
-        acc.push(b); const ya = b.usuario === 'trigal.barra1';   // un usuario que «ya existe»: el servidor responde 409 con nuevo = true
-        return r.fulfill({ status: ya ? 409 : 200, headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify(ya ? { ok: false, error: 'El usuario trigal.barra1 ya existe en Nexa. Usa otro nombre corto.' } : { ok: true, existente: false, usuario: b.usuario, clave: 'Tmp' + acc.length + 'xYz9k' }) });
+        acc.push(b); const ya = b.usuario === 'trigalbarra1';   // un usuario que «ya existe»: el servidor responde 409 con nuevo = true
+        return r.fulfill({ status: ya ? 409 : 200, headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify(ya ? { ok: false, error: 'El usuario trigalbarra1 ya existe en Nexa. Usa otro nombre corto.' } : { ok: true, existente: false, usuario: b.usuario, clave: 'Tmp' + acc.length + 'xYz9k' }) });
       }
       return r.fulfill({ status: 200, headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ ok: true, habilitado: false, motivo: 'prueba' }) });
     });
@@ -43,15 +43,15 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await cel.waitForSelector('.nxe h2:has-text("Usuarios de inicio")', { timeout: 15000 });
   ok(llamadas.some(x => /plat@t.co creador_entrar/.test(x)), 'creador: tocar El Trigal llama creador_entrar (entra como creador)');
   ok(await cel.locator('.nxe-chip', { hasText: 'Pizzería El Trigal' }).count() === 1, 'creador: arriba aparece el botón «Pizzería El Trigal ▾»');
-  ok(/trigal\.mesero1/.test(await cel.locator('.nxe').innerText()), 'usuarios de inicio: propone trigal.mesero1… (empresa sin usuarios)');
-  ok((await cel.locator('.nxe [data-nxe=crear]').innerText()) === 'Crear 6 usuarios', 'usuarios de inicio: 6 por omisión (meseros ×2, cocina, barra, caja, encargado)');
+  ok(/trigalmesero1/.test(await cel.locator('.nxe').innerText()), 'usuarios de inicio: propone trigalmesero1… (empresa sin usuarios)');
+  ok((await cel.locator('.nxe [data-nxe=crear]').innerText()) === 'Crear 7 usuarios', 'usuarios de inicio: 7 por omisión (meseros ×2, cocina, barra, caja, encargado, gerente)');
   await shot(cel, '2-cel-usuarios-de-inicio');
   await cel.click('.nxe [data-nxe=crear]');
   await cel.waitForSelector('.nxe h2:has-text("usuarios creados")', { timeout: 15000 });
   const fin = await cel.locator('.nxe').innerText();
-  ok(acc.length === 6 && acc.every(b => b.nuevo === true && b.accion === 'crear' && b.roles[0].modulo === 'restaurante'), 'usuarios de inicio: 6 llamadas a core-accesos, todas con nuevo = true');
-  ok(acc.map(b => b.usuario + ':' + b.roles[0].codigo).join(',') === 'trigal.mesero1:mesero,trigal.mesero2:mesero,trigal.cocina1:cocina,trigal.barra1:bartender,trigal.caja1:cajero,trigal.encargado1:encargado', 'usuarios de inicio: nombres y roles correctos');
-  ok(/5 usuarios creados/.test(fin) && /ya existe/.test(fin), 'usuarios de inicio: muestra 5 creados y explica el que ya existía (no se le dio acceso)');
+  ok(acc.length === 7 && acc.every(b => b.nuevo === true && b.accion === 'crear' && b.roles[0].modulo === 'restaurante'), 'usuarios de inicio: 7 llamadas a core-accesos, todas con nuevo = true');
+  ok(acc.map(b => b.usuario + ':' + b.roles[0].codigo).join(',') === 'trigalmesero1:mesero,trigalmesero2:mesero,trigalcocina1:cocina,trigalbarra1:bartender,trigalcaja1:cajero,trigalencargado1:encargado,trigalgerente1:administrador', 'usuarios de inicio: nombres y roles correctos');
+  ok(/6 usuarios creados/.test(fin) && /ya existe/.test(fin), 'usuarios de inicio: muestra 6 creados y explica el que ya existía (no se le dio acceso)');
   await shot(cel, '3-cel-usuarios-creados');
   await cel.click('.nxe [data-nxe=x]');
   await cel.waitForSelector('#main .top', { timeout: 15000 });
