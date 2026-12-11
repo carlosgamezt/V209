@@ -729,6 +729,15 @@ async function resync(){if(S.demo||syncing)return;syncing=true;ultimo=Date.now()
 const RESPALDO_MS=window.__MESA_RESPALDO_MS||30000;
 setInterval(()=>{if(S.demo||!S.v||RT.ok||S.busy||document.hidden||Date.now()-ultimo<RESPALDO_MS)return;resync()},1000);
 setInterval(()=>{if(S.v==='cocina'||S.v==='barra')renderSuave()},30000);
+/* Al volver (desbloquear el teléfono, volver a la app, recuperar internet): UNA resincronización incremental (solo lo cambiado) y, si estuvo oculta más de 15 s
+   o el canal cayó, se rehace el canal de Realtime con la sesión renovada. Los teléfonos cortan la conexión al bloquearse; así nada se queda sin llegar. Sin sondeo extra. */
+let ocultoDesde=0,tDesp=0;
+function reconectar(){try{if(A.ch)S.sb.removeChannel(A.ch)}catch(_){}A.ch=null;RT.ok=false;RT.caido=true;try{A.escuchar()}catch(_){}}
+function despertar(motivo){if(S.demo||!S.v||!S.sb)return;const largo=!!ocultoDesde&&Date.now()-ocultoDesde>15000;ocultoDesde=0;clearTimeout(tDesp);
+  tDesp=setTimeout(async()=>{if(largo||!RT.ok||motivo==='online'){try{const r=await S.sb.auth.getSession();const t=r&&r.data&&r.data.session&&r.data.session.access_token;if(t&&S.sb.realtime&&S.sb.realtime.setAuth)S.sb.realtime.setAuth(t)}catch(_){}reconectar()}resync()},150)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)ocultoDesde=Date.now();else despertar('visible')});
+window.addEventListener('pageshow',e=>{if(e.persisted)despertar('pageshow')});
+window.addEventListener('online',()=>despertar('online'));
 window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(v!==S.v)go(v)});
 
 /* ================= arranque ================= */
