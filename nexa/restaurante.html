@@ -271,7 +271,7 @@ const DEMO={
  async turnoAbrir(fondo){D.turno={id:DEMO.id(),fondo,abierto_en:Date.now(),abierto_por_nombre:nombreYo()};D.pagos=[]},
  async cobrar(cid,lineas,consumo,propina,metodo,detalle,nit,nombre){if(!D.turno)throw new Error('MESA_TURNO: abre el turno de caja antes de cobrar');const s=saldo(cid);let v=lineas&&lineas.length?lineasDe(cid).filter(l=>lineas.includes(l.id)).reduce((a,l)=>a+l.precio*l.cantidad,0):consumo;v=r2(Math.min(v,s));if(v<=0)throw new Error('MESA_DATOS: no hay nada por cobrar');
   const p={id:DEMO.id(),cuenta_id:cid,consumo:v,propina:r2(propina),total:r2(v+propina),metodo,detalle,nit,nombre,creado_en:Date.now()};D.pagos.push(p);if(lineas&&lineas.length)lineasDe(cid).filter(l=>lineas.includes(l.id)).forEach(l=>l.pago_id=p.id);const s2=saldo(cid),cerrada=s2<=0.004;
-  if(cerrada){lineasDe(cid).filter(l=>cobrable(l)&&!l.pago_id).forEach(l=>l.pago_id=p.id);const c=C_(cid);c.estado='cerrada';D.cuentas=D.cuentas.filter(x=>x.id!==cid);const m=c.mesa_id&&M_(c.mesa_id);if(m){m.estado='limpiar';m.cuenta_id=null}}return{pago:p.id,consumo:v,propina:r2(propina),saldo:Math.max(s2,0),cerrada}},
+  if(cerrada){lineasDe(cid).filter(l=>cobrable(l)&&!l.pago_id).forEach(l=>l.pago_id=p.id);const c=C_(cid);c.estado='cerrada';D.cuentas=D.cuentas.filter(x=>x.id!==cid);const m=c.mesa_id&&M_(c.mesa_id);if(m){m.estado=D.config.limpiar?'limpiar':'libre';m.cuenta_id=null}}return{pago:p.id,consumo:v,propina:r2(propina),saldo:Math.max(s2,0),cerrada}},
  async despuesCobro(){},
  async anotarFel(pid,se,nu){const p=D.pagos.find(x=>x.id===pid);if(p.fel_serie)throw new Error('MESA_FACTURADO: este cobro ya tiene su factura anotada');p.fel_serie=se;p.fel_numero=nu},
  async turnoCerrar(contado){const r=resumenTurno();r.contado=contado;r.diferencia=r2(contado-r.esperado);D.turno=null;return r},
@@ -535,7 +535,7 @@ function felHecha(pid,doc){
    <div class="tot"><span>Serie</span><span class="money">${esc(doc.serie||'')}</span></div><div class="tot"><span>Número</span><span class="money">${esc(doc.numero||'')}</span></div>
    <div class="tot"><span>Cliente</span><span>${esc((doc.receptor&&doc.receptor.nombre)||'')}</span></div><div class="tot big"><span>Total</span><span class="money">${q(Number(doc.total))}</span></div>
    <div class="row" style="margin-top:6px"><button class="btn" style="flex:1" data-pdf="ticket">Ticket</button><button class="btn" style="flex:1" data-pdf="carta">Carta</button></div>
-   ${S.felT&&S.felT.whatsapp?`<div class="fld" style="margin-top:12px"><label for="fwa">Enviar por WhatsApp</label><div class="row" style="gap:8px;margin:0"><input id="fwa" style="flex:1" inputmode="tel" placeholder="Teléfono, ej. 5555 1234"><button class="btn pri" data-wa="1">Enviar</button></div><div class="pst" id="fwa-st"></div></div>`:'<p class="note">El envío por WhatsApp no está disponible ahora.</p>'}
+   ${S.felT&&S.felT.whatsapp&&D.config.whatsapp?`<div class="fld" style="margin-top:12px"><label for="fwa">Enviar por WhatsApp</label><div class="row" style="gap:8px;margin:0"><input id="fwa" style="flex:1" inputmode="tel" placeholder="Teléfono, ej. 5555 1234"><button class="btn pri" data-wa="1">Enviar</button></div><div class="pst" id="fwa-st"></div></div>`:''}
    <button class="btn full" style="margin-top:10px" data-x="1">Listo</button>`);
   $('#modal').onclick=async e=>{const b=e.target.closest('button,[data-close]');if(!b)return;
     if(b.dataset.x||(b.dataset.close&&e.target===b)){close();return}
@@ -570,6 +570,9 @@ function vGestion(){
    <div class="row"><div class="fld" style="flex:1"><label for="cf-c1">Cocina: ámbar a los (min)</label><input id="cf-c1" inputmode="numeric" value="${esc(c.cocina[0])}"></div><div class="fld" style="flex:1"><label for="cf-c2">rojo a los (min)</label><input id="cf-c2" inputmode="numeric" value="${esc(c.cocina[1])}"></div></div>
    <div class="row"><div class="fld" style="flex:1"><label for="cf-b1">Barra: ámbar a los (min)</label><input id="cf-b1" inputmode="numeric" value="${esc(c.barra[0])}"></div><div class="fld" style="flex:1"><label for="cf-b2">rojo a los (min)</label><input id="cf-b2" inputmode="numeric" value="${esc(c.barra[1])}"></div></div>
    <label class="row" style="margin:6px 0 12px;gap:10px"><input type="checkbox" id="cf-pf" ${c.propina_fel?'checked':''}><span>Incluir la propina como línea «Propina» en la factura FEL <span style="color:var(--mut);font-size:13px">(confírmalo con tu contador; por defecto no se incluye)</span></span></label>
+   <h2 style="margin-top:14px">Opciones</h2>
+   <label class="row" style="margin:6px 0 10px;gap:10px"><input type="checkbox" id="cf-lim" ${c.limpiar?'checked':''}><span>Mesas «Por limpiar» <span style="color:var(--mut);font-size:13px">(al cobrar, la mesa queda por limpiar hasta que alguien la libera; apagado, queda libre al instante)</span></span></label>
+   <label class="row" style="margin:0 0 12px;gap:10px"><input type="checkbox" id="cf-wa" ${c.whatsapp?'checked':''}><span>Enviar la factura por WhatsApp <span style="color:var(--mut);font-size:13px">(muestra el envío al cliente después de facturar)</span></span></label>
    <button class="btn pri" data-act="cfg">Guardar ajustes</button></div>`}
   return `<div class="top"><h1>Carta y salón</h1><div class="sub">Productos, precios, estación de cada producto, mesas y ajustes del restaurante.</div></div>${vacio}${tabs}${body}`;
 }
@@ -663,7 +666,7 @@ async function cobrar(){
   const pid=r.pago||(D.pagos[D.pagos.length-1]||{}).id;if(pid){S.felItems[pid]=pend;S.felEtq[pid]=c.etiqueta}
   if(!S.demo){try{await A.despuesCobro()}catch(_){}}
   S.sel={};S.recv='';S.aut='';S.mix={efectivo:'',tarjeta:'',transferencia:''};S.nit='';S.nitName='';S.nitSt=null;
-  if(r.cerrada){delete S.partes[c.id];S.split='una';toast(`Cobrado ${q(Number(r.consumo)+Number(r.propina))}. Cuenta cerrada; la mesa queda por limpiar.`)}
+  if(r.cerrada){delete S.partes[c.id];S.split='una';toast(`Cobrado ${q(Number(r.consumo)+Number(r.propina))}. Cuenta cerrada${D.config.limpiar?'; la mesa queda por limpiar':''}.`)}
   else{if(S.split==='iguales')S.partes[c.id]=Math.max(1,(S.partes[c.id]||S.n)-1);toast(`Cobrado ${q(Number(r.consumo)+Number(r.propina))}. Saldo ${q(r.saldo)}.`)}
   render();
   if(pid&&D.pagos.some(p=>p.id===pid)&&puede('caja.cobrar'))felModal(pid,true);
@@ -715,7 +718,7 @@ document.addEventListener('click',async e=>{
   if(act==='cierre')return cierre();
   if(act==='turno'){const f=parseFloat(String($('#fondo').value).replace(',','.'));if(!(f>=0))return toast('Escribe el fondo inicial',true);return hacer(()=>A.turnoAbrir(r2(f)),'Turno abierto')}
   if(act==='ejemplo')return ejemplo();
-  if(act==='cfg'){const n=id=>parseFloat(String($(id).value).replace(',','.'));const c={propina:n('#cf-p'),cocina:[n('#cf-c1'),n('#cf-c2')],barra:[n('#cf-b1'),n('#cf-b2')],propina_fel:!!($('#cf-pf')&&$('#cf-pf').checked)};if(!(c.propina>=0&&c.propina<=30)||c.cocina.concat(c.barra).some(x=>!(x>0)))return toast('Revisa los valores',true);return hacer(()=>A.guardarConfig(c),'Ajustes guardados')}
+  if(act==='cfg'){const n=id=>parseFloat(String($(id).value).replace(',','.'));const c={propina:n('#cf-p'),cocina:[n('#cf-c1'),n('#cf-c2')],barra:[n('#cf-b1'),n('#cf-b2')],propina_fel:!!($('#cf-pf')&&$('#cf-pf').checked),limpiar:!!($('#cf-lim')&&$('#cf-lim').checked),whatsapp:!!($('#cf-wa')&&$('#cf-wa').checked)};if(!(c.propina>=0&&c.propina<=30)||c.cocina.concat(c.barra).some(x=>!(x>0)))return toast('Revisa los valores',true);return hacer(()=>A.guardarConfig(c),'Ajustes guardados')}
 });
 document.addEventListener('input',e=>{const t=e.target;if(t.classList&&t.classList.contains('autoh'))altoAuto();if((t.id==='nit'||t.id==='fnit')&&felOn())autoNombre(t);
   if(t.id==='recv'){S.recv=t.value;const c=C_(S.caja);if(!c)return;const b=bill(c);const v=+String(S.recv).replace(',','.')-b.tot;$('#chg').textContent=+S.recv>0&&v>=0?q(v):'—'}

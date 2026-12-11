@@ -35,6 +35,8 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await vis(admin, '[data-go="gestion"]').click(); await admin.click('[data-act="ejemplo"]');
   await admin.waitForSelector('text=Carta y mesas de ejemplo cargadas', { timeout: 30000 });
   ok(await admin.locator('tr[data-pid]').count() === 22, 'administrador: carga la carta de ejemplo (21 productos + fila nueva)');
+  await admin.click('[data-gtab="ajustes"]'); ok(await admin.locator('#cf-lim').count() === 1 && await admin.locator('#cf-wa').count() === 1 && !(await admin.isChecked('#cf-lim')) && !(await admin.isChecked('#cf-wa')), 'Ajustes: «Por limpiar» y WhatsApp vienen apagados');
+  await admin.check('#cf-lim'); await admin.check('#cf-wa'); await admin.click('[data-act="cfg"]'); await admin.waitForSelector('text=Ajustes guardados'); ok(true, 'el administrador activa «Por limpiar» y WhatsApp');
   const caja = await persona('caja@t.co', 1400, 900);
   ok((await caja.locator('#nav .nav').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Salón,Caja', 'cajero: solo Salón y Caja');
   await vis(caja, '[data-go="caja"]').click(); await caja.fill('#fondo', '500'); await caja.click('[data-act="turno"]'); await caja.waitForSelector('text=Turno abierto');

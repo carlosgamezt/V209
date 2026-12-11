@@ -12,7 +12,8 @@ ok() { echo "OK    $1"; }; fallo() { echo "FALLO $1"; exit 1; }
 Q -f pruebas/core/shim_supabase.sql >/dev/null 2>&1; Q -c "create table public.pa_profiles (auth_id uuid primary key, user_id text unique not null, role text, region text, branch text, assigned jsonb)" >/dev/null
 for f in $(ls $M | grep -E '^C[0-9]{2}_' | sed 's/\.sql$//'); do Q -f $M/$f.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "no carga $f"; }; done
 Q -f restaurante/migraciones/R00_base.sql >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | head -4; fallo "no carga R00"; }
-Q -f restaurante/migraciones/R00_base.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "R00 no es idempotente"; }; ok "R00 (esquema res) carga y es idempotente sobre CORE"
+Q -f restaurante/migraciones/R00_base.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "R00 no es idempotente"; }
+Q -f supabase/auto/restaurante_r05_limpiar_opcional.sql >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | head -4; fallo "no carga R05"; }; ok "R00 (esquema res) carga y es idempotente sobre CORE"
 Q -f pruebas/core/ayudantes.sql >/dev/null
 U="('00000000-0000-0000-0000-0000000000a1','plat@t.co'),('00000000-0000-0000-0000-0000000000b1','dueno@t.co'),('00000000-0000-0000-0000-0000000000b2','mesero@t.co'),('00000000-0000-0000-0000-0000000000b3','cocina@t.co'),('00000000-0000-0000-0000-0000000000b4','barra@t.co'),('00000000-0000-0000-0000-0000000000b5','caja@t.co'),('00000000-0000-0000-0000-0000000000b6','otro@t.co')"
 Q -c "insert into auth.users (id, email) values $U; insert into core.plataforma_admins (user_id, nivel) values ('00000000-0000-0000-0000-0000000000a1','maestro')" >/dev/null
@@ -110,6 +111,7 @@ do $$ declare e1 uuid; e2 uuid; inv uuid; m1 bigint; m2 bigint; pc bigint; pb bi
   perform t.ok(t.falla(format('select res.cobrar(%s, null, 64, 6.4, ''mixto'', ''{"efectivo":20,"tarjeta":20}'', ''CF'', null, ''Ana'')', c1), 'MESA_PAGO'), 'el pago mixto debe sumar el total');
   r := res.cobrar(c1, null, 32, 3.2, 'efectivo', '{"recibido":50}', 'CF', null, 'Ana');
   perform t.ok((r ->> 'saldo')::numeric = 32, 'partes iguales: primera mitad');
+  reset role; update res.config set datos = datos || '{"limpiar":true}' where empresa_id = e1; perform t.como('caja@t.co');   -- R05: «Por limpiar» activado en este restaurante
   r := res.cobrar(c1, null, 32, 3.2, 'mixto', '{"efectivo":15.2,"tarjeta":20}', 'CF', null, 'Ana');
   perform t.ok((r ->> 'cerrada')::boolean and (select estado from res.cuentas where id = c1) = 'cerrada', 'al saldar, la cuenta se cierra');
   perform t.ok((select estado from res.mesas where id = m1) = 'limpiar' and (select cuenta_id from res.mesas where id = m1) is null, 'y la mesa pasa a por limpiar');

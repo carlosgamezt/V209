@@ -15,6 +15,7 @@ Q -f pruebas/core/shim_supabase.sql >/dev/null 2>&1; Q -c "create table public.p
 for f in $(ls $M | grep -E '^C[0-9]{2}_' | sed 's/\.sql$//'); do Q -f $M/$f.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "no carga $f"; }; done
 Q -f supabase/auto/restaurante_r00_base.sql >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | head -4; fallo "no carga R00"; }
 Q -f supabase/auto/restaurante_r03_fel_pruebas.sql >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | head -4; fallo "R03 no carga sin Los Fratelli"; }
+Q -f supabase/auto/restaurante_r05_limpiar_opcional.sql >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | head -4; fallo "no carga R05"; }
 Q -f pruebas/core/ayudantes.sql >/dev/null
 Q -c "create table t.res_ids (clave text primary key, id text); grant select on t.res_ids to public"
 U="('00000000-0000-0000-0000-0000000000a1','plat@t.co'),('00000000-0000-0000-0000-0000000000b1','dueno@t.co'),('00000000-0000-0000-0000-0000000000b2','mesero@t.co'),('00000000-0000-0000-0000-0000000000b5','caja@t.co'),('00000000-0000-0000-0000-0000000000b6','otro@t.co')"
@@ -58,5 +59,6 @@ OUT=$(Q -At -f supabase/auto/restaurante_r03_fel_pruebas.sql 2>$D/err.txt) || { 
 echo "$OUT" | grep -q '"empresas_habilitadas": 1' || fallo "R03 no habilitó a Los Fratelli: $OUT"
 Q -At -f supabase/auto/restaurante_r03_fel_pruebas.sql >/dev/null 2>$D/err.txt || fallo "R03 no es idempotente"
 [ "$(Q -At -c 'select count(*) from res.fel_habilitadas')" = 1 ] || fallo "R03 duplicó la empresa habilitada"
+[ "$(Q -At -c "select estado from res.mesas where codigo = 'M1'")" = libre ] || fallo "R05: con «Por limpiar» apagado la mesa debía quedar libre"; ok "R05: «Por limpiar» apagado por omisión, la mesa queda libre al cobrar"
 ok "R03 carga sin y con Los Fratelli, es idempotente y solo habilita esa empresa ($OUT)"
 cd pruebas/restaurante && RES_FEL_PG="postgres://postgres@127.0.0.1:$PORT/r" "$DENO" test -A restaurante_fel_test.ts
