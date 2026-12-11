@@ -4,7 +4,7 @@
    - Consumo: UNA consulta (api.creador_empresas) al abrir la app; el listado queda en la sesión para el cambio rápido. Sin sondeos.
    - Entrar «como creador» a una empresa sin rol llama api.creador_entrar (membresía + rol de administración del módulo, auditado). La RLS de cada módulo no cambia.
    - Usuarios de inicio: usa la función core-accesos (accion crear, nuevo = true: si el usuario ya existe NO se le da acceso). Las contraseñas temporales solo se muestran aquí.
-   - v616 (C24): «＋ Nuevo» crea la empresa con la app ya activa (api.creador_empresa_nueva) y «Unir» agrupa empresas del mismo dueño (api.creador_grupo_guardar).
+   - v618 (C24): «＋ Nuevo» crea la empresa con la app ya activa (api.creador_empresa_nueva) y «Unir» agrupa empresas del mismo dueño (api.creador_grupo_guardar).
      El listado sale por grupos. El dueño recibe acceso a cada empresa con core-accesos (core.propietario + administración de la app) y, si tiene 2 o más,
      cambia entre ellas con el mismo botón de arriba (sale de mi_contexto: 0 consultas).
    - Interruptor de apagado: localStorage nxe_off = 1 → la app se comporta como antes de v613. */
