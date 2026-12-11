@@ -72,7 +72,7 @@ export function papel({ ctx, doc, f, calc, det, formato = "carta" }) {
     const conceptos = est.conceptos ?? [], bsDe = (l) => { const k = l.concepto_id ? conceptos.find((x) => x.id === l.concepto_id) : conceptos.find((x) => String(x.descripcion).trim().toLowerCase() === String(l.descripcion ?? "").trim().toLowerCase()); return k ? (k.tipo === "bien" ? "B" : "S") : "S"; };
     const comercial = emp.nombre_comercial || establecimiento?.nombre || emp.nombre, num = (v) => (v == null || v === "" ? "—" : quetzales(v).replace(/^Q\s?/, ""));
     const col = (rot, filas) => h("div", { class: "pc-col" }, h("small", {}, rot), ...filas.filter(Boolean).map(([t, neg]) => h(neg ? "strong" : "span", {}, t)));
-    return h("div", { class: `papel papel-carta papel-corp${formato === "a4" ? " papel-a4" : ""}${anu ? " papel-" + anu : ""}`, "data-vista": "previa", "data-formato": formato, "data-diseno": "corporativa" },
+    return h("div", { class: `papel papel-carta papel-corp${formato === "a4" ? " papel-a4" : formato === "mediacarta" ? " papel-mc" : ""}${anu ? " papel-" + anu : ""}`, "data-vista": "previa", "data-formato": formato, "data-diseno": "corporativa" },
       certificado && !sim ? null : h("div", { class: "marca-agua", "aria-hidden": "true" }, rotulo), selloAnu, bandaAnu,
       h("div", { class: "pc-cab" }, h("strong", { class: "pc-com" }, comercial),
         h("div", { class: "pc-tit" }, h("strong", {}, tit.toUpperCase()), h("span", {}, certificado ? `Serie ${doc.serie} · No. ${doc.numero_fiscal}` : `Borrador ${referencia} · aún no certificada`), h("small", {}, "Documento Tributario Electrónico"))),
@@ -91,9 +91,9 @@ export function papel({ ctx, doc, f, calc, det, formato = "carta" }) {
         h("div", { class: "pc-tot" }, c ? [h("div", {}, h("span", {}, "Subtotal"), h("span", { class: "num" }, quetzales(c.subtotal))), h("div", {}, h("span", {}, "Descuentos"), h("span", { class: "num" }, quetzales(c.descuento_total))),
           ...(iva.sinIva || iva.exento ? [] : [h("div", {}, h("span", {}, "IVA 12 % (incluido)"), h("span", { class: "num" }, quetzales(iva.iva)))]), h("div", { class: "pc-total" }, h("strong", {}, "TOTAL"), h("strong", { class: "num" }, quetzales(iva.total)))] : h("p", { class: "mut" }, "Completa los importes para ver los totales."))),
       h("div", { class: "pc-cert" }, h("div", {}, h("strong", {}, certificado ? "Certificado por Digifact ante la SAT" : "Vista previa: aún no certificada"), h("small", {}, certificado ? "El PDF lleva el código QR del verificador de la SAT y los datos del certificador." : "Al certificar se agregan serie, número, autorización, certificador y el código QR de la SAT.")),
-        h("span", { class: "pc-nexa" }, h("small", {}, "Procesado por"), h("b", {}, "N"), h("strong", {}, "Nexa"))));
+        h("span", { class: "pc-nexa" }, h("small", {}, "Procesado por"), h("img", { src: "/web/icons/logo-nexa-64.png", alt: "", width: 18, height: 18 }), h("strong", {}, "Nexa"), h("small", {}, "· ¿Te gusta esta factura? Pide Nexa para tu negocio ·"), h("b", {}, "Tel. 4226 5795"))));
   }
-  return h("div", { class: `papel papel-carta${formato === "a4" ? " papel-a4" : ""}${anu ? " papel-" + anu : ""}`, "data-vista": "previa", "data-formato": formato },
+  return h("div", { class: `papel papel-carta${formato === "a4" ? " papel-a4" : formato === "mediacarta" ? " papel-mc" : ""}${anu ? " papel-" + anu : ""}`, "data-vista": "previa", "data-formato": formato },
     h("div", { class: "marca-agua", "aria-hidden": "true" }, rotulo), selloAnu, bandaAnu,
     h("div", { class: "papel-cab" },
       h("div", { class: "pp-emisor" }, logoMarca(),
@@ -127,7 +127,7 @@ export function ajustarPagina() {
 window.addEventListener("beforeprint", ajustarPagina);   // también cuando se imprime con Ctrl+P / el menú del navegador
 
 /**
- * Vista previa limpia con impresión: elige HOJA CARTA, A4, TICKET 80 mm o TICKET 58 mm; «Imprimir» usa el navegador (PC y móvil) con el tamaño de página del formato elegido;
+ * Vista previa limpia con impresión: elige HOJA CARTA, MEDIA CARTA, A4, TICKET 80 mm o TICKET 58 mm; «Imprimir» usa el navegador (PC y móvil) con el tamaño de página del formato elegido;
  * «PDF» y «Compartir» usan el PDF del servidor (solo con el documento guardado y sin cambios pendientes, para que el PDF coincida con lo que se ve).
  */
 export function vistaPrevia(args) {
@@ -136,7 +136,7 @@ export function vistaPrevia(args) {
   const cont = h("div", { class: "previa-cont" }), aviso = h("p", { class: "mut previa-nota", role: "status" });
   const pintar = () => { cont.replaceChildren(papel({ ...args, formato })); aviso.textContent = guardado ? "" : "Guarda el borrador para generar el PDF; mientras tanto puedes imprimir esta vista."; };
   const opcion = (v, et) => h("label", { class: "seg-op" }, h("input", { type: "radio", name: "formato-impresion", value: v, checked: v === formato, onchange: () => { formato = v; pintar(); } }), h("span", {}, et));
-  const selector = h("div", { class: "seg", role: "radiogroup", "aria-label": "Formato de impresión" }, opcion("carta", "Carta"), opcion("a4", "A4"), opcion("ticket", "Ticket 80 mm"), opcion("ticket58", "Ticket 58 mm"));
+  const selector = h("div", { class: "seg", role: "radiogroup", "aria-label": "Formato de impresión" }, opcion("carta", "Carta"), opcion("mediacarta", "Media carta"), opcion("a4", "A4"), opcion("ticket", "Ticket 80 mm"), opcion("ticket58", "Ticket 58 mm"));
   const nombre = () => enProduccion() && args.doc.estado_fiscal === "certificado" && args.doc.serie ? `FACTURA-NEXA-${args.doc.serie}-${args.doc.numero_fiscal}${formato === "carta" ? "" : `-${formato.toUpperCase()}`}.pdf`.replace(/[^A-Za-z0-9._-]/g, "_") : `${enProduccion() ? "VISTA-PREVIA" : "NO-FISCAL-DEMO"}-${formato.toUpperCase()}-${args.doc.numero_borrador ? codigoBorrador(args.doc.numero_borrador) : "BR"}.pdf`;
   const ruta = () => `/api/documentos/${args.doc.id}/pdf-demo?formato=${formato}`;
   const imprimir = () => {

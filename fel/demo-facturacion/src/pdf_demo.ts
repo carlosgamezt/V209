@@ -4,8 +4,8 @@
 //  · «prueba»: certificado en el ambiente de PRUEBAS de un certificador (Digifact TEST): «DOCUMENTO DE PRUEBAS · SIN VALOR FISCAL».
 //  · «oficial»: solo para documentos certificados DE VERDAD cuando exista la certificación real. Exige serie, número, autorización e importes entregados por el certificador y NUNCA admite una autorización simulada (SIM-…):
 //    este programa no inventa ningún dato fiscal. El servidor no lo usa mientras la emisión real esté deshabilitada.
-export type FormatoPdf = "carta" | "a4" | "ticket" | "ticket58";
-export const FORMATOS_PDF: readonly FormatoPdf[] = ["carta", "a4", "ticket", "ticket58"];
+export type FormatoPdf = "carta" | "mediacarta" | "a4" | "ticket" | "ticket58";
+export const FORMATOS_PDF: readonly FormatoPdf[] = ["carta", "mediacarta", "a4", "ticket", "ticket58"];
 export type ModoPdf = "simulado" | "prueba" | "oficial";
 export interface DatosPdf { empresa: string; nit: string; receptor: string; receptorId: string; fecha: string; numeroBorrador: string; estado: string; serie?: string | null; numero?: string | null; autorizacion?: string | null;
   lineas: { descripcion: string; cantidad: string; precio: string; neto: string; /** B o S (del XML) */ bs?: string; descuento?: string }[]; subtotal: string; descuento: string; base: string;
@@ -29,9 +29,11 @@ export interface DatosPdf { empresa: string; nit: string; receptor: string; rece
     /** Solo recibos. */ tipoRecibo?: string } }
 
 import { codigoQr } from "./qr.ts";
+import { LOGO_NEXA_COLOR, LOGO_NEXA_GRIS, type ImagenJpeg } from "./logo_nexa.ts";
 export const ANCHO_TICKET = 226;   // 80 mm ≈ 226,8 pt
 export const ANCHO_TICKET58 = 164.4;   // 58 mm ≈ 164,4 pt
 export const CARTA = { w: 612, h: 792 };
+export const MEDIA_CARTA = { w: 612, h: 396 };   // media carta horizontal (8.5 × 5.5 in): la mitad de una hoja carta
 export const A4 = { w: 595, h: 842 };
 const latin1 = (s: string) => { let o = ""; for (const ch of s) { const c = ch.codePointAt(0)!; const b = c < 256 ? c : 63; o += b === 40 || b === 41 || b === 92 ? "\\" + String.fromCharCode(b) : b < 32 || b > 126 ? `\\${b.toString(8).padStart(3, "0")}` : ch; } return o; };
 /** Monto a 2 decimales para impuestos y totales (el XML certificado puede traer hasta 6: 9.857143 → 9.86). Aritmética exacta sobre el texto. */
@@ -61,6 +63,10 @@ const TC = (x: number, top: number, t: string, tam: number, rgb: string, rot = 0
 const ROJO = "0.85 0.12 0.18", ROJO_CLARO = "0.97 0.72 0.74", AMBAR = "0.7 0.33 0.04", AMBAR_CLARO = "0.98 0.84 0.6";
 const R = (x: number, top: number, w: number, h: number, rgb: string): Cmd => (H) => `q ${rgb} rg ${x} ${(H - top - h).toFixed(2)} ${w} ${h} re f Q`;
 
+/** Imagen /Im{k} de `lado` pt (esquina superior izquierda en x, top), recortada con esquinas redondeadas como el ícono de la marca. */
+const IMG = (k: number, x: number, top: number, lado: number): Cmd => (H) => { const y = H - top - lado, r = lado * 0.22, c = r * 0.4477, x1 = x + lado, y1 = y + lado, f = (n: number) => n.toFixed(2);
+  return `q ${f(x + r)} ${f(y)} m ${f(x1 - r)} ${f(y)} l ${f(x1 - c)} ${f(y)} ${f(x1)} ${f(y + c)} ${f(x1)} ${f(y + r)} c ${f(x1)} ${f(y1 - r)} l ${f(x1)} ${f(y1 - c)} ${f(x1 - c)} ${f(y1)} ${f(x1 - r)} ${f(y1)} c ${f(x + r)} ${f(y1)} l ${f(x + c)} ${f(y1)} ${f(x)} ${f(y1 - c)} ${f(x)} ${f(y1 - r)} c ${f(x)} ${f(y + r)} l ${f(x)} ${f(y + c)} ${f(x + c)} ${f(y)} ${f(x + r)} ${f(y)} c W n ${f(lado)} 0 0 ${f(lado)} ${f(x)} ${f(y)} cm /Im${k} Do Q`; };
+
 /** QR con módulos de `mod` pt (esquina superior izquierda en x, top); tramos oscuros de cada fila en un solo rectángulo. Devuelve el lado dibujado. */
 const PUNTO_TERMICA = 72 / 203;   // un punto de una impresora térmica de 203 ppp, en pt
 function qrCmd(url: string, x: number, top: number, lado: number, termica: boolean): { cmd: Cmd; lado: number } {
@@ -69,13 +75,16 @@ function qrCmd(url: string, x: number, top: number, lado: number, termica: boole
   return { lado: n * mod, cmd: (H) => `q 0 g ${rs.map((r) => r.replace(/\{Y(\d+)\}/, (_, y) => (H - top - (Number(y) + 1) * mod).toFixed(3))).join(" ")} f Q` };
 }
 
-function ensamblar(W: number, H: number, cmds: Cmd[], pie: Cmd[] = []): Uint8Array { return ensamblarN(W, H, [[...cmds, ...pie]]); }
+function ensamblar(W: number, H: number, cmds: Cmd[], pie: Cmd[] = [], imgs: ImagenJpeg[] = []): Uint8Array { return ensamblarN(W, H, [[...cmds, ...pie]], imgs); }
 /** PDF de una o varias páginas del mismo tamaño (objetos: 1 catálogo, 2 páginas, 3 y 4 fuentes; luego, por página, su objeto y su contenido). */
-function ensamblarN(W: number, H: number, paginas: Cmd[][]): Uint8Array {
+function ensamblarN(W: number, H: number, paginas: Cmd[][], imgs: ImagenJpeg[] = []): Uint8Array {
   const n = paginas.length, objs: string[] = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${paginas.map((_, k) => `${5 + 2 * k} 0 R`).join(" ")}] /Count ${n} >>`,
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"];
+  const im0 = 5 + 2 * n, xo = imgs.length ? ` /XObject << ${imgs.map((_, i) => `/Im${i} ${im0 + i} 0 R`).join(" ")} >>` : "";   // imágenes (logotipo de Nexa) al final, compartidas por todas las páginas
   paginas.forEach((cmds, k) => { const cont = cmds.map((c) => c(H)).join("\n");
-    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + 2 * k} 0 R >>`, `<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`); });
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${xo} >> /Contents ${6 + 2 * k} 0 R >>`, `<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`); });
+  for (const im of imgs) { let b = ""; for (let i = 0; i < im.datos.length; i++) b += String.fromCharCode(im.datos[i]);
+    objs.push(`<< /Type /XObject /Subtype /Image /Width ${im.ancho} /Height ${im.alto} /ColorSpace /${im.gris ? "DeviceGray" : "DeviceRGB"} /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.datos.length} >>\nstream\n${b}\nendstream`); }
   let out = "%PDF-1.4\n"; const pos: number[] = [];
   objs.forEach((o, i) => { pos.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
   const xref = out.length; out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${pos.map((p) => String(p).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
@@ -95,8 +104,11 @@ export function pdfDemo(d: DatosPdf): Uint8Array {
   const { modo, sim } = rotulos(d);
   const f = d.formato ?? "carta";
   if (!FORMATOS_PDF.includes(f)) throw new Error(`Formato de PDF no válido: ${f}`);
-  if (modo === "oficial" && d.fiscal && (f === "carta" || f === "a4")) return cartaCorporativa(d, f === "a4" ? A4 : CARTA);   // producción: diseño «H · Corporativa» con el contenido del XML certificado
-  return f === "ticket" ? ticket(d, modo, sim, ANCHO_TICKET) : f === "ticket58" ? ticket(d, modo, sim, ANCHO_TICKET58) : carta(d, modo, sim, f === "a4" ? A4 : CARTA);
+  if (modo === "oficial" && d.fiscal) {   // producción: diseño «H · Corporativa» con el contenido del XML certificado y el logotipo oficial de Nexa (Carlos, 8 y 11-dic-2026)
+    if (f === "carta" || f === "a4" || f === "mediacarta") return cartaCorporativa(d, f === "a4" ? A4 : f === "mediacarta" ? MEDIA_CARTA : CARTA);
+    return ticketCorporativo(d, f === "ticket58" ? ANCHO_TICKET58 : ANCHO_TICKET);
+  }
+  return f === "ticket" ? ticket(d, modo, sim, ANCHO_TICKET) : f === "ticket58" ? ticket(d, modo, sim, ANCHO_TICKET58) : carta(d, modo, sim, f === "a4" ? A4 : f === "mediacarta" ? MEDIA_CARTA : CARTA);
 }
 
 const BANDA: Record<ModoPdf, string> = { simulado: "DOCUMENTO NO FISCAL · DEMOSTRACIÓN · SIN VALOR FISCAL", prueba: "DOCUMENTO DE PRUEBAS (TEST) · SIN VALOR FISCAL", oficial: "" };
@@ -259,63 +271,130 @@ const fechaHora = (iso: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{
 function cartaCorporativa(d: DatosPdf, dim: { w: number; h: number }): Uint8Array {
   const W = dim.w, H = dim.h, X0 = 40, X1 = W - 40, AN = X1 - X0, paginas: Cmd[][] = []; let c: Cmd[] = []; paginas.push(c);
   const x = d.xml, fiscal = d.fiscal!, titulo = (d.tipo?.titulo ?? "Factura").toUpperCase(), comercial = x?.comercial || d.empresa;
+  // media carta (8.5 × 5.5 in): el mismo diseño con el encabezado y el pie más compactos; lo que no cabe pasa a otra media hoja, nunca se corta
+  const mc = H < 500, V = mc ? { nom: 38, tit: 36, ser: 48, dte: 58, bar: 64, col: 74, cont: 74, paso: 9, lim: 112, tot: 96, pie: 92, qr: 50 } : { nom: 66, tit: 62, ser: 76, dte: 87, bar: 94, col: 112, cont: 112, paso: 10, lim: 172, tot: 152, pie: 142, qr: 78 };
   const encabezado = (cont: boolean) => {
     if (d.anulacion) c.push(TC(d.anulacion === "anulado" ? 70 : 60, d.anulacion === "anulado" ? 560 : 540, d.anulacion === "anulado" ? "ANULADO" : "ANULACION PENDIENTE", d.anulacion === "anulado" ? 96 : 44, d.anulacion === "anulado" ? ROJO_CLARO : AMBAR_CLARO, 28));
-    const tc = Math.min(15, (AN - 300) / anchoF(comercial.slice(0, 48), 1, true)); c.push(T(X0, 66, comercial.slice(0, 48), tc, true));   // sin logotipo: el nombre comercial ocupa su lugar
-    const tt = Math.min(20, 280 / anchoF(titulo, 1, true)); c.push(TDF(X1, 62, titulo, tt, true));
-    c.push(TDF(X1, 76, `Serie ${d.serie} · No. ${d.numero}${cont ? " (continuación)" : ""}`, 8.5, true), TDF(X1, 87, "Documento Tributario Electrónico", 7.5, false, 0.4));
-    c.push(R(X0, 94, AN * 0.72, 4, OSCURO), R(X0 + AN * 0.72, 94, AN * 0.28, 4, AZUL));
+    const tc = Math.min(15, (AN - 300) / anchoF(comercial.slice(0, 48), 1, true)); c.push(T(X0, V.nom, comercial.slice(0, 48), tc, true));   // sin logotipo: el nombre comercial ocupa su lugar
+    const tt = Math.min(20, 280 / anchoF(titulo, 1, true)); c.push(TDF(X1, V.tit, titulo, mc ? Math.min(tt, 16) : tt, true));
+    c.push(TDF(X1, V.ser, `Serie ${d.serie} · No. ${d.numero}${cont ? " (continuación)" : ""}`, 8.5, true), TDF(X1, V.dte, "Documento Tributario Electrónico", 7.5, false, 0.4));
+    c.push(R(X0, V.bar, AN * 0.72, 4, OSCURO), R(X0 + AN * 0.72, V.bar, AN * 0.28, 4, AZUL));
   };
   encabezado(false);
   // tres columnas: emisor, receptor, fechas
   const colW = (AN - 36) / 3, cx = [X0, X0 + colW + 18, X0 + 2 * (colW + 18)], chars = Math.floor(colW / 4.1);
-  const col = (k: number, rot: string, filas: [string, boolean][]) => { c.push(L(cx[k], cx[k] + colW, 112, 0.8, 0.1), T(cx[k], 122, rot, 6.5, false, 0.45)); let y = 133; for (const [t, neg] of filas) for (const s of envolver(t, chars)) { c.push(T(cx[k], y, s, 7.5, neg)); y += 10; } return y; };
+  const col = (k: number, rot: string, filas: [string, boolean][]) => { c.push(L(cx[k], cx[k] + colW, V.col, 0.8, 0.1), T(cx[k], V.col + 10, rot, 6.5, false, 0.45)); let y = V.col + 21; for (const [t, neg] of filas) for (const s of envolver(t, chars)) { c.push(T(cx[k], y, s, 7.5, neg)); y += V.paso; } return y; };
   const y1 = col(0, "Emisor", [[comercial, true], [d.empresa, false], [`NIT ${d.nit}`, false], [`Establecimiento ${x?.establecimiento || "1"}${x?.direccion ? ` · ${x.direccion}` : ""}`, false]]);
   const y2 = col(1, "Receptor", [[d.receptor, true], [d.receptorId, false], ...(x?.receptorDireccion ? [[x.receptorDireccion, false] as [string, boolean]] : [])]);
   const y3 = col(2, "Fechas y moneda", [[`Emisión ${fechaHora(x?.fechaEmision || d.fecha)}`, false], ...(d.certificador?.fecha ? [[`Certificación ${fechaHora(d.certificador.fecha)}`, false] as [string, boolean]] : []), [`Moneda ${x?.moneda || "GTQ"}`, false]]);
   let t = Math.max(y1, y2, y3) + 8;
   c.push(T(X0, t, "Autorización", 6.5, false, 0.45), T(X0, t + 11, String(d.autorizacion), 8.5, true));
   if (d.tipo?.origen) { c.push(T(cx[1] + colW / 2, t, "Documento que se ajusta", 6.5, false, 0.45), T(cx[1] + colW / 2, t + 11, `${d.tipo.origen.tipo} · Serie ${d.tipo.origen.serie} · No. ${d.tipo.origen.numero} · ${d.tipo.origen.fecha}`, 7.5, true)); if (d.tipo.origen.motivo) c.push(T(cx[1] + colW / 2, t + 21, `Motivo: ${d.tipo.origen.motivo}`.slice(0, 70), 7.5)); }
-  t += 32;
+  t += mc ? 26 : 32;
   // tabla de ítems
   const CC = { cant: X0 + 20, desc: X0 + 34, bs: X0 + 318, pu: X0 + 400, des: X0 + 462, tot: X1 - 6 };
   const cabTabla = () => { c.push(R(X0, t, AN, 16, OSCURO), TDF(CC.cant, t + 11, "Cant.", 7, true, 1), T(CC.desc, t + 11, "Descripción", 7, true, 1), T(CC.bs - 6, t + 11, "B/S", 7, true, 1), TDF(CC.pu, t + 11, "P. unitario", 7, true, 1), TDF(CC.des, t + 11, "Descuento", 7, true, 1), TDF(CC.tot, t + 11, "Total", 7, true, 1)); t += 16; };
   cabTabla();
-  const limite = H - 150;
+  const limite = H - V.lim;
   d.lineas.forEach((l, k) => {
-    const partes = envolver(l.descripcion, 58), alto = Math.max(1, partes.length) * 10 + 9;
-    if (t + alto > limite) { c = []; paginas.push(c); encabezado(true); t = 112; cabTabla(); }
+    const partes = envolver(l.descripcion, 58), alto = Math.max(1, partes.length) * 10 + (mc ? 5 : 9);
+    if (t + alto > limite) { c = []; paginas.push(c); encabezado(true); t = V.cont; cabTabla(); }
     if (k % 2 === 1) c.push(R(X0, t, AN, alto, GRIS_F));
-    const yb = t + 12; c.push(TDF(CC.cant, yb, l.cantidad.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""), 8));
+    const yb = t + (mc ? 10 : 12); c.push(TDF(CC.cant, yb, l.cantidad.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""), 8));
     partes.forEach((s, j) => c.push(T(CC.desc, yb + j * 10, s, 8)));
     c.push(T(CC.bs, yb, (l.bs ?? "").slice(0, 1), 8), TDF(CC.pu, yb, a2(l.precio).replace(/\B(?=(\d{3})+(?!\d))/g, ","), 8), TDF(CC.des, yb, a2(l.descuento ?? "0"), 8), TDF(CC.tot, yb, a2(l.neto).replace(/\B(?=(\d{3})+(?!\d))/g, ","), 8));
     t += alto;
   });
   c.push(L(X0, X1, t, 0.5, 0.75));
-  const altoTotales = 40 + fiscal.impuestos.length * 14 + 30, altoFrases = 30 + fiscal.frases.length * 22;
-  if (t + Math.max(altoTotales, altoFrases) + 20 > H - 130) { c = []; paginas.push(c); encabezado(true); t = 112; }
+  const altoTotales = mc ? 16 + (2 + fiscal.impuestos.length) * 12 + 22 : 40 + fiscal.impuestos.length * 14 + 30, altoFrases = mc ? 24 + fiscal.frases.length * 18 : 30 + fiscal.frases.length * 22;
+  if (t + Math.max(altoTotales, altoFrases) + (mc ? 4 : 20) > H - V.tot) { c = []; paginas.push(c); encabezado(true); t = V.cont; }
   // izquierda: total en letras y frases (texto oficial del catálogo SAT); derecha: importes del XML
-  const yIni = t + 18; let yi = yIni;
+  const yIni = t + (mc ? 14 : 18); let yi = yIni;
   c.push(T(X0, yi, "Total en letras", 6.5, false, 0.45)); yi += 10;
   for (const s of envolver(totalEnLetras(fiscal.total), 60)) { c.push(T(X0, yi, s, 7.5, true)); yi += 10; }
   if (fiscal.frases.length) { yi += 8; c.push(T(X0, yi, "Frases", 6.5, false, 0.45)); yi += 10; for (const fr of fiscal.frases) for (const s of envolver(fr, 64)) { c.push(T(X0, yi, s, 7.5)); yi += 10; } }
   for (const a of fiscal.abonos ?? []) { c.push(T(X0, yi, `Abono ${a.numero}: ${q(a.monto)} · vence ${a.vencimiento.split("-").reverse().join("/")}`, 7.5)); yi += 10; }
   const XR = X0 + AN * 0.62; let yr = yIni;
-  const fila = (et: string, v: string) => { c.push(T(XR, yr, et, 8), TDF(X1, yr, v, 8)); yr += 14; };
+  const fila = (et: string, v: string) => { c.push(T(XR, yr, et, 8), TDF(X1, yr, v, 8)); yr += mc ? 12 : 14; };
   fila("Subtotal", q(a2(d.subtotal))); fila("Descuentos", q(a2(d.descuento)));
   for (const im of fiscal.impuestos) fila(im.nombre === "IVA" ? "IVA 12 % (incluido)" : im.nombre.slice(0, 22), q(a2(im.monto)));
   c.push(R(XR - 6, yr - 4, X1 - XR + 6, 20, AZUL), T(XR, yr + 10, "TOTAL", 9, true, 1), TDF(X1 - 6, yr + 10, q(a2(fiscal.total)), 9, true, 1));
   // pie: QR del verificador de la SAT y datos del certificador (del XML); procesado por Nexa
-  const pieTop = H - 118, lado = 78;
-  const pie: Cmd[] = [R(X0, pieTop, AN, lado + 16, GRIS_F)];
-  if (d.qr) pie.push(qrCmd(d.qr, X0 + 10, pieTop + 8, lado, false).cmd);
-  const tx = X0 + (d.qr ? lado + 24 : 12); let yp = pieTop + 26;
+  const pieTop = H - V.pie, lado = V.qr, ap = mc ? 7 : 8;
+  const pie: Cmd[] = [R(X0, pieTop, AN, lado + 2 * ap, GRIS_F)];
+  if (d.qr) pie.push(qrCmd(d.qr, X0 + 10, pieTop + ap, lado, false).cmd);
+  const tx = X0 + (d.qr ? lado + 24 : 12); let yp = pieTop + (mc ? 16 : 26);
   if (d.certificador) { pie.push(T(tx, yp, `Certificador: ${d.certificador.nombre}${d.certificador.nit ? ` · NIT ${d.certificador.nit}` : ""}`.slice(0, 80), 7, true)); yp += 11; }
   pie.push(T(tx, yp, `Autorización ${d.autorizacion}`, 6.5, false, 0.3)); yp += 10;
   pie.push(T(tx, yp, `Serie ${d.serie} · Número ${d.numero}${d.certificador?.fecha ? ` · Certificado el ${fechaHora(d.certificador.fecha)}` : ""}`, 6.5, false, 0.3)); yp += 12;
-  if (d.qr) pie.push(T(tx, yp, "Verifica este documento escaneando el código QR en el portal de la SAT.", 6, false, 0.45));
-  pie.push(T(X0, H - 14, "Representación impresa de un Documento Tributario Electrónico (FEL) certificado.", 6, false, 0.5));
-  pie.push(TDF(X1 - 52, pieTop + 50, "Procesado por", 6.5, false, 0.45), R(X1 - 46, pieTop + 40, 12, 12, "0.788 0.957 0.475"), T(X1 - 43.3, pieTop + 49.5, "N", 8, true), T(X1 - 30, pieTop + 50, "Nexa", 8.5, true));
-  const n = paginas.length, num = (k: number): Cmd => (h) => TDF(X1, h - 16, `Hoja ${k + 1} de ${n}`, 7, false, 0.45)(h);
-  return ensamblarN(W, H, paginas.map((cm, k) => [...cm, ...(k === n - 1 ? pie : []), ...(n > 1 ? [num(k)] : [])]));
+  if (d.qr) { pie.push(T(tx, yp, "Verifica este documento escaneando el código QR en el portal de la SAT.", 6, false, 0.45)); yp += 9; }
+  pie.push(T(tx, yp, "Representación impresa de un Documento Tributario Electrónico (FEL) certificado.", 6, false, 0.45));
+  // franja final (opción 3, Carlos 11-dic-2026): «Procesado por» + logotipo OFICIAL de Nexa + invitación y teléfono de contacto, separada de los datos de la SAT y del certificador
+  const fTop = pieTop + lado + 2 * ap + (mc ? 4 : 8), lg = mc ? 14 : 16, ym = fTop + (mc ? 3 : 6) + lg / 2;
+  pie.push(L(X0, X1, fTop, 0.5, 0.8));
+  pie.push(...franjaNexa((W) => W / 2, ym, lg, mc ? 6.5 : 7.5, W));
+  const n = paginas.length, num = (k: number): Cmd => (h) => TDF(X1, mc ? 16 : 24, `Hoja ${k + 1} de ${n}`, mc ? 6 : 7, false, 0.45)(h);   // arriba a la derecha: el pie lleva la franja de Nexa
+  return ensamblarN(W, H, paginas.map((cm, k) => [...cm, ...(k === n - 1 ? pie : []), ...(n > 1 ? [num(k)] : [])]), [LOGO_NEXA_COLOR]);
+}
+
+// ───────── Ticket OFICIAL · estilo «Centrado» del catálogo, a juego con «H · Corporativa» ─────────
+// Solo negro (térmica): nombre comercial arriba, datos fiscales del XML certificado, QR grande, certificador y «Procesado por» con el logotipo OFICIAL de Nexa (Carlos, 11-dic-2026).
+/** Franja «Procesado por [logo] Nexa · ¿Te gusta esta factura? Pide Nexa para tu negocio · Tel. 4226 5795», centrada en `cx(W)` a la altura media `ym`. */
+const LEMA_NEXA = "¿Te gusta esta factura? Pide Nexa para tu negocio", TEL_NEXA = "Tel. 4226 5795";
+function franjaNexa(cx: (W: number) => number, ym: number, lg: number, tam: number, W: number): Cmd[] {
+  const p1 = "Procesado por", p2 = "Nexa", p3 = `·  ${LEMA_NEXA}  ·`, p4 = TEL_NEXA, sep = 5;
+  const a1 = anchoF(p1, tam), a2 = anchoF(p2, tam + 2, true), a3 = anchoF(p3, tam), a4 = anchoF(p4, tam, true), tot = a1 + sep + lg + 4 + a2 + sep + a3 + sep + a4;
+  let x = cx(W) - tot / 2; const yb = ym + tam * 0.36, out: Cmd[] = [];
+  out.push(T(x, yb, p1, tam, false, 0.35)); x += a1 + sep; out.push(IMG(0, x, ym - lg / 2, lg)); x += lg + 4; out.push(T(x, ym + (tam + 2) * 0.36, p2, tam + 2, true)); x += a2 + sep;
+  out.push(T(x, yb, p3, tam, false, 0.25)); x += a3 + sep; out.push(T(x, yb, p4, tam, true)); return out;
+}
+
+function ticketCorporativo(d: DatosPdf, W: number): Uint8Array {
+  const M = W < 200 ? 6 : 8, X2 = W - M, U = X2 - M, chico = W < 200, c: Cmd[] = [], x = d.xml, fiscal = d.fiscal!;
+  const titulo = (d.tipo?.titulo ?? "Factura").toUpperCase(), comercial = x?.comercial || d.empresa;
+  let t = 10;
+  const n = (tam: number, neg = false) => Math.max(10, Math.floor(U / (tam * (neg ? 0.56 : 0.52))));
+  const centro = (txt: string, tam: number, neg = false, gris = 0, paso = tam + 2.5) => { for (const s of envolver(txt, n(tam, neg))) { c.push(T(Math.max(M, (W - anchoF(s, tam, neg)) / 2), t + tam, s, tam, neg, gris)); t += paso; } };
+  const izq = (txt: string, tam: number, neg = false, gris = 0, paso = tam + 2.5) => { for (const s of envolver(txt, n(tam, neg))) { c.push(T(M, t + tam, s, tam, neg, gris)); t += paso; } };
+  const kv = (k: string, v: string, tam = 7.5, neg = false) => { c.push(T(M, t + tam, k, tam), TDF(X2, t + tam, v, tam, true)); t += tam + (neg ? 5 : 3); };
+  const raya = (g = 0.6) => { t += 3; c.push(L(M, X2, t, g, 0)); t += 6; };
+  if (d.anulacion) { c.push(R(M, t, U, 20, "0 0 0"), T(M + 6, t + 14, d.anulacion === "anulado" ? "DOCUMENTO ANULADO" : "ANULACION PENDIENTE", 9.5, true, 1)); t += 24;
+    if (d.fechaAnulacion && d.anulacion === "anulado") { centro(`Anulado el ${d.fechaAnulacion}`, 7.5, true); t += 2; } }
+  centro(comercial, chico ? 10 : 11.5, true, 0, chico ? 12 : 13.5);
+  if (d.empresa && d.empresa !== comercial) centro(d.empresa, 7.5);
+  centro(`NIT ${d.nit}`, 7.5);
+  centro(`Establecimiento ${x?.establecimiento || "1"}${x?.direccion ? ` · ${x.direccion}` : ""}`, 6.5, false, 0.2);
+  raya();
+  centro(titulo, chico ? 10.5 : 12, true, 0, chico ? 13 : 14.5); centro("Documento Tributario Electrónico", 6.5, false, 0.2); t += 3;
+  kv("Serie", String(d.serie)); kv("Número", String(d.numero));
+  izq("Autorización", 7.5); izq(String(d.autorizacion), chico ? 6.5 : 7, true, 0, chico ? 8.5 : 9);
+  kv("Emisión", fechaHora(x?.fechaEmision || d.fecha));
+  if (d.certificador?.fecha) kv("Certificación", fechaHora(d.certificador.fecha));
+  kv("Moneda", x?.moneda || "GTQ");
+  raya();
+  izq(d.receptor, 8, true); izq(d.receptorId, 7.5); if (x?.receptorDireccion) izq(x.receptorDireccion, 7);
+  if (d.tipo?.origen) { t += 2; izq(`Ajusta a: ${d.tipo.origen.tipo} · Serie ${d.tipo.origen.serie} · No. ${d.tipo.origen.numero} (${d.tipo.origen.fecha})`, 7, true); if (d.tipo.origen.motivo) izq(`Motivo: ${d.tipo.origen.motivo}`, 7); }
+  raya();
+  for (const l of d.lineas.slice(0, 200)) {
+    izq(l.descripcion, 7.5, true);
+    const iz = `${l.cantidad.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") || "0"} x ${q(a2(l.precio))}${l.bs ? ` · ${l.bs.slice(0, 1)}` : ""}`, nt = q(a2(l.neto));
+    if (M + ancho(iz, 7.5) + ancho(nt, 7.5) + 12 > X2) { c.push(T(M, t + 7.5, iz, 7.5), TDF(X2, t + 18, nt, 7.5, true)); t += 23; }
+    else { c.push(T(M, t + 7.5, iz, 7.5), TDF(X2, t + 7.5, nt, 7.5, true)); t += 12; }
+  }
+  raya();
+  kv("Subtotal", q(a2(d.subtotal))); kv("Descuentos", q(a2(d.descuento)));
+  for (const im of fiscal.impuestos) kv(im.nombre === "IVA" ? "IVA 12 % (incluido)" : im.nombre.slice(0, 24), q(a2(im.monto)));
+  t += 2; c.push(L(M, X2, t, 1.6, 0)); t += 3; const tt = chico ? 11 : 13; c.push(T(M, t + tt, "TOTAL", tt, true), TDF(X2, t + tt, q(a2(fiscal.total)), tt, true)); t += tt + 5; c.push(L(M, X2, t, 1.6, 0)); t += 5;
+  izq(totalEnLetras(fiscal.total), 6.5, false, 0.2);
+  for (const a of fiscal.abonos ?? []) izq(`Abono ${a.numero}: ${q(a.monto)} · vence ${a.vencimiento.split("-").reverse().join("/")}`, 7);
+  if (fiscal.frases.length) { raya(); for (const fr of fiscal.frases) centro(fr, 7, true); }
+  if (d.qr) { t += 8; const lado = Math.min(140, U * 0.85), g0 = qrCmd(d.qr, 0, 0, lado, true), g = qrCmd(d.qr, (W - g0.lado) / 2, t, lado, true); c.push(g.cmd); t += g.lado + 6; centro("Verifica este documento en el portal de la SAT", chico ? 6.5 : 7.5, true); }
+  raya();
+  centro("Representación impresa de un Documento Tributario Electrónico (FEL) certificado.", 6.2, false, 0.25);
+  if (d.certificador) { t += 1; centro(`Certificador: ${d.certificador.nombre}`, 7, true); if (d.certificador.nit) centro(`NIT ${d.certificador.nit}`, 7); }
+  // «Procesado por» + logotipo oficial de Nexa, centrados
+  t += 6; const lg = chico ? 14 : 16, a1 = anchoF("Procesado por", 7), a2n = anchoF("Nexa", 9.5, true), tot = a1 + 5 + lg + 4 + a2n, x0 = (W - tot) / 2;
+  c.push(T(x0, t + lg / 2 + 2.5, "Procesado por", 7, false, 0.25), IMG(0, x0 + a1 + 5, t, lg), T(x0 + a1 + 5 + lg + 4, t + lg / 2 + 3.4, "Nexa", 9.5, true)); t += lg + 6;
+  centro("¿Te gusta esta factura?", chico ? 7 : 7.5); centro("Pide Nexa para tu negocio", chico ? 7 : 7.5); centro(TEL_NEXA, chico ? 8.5 : 9.5, true); t += 8;
+  return ensamblar(W, Math.ceil(t), c, [], [LOGO_NEXA_GRIS]);
 }

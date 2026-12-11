@@ -272,6 +272,7 @@ button.it:hover{border-color:var(--pri)}.it-fijo{cursor:default}
 @page ticket{size:80mm 297mm;margin:3mm}   /* respaldo: el alto exacto del ticket lo fija vista_previa.js al imprimir (los navegadores no admiten «80mm auto») */
 @page carta{size:letter;margin:12mm}
 @page a4{size:A4;margin:12mm}
+@page mediacarta{size:8.5in 5.5in;margin:8mm}
 @page ticket58{size:58mm 297mm;margin:3mm}   /* respaldo: el alto exacto lo fija vista_previa.js al imprimir */
 @media print{
   #app,#toasts,.cab-demo,.nav-movil,.pie-demo{display:none!important}
@@ -281,7 +282,7 @@ button.it:hover{border-color:var(--pri)}.it-fijo{cursor:default}
   .modal-cuerpo{overflow:visible!important;padding:0!important;display:block!important}.previa-cont{display:block!important;overflow:visible!important;padding:0!important}
   .papel{border:0!important;box-shadow:none!important;margin:0 auto!important;border-radius:0!important}
   .papel-carta{page:carta}.papel-ticket{page:ticket;width:74mm!important;max-width:none!important;padding:0!important}
-  .papel-a4{page:a4}.papel-ticket58{page:ticket58;width:52mm!important}
+  .papel-a4{page:a4}.papel-ticket58{page:ticket58;width:52mm!important}.papel-mc{page:mediacarta;font-size:10px!important;gap:6px!important}
 }
 /* móvil: encabezado y formulario compactos (menos altura, sin tarjetas enormes) */
 @media(max-width:900px){
@@ -785,5 +786,5 @@ input[readonly]{background:var(--soft);color:var(--mut)}
 .papel-corp .pc-tot>div{display:flex;justify-content:space-between;padding:3px 0}
 .papel-corp .pc-total{background:#0071E3;color:#fff;padding:8px 10px!important;margin-top:4px;font-size:14px}
 .papel-corp .pc-cert{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#f5f5f7;border-radius:10px;padding:12px 14px}
-.papel-corp .pc-nexa{display:flex;align-items:center;gap:6px}.papel-corp .pc-nexa b{background:#C9F479;color:#111;border-radius:4px;padding:0 4px;font-size:11px}
+.papel-corp .pc-nexa{display:flex;align-items:center;gap:6px}.papel-corp .pc-nexa{flex-wrap:wrap}.papel-corp .pc-nexa img{display:block;width:18px;height:18px;border-radius:4px}.papel-corp .pc-nexa b{font-size:11px}
 @media (max-width:560px){.papel-corp .pc-info,.papel-corp .pc-pie{grid-template-columns:1fr}.papel-corp .pc-tit{align-items:flex-start;text-align:left}}

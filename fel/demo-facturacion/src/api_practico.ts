@@ -260,7 +260,7 @@ export function crearPractico(bd: BdDemo, d: Deps) {
       }
       if (m === "GET" && (r = /^\/api\/documentos\/([^/]+)\/pdf-demo$/.exec(ruta))) {
         if (!(await c.permisos()).includes("borradores.ver")) throw new ErrorPr(403, "No tienes permiso para ver documentos", "no_autorizado");
-        const fmt = c.url.searchParams.get("formato") ?? "carta"; if (!FORMATOS_PDF.includes(fmt as FormatoPdf)) throw new ErrorPr(400, "Formato no válido: usa «carta», «a4», «ticket» o «ticket58»", "entrada_invalida");
+        const fmt = c.url.searchParams.get("formato") ?? "carta"; if (!FORMATOS_PDF.includes(fmt as FormatoPdf)) throw new ErrorPr(400, "Formato no válido: usa «carta», «mediacarta», «a4», «ticket» o «ticket58»", "entrada_invalida");
         const { bytes, borrador } = await pdfNexaDe(c.id(r[1]), fmt as FormatoPdf);
         return new Response(bytes as unknown as BodyInit, { headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename="NO-FISCAL-DEMO-${fmt.toUpperCase()}-BR-${borrador}.pdf"`, "cache-control": "no-store", "x-content-type-options": "nosniff" } });
       }
