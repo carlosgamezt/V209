@@ -174,6 +174,13 @@ main{padding:16px max(4vw,16px) calc(150px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){.pbar i{animation-duration:2.5s}}
 textarea.autoh{resize:none;overflow:hidden;line-height:1.35;min-height:44px;display:block}
 </style>
+<style>/* v615 · Ajustes → Opciones con interruptores (cada restaurante activa lo que necesita) */
+.opc{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.opc>span{display:flex;flex-direction:column;gap:2px}.opc small{color:var(--mut);font-size:13px;line-height:1.35}
+label.opc input.sw{appearance:none;border:0;padding:0;box-sizing:border-box;box-shadow:none;outline:0;-webkit-appearance:none;flex:0 0 auto;width:51px;height:31px;border-radius:31px;background:#e9e9eb;position:relative;cursor:pointer;transition:background .2s ease;margin:0}
+label.opc input.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s cubic-bezier(.3,.7,.4,1)}
+label.opc input.sw:checked{background:var(--ok)}label.opc input.sw:checked::after{transform:translateX(20px)}label.opc input.sw:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+</style>
 <style>/* v614 · barra superior en el teléfono con «‹ NEXA» y la versión (en PC siguen en el menú lateral) */
 .rtop{display:none}
 @media(max-width:900px){.app{grid-template-rows:auto minmax(0,1fr)}.rtop{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) max(4vw,16px) 8px;background:rgba(255,255,255,.85);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--line);min-width:0}.rtop b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body.demo .rtop{display:none}}
@@ -216,7 +223,7 @@ caja:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/>
 gestion:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>'};
 /* permisos por rol: copia del manifiesto SOLO para mostrar u ocultar botones; el servidor vuelve a exigir cada permiso */
 const ROLES={administrador:['salon.ver','comanda.tomar','cocina.operar','barra.operar','caja.cobrar','caja.operar','comanda.anular','carta.gestionar','reportes.ver'],encargado:['salon.ver','comanda.tomar','cocina.operar','barra.operar','caja.cobrar','caja.operar','comanda.anular','reportes.ver'],mesero:['salon.ver','comanda.tomar'],cocina:['cocina.operar'],bartender:['barra.operar'],cajero:['salon.ver','caja.cobrar','caja.operar','reportes.ver'],lector:['salon.ver','reportes.ver']};
-const VIEWS=[['salon','Salón',p=>p['salon.ver']||p['comanda.tomar']||p['caja.cobrar']],['comanda','Comanda',p=>p['comanda.tomar']],['cocina','Cocina',p=>p['cocina.operar']],['barra','Barra',p=>p['barra.operar']],['caja','Caja',p=>p['caja.cobrar']||p['caja.operar']],['gestion','Carta',p=>p['carta.gestionar']]];
+const VIEWS=[['salon','Mesas',p=>p['salon.ver']||p['comanda.tomar']||p['caja.cobrar']],['comanda','Pedido',p=>p['comanda.tomar']],['cocina','Cocina',p=>p['cocina.operar']],['barra','Barra',p=>p['barra.operar']],['caja','Caja',p=>p['caja.cobrar']||p['caja.operar']],['gestion','Ajustes',p=>p['carta.gestionar']]];
 const S={sb:null,demo:false,me:null,emp:null,empNombre:'',P:{},v:null,mesa:null,cuenta:null,cat:null,caja:null,split:'una',n:2,partes:{},sel:{},tip:null,pay:'efectivo',recv:'',mix:{efectivo:'',tarjeta:'',transferencia:''},aut:'',nit:'',nitName:'',nitSt:null,gtab:'carta',ver:'',busy:false,felItems:{},felEtq:{},felT:null};
 let D={config:{propina:10,cocina:[10,15],barra:[4,7]},mesas:[],productos:[],cuentas:[],lineas:[],comandas:[],turno:null,pagos:[],since:{}};
 const puede=k=>!!S.P[k];
@@ -365,15 +372,15 @@ function vSalon(){
   const zonas=[...new Set(D.mesas.map(m=>m.zona))];
   const llevar=D.cuentas.filter(c=>!c.mesa_id);
   const ventas=D.pagos.reduce((a,p)=>a+Number(p.consumo),0);
-  if(!D.mesas.length)return `<div class="top"><h1>Salón</h1></div><div class="card empty">Todavía no hay mesas.${puede('carta.gestionar')?' Agrégalas en <b>Carta → Mesas</b> o carga el ejemplo.':' Pide al administrador que las agregue.'}</div>`;
-  return `<div class="top"><h1>Salón</h1><div class="right">${puede('comanda.tomar')?'<button class="btn sm" data-act="llevar">＋ Para llevar</button>':''}</div><div class="sub">${puede('comanda.tomar')?'Toca una mesa libre para abrirla. ':''}El borde verde avisa que hay platos listos para servir.</div></div>
+  if(!D.mesas.length)return `<div class="top"><h1>Mesas</h1></div><div class="card empty">Todavía no hay mesas.${puede('carta.gestionar')?' Agrégalas en <b>Ajustes → Mesas</b> o carga el ejemplo.':' Pide al administrador que las agregue.'}</div>`;
+  return `<div class="top"><h1>Mesas</h1><div class="right">${puede('comanda.tomar')?'<button class="btn sm" data-act="llevar">＋ Para llevar</button>':''}</div><div class="sub">${puede('comanda.tomar')?'Toca una mesa libre para abrirla. ':''}El borde verde avisa que hay platos listos para servir.</div></div>
   <div class="kpis">
    <div class="card kpi"><div class="l">Mesas ocupadas</div><div class="v">${occ.length} de ${D.mesas.length}</div><div class="d">${g} comensales</div></div>
    <div class="card kpi"><div class="l">Cuentas abiertas</div><div class="v money">${q(open)}</div><div class="d">${D.cuentas.length} sin cobrar</div></div>
    <div class="card kpi"><div class="l">En preparación</div><div class="v">${pendientes('cocina')+pendientes('barra')}</div><div class="d">${pendientes('cocina')} cocina · ${pendientes('barra')} barra</div></div>
    ${puede('caja.cobrar')||puede('reportes.ver')?`<div class="card kpi"><div class="l">Ventas del turno</div><div class="v money">${q(ventas)}</div><div class="d">${D.turno?'turno abierto':'sin turno abierto'}</div></div>`:''}
   </div>
-  <div class="legend">${Object.values(mesaState).map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')}</div>
+  <div class="legend">${Object.entries(mesaState).filter(([k])=>k!=='limpiar'||D.config.limpiar||D.mesas.some(m=>m.estado==='limpiar')).map(([,[n,c]])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')}</div>
   ${zonas.map(z=>`<div class="zone"><h3>${esc(z)}</h3><div class="floor">${D.mesas.filter(m=>m.zona===z).map(m=>{
     const [sn,col]=mesaState[m.estado]||mesaState.libre;const c=m.cuenta_id&&C_(m.cuenta_id);const ready=c&&lineasDe(c.id).some(l=>l.estado==='listo');
     return `<button class="mesa ${m.estado} ${m.redonda?'round':''} ${ready?'listo':''}" data-mesa="${m.id}"><span class="dot" style="background:${col}"></span><span class="nm">${esc(m.codigo)}</span>
@@ -387,7 +394,7 @@ function vComanda(){
   const abiertas=D.cuentas;
   if(!S.cuenta||!C_(S.cuenta))S.cuenta=abiertas[0]?abiertas[0].id:null;
   const c=S.cuenta&&C_(S.cuenta);
-  if(!c)return `<div class="top"><h1>Comanda</h1></div><div class="card empty">No hay mesas abiertas. Abre una desde el <button class="btn sm" data-go="salon">Salón</button></div>`;
+  if(!c)return `<div class="top"><h1>Pedido</h1></div><div class="card empty">No hay mesas abiertas. Abre una desde <button class="btn sm" data-go="salon">Mesas</button></div>`;
   const ls=lineasDe(c.id);const nuevos=ls.filter(l=>l.estado==='nuevo'),env=ls.filter(l=>l.estado!=='nuevo');
   const cats=[...new Set(D.productos.filter(p=>p.activo).map(p=>p.categoria))];if(!S.cat||!cats.includes(S.cat))S.cat=cats[0];
   const lineHTML=l=>`<div class="line ${l.estado==='anulado'?'anul':''}"><span class="t">${l.cantidad} × ${esc(l.nombre)}</span><span class="money">${q(l.precio*l.cantidad)}</span>
@@ -396,7 +403,7 @@ function vComanda(){
   const n=nuevos.length;
   $('#sendbar').hidden=false;
   $('#sendbar').innerHTML=`<button class="btn" data-act="cuenta" ${env.length&&c.estado!=='cuenta'?'':'disabled'}>Pedir cuenta</button><button class="btn pri" data-act="send" ${n?'':'disabled'}>Enviar ${n?'('+n+')':''}</button>`;
-  return `<div class="top"><h1>Comanda · ${esc(c.etiqueta)}</h1><div class="sub">${c.comensales} comensales · mesero ${esc(c.mesero_nombre||'—')} · abierta hace ${mins(c.abierta_en)} min${c.estado==='cuenta'?' · <b style="color:var(--warn)">pidió la cuenta</b>':''}</div></div>
+  return `<div class="top"><h1>Pedido · ${esc(c.etiqueta)}</h1><div class="sub">${c.comensales} comensales · mesero ${esc(c.mesero_nombre||'—')} · abierta hace ${mins(c.abierta_en)} min${c.estado==='cuenta'?' · <b style="color:var(--warn)">pidió la cuenta</b>':''}</div></div>
   <div class="chips">${abiertas.map(x=>`<button class="chip ${x.id===c.id?'on':''}" data-tab="${x.id}">${esc(x.etiqueta)}</button>`).join('')}</div>
   <div class="grid2"><div>
    <div class="chips">${cats.map(k=>`<button class="chip ${S.cat===k?'on':''}" data-cat="${esc(k)}">${esc(k)}</button>`).join('')}</div>
@@ -493,10 +500,11 @@ function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid);if(!p)return;c
    ${!S.demo&&!felOn()&&S.felT?`<div class="note" style="margin:0 0 10px;color:#b42318;background:#fef3f2;border-radius:10px;padding:8px 10px">Factura integrada no disponible: ${esc(S.felT.motivo||(S.felT.habilitado&&!S.felT.puedeCertificar?'tu rol no puede cobrar en caja.':'sin respuesta del servidor.'))} <button class="btn sm" data-freint="1">Reintentar</button></div>`:''}
    ${felOn()?'<p class="note" style="margin-top:0"><span class="tag t-warn">PRUEBAS</span> Factura de prueba (Digifact TEST): no tiene validez fiscal. Escribe el NIT o el DPI y el nombre aparece solo.</p>':'<p class="note" style="margin-top:0"><b>Se certifica de verdad ante la SAT.</b> Se abre NEXA FEL con el cliente y los productos ya llenos; ahí revisas, eliges si va por WhatsApp y tocas Certificar.</p>'}
    <div class="row"><div class="fld" style="flex:1"><label for="fnit">NIT o DPI</label><input id="fnit" placeholder="Vacío = CF · NIT o DPI" value="${esc(p.nit&&p.nit!=='CF'?p.nit:'')}"><div class="pst" id="fnit-st"></div></div></div><div class="fld"><label for="fnom">Nombre</label><textarea id="fnom" class="autoh" rows="1" maxlength="120" placeholder="Opcional si es CF">${esc(p.nombre||'')}</textarea></div>
+   ${waAuto()?'<div class="fld"><label for="fwa0">WhatsApp del cliente</label><input id="fwa0" inputmode="tel" placeholder="Opcional · la factura se envía sola al certificar"></div>':''}
    ${it.map(l=>`<div class="tot"><span>${l.c} × ${esc(l.d)}</span><span class="money">${q(l.c*l.p)}</span></div>`).join('')}
    <div class="tot big"><span>Total de la factura</span><span class="money">${q(T)}</span></div>
-   ${Number(p.propina)>0&&!D.config.propina_fel?`<p class="note">La propina (${q(p.propina)}) no va en la factura; queda en el cobro. Se cambia en Carta → Ajustes.</p>`:''}
-   ${felOn()?`<div class="row" style="margin-top:6px"><button class="btn" style="flex:1" data-x="1">${recien?'Solo recibo':'Después'}</button><button class="btn pri" style="flex:1.4" data-fprueba="1">Certificar factura de prueba</button></div>
+   ${Number(p.propina)>0&&!D.config.propina_fel?`<p class="note">La propina (${q(p.propina)}) no va en la factura; queda en el cobro. Se cambia en Ajustes → Opciones.</p>`:''}
+   ${felOn()?`<div class="row" style="margin-top:6px"><button class="btn" style="flex:1" data-x="1">${recien?'Solo recibo':'Después'}</button><button class="btn pri" style="flex:1.4" data-fprueba="1">Certificar factura</button></div>
    <p class="note" style="margin:10px 0 0">Factura real: <a href="${FEL_URL}" target="_blank" rel="noopener" data-abre="1">abrir en NEXA FEL</a> · <a href="#" data-anota="1">anotar serie y número</a></p>`:`<div class="row" style="margin-top:6px"><button class="btn" style="flex:1" data-x="1">${recien?'Solo recibo':'Después'}</button><a class="btn pri" style="flex:1.4;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="${FEL_URL}" data-abre="1">Abrir en NEXA FEL</a></div>
    <button class="btn full" style="margin-top:8px" data-anota="1">Ya la certifiqué: anotar serie y número</button>`}`);
   if(felOn()&&$('#fnit').value.trim()&&!$('#fnom').value.trim())autoNombre($('#fnit'));
@@ -505,13 +513,14 @@ function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid);if(!p)return;c
     if(b.dataset.freint){S.felT=null;b.disabled=true;b.textContent='…';await felEstado();return felModal(pid,recien)}
     if(b.dataset.fbus){const nit=($('#fnit').value||'').trim().toUpperCase().replace(/[^0-9K]/g,'');const n=await nitBuscar(nit,b);if(n)$('#fnom').value=n;return}
     if(b.dataset.fprueba){const nit=($('#fnit').value||'CF').trim().toUpperCase().replace(/[^0-9KCF]/g,'')||'CF',nom=$('#fnom').value.trim();
-      const rec=nit==='CF'?{tipoId:'CF',nombre:nom}:/^\d{13}$/.test(nit)?{tipoId:'CUI',id:nit,nombre:nom}:{tipoId:'NIT',id:nit,nombre:nom};if(rec.tipoId!=='CF'&&nom.length<2)return toast('Espera el nombre o escríbelo',true);
+      const tel=waAuto()&&$('#fwa0')?($('#fwa0').value||'').replace(/\D/g,''):'';if(tel&&tel.length<8)return toast('El WhatsApp lleva 8 dígitos (o déjalo vacío)',true);const rec=nit==='CF'?{tipoId:'CF',nombre:nom}:/^\d{13}$/.test(nit)?{tipoId:'CUI',id:nit,nombre:nom}:{tipoId:'NIT',id:nit,nombre:nom};if(rec.tipoId!=='CF'&&nom.length<2)return toast('Espera el nombre o escríbelo',true);
       b.disabled=true;b.textContent='Certificando…';let pc=$('#fcert-st');if(!pc){pc=document.createElement('div');pc.className='pst';pc.id='fcert-st';b.closest('.row').after(pc)}pc.innerHTML=pstHtml({k:'busca',t:'Certificando con Digifact (pruebas)…'});try{const r=await felFn({accion:'emitir',pago:pid,receptor:rec,confirmacion:'CERTIFICAR-TEST'});
         if(!r.documento||r.documento.estadoFiscal!=='certificado'){toast(r.operacion==='desconocida'?'Digifact no respondió a tiempo. No la emitas de nuevo; revisa en unos minutos.':'No se certificó.',true);close();return}
-        try{await A.sync()}catch(_){}felHecha(pid,r.documento)}catch(err){toast(err.message,true);const pc=$('#fcert-st');if(pc)pc.innerHTML=pstHtml({k:'mal',t:err.message});b.disabled=false;b.textContent='Certificar factura de prueba'}return}
+        try{await A.sync()}catch(_){}felHecha(pid,r.documento,tel)}catch(err){toast(err.message,true);const pc=$('#fcert-st');if(pc)pc.innerHTML=pstHtml({k:'mal',t:err.message});b.disabled=false;b.textContent='Certificar factura'}return}
     if(b.dataset.abre){const nit=($('#fnit').value||'CF').trim().toUpperCase().replace(/[^0-9KCF]/g,'')||'CF',nom=$('#fnom').value.trim();if(S.demo){e.preventDefault();toast('En la demostración no se abre NEXA FEL');}else b.href=felLink(p,nit,nom);setTimeout(()=>anotarModal(pid),300);return}
     if(b.dataset.anota){e.preventDefault();return anotarModal(pid)}}}
 /* ===== factura de PRUEBAS (Digifact TEST) + NIT + WhatsApp: función restaurante-fel (R03). Solo si el servidor dice que este restaurante está habilitado. ===== */
+function waAuto(){return felOn()&&!!(S.felT&&S.felT.whatsapp)&&!!D.config.whatsapp}
 function felOn(){return !S.demo&&!!(S.felT&&S.felT.habilitado&&S.felT.puedeCertificar)}
 async function felFn(body){const r=await S.sb.functions.invoke('restaurante-fel',{body});if(r.error){let m='No se pudo completar. Intenta de nuevo.';try{const j=await r.error.context.json();if(j&&j.error)m=j.error}catch(_){}throw new Error(m)}if(r.data&&r.data.ok===false)throw new Error(r.data.error||'No se pudo completar.');return r.data}
 async function felEstado(){if(S.demo||!S.sb||!puede('caja.cobrar')||S.felT)return;S.felT={habilitado:false};try{S.felT=await felFn({accion:'estado',empresa:S.emp});if(S.v==='caja')render()}catch(e){S.felT={habilitado:false,motivo:'No se pudo consultar el servidor de facturación: '+(e&&e.message||e)};try{console.warn('NEXA Restaurantes: '+S.felT.motivo)}catch(_){}}}
@@ -530,13 +539,15 @@ async function nitBuscar(nit,btn){if(!nit||nit==='CF'){toast('Escribe un NIT (si
   try{const r=await felFn({accion:'nit',empresa:S.emp,nit});const n=(r.nombre||'').trim();if(!n){toast('La SAT no devolvió nombre para ese NIT',true);return null}toast('NIT '+nit+': '+n);return n}catch(e){toast(e.message,true);return null}finally{if(btn){btn.disabled=false;btn.textContent=t}}}
 function pdfBajar(r){const bin=atob(r.base64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);const url=URL.createObjectURL(new Blob([u8],{type:'application/pdf'}));
   const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.download=r.nombre||'factura.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
-function felHecha(pid,doc){
+function felHecha(pid,doc,tel){
   modal(`<h2>Factura de prueba certificada</h2><div class="pst" style="margin:-2px 0 8px">${pstHtml({k:'ok',t:'Certificada'})}</div><div class="sub"><span class="tag t-warn">PRUEBAS · Digifact TEST</span> Sin validez fiscal</div>
    <div class="tot"><span>Serie</span><span class="money">${esc(doc.serie||'')}</span></div><div class="tot"><span>Número</span><span class="money">${esc(doc.numero||'')}</span></div>
    <div class="tot"><span>Cliente</span><span>${esc((doc.receptor&&doc.receptor.nombre)||'')}</span></div><div class="tot big"><span>Total</span><span class="money">${q(Number(doc.total))}</span></div>
    <div class="row" style="margin-top:6px"><button class="btn" style="flex:1" data-pdf="ticket">Ticket</button><button class="btn" style="flex:1" data-pdf="carta">Carta</button></div>
-   ${S.felT&&S.felT.whatsapp&&D.config.whatsapp?`<div class="fld" style="margin-top:12px"><label for="fwa">Enviar por WhatsApp</label><div class="row" style="gap:8px;margin:0"><input id="fwa" style="flex:1" inputmode="tel" placeholder="Teléfono, ej. 5555 1234"><button class="btn pri" data-wa="1">Enviar</button></div><div class="pst" id="fwa-st"></div></div>`:''}
+   ${tel?`<div class="fld" style="margin-top:12px"><label>WhatsApp</label><div class="pst" id="fwa-auto">${pstHtml({k:'busca',t:'Enviando al '+tel+'…'})}</div></div>`:''}
+   ${S.felT&&S.felT.whatsapp&&D.config.whatsapp?`<div class="fld" style="margin-top:12px"><label for="fwa">${tel?'Enviar a otro número':'Enviar por WhatsApp'}</label><div class="row" style="gap:8px;margin:0"><input id="fwa" style="flex:1" inputmode="tel" placeholder="Teléfono, ej. 5555 1234"><button class="btn pri" data-wa="1">Enviar</button></div><div class="pst" id="fwa-st"></div></div>`:''}
    <button class="btn full" style="margin-top:10px" data-x="1">Listo</button>`);
+  if(tel)felFn({accion:'whatsapp',pago:pid,telefono:tel}).then(r=>{toast('Factura enviada por WhatsApp al '+r.telefono);const w=$('#fwa-auto');if(w)w.innerHTML=pstHtml({k:'ok',t:'Enviada al '+r.telefono})}).catch(err=>{toast(err.message,true);const w=$('#fwa-auto');if(w)w.innerHTML=pstHtml({k:'mal',t:err.message})});
   $('#modal').onclick=async e=>{const b=e.target.closest('button,[data-close]');if(!b)return;
     if(b.dataset.x||(b.dataset.close&&e.target===b)){close();return}
     if(b.dataset.pdf){const t=b.textContent;b.disabled=true;b.textContent='…';try{pdfBajar(await felFn({accion:'descargar',pago:pid,tipo:b.dataset.pdf}))}catch(err){toast(err.message,true)}finally{b.disabled=false;b.textContent=t}return}
@@ -554,10 +565,10 @@ function modsTxt(m){return (m||[]).map(g=>g[0]+': '+g.slice(1).join(', ')).join(
 function modsParse(t){return String(t||'').split(';').map(x=>x.trim()).filter(Boolean).map(x=>{const[i,...r]=x.split(':');const o=r.join(':').split(',').map(s=>s.trim()).filter(Boolean);return [i.trim(),...o]}).filter(g=>g[0]&&g.length>2)}
 function vGestion(){
   const t=S.gtab;
-  const tabs=`<div class="seg" style="max-width:420px">${[['carta','Carta'],['mesas','Mesas'],['ajustes','Ajustes']].map(([k,n])=>`<button class="${t===k?'on':''}" data-gtab="${k}">${n}</button>`).join('')}</div>`;
+  const tabs=`<div class="seg" style="max-width:420px">${[['carta','Menú'],['mesas','Mesas'],['ajustes','Opciones']].map(([k,n])=>`<button class="${t===k?'on':''}" data-gtab="${k}">${n}</button>`).join('')}</div>`;
   const vacio=!D.productos.length&&!D.mesas.length?`<div class="card" style="margin-bottom:12px"><h2>Empezar rápido</h2><p class="note" style="margin:0 0 10px">Carga una carta y un salón de ejemplo (21 productos y 13 mesas) y luego ajústalos a tu restaurante.</p><button class="btn pri" data-act="ejemplo">Cargar carta y mesas de ejemplo</button></div>`:'';
   let body='';
-  if(t==='carta')body=`<div class="card"><h2>Carta</h2><div class="scroll"><table><thead><tr><th>Producto</th><th>Categoría</th><th>Precio Q</th><th>Estación</th><th>Opciones (Grupo: a, b; …)</th><th>Activo</th><th></th></tr></thead><tbody>
+  if(t==='carta')body=`<div class="card"><h2>Menú</h2><div class="scroll"><table><thead><tr><th>Producto</th><th>Categoría</th><th>Precio Q</th><th>Estación</th><th>Opciones (Grupo: a, b; …)</th><th>Activo</th><th></th></tr></thead><tbody>
    ${D.productos.map(p=>`<tr data-pid="${p.id}"><td><input data-f="nombre" value="${esc(p.nombre)}"></td><td><input data-f="categoria" value="${esc(p.categoria)}"></td><td style="width:100px"><input data-f="precio" inputmode="decimal" value="${p.precio}"></td><td style="width:120px"><select data-f="estacion"><option value="cocina" ${p.estacion==='cocina'?'selected':''}>Cocina</option><option value="barra" ${p.estacion==='barra'?'selected':''}>Barra</option><option value="" ${!p.estacion?'selected':''}>Directo</option></select></td><td><input data-f="modificadores" value="${esc(modsTxt(p.modificadores))}" placeholder="Opcional"></td><td style="width:60px;text-align:center"><input type="checkbox" data-f="activo" ${p.activo?'checked':''}></td><td><button class="btn sm" data-saveprod="${p.id}">Guardar</button></td></tr>`).join('')}
    <tr data-pid="nuevo"><td><input data-f="nombre" placeholder="Nuevo producto"></td><td><input data-f="categoria" placeholder="Platos fuertes"></td><td><input data-f="precio" inputmode="decimal" placeholder="0.00"></td><td><select data-f="estacion"><option value="cocina">Cocina</option><option value="barra">Barra</option><option value="">Directo</option></select></td><td><input data-f="modificadores" placeholder="Término: Medio, Bien cocido"></td><td style="text-align:center"><input type="checkbox" data-f="activo" checked></td><td><button class="btn sm pri" data-saveprod="nuevo">Agregar</button></td></tr>
    </tbody></table></div><p class="note">«Directo» = no pasa por pantallas (por ejemplo agua pura o un postre de vitrina).</p></div>`;
@@ -565,16 +576,17 @@ function vGestion(){
    ${D.mesas.map(m=>`<tr data-mid="${m.id}"><td><input data-f="codigo" value="${esc(m.codigo)}"></td><td><input data-f="zona" value="${esc(m.zona)}"></td><td style="width:80px"><input data-f="sillas" inputmode="numeric" value="${m.sillas}"></td><td style="text-align:center"><input type="checkbox" data-f="redonda" ${m.redonda?'checked':''}></td><td style="width:80px"><input data-f="orden" inputmode="numeric" value="${m.orden}"></td><td style="text-align:center"><input type="checkbox" data-f="activa" ${m.activa!==false?'checked':''}></td><td><button class="btn sm" data-savemesa="${m.id}">Guardar</button></td></tr>`).join('')}
    <tr data-mid="nuevo"><td><input data-f="codigo" placeholder="M9"></td><td><input data-f="zona" placeholder="Salón"></td><td><input data-f="sillas" inputmode="numeric" value="4"></td><td style="text-align:center"><input type="checkbox" data-f="redonda"></td><td><input data-f="orden" inputmode="numeric" value="${D.mesas.length}"></td><td style="text-align:center"><input type="checkbox" data-f="activa" checked></td><td><button class="btn sm pri" data-savemesa="nuevo">Agregar</button></td></tr>
    </tbody></table></div><p class="note">Desmarcar «Activa» quita la mesa del salón sin borrar su historial.</p></div>`;
-  if(t==='ajustes'){const c=D.config;body=`<div class="card" style="max-width:520px"><h2>Ajustes</h2>
-   <div class="fld"><label for="cf-p">Propina sugerida (%)</label><input id="cf-p" inputmode="decimal" value="${esc(c.propina)}"></div>
+  if(t==='ajustes'){const c=D.config;body=`<div class="card" style="max-width:560px"><h2>Facturación</h2>
+   <label class="opc"><span><b>Facturar con NEXA FEL</b><small>Al cobrar se ofrece la factura electrónica dentro de la caja (hoy en pruebas, Digifact TEST).</small></span><input type="checkbox" class="sw" id="cf-fel" ${c.fel!==false?'checked':''}></label>
+   <label class="opc"><span><b>Enviar la factura por WhatsApp</b><small>Automático: al certificar se envía sola al WhatsApp que escribas en el cobro.</small></span><input type="checkbox" class="sw" id="cf-wa" ${c.whatsapp?'checked':''}></label>
+   <label class="opc"><span><b>Propina dentro de la factura</b><small>Como línea «Propina». Confírmalo con tu contador; por defecto no se incluye.</small></span><input type="checkbox" class="sw" id="cf-pf" ${c.propina_fel?'checked':''}></label>
+   <h2 style="margin-top:18px">Servicio</h2>
+   <label class="opc"><span><b>Mesas «Por limpiar»</b><small>Al cobrar, la mesa queda por limpiar hasta que alguien la libera. Apagado, queda libre al instante.</small></span><input type="checkbox" class="sw" id="cf-lim" ${c.limpiar?'checked':''}></label>
+   <div class="fld" style="margin-top:10px"><label for="cf-p">Propina sugerida (%)</label><input id="cf-p" inputmode="decimal" value="${esc(c.propina)}"></div>
    <div class="row"><div class="fld" style="flex:1"><label for="cf-c1">Cocina: ámbar a los (min)</label><input id="cf-c1" inputmode="numeric" value="${esc(c.cocina[0])}"></div><div class="fld" style="flex:1"><label for="cf-c2">rojo a los (min)</label><input id="cf-c2" inputmode="numeric" value="${esc(c.cocina[1])}"></div></div>
    <div class="row"><div class="fld" style="flex:1"><label for="cf-b1">Barra: ámbar a los (min)</label><input id="cf-b1" inputmode="numeric" value="${esc(c.barra[0])}"></div><div class="fld" style="flex:1"><label for="cf-b2">rojo a los (min)</label><input id="cf-b2" inputmode="numeric" value="${esc(c.barra[1])}"></div></div>
-   <label class="row" style="margin:6px 0 12px;gap:10px"><input type="checkbox" id="cf-pf" ${c.propina_fel?'checked':''}><span>Incluir la propina como línea «Propina» en la factura FEL <span style="color:var(--mut);font-size:13px">(confírmalo con tu contador; por defecto no se incluye)</span></span></label>
-   <h2 style="margin-top:14px">Opciones</h2>
-   <label class="row" style="margin:6px 0 10px;gap:10px"><input type="checkbox" id="cf-lim" ${c.limpiar?'checked':''}><span>Mesas «Por limpiar» <span style="color:var(--mut);font-size:13px">(al cobrar, la mesa queda por limpiar hasta que alguien la libera; apagado, queda libre al instante)</span></span></label>
-   <label class="row" style="margin:0 0 12px;gap:10px"><input type="checkbox" id="cf-wa" ${c.whatsapp?'checked':''}><span>Enviar la factura por WhatsApp <span style="color:var(--mut);font-size:13px">(muestra el envío al cliente después de facturar)</span></span></label>
    <button class="btn pri" data-act="cfg">Guardar ajustes</button></div>`}
-  return `<div class="top"><h1>Carta y salón</h1><div class="sub">Productos, precios, estación de cada producto, mesas y ajustes del restaurante.</div></div>${vacio}${tabs}${body}`;
+  return `<div class="top"><h1>Ajustes</h1><div class="sub">Menú, mesas y opciones de este restaurante.</div></div>${vacio}${tabs}${body}`;
 }
 let firma='';
 function render(){
@@ -626,7 +638,7 @@ function openTable(m,etq){
     if(b.dataset.ok){const et=$('#etq')?$('#etq').value.trim():null;close();const id=await hacer(()=>A.abrirCuenta(m?m.id:null,g,et));if(id){S.cuenta=id;go('comanda')}}};
 }
 function voidItem(l){
-  if(!puede('comanda.anular')){modal(`<h2>Anular ${esc(l.nombre)}</h2><div class="sub">Ya se envió. Anularlo requiere al encargado: que lo haga desde su usuario en Comanda o en Caja.</div><button class="btn full" data-x="1">Entendido</button>`);$('#modal').onclick=e=>{const b=e.target.closest('button,[data-close]');if(b&&(b.dataset.x||(b.dataset.close&&e.target===b)))close()};return}
+  if(!puede('comanda.anular')){modal(`<h2>Anular ${esc(l.nombre)}</h2><div class="sub">Ya se envió. Anularlo requiere al encargado: que lo haga desde su usuario en Pedido o en Caja.</div><button class="btn full" data-x="1">Entendido</button>`);$('#modal').onclick=e=>{const b=e.target.closest('button,[data-close]');if(b&&(b.dataset.x||(b.dataset.close&&e.target===b)))close()};return}
   modal(`<h2>Anular ${esc(l.nombre)}</h2><div class="sub">Ya fue enviado. Queda registrado quién lo anuló y por qué.</div>
    <div class="fld"><label for="mot">Motivo</label><select id="mot"><option>El cliente cambió de opinión</option><option>Error del mesero</option><option>Plato devuelto</option><option>Cortesía de la casa</option></select></div>
    <div class="row"><button class="btn" style="flex:1" data-x="1">Cancelar</button><button class="btn bad" style="flex:1" data-vok="1">Anular</button></div>`);
@@ -669,7 +681,7 @@ async function cobrar(){
   if(r.cerrada){delete S.partes[c.id];S.split='una';toast(`Cobrado ${q(Number(r.consumo)+Number(r.propina))}. Cuenta cerrada${D.config.limpiar?'; la mesa queda por limpiar':''}.`)}
   else{if(S.split==='iguales')S.partes[c.id]=Math.max(1,(S.partes[c.id]||S.n)-1);toast(`Cobrado ${q(Number(r.consumo)+Number(r.propina))}. Saldo ${q(r.saldo)}.`)}
   render();
-  if(pid&&D.pagos.some(p=>p.id===pid)&&puede('caja.cobrar'))felModal(pid,true);
+  if(pid&&D.config.fel!==false&&D.pagos.some(p=>p.id===pid)&&puede('caja.cobrar'))felModal(pid,true);
 }
 async function ejemplo(){const keep=D;const tmp={productos:[],mesas:[]};D=Object.assign({},D,tmp);DEMO.seed();const ps=D.productos.map(p=>({nombre:p.nombre,categoria:p.categoria,precio:p.precio,estacion:p.estacion,modificadores:p.modificadores,activo:true,orden:p.orden})),ms=D.mesas.map(m=>({codigo:m.codigo,zona:m.zona,sillas:m.sillas,redonda:m.redonda,orden:m.orden,activa:true}));D=keep;
   const ok=await hacer(async()=>{await A.guardarVarios('productos',ps);await A.guardarVarios('mesas',ms);await A.cargar()},'Carta y mesas de ejemplo cargadas');return ok}
@@ -718,7 +730,7 @@ document.addEventListener('click',async e=>{
   if(act==='cierre')return cierre();
   if(act==='turno'){const f=parseFloat(String($('#fondo').value).replace(',','.'));if(!(f>=0))return toast('Escribe el fondo inicial',true);return hacer(()=>A.turnoAbrir(r2(f)),'Turno abierto')}
   if(act==='ejemplo')return ejemplo();
-  if(act==='cfg'){const n=id=>parseFloat(String($(id).value).replace(',','.'));const c={propina:n('#cf-p'),cocina:[n('#cf-c1'),n('#cf-c2')],barra:[n('#cf-b1'),n('#cf-b2')],propina_fel:!!($('#cf-pf')&&$('#cf-pf').checked),limpiar:!!($('#cf-lim')&&$('#cf-lim').checked),whatsapp:!!($('#cf-wa')&&$('#cf-wa').checked)};if(!(c.propina>=0&&c.propina<=30)||c.cocina.concat(c.barra).some(x=>!(x>0)))return toast('Revisa los valores',true);return hacer(()=>A.guardarConfig(c),'Ajustes guardados')}
+  if(act==='cfg'){const n=id=>parseFloat(String($(id).value).replace(',','.'));const c={propina:n('#cf-p'),cocina:[n('#cf-c1'),n('#cf-c2')],barra:[n('#cf-b1'),n('#cf-b2')],propina_fel:!!($('#cf-pf')&&$('#cf-pf').checked),fel:!!($('#cf-fel')&&$('#cf-fel').checked),limpiar:!!($('#cf-lim')&&$('#cf-lim').checked),whatsapp:!!($('#cf-wa')&&$('#cf-wa').checked)};if(!(c.propina>=0&&c.propina<=30)||c.cocina.concat(c.barra).some(x=>!(x>0)))return toast('Revisa los valores',true);return hacer(()=>A.guardarConfig(c),'Ajustes guardados')}
 });
 document.addEventListener('input',e=>{const t=e.target;if(t.classList&&t.classList.contains('autoh'))altoAuto();if((t.id==='nit'||t.id==='fnit')&&felOn())autoNombre(t);
   if(t.id==='recv'){S.recv=t.value;const c=C_(S.caja);if(!c)return;const b=bill(c);const v=+String(S.recv).replace(',','.')-b.tot;$('#chg').textContent=+S.recv>0&&v>=0?q(v):'—'}
