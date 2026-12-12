@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NEXA · Herrería (R01): supabase/auto/herreria_r01.sql EXACTAMENTE como se publicará, como el rol «postgres» de Supabase sin superusuario, sobre la réplica de NEXA con CORE como en producción. Nunca toca producción.
+# NEXA · Herrería (R01 + R02): supabase/auto/herreria_r01.sql EXACTAMENTE como se publicará, como el rol «postgres» de Supabase sin superusuario, sobre la réplica de NEXA con CORE como en producción. Nunca toca producción.
 # (políticas RLS reales de Planes de Acción) con CORE tal como está en producción (fase 0, admin maestro, panel maestro, privilegios mínimos, sin exposición automática).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -93,6 +93,49 @@ X $DAM "select count(*) from her.pedidos" && fallo "lee tablas directo" || ok "n
 Q -At -c "begin; set local role anon; select api.her_estado(); commit;" >/dev/null 2>&1 && fallo "anon usa herrería" || ok "anon no puede usar las funciones"
 J $AID "select api.her_acceso_dar('ayudante', 'ayudante', false)" >/dev/null; X $AYU "select api.her_estado()" && fallo "acceso desactivado sigue entrando" || ok "acceso desactivado: ya no entra"
 [ "$(J $AID "select api.her_estado()->>'creador'")" = true ] && ok "el creador entra aunque no sea miembro" || fallo "creador"
+# ---------- R02: historial de facturas leído de NEXA FEL (esquema fel simulado con las columnas reales de CORE) ----------
+P -d nexa >/dev/null <<'SQL'
+create schema fel;
+create table fel.empresas (id uuid primary key default gen_random_uuid(), nombre_comercial text, nit text unique);
+create table fel.documentos (id uuid primary key default gen_random_uuid(), empresa_id uuid not null references fel.empresas, tipo_dte text not null default 'FPEQ', estado_preparacion text not null default 'borrador',
+  estado_fiscal text not null default 'ninguno', cliente_snapshot jsonb, total numeric, serie text, numero_fiscal text, autorizacion_sat text, certificacion_verificada_en timestamptz,
+  anulado_en timestamptz, anulacion_motivo text, documento_origen_id uuid, creado_en timestamptz not null default now());
+create table fel.documento_lineas (id uuid primary key default gen_random_uuid(), documento_id uuid not null, empresa_id uuid not null, orden int not null, descripcion text not null, cantidad numeric not null, precio_unitario numeric not null);
+alter table fel.empresas enable row level security; alter table fel.documentos enable row level security; alter table fel.documento_lineas enable row level security;
+alter schema fel owner to postgres; alter table fel.empresas owner to postgres; alter table fel.documentos owner to postgres; alter table fel.documento_lineas owner to postgres;
+insert into fel.empresas (id, nombre_comercial, nit) values ('00000000-0000-4000-8000-000000000001', 'HERRERÍA LA BENDICION', '000117461059'), ('00000000-0000-4000-8000-000000000002', 'OTRA', '1234567');
+insert into fel.documentos (id, empresa_id, estado_preparacion, estado_fiscal, total, serie, numero_fiscal, autorizacion_sat, certificacion_verificada_en) values
+  ('00000000-0000-4000-9000-000000000001', '00000000-0000-4000-8000-000000000001', 'revisado', 'certificado', 1, 'CDF0A574', '1211190196', 'CDF0A574-4832-4E3C-A1B2-000000000001', '2026-12-08 22:42:00+00'),
+  ('00000000-0000-4000-9000-000000000002', '00000000-0000-4000-8000-000000000001', 'revisado', 'certificado', 8075, 'CDF0A574', '1211190200', 'CDF0A574-4832-4E3C-A1B2-000000000002', '2026-12-10 16:00:00+00'),
+  ('00000000-0000-4000-9000-000000000003', '00000000-0000-4000-8000-000000000001', 'revisado', 'anulado', 75, 'CDF0A574', '1211190300', 'CDF0A574-4832-4E3C-A1B2-000000000003', '2026-12-10 17:00:00+00'),
+  ('00000000-0000-4000-9000-000000000004', '00000000-0000-4000-8000-000000000001', 'borrador', 'ninguno', 50, null, null, null, null),
+  ('00000000-0000-4000-9000-000000000005', '00000000-0000-4000-8000-000000000002', 'revisado', 'certificado', 9, 'AAAA0000', '1', 'AAAA0000-0000-4000-8000-000000000009', '2026-12-10 18:00:00+00');
+update fel.documentos set cliente_snapshot = '{"numero_identificacion":"1122334-5","nombre":"FARMACIA SAN RAFAEL"}', anulado_en = null where numero_fiscal = '1211190200';
+update fel.documentos set anulado_en = '2026-12-10 18:30:00+00', anulacion_motivo = 'Error en el precio' where numero_fiscal = '1211190300';
+insert into fel.documento_lineas (documento_id, empresa_id, orden, descripcion, cantidad, precio_unitario) values
+  ('00000000-0000-4000-9000-000000000001', '00000000-0000-4000-8000-000000000001', 1, 'ESTANTE METÁLICO', 1, 1),
+  ('00000000-0000-4000-9000-000000000002', '00000000-0000-4000-8000-000000000001', 1, 'Estante metálico 5 niveles', 8, 1000),
+  ('00000000-0000-4000-9000-000000000002', '00000000-0000-4000-8000-000000000001', 2, 'Entrega a domicilio', 1, 75);
+SQL
+G2=$A/herreria_r02.sql
+S -d nexa -At -f $G2 >$D/g2.txt 2>$D/err.txt || { head -8 $D/err.txt; fallo "no se instala herreria_r02"; }
+grep -q '"funciones": 12' $D/g2.txt && grep -q '"empresa_fel_encontrada": 1' $D/g2.txt && grep -q '"documentos_certificados": 3' $D/g2.txt && ok "herreria_r02 se instala (12 funciones; enlaza la empresa de FEL por NIT aunque tenga ceros; 3 documentos certificados)" || { cat $D/g2.txt; fallo "resumen de herreria_r02"; }
+S -d nexa -At -f $G2 >/dev/null 2>$D/err.txt && ok "herreria_r02: repetirlo es seguro (idempotente)" || { head -4 $D/err.txt; fallo "idempotencia r02"; }
+F=$(J $DAM "select api.her_facturas()")
+[ "$(jq -r '.enlazada' <<<"$F")" = true ] && [ "$(jq '.facturas|length' <<<"$F")" = 3 ] && ok "Damián ve el historial de NEXA FEL: 3 documentos (sin borradores ni los de otra empresa)" || { echo "$F" | head -c 600; fallo "historial"; }
+[ "$(jq -r '.facturas[-1].numero + "/" + .facturas[-1].nombre + "/" + .facturas[-1].nit + "/" + (.facturas[-1].lineas|length|tostring)' <<<"$F")" = "1211190196/CONSUMIDOR FINAL/CF/1" ] && ok "incluye la primera factura real emitida directo en NEXA FEL (CF, con su línea)" || { jq -c '.facturas[-1]' <<<"$F"; fallo "primera factura"; }
+[ "$(jq -r '[.facturas[]|select(.numero=="1211190200")][0].pedido' <<<"$F")" = 1 ] && ok "la factura anotada en el pedido P-0001 queda enlazada al pedido" || fallo "enlace pedido"
+[ "$(jq -r '[.facturas[]|select(.numero=="1211190300")][0] | .estado + "/" + .anulada + "/" + .motivo' <<<"$F")" = "anulado/2026-12-10/Error en el precio" ] && ok "la anulada sale como anulada, con fecha y motivo" || fallo "anulada"
+[ "$(jq -r '.facturas[0].numero' <<<"$F")" = 1211190300 ] && ok "orden: la más reciente primero" || fallo "orden"
+X $AYU "select api.her_facturas()" && fallo "el ayudante vio facturas" || ok "el ayudante no ve facturas (sin dinero)"
+J $AID "select api.her_acceso_dar('ayudante', 'ayudante', true)" >/dev/null; X $AYU "select api.her_facturas()" && fallo "el ayudante activo vio facturas" || { grep -q HER_SOLO_DUENO $D/err.txt && ok "ayudante activo: HER_SOLO_DUENO"; }
+X $OTRO "select api.her_facturas()" && fallo "otro usuario vio facturas" || ok "otro usuario de Nexa no ve facturas"
+Q -At -c "begin; set local role anon; select api.her_facturas(); commit;" >/dev/null 2>&1 && fallo "anon lee facturas" || ok "anon no puede leer facturas"
+[ "$(J $AID "select jsonb_array_length(api.her_facturas()->'facturas')")" = 3 ] && ok "el creador también ve el historial" || fallo "creador facturas"
+Q -c "update her.negocios set fel_nit = null" >/dev/null; [ "$(J $DAM "select api.her_facturas()->>'motivo'")" = sin_nit ] && ok "sin NIT enlazado: lo dice (no inventa)" || fallo "sin nit"
+S -d nexa -At -f $G2 >/dev/null 2>&1; [ "$(Q -At -c "select fel_nit from her.negocios")" = 117461059 ] && ok "reinstalar R02 vuelve a enlazar el NIT" || fallo "re-enlace"
+S -d nexa -At -f herreria/R02_reversion.sql >/dev/null && X $DAM "select api.her_facturas()" && fallo "reversión r02" || ok "reversión de R02: quita la función, conserva los datos"
+S -d nexa -At -f $G2 >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "reinstalar r02"; }
 S -d nexa -At -f herreria/R01_reversion.sql >/dev/null && [ "$(Q -At -c "select count(*) from her.pedidos")" = 1 ] && ok "reversión: retira las funciones y conserva los datos" || fallo "reversión"
 S -d nexa -At -f $G >/dev/null 2>$D/err.txt && ok "reinstalar después de la reversión" || { head -4 $D/err.txt; fallo "reinstalar"; }
 echo "TODO OK"
