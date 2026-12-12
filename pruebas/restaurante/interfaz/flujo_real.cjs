@@ -50,8 +50,13 @@ const agrega = async (pg, n) => { /* los productos de la carta de ejemplo usados
   ok((await caja.locator('#nav .nav').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Mesas,Caja,Historial,Dashboard', 'cajero: Mesas, Caja, Historial y Dashboard (reportes.ver del manifiesto)');
   await vis(caja, '[data-go="caja"]').click(); await caja.fill('#fondo', '500'); await caja.click('[data-act="turno"]'); await caja.waitForSelector('text=Turno abierto');
   const mesero = await persona('mesero@t.co', 390, 844);
+  /* v630: la primera vez el usuario de inicio escribe su nombre (sale en «Atendió») */
+  ok(await mesero.locator('#minom').count() === 1, 'v630: el mesero sin nombre ve «¿Cómo te llamas?» al entrar');
+  await mesero.fill('#minom', ' x '); await mesero.click('#minomok'); await mesero.waitForSelector('#minomerr:has-text("Escribe tu nombre")');
+  await mesero.fill('#minom', '  Luis   Pérez '); await mesero.click('#minomok'); await mesero.waitForSelector('#main .top', { timeout: 15000 });
   ok((await mesero.locator('#tabbar button').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Mesas,Pedido', 'mesero (celular): solo Mesas y Pedido');
   await mesero.click('[data-mesa]:has-text("M1")'); await mesero.click('[data-ok]'); await mesero.waitForSelector('text=Pedido · Mesa M1');
+  ok((await mesero.locator('body').innerText()).includes('Luis Pérez'), 'v630: el nombre que escribió el mesero (espacios limpios) sale en su cuenta');
   await mesero.click('[data-cat="Platos fuertes"]'); await mesero.click('[data-add]:has-text("Churrasco")'); await mesero.waitForSelector('.sheet [data-confirm]:disabled');
   ok(await mesero.locator('.sheet [data-mo].on').count() === 0 && !(await mesero.locator('.sheet .nrap').innerText()).includes('hielo'), 'v626: plato con opciones abre su hoja sin opción marcada (Agregar bloqueado) y notas de cocina');
   await mesero.click('.sheet [data-close]', { position: { x: 5, y: 5 } }).catch(() => {}); await mesero.evaluate(() => { document.querySelector('#modal').innerHTML = '' });
