@@ -128,6 +128,25 @@ html[data-tema=oscuro] .toast{background:#f5f5f7;color:#1d1d1f}
 .bad-ex{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .bad-ex div{border-radius:12px;padding:14px;font-weight:700;text-align:center}
 .no{font-size:12px;font-weight:600;color:var(--nx-rojo);margin-top:6px;display:block}
+/* modo compacto (caja, cocina) */
+.cp{font-size:14px}
+.cp .h2{font-size:20px;font-weight:700;margin:4px 0 8px}
+.cgrp{background:var(--nx-tarjeta);border-radius:12px;box-shadow:var(--sombra);padding:0 10px}
+.crow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--fila);min-height:44px}
+.crow:last-child{border:0}.crow b{font-size:14.5px;font-weight:600}.crow small{display:block;font-size:12px;color:var(--nx-texto-2)}
+.crow .money{font-weight:700;font-variant-numeric:tabular-nums}.crow .dot{font-size:11.5px}
+.ctot{display:flex;justify-content:space-between;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--fila)}.ctot span{color:var(--nx-texto-2)}
+.ctot.big{border:0}.ctot.big span{color:var(--nx-texto);font-weight:600}.ctot.big b{font-size:24px;letter-spacing:-.02em}
+.cpay{display:grid;grid-template-columns:repeat(4,1fr);background:var(--nx-campo);border-radius:10px;padding:3px;gap:3px;margin-top:8px}
+.cpay span{border-radius:8px;min-height:36px;display:grid;place-items:center;font-size:12.5px;font-weight:600;color:var(--nx-texto-2)}
+.cpay span.on{background:var(--nx-tarjeta);color:var(--nx-texto);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.cmg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cm{background:var(--nx-tarjeta);border-radius:12px;padding:9px 10px;box-shadow:var(--sombra);display:flex;flex-direction:column}
+.cm .h{display:flex;justify-content:space-between;gap:6px;margin-bottom:4px}.cm .h b{font-size:14px}.cm .h span{font-size:11.5px;color:var(--nx-texto-2)}
+.cm ul{list-style:none;margin:0 0 6px;padding:0;flex:1}.cm li{display:flex;gap:6px;padding:3px 0;font-size:13.5px;line-height:1.3}.cm li i{font-style:normal;font-weight:700;min-width:20px}
+.cm li em{display:block;font-style:normal;font-size:12px;color:var(--nx-naranja);font-weight:600}
+.cm .btn{min-height:34px;font-size:13.5px;padding:6px;border-radius:9px;width:100%}
+.cm.done{opacity:.45}
 @media(max-width:900px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g2{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -154,7 +173,7 @@ html[data-tema=oscuro] .toast{background:#f5f5f7;color:#1d1d1f}
   <h1>Sistema visual de NEXA</h1>
   <div class="seg" role="group" aria-label="Tema"><button data-t="claro" class="on">Claro</button><button data-t="oscuro">Oscuro</button></div>
  </div>
- <p class="lead">Vista previa de <b>DESIGN.md</b>: colores, letra y piezas tal como están hoy en las apps publicadas. Cambia a Oscuro para ver la paleta v588.</p>
+ <p class="lead">Vista previa de <b>DESIGN.md</b>: colores, letra y piezas tal como están hoy en las apps publicadas, más el modo compacto para caja y cocina. Cambia a Oscuro para ver la paleta v588.</p>
 
  <h2 class="sec">Colores</h2>
  <div class="sw" id="sw"></div>
@@ -276,6 +295,41 @@ html[data-tema=oscuro] .toast{background:#f5f5f7;color:#1d1d1f}
    <span class="on"><svg class="ic"><use href="#i-grid"/></svg>Apps</span>
    <span><svg class="ic"><use href="#i-gear"/></svg>Perfil</span>
   </nav></div>
+ </div>
+
+ <h2 class="sec">Caja y cocina · modo compacto</h2>
+ <p class="lead" style="margin-bottom:14px">Decisión final: estilo Apple en toda la app y, en caja, cocina, barra, parqueo y taller, una versión compacta para ver más a la vez (DESIGN.md §4.12).</p>
+ <div class="phones">
+  <div class="phone"><div class="scr cp">
+   <div class="mtop"><a class="nxv" href="#"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>NEXA<span>v626</span></a><b>Caja</b></div>
+   <div class="h2">Por cobrar</div>
+   <div class="cgrp">
+    <div class="crow"><div><b>Mesa 4</b><small>2 personas · mesero1</small></div><div style="text-align:right"><div class="money">Q207.00</div><span class="dot warn">Por cobrar</span></div></div>
+    <div class="crow"><div><b>Mesa 7</b><small>4 personas · mesero2</small></div><div style="text-align:right"><div class="money">Q335.00</div><span class="dot warn">Por cobrar</span></div></div>
+    <div class="crow"><div><b>Para llevar 12</b><small>1 persona · caja</small></div><div style="text-align:right"><div class="money">Q75.00</div><span class="dot warn">Por cobrar</span></div></div>
+   </div>
+   <div class="h2" style="margin-top:14px">Mesa 7</div>
+   <div class="ctot"><span>2 × Churrasco</span><b class="money">Q190.00</b></div>
+   <div class="ctot"><span>1 × Ceviche</span><b class="money">Q85.00</b></div>
+   <div class="ctot"><span>4 × Gaseosa</span><b class="money">Q60.00</b></div>
+   <div class="ctot big"><span>Total</span><b class="money">Q335.00</b></div>
+   <div class="cpay"><span class="on">Efectivo</span><span>Tarjeta</span><span>Transfer.</span><span>Mixto</span></div>
+   <button class="btn pri" style="width:100%;margin-top:10px">Cobrar Q335.00</button>
+  </div>
+  <nav class="tabbar" style="grid-template-columns:repeat(4,1fr)"><span><svg class="ic"><use href="#i-home"/></svg>Inicio</span><span class="on"><svg class="ic"><use href="#i-cash"/></svg>Caja</span><span><svg class="ic"><use href="#i-cup"/></svg>Cocina</span><span><svg class="ic"><use href="#i-list"/></svg>Historial</span></nav></div>
+
+  <div class="phone"><div class="scr cp">
+   <div class="mtop"><a class="nxv" href="#"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>NEXA<span>v626</span></a><b>Cocina</b></div>
+   <div class="h2">Comandas</div>
+   <div class="cmg">
+    <div class="cm done"><div class="h"><b>Mesa 2</b><span>6 min</span></div><ul><li><i>2×</i><div>Pollo a la plancha<em>sin cebolla</em></div></li><li><i>1×</i><div>Sopa del día</div></li></ul><span class="dot ok">Listo</span></div>
+    <div class="cm"><div class="h"><b>Mesa 9</b><span>3 min</span></div><ul><li><i>1×</i><div>Churrasco<em>término medio</em></div></li><li><i>2×</i><div>Tortillas extra</div></li></ul><button class="btn pri">Listo</button></div>
+    <div class="cm"><div class="h"><b>Llevar 13</b><span>1 min</span></div><ul><li><i>3×</i><div>Tacos de res</div></li></ul><button class="btn pri">Listo</button></div>
+    <div class="cm"><div class="h"><b>Mesa 5</b><span>1 min</span></div><ul><li><i>2×</i><div>Camarones al ajillo</div></li><li><i>1×</i><div>Arroz<em>sin sal</em></div></li></ul><button class="btn pri">Listo</button></div>
+    <div class="cm"><div class="h"><b>Mesa 11</b><span>ahora</span></div><ul><li><i>4×</i><div>Pupusas revueltas</div></li><li><i>2×</i><div>Horchata</div></li></ul><button class="btn pri">Listo</button></div>
+   </div>
+  </div>
+  <nav class="tabbar" style="grid-template-columns:repeat(4,1fr)"><span><svg class="ic"><use href="#i-home"/></svg>Inicio</span><span><svg class="ic"><use href="#i-cash"/></svg>Caja</span><span class="on"><svg class="ic"><use href="#i-cup"/></svg>Cocina</span><span><svg class="ic"><use href="#i-list"/></svg>Historial</span></nav></div>
  </div>
 
  <h2 class="sec">Prohibido</h2>
