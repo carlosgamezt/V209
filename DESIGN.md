@@ -192,6 +192,26 @@ Modelo: Historial de Restaurantes v623 (`table.xg`).
 
 - SVG de trazo propio: 20 px, `stroke-width:1.8`, puntas redondeadas, `currentColor`. **Nunca emojis como íconos.**
 
+### 4.12 Modo mostrador (caja, cocina, barra, parqueo, taller)
+
+Decisión de Carlos (12-dic-2026): **Apple (A) para todo, y estilo «Mostrador grande» (D) en las pantallas que se usan de pie, con prisa o a pleno sol**: cobro en caja, comandas de cocina y barra, entrada y salida de parqueo, recepción de vehículos del taller. Menos datos por pantalla, pero sin equivocarse de botón. Vista de las variantes: https://claude.ai/artifact/Qs6KXNtbpiMJqMzioMK2cA
+
+Se activa con una clase en la pantalla (`.mostrador`); el resto de la app sigue en Apple.
+
+| Elemento | Apple (A) | Mostrador (D) |
+|---|---|---|
+| Fondo / tarjeta | `#f5f5f7` / `#fff` | `#fff` / `#f2f2f7` (filas como bloques grises, radio 14) |
+| Texto / secundario | `#1d1d1f` / `#6e6e73` | `#000` / `#3a3a3c` (oscuro: `#fff` / `#d1d1d6`) |
+| Texto base | 15 px | **17 px**; nombre de fila 17 px 700; secundario 15 px |
+| Título | 26–28 px 700 | **30 px 800** |
+| Cifras | 22–26 px 700 | **24 px 800**, en lista «etiqueta … cifra» con línea entre filas |
+| Botón principal | 44 px, 17 px 600, radio 12 | **≥ 56 px**, 21 px 800, radio 16, ancho completo |
+| Barra superior / inferior | vidrio + línea fina | fondo sólido + **línea de 2 px** del color del texto; íconos 24 px, texto 12.5 px |
+| Estados | punto + texto 13 px | punto + texto 14.5 px; verde `#146c2e`, naranja `#a32a00`, rojo `#c00012` (oscuro `#4ade80`, `#ffb340`, `#ff9a92`) |
+| Azul de acción | `#0071e3` | `#0071e3` (texto azul `#0058b0`; oscuro `#7cbcff`) |
+
+Reglas: una sola acción principal visible; objetivos táctiles de 56 px; nada de tablas tipo Excel en mostrador (van en Historial, que sigue en A); contraste mínimo 7:1 en texto principal.
+
 ## 5. Layout y espaciado
 
 - Escala: 4 · 6 · 8 · 10 · 12 · 14 · 16 · 20 · 24 px.
@@ -289,10 +309,11 @@ Al crear una app o pantalla nueva de NEXA:
 2. En el `<head>`: `tema.js` con su hoja oscura, `@font-face` InterVariable, `theme-color #f5f5f7`; al final `apple/nexa-apple-fijo.css`; en la cabecera `<span data-nxv></span>` + `apple/nx-volver.js`.
 3. Colores solo con `--nx-*` (o variables propias que apunten a ellos). Nada de hex sueltos en estilos en línea.
 4. Diseñar primero el teléfono (360/412 px) y luego la PC (1100 px).
-5. Historiales y cierres: tabla tipo Excel §4.9. Estados: punto + texto §4.6.
+5. Historiales y cierres: tabla tipo Excel §4.9. Estados: punto + texto §4.6. Pantallas de caja, cocina, barra, parqueo o taller: modo mostrador §4.12.
 6. Antes de publicar: prototipo para Carlos, generar oscuro y contraste (§10), probar 4 anchos.
 
 Ejemplos de pedido:
 - «Haz la pantalla de Caja de NEXA Parqueos según DESIGN.md: lista de tickets abiertos como filas (placa, hora de entrada, tiempo, monto), botón principal “Cobrar” y barra inferior Entradas · Caja · ＋ · Abonados · Ajustes.»
 - «Crea el Historial de Taller con la tabla tipo Excel de DESIGN.md §4.9: fecha, orden, cliente, vehículo, recibo/factura, total; totales fijos abajo; anuladas tachadas.»
+- «Haz la pantalla de Cocina de Restaurantes en modo mostrador (DESIGN.md §4.12): una comanda por bloque, platos en 17 px, botón “Listo” de 56 px.»
 - «Revisa esta pantalla contra DESIGN.md §8 y dime qué rompe, en orden de impacto.»
