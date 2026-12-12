@@ -30,6 +30,7 @@ run ausencias_sql ../ausencias/test_ausencias_sql.sh
 run ausencias_pantalla node ../ausencias/prueba.cjs
 run creador_sql ../creador/test_creador_empresas.sh
 run creador_grupos ../creador/test_grupos_empresas.sh
+run creador_gerente ../creador/test_gerente_accesos.sh
 run creador_funcion deno run -A ../creador/core_accesos_nuevo_test.ts
 run creador_restaurantes ../creador/test_creador_interfaz.sh
 run creador_grupos_interfaz ../creador/test_grupos_interfaz.sh

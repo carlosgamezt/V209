@@ -317,9 +317,10 @@
   }
 
   /* ===== Usuarios de inicio ===== */
-  function usuarios(o) {
-    var emp = X.actual; if (!emp || !PL[o.modulo]) return;
-    var pl = PL[o.modulo].map(function (p) { return { k: p[0], n: p[1], rol: p[2], rn: p[3], c: p[4] } }), pre = prefijo(emp.nombre);
+  function usuarios(o, empG) {
+    var emp = empG || X.actual; if (!emp || !PL[o.modulo]) return;
+    /* C26 · modo gerente (o.gerente): sin la fila Gerente (eso solo lo da el creador) y el servidor limita a su restaurante */
+    var pl = PL[o.modulo].filter(function (p) { return !o.gerente || p[2] !== 'administrador' }).map(function (p) { return { k: p[0], n: p[1], rol: p[2], rn: p[3], c: p[4] } }), pre = prefijo(emp.nombre);
     /* v630: correlativo. Empieza después del número más alto que ya tiene la empresa (lista «Ya creados») y, si un nombre ya existe en Nexa, crearLote pasa solo al siguiente. */
     var desde = {};
     var nombres = function () { var out = []; pl.forEach(function (p) { var d = desde[pre + p.k] || 0; for (var i = 1; i <= p.c; i++) out.push({ u: pre + p.k + (d + i), base: pre + p.k, rol: p.rol, rn: p.rn }) }); return out };
@@ -343,7 +344,7 @@
     /* v630: «Ya creados» en el orden de la plantilla (meseros 1, 2…, cocina, barra, caja, encargado, gerente) y al final los demás por nombre */
     var orden = function (m) { var u = usrDe(m.email), r = 999, n = 0; pl.forEach(function (p, i) { var mm = u.match(new RegExp('^[a-z0-9_-]*?' + p.k + '(\\d+)$')); if (r === 999 && mm) { r = i; n = +mm[1] } }); return [r, n, u] };
     var nada = function (t, c) { eYa.innerHTML = '<div class="i" style="cursor:default"><div class="t"><small' + (c ? ' style="color:#d70015"' : '') + '>' + esc(t) + '</small></div></div>' };
-    o.sb.schema('api').rpc('pla_miembros_listar', { p_empresa: emp.id, p_limite: 200 }).then(function (r) {
+    (o.gerente ? o.sb.schema('api').rpc('gerente_miembros', { p_empresa: emp.id }) : o.sb.schema('api').rpc('pla_miembros_listar', { p_empresa: emp.id, p_limite: 200 })).then(function (r) {
       if (r.error) return nada(msg(r.error), 1);
       ya = (r.data || []).filter(function (m) { return m.estado !== 'baja' });
       ya.sort(function (x, y) { var a = orden(x), b = orden(y); return a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0) });
@@ -367,6 +368,7 @@
     });
   }
   function invocar(o, body) {
+    if (o.gerente) body.gerente = true;
     return o.sb.functions.invoke('core-accesos', { body: body }).then(function (r) {
       if (r.error) { var c = r.error.context; return (c && c.json ? c.json().catch(function () { return null }) : Promise.resolve(null)).then(function (j) { throw new Error((j && j.error) || r.error.message || 'No se pudo completar.') }) }
       if (!r.data || !r.data.ok) throw new Error((r.data && r.data.error) || 'No se pudo completar.'); return r.data;
@@ -404,5 +406,7 @@
       if (b.dataset.nxe === 'cp') { var h = function () { b.textContent = 'Copiado' }; if (navigator.clipboard) navigator.clipboard.writeText(txt).then(h, function () { b.textContent = 'No se pudo copiar' }); }
     });
   }
-  window.NXE = { iniciar: iniciar, montar: montar, cambiar: cambiar, usuarios: function () { if (X.o) usuarios(X.o) }, _prefijo: prefijo, _plantillas: PL };
+  window.NXE = { iniciar: iniciar, montar: montar, cambiar: cambiar, usuarios: function () { if (X.o) usuarios(X.o) },
+    /* C26 · el gerente o dueño crea y ve los usuarios de SU restaurante (o = {sb, modulo, app}; emp = {id, nombre}) */
+    usuariosGerente: function (o, emp) { estilo(); usuarios(Object.assign({}, o, { gerente: true }), emp) }, _prefijo: prefijo, _plantillas: PL };
 })();
