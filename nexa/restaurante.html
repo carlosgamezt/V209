@@ -1045,9 +1045,9 @@ async function editSheet(id){await esperarGuardado();const l=D.lineas.find(x=>x.
     if(b.dataset.mq){nota0=$('#note').value;st.n=Math.min(tot,Math.max(1,st.n+ +b.dataset.mq));draw();return}
     if(b.dataset.esave){const nota=$('#note').value.trim().slice(0,140),mods=st.o.join(' · ').slice(0,200);close();
       if(mods===(l.modificadores||'')&&nota===(l.nota||''))return;
-      if(st.n>=tot)return rapido(()=>DEMO.editar(id,mods,nota),()=>A.editar(id,mods,nota),'Cambio guardado');
+      delete TG[claveL(l)];if(st.n>=tot)return rapido(()=>DEMO.editar(id,mods,nota),()=>A.editar(id,mods,nota),'Cambio guardado');
       const pp=P_(l.producto_id);if(!pp)return toast('Ese producto ya no está en el menú',true);
-      rapido(()=>DEMO.cantidad(id,tot-st.n),()=>A.cantidad(id,tot-st.n));agregarYa(l.cuenta_id,pp,st.n,mods,nota)}};
+      TG[claveL(l)]=tot-st.n;rapido(()=>DEMO.cantidad(id,tot-st.n),()=>A.cantidad(id,tot-st.n));agregarYa(l.cuenta_id,pp,st.n,mods,nota)}};
 }
 /* v623 · notas rápidas (Carlos): se tocan para agregarlas o quitarlas de la nota; «Para llevar» se conserva si se eligió así */
 /* v626 · notas rápidas según a dónde va: comida (cocina) o bebida (barra) */
@@ -1079,8 +1079,8 @@ const PEND=new Set();
    el servidor recibe solo la cantidad final (espera 350 ms tras el último toque). En 1, «−» lo quita. Lo enviado se corrige con «Anular». */
 const QT={},DES={};
 function cambiarCant(id,d){const l=D.lineas.find(x=>x.id===id);if(!l||l._tmp||l.estado!=='nuevo')return;const n=(DES[id]!=null?DES[id]:Number(l.cantidad))+d;
-  if(n<1){delete DES[id];return rapido(()=>DEMO.quitar(id),()=>A.quitar(id),`${l.nombre} quitado`)}if(n>99)return toast('Máximo 99 por línea',true);
-  l.cantidad=n;render();if(S.demo)return;DES[id]=n;
+  if(n<1){delete DES[id];delete TG[claveL(l)];return rapido(()=>DEMO.quitar(id),()=>A.quitar(id),`${l.nombre} quitado`)}if(n>99)return toast('Máximo 99 por línea',true);
+  l.cantidad=n;TG[claveL(l)]=n;render();if(S.demo)return;DES[id]=n;
   const t=QT[id]||(QT[id]={});clearTimeout(t.h);if(!t.pr){t.pr=new Promise(ok=>{t.ok=ok});PEND.add(t.pr)}
   t.h=setTimeout(async()=>{const fin=t.ok,pr=t.pr;delete QT[id];const v=DES[id];
     try{if(v!=null&&D.lineas.some(y=>y.id===id))await A.cantidad(id,v)}catch(e){delete DES[id];toast(msgErr(e),true);try{await A.cargar()}catch(_){}render()}
@@ -1090,11 +1090,12 @@ function rapido(local,remoto,okMsg){S.btn=null;try{local()}catch(_){}render();if
   const pr=remoto().catch(async e=>{toast(msgErr(e),true);try{await A.cargar()}catch(_){}render()}).finally(()=>{PEND.delete(pr);renderSuave()});PEND.add(pr)}
 /* v619 · el mismo plato con las mismas opciones y la misma nota se junta en una sola línea (2 ×, 3 ×…) mientras no se haya enviado;
    si cambia algo (p. ej. «sin cebolla») va en su propia línea. Los toques seguidos se encadenan: el servidor recibe la cantidad final. */
-const TG={},CH={},SRV={};
+const TG={},CH={},SRV={};/* v628 · TG = cantidad que esta pantalla quiere para la línea; se conserva mientras la línea esté por enviar, así una actualización atrasada del servidor no hace perder un toque */
+const claveL=l=>[l.cuenta_id,l.producto_id,l.modificadores||'',l.nota||''].join('|');
 const mismaLinea=(l,cid,pid,mods,nota)=>l.cuenta_id===cid&&l.producto_id===pid&&l.estado==='nuevo'&&!l.pago_id&&(l.modificadores||'')===(mods||'')&&(l.nota||'')===(nota||'');
 function agregarYa(cid,p,cant,mods,nota){const cu=C_(cid);if(cu&&cu.estado==='cuenta'&&!S.demo){loc(D.cuentas,cid,{estado:'abierta'});const m=cu.mesa_id&&M_(cu.mesa_id);if(m&&m.estado==='cuenta')m.estado='ocupada';const rp=A.reabrir(cid).catch(e=>toast(msgErr(e),true)).finally(()=>PEND.delete(rp));PEND.add(rp)}else if(cu&&cu.estado==='cuenta')DEMO.reabrir(cid);const now=new Date().toISOString(),k=[cid,p.id,mods||'',nota||''].join('|');
   let ver=D.lineas.find(l=>mismaLinea(l,cid,p.id,mods,nota));
-  if(TG[k]==null)TG[k]=ver?Number(ver.cantidad):0;
+  if(!ver&&!CH[k])delete TG[k];if(TG[k]==null)TG[k]=ver?Number(ver.cantidad):0;
   const meta=Math.min(99,TG[k]+cant);if(meta===TG[k]){toast('Máximo 99 por línea',true);return}TG[k]=meta;
   if(ver)ver.cantidad=meta;else D.lineas.push({id:-(Date.now()+Math.random()),cuenta_id:cid,producto_id:p.id,nombre:p.nombre,precio:p.precio,cantidad:meta,modificadores:mods,nota,asiento:1,estacion:p.estacion,estado:'nuevo',hecho:false,comanda_id:null,pago_id:null,creado_en:now,actualizado_en:now,_tmp:1});
   render();toast(`${cant} × ${p.nombre} agregado`);
@@ -1103,7 +1104,7 @@ function agregarYa(cid,p,cant,mods,nota){const cu=C_(cid);if(cu&&cu.estado==='cu
     D.lineas=D.lineas.filter(l=>!(l._tmp&&mismaLinea(l,cid,p.id,mods,nota)));
     const r2_=D.lineas.find(l=>mismaLinea(l,cid,p.id,mods,nota));if(r2_&&TG[k]!=null)r2_.cantidad=TG[k]};
   const pr=(CH[k]||Promise.resolve()).then(paso).then(()=>renderSuave(),async e=>{toast(msgErr(e),true);D.lineas=D.lineas.filter(l=>!(l._tmp&&mismaLinea(l,cid,p.id,mods,nota)));delete TG[k];delete SRV[k];try{await A.cargar()}catch(_){}render();throw e})
-    .finally(()=>{PEND.delete(pr);if(CH[k]===ch){delete CH[k];delete TG[k];delete SRV[k]}});
+    .finally(()=>{PEND.delete(pr);if(CH[k]===ch){delete CH[k];delete SRV[k]}});
   const ch=pr.catch(()=>{});CH[k]=ch;PEND.add(pr)}
 async function esperarGuardado(){if(PEND.size)await Promise.allSettled([...PEND])}
 function openTable(m,etq){
@@ -1199,7 +1200,7 @@ document.addEventListener('click',async e=>{
   if(d.edit)return editSheet(+d.edit);
   if(d.qm)return cambiarCant(+d.qm,-1);
   if(d.qp)return cambiarCant(+d.qp,1);
-  if(d.del){const id=+d.del;return rapido(()=>DEMO.quitar(id),()=>A.quitar(id))}
+  if(d.del){const id=+d.del;const lq=D.lineas.find(x=>x.id===id);if(lq)delete TG[claveL(lq)];return rapido(()=>DEMO.quitar(id),()=>A.quitar(id))}
   if(d.serve){const id=+d.serve;return rapido(()=>DEMO.servir(id),()=>A.servir(id))}
   if(d.void)return voidItem(D.lineas.find(l=>l.id===+d.void));
   if(d.bump){const k=D.comandas.find(x=>x.id===+d.bump);if(!k)return;const to=d.to;return rapido(()=>DEMO.comandaEstado(k.id,to),()=>A.comandaEstado(k.id,to),to==='lista'?`${k.etiqueta}: ${k.estacion==='cocina'?'comida':'bebidas'} lista`:null)}
