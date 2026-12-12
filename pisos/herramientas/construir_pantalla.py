@@ -38,13 +38,15 @@ body.cpt .top h1{font-size:20px}
 CAMBIOS = [
   # --- cabecera: sin fuentes externas, sin indexar, ícono de NEXA, Supabase de NEXA ---
   ('<title>Nexa Pisos · El Punto de la Cerámica</title>', '<title>NEXA Pisos</title>\n<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f5f5f7"><link rel="icon" href="icon-192.png?v=424"><link rel="apple-touch-icon" href="apple-touch-icon.png">', 1),
+  # --- v629: modo oscuro automático de todo Nexa (apple/tema.js + hoja generada) ---
+  ('<meta charset="utf-8">', '<meta charset="utf-8"><script src="apple/tema.js?v=588" data-oscuro="apple/oscuro-pisos.css"></script>', 1),
   ('<link rel="preconnect" href="https://fonts.googleapis.com">\n<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">\n', '', 1),
   ('<style>\n/* VOICE:', '<style>\n' + CSS + '/* VOICE:', 1),
   ('<div>Nexa Pisos<small>El Punto de la Cerámica</small></div>', '<div>Nexa Pisos<small id="brandsub">El Punto de la Cerámica</small></div>', 1),
   ('      <label for="rol">Ver como (prototipo)</label>\n      <select id="rol"><option value="ger">Gerente general</option><option value="ven">Vendedor</option><option value="bod">Bodega</option></select>\n',
    '      <div id="rolbox" style="display:contents"><label for="rol">Ver como (prototipo)</label>\n      <select id="rol"><option value="ger">Gerente general</option><option value="ven">Vendedor</option><option value="bod">Bodega</option></select></div>\n', 1),
   ('      <span style="margin-top:6px">Prototipo:', '      <span id="realpie"></span>\n      <span id="protonote" style="margin-top:6px">Prototipo:', 1),
-  ('<div id="modal"></div>', '<div id="modal"></div>\n<div id="gate"></div>\n<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=624"></script><script src="apple/nx-volver.js?v=614"></script>', 1),
+  ('<div id="modal"></div>', '<div id="modal"></div>\n<div id="gate"></div>\n<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=630"></script><script src="apple/nx-volver.js?v=614"></script>', 1),
   # --- v614: «‹ NEXA» con la versión en la barra del teléfono (en PC siguen en el pie del menú) ---
   ('<div class="mtop"><span class="logo">', '<div class="mtop"><span data-nxv></span><span class="logo">', 1),
   # --- v627: modo compacto (DESIGN.md §4.12) solo en Vender ---

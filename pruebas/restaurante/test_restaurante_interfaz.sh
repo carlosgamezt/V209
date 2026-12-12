@@ -24,6 +24,9 @@ do $$ declare e1 uuid; inv uuid; x text; begin
   foreach x in array array['mesero@t.co','cocina@t.co','caja@t.co'] loop reset role; select id into inv from core.invitaciones where email=x; perform t.como(x); perform api.invitacion_aceptar(inv); end loop;
 end $$;
 SQL
+Q -f supabase/auto/core_mi_nombre.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; echo "FALLO: no carga C25 core_mi_nombre"; exit 1; }
+# v630: dueño, cocina y caja ya tienen nombre; el mesero entra con su usuario (nombre = usuario) y escribe el suyo en la pantalla
+Q -c "update core.perfiles p set nombre = v.n from (values ('dueno@t.co','Dueño Portal'),('cocina@t.co','Cocina Uno'),('caja@t.co','Ana Caja')) v(e,n), auth.users u where u.email = v.e and p.user_id = u.id" >/dev/null
 Q -c "insert into res.config (empresa_id, datos) select id, '{\"propina\":10,\"cocina\":[10,15],\"barra\":[4,7],\"logo\":\"logos/la-casa-del-marisco.png\"}' from core.empresas where nombre_comercial = 'Restaurante El Portal' on conflict (empresa_id) do update set datos = excluded.datos" >/dev/null
 # el PostgREST mínimo usa psql como «postgres» por el socket local
 MP_LOG=1 node pruebas/restaurante/interfaz/mini_postgrest.cjs $API $PORT r >$D/api.log 2>&1 & PIDS="$PIDS $!"

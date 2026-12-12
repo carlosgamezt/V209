@@ -32,7 +32,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] }) }
   function ini(n) { var w = String(n || '').replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(function (x) { return x && !/^(el|la|los|las|de|del|y|hotel|restaurante)$/i.test(x) }); var a = (w[0] || n || '?').charAt(0), b = w[1] ? w[1].charAt(0) : (w[0] || '').charAt(1); return (a + (b || '')).toUpperCase() }
   function oscuro() { var d = document.documentElement; return d.getAttribute('data-tema') === 'oscuro' || d.getAttribute('data-theme') === 'dark' }
-  function tinte(id) { var h = 0, s = String(id); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; var t = TINT[h % TINT.length]; return oscuro() ? 'background:' + t[2] + ';color:' + t[3] : 'background:' + t[0] + ';color:' + t[1] }
+  function tinte(id) { var h = 0, s = String(id); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; var t = TINT[h % TINT.length]; /* v630: variables CSS (no background/color en línea) para que tema.js no las traduzca otra vez y las iniciales se lean en oscuro */ return oscuro() ? '--nxa:' + t[2] + ';--nxb:' + t[3] : '--nxa:' + t[0] + ';--nxb:' + t[1] }
   function msg(e) { var m = String((e && e.message) || e || ''); if (/PLATAFORMA_REQUERIDA/.test(m)) return 'Solo el creador puede hacer esto.'; if (/EMPRESA_INACTIVA/.test(m)) return 'La empresa está suspendida.'; if (/MODULO_NO_VIGENTE/.test(m)) return 'La app no está activa en esa empresa.'; if (/MFA/.test(m)) return 'Falta la verificación de seguridad.'; if (/fetch|network|Failed/i.test(m)) return 'Sin conexión. Intenta de nuevo.'; var t = m.replace(/^CORE_[A-Z_]+:?\s*/, ''); return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'No se pudo completar.' }
   function prefijo(n) {
     var w = String(n || '').normalize('NFD').replace(/[\u0300-\u036f'\u2019]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(function (x) { return x && !/^(el|la|los|las|de|del|y|sa|hotel|hoteles|hostal|restaurante|restaurantes|pizzeria|cafe|cafeteria|comedor|pisos|ceramica|ceramicas|tienda|ferreteria|herreria|distribuidora|comercial|inversiones|grupo|corporacion)$/.test(x) });
@@ -54,6 +54,7 @@
     + '.nxe .g{font-size:12.5px;font-weight:600;color:var(--m);text-transform:uppercase;letter-spacing:.04em;padding:4px 34px 7px}'
     + '.nxe .l{margin:0 18px 16px;background:var(--c);border-radius:16px;overflow:hidden}'
     + '.nxe .i{display:flex;align-items:center;gap:12px;padding:11px 14px;min-height:62px;width:100%;border:0;border-top:1px solid var(--s);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.nxe .i:first-child{border-top:0}.nxe .i:active,.nxe .i:focus-visible{background:var(--e);outline:none}.nxe .i[disabled]{cursor:default;opacity:.55}'
+    + '.nxe .lg[style*="--nxa"],.nxe-chip .lg[style*="--nxa"]{background:var(--nxa);color:var(--nxb)}'
     + '.nxe .lg{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-weight:700;font-size:15px;flex:none}'
     + '.nxe .t{flex:1;min-width:0;font-size:16px;font-weight:500}.nxe .t small{display:block;color:var(--m);font-size:13px;font-weight:400;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.nxe .p{font-size:11.5px;font-weight:600;border-radius:8px;padding:3px 7px;white-space:nowrap;flex:none}.nxe .p.ok{background:var(--okb);color:var(--ok)}.nxe .p.cr{background:var(--crb);color:var(--cr)}.nxe .p.of{background:var(--e);color:var(--m)}'
@@ -319,7 +320,9 @@
   function usuarios(o) {
     var emp = X.actual; if (!emp || !PL[o.modulo]) return;
     var pl = PL[o.modulo].map(function (p) { return { k: p[0], n: p[1], rol: p[2], rn: p[3], c: p[4] } }), pre = prefijo(emp.nombre);
-    var nombres = function () { var out = []; pl.forEach(function (p) { for (var i = 1; i <= p.c; i++) out.push({ u: pre + p.k + i, rol: p.rol, rn: p.rn }) }); return out };
+    /* v630: correlativo. Empieza después del número más alto que ya tiene la empresa (lista «Ya creados») y, si un nombre ya existe en Nexa, crearLote pasa solo al siguiente. */
+    var desde = {};
+    var nombres = function () { var out = []; pl.forEach(function (p) { var d = desde[pre + p.k] || 0; for (var i = 1; i <= p.c; i++) out.push({ u: pre + p.k + (d + i), base: pre + p.k, rol: p.rol, rn: p.rn }) }); return out };
     var el = abrir('<div class="grab"></div><div class="hd"><h2>Usuarios de inicio<small>' + esc(emp.nombre) + ' · ' + esc(o.app) + '</small></h2><button class="x" data-nxe="x" aria-label="Cerrar">✕</button></div><div class="bd">'
       + '<p class="tx">Cada usuario lleva delante el nombre corto de la empresa, porque un usuario no se repite en todo Nexa. Al entrar por primera vez, cada persona crea su contraseña.</p>'
       + '<div class="g">Nombre corto</div><label class="pf"><input class="mono" data-nxe="pre" value="' + esc(pre) + '" maxlength="14" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Nombre corto"><span data-nxe="ej"></span></label>'
@@ -327,20 +330,27 @@
       + '<div class="g">Ya creados</div><div class="l" data-nxe="ya"><div class="i" style="cursor:default"><div class="t"><small>Cargando…</small></div></div></div></div><button class="b1" data-nxe="crear"></button>', true);
     var ePl = el.querySelector('[data-nxe=pl]'), ePre = el.querySelector('[data-nxe=pre]'), eEj = el.querySelector('[data-nxe=ej]'), bt = el.querySelector('[data-nxe=crear]'), err = el.querySelector('.err');
     var pinta = function () {
-      ePl.innerHTML = pl.map(function (p, i) { var ej = []; for (var j = 1; j <= Math.min(p.c, 2); j++) ej.push(pre + p.k + j); return '<div class="i" style="cursor:default"><div class="t">' + esc(p.n) + '<small class="mono">' + esc(ej.join(', ') || 'ninguno') + (p.c > 2 ? '…' : '') + '</small></div><div class="st"><button data-nxe="m" data-i="' + i + '" aria-label="Menos">−</button><b>' + p.c + '</b><button data-nxe="p" data-i="' + i + '" aria-label="Más">+</button></div></div>' }).join('');
-      var n = nombres().length, okp = /^[a-z0-9][a-z0-9_-]{1,13}$/.test(pre); eEj.textContent = okp ? pre + pl[0].k + '1' : 'solo letras y números';
+      ePl.innerHTML = pl.map(function (p, i) { var ej = [], d0 = desde[pre + p.k] || 0; for (var j = 1; j <= Math.min(p.c, 2); j++) ej.push(pre + p.k + (d0 + j)); return '<div class="i" style="cursor:default"><div class="t">' + esc(p.n) + '<small class="mono">' + esc(ej.join(', ') || 'ninguno') + (p.c > 2 ? '…' : '') + '</small></div><div class="st"><button data-nxe="m" data-i="' + i + '" aria-label="Menos">−</button><b>' + p.c + '</b><button data-nxe="p" data-i="' + i + '" aria-label="Más">+</button></div></div>' }).join('');
+      var n = nombres().length, okp = /^[a-z0-9][a-z0-9_-]{1,13}$/.test(pre); eEj.textContent = okp ? pre + pl[0].k + ((desde[pre + pl[0].k] || 0) + 1) : 'solo letras y números';
       bt.textContent = n ? 'Crear ' + n + (n === 1 ? ' usuario' : ' usuarios') : 'Elige al menos uno'; bt.disabled = !n || !okp;
     };
     pinta();
     /* v629 · «Ya creados»: lista las personas de la empresa con su usuario y rol, y «Nueva contraseña» (core-accesos restablecer). Una sola consulta al abrir. */
-    var eYa = el.querySelector('[data-nxe=ya]'), rn = {}, ya = [];
+    var eYa = el.querySelector('[data-nxe=ya]'), rn = {}, ya = [], tocado = false;
     pl.forEach(function (p) { rn[o.modulo + '.' + p.rol] = p.rn }); rn['core.propietario'] = 'Propietario';
     var usrDe = function (e) { return String(e || '').toLowerCase().replace(/@planes\.sistegua\.com$/, '') };
-    var rolesDe = function (m) { return (m.roles || []).map(function (x) { return rn[x] || String(x).split('.').pop() }).join(' · ') };
+    var rolesDe = function (m) { var v = []; (m.roles || []).forEach(function (x) { var c = String(x).split('.').pop(), t = rn[x] || (c.charAt(0).toUpperCase() + c.slice(1)); if (v.indexOf(t) < 0) v.push(t) }); return v.join(' · ') };
+    /* v630: «Ya creados» en el orden de la plantilla (meseros 1, 2…, cocina, barra, caja, encargado, gerente) y al final los demás por nombre */
+    var orden = function (m) { var u = usrDe(m.email), r = 999, n = 0; pl.forEach(function (p, i) { var mm = u.match(new RegExp('^[a-z0-9_-]*?' + p.k + '(\\d+)$')); if (r === 999 && mm) { r = i; n = +mm[1] } }); return [r, n, u] };
     var nada = function (t, c) { eYa.innerHTML = '<div class="i" style="cursor:default"><div class="t"><small' + (c ? ' style="color:#d70015"' : '') + '>' + esc(t) + '</small></div></div>' };
     o.sb.schema('api').rpc('pla_miembros_listar', { p_empresa: emp.id, p_limite: 200 }).then(function (r) {
       if (r.error) return nada(msg(r.error), 1);
       ya = (r.data || []).filter(function (m) { return m.estado !== 'baja' });
+      ya.sort(function (x, y) { var a = orden(x), b = orden(y); return a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0) });
+      ya.forEach(function (m) { var mm = usrDe(m.email).match(/^([a-z0-9_-]*?[a-z_-])(\d+)$/); if (mm) desde[mm[1]] = Math.max(desde[mm[1]] || 0, +mm[2]) });
+      /* si la empresa ya tiene usuarios de inicio, los contadores empiezan en 0: solo se crean los que se pidan (no se duplica la plantilla) */
+      if (ya.some(function (m) { return orden(m)[0] < 999 }) && !tocado) pl.forEach(function (p) { p.c = 0 });
+      pinta();
       if (!ya.length) return nada('Todavía no hay usuarios en esta empresa.');
       eYa.innerHTML = ya.map(function (m, i) { return '<div class="i" style="cursor:default"><div class="t mono">' + esc(usrDe(m.email)) + '<small style="white-space:normal">' + esc(rolesDe(m) || 'Sin rol') + (m.estado === 'activa' ? '' : ' · ' + esc(m.estado)) + '</small></div><button class="b2" style="width:auto;margin:0;padding:6px 10px;font-size:13px" data-nxe="nc" data-i="' + i + '">Nueva contraseña</button></div>' }).join('');
     }, function (e) { nada(msg(e), 1) });
@@ -348,7 +358,7 @@
     el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-nxe]'); if (!b) return; var k = b.dataset.nxe;
       if (k === 'x') return cerrar();
-      if (k === 'm' || k === 'p') { var p = pl[+b.dataset.i]; p.c = Math.max(0, Math.min(9, p.c + (k === 'p' ? 1 : -1))); return pinta() }
+      if (k === 'm' || k === 'p') { tocado = true; var p = pl[+b.dataset.i]; p.c = Math.max(0, Math.min(9, p.c + (k === 'p' ? 1 : -1))); return pinta() }
       if (k === 'nc') { var m = ya[+b.dataset.i]; if (!m) return; if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = '¿Seguro? Toca otra vez'; return }
         b.disabled = true; b.textContent = 'Generando…'; err.hidden = true;
         return invocar(o, { accion: 'restablecer', empresa: emp.id, user: m.user_id }).then(function (r) { fin(o, emp, [{ u: usrDe(m.email), rn: rolesDe(m), clave: r.clave }], true) }, function (e) { b.disabled = false; b.dataset.ok = ''; b.textContent = 'Nueva contraseña'; err.textContent = msg(e); err.hidden = false });
@@ -364,12 +374,19 @@
   }
   function crearLote(o, emp, lista, bt, err) {
     if (!lista.length) return; bt.disabled = true; err.hidden = true; var res = [], i = 0;
+    var tope = {}; lista.forEach(function (x) { var n = +(x.u.slice((x.base || '').length)) || 0; if (x.base) tope[x.base] = Math.max(tope[x.base] || 0, n) });
+    var intento = function (x, u, k) {
+      return invocar(o, { accion: 'crear', empresa: emp.id, usuario: u, nombre: u, roles: [{ modulo: o.modulo, codigo: x.rol }], nuevo: true })
+        .then(function (r) { res.push({ u: r.usuario || u, rn: x.rn, clave: r.clave || '' }) }, function (e) {
+          /* ya existe en Nexa (otra empresa o creado antes): sigue con el siguiente número libre, hasta 30 intentos */
+          if (x.base && k < 30 && /ya existe|ya está en uso/i.test(String(e && e.message))) { tope[x.base] = (tope[x.base] || 0) + 1; return intento(x, x.base + tope[x.base], k + 1) }
+          res.push({ u: u, rn: x.rn, error: msg(e) });
+        });
+    };
     var paso = function () {
       if (i >= lista.length) return fin(o, emp, res);
       var x = lista[i++]; bt.textContent = 'Creando ' + i + ' de ' + lista.length + '…';
-      invocar(o, { accion: 'crear', empresa: emp.id, usuario: x.u, nombre: x.u, roles: [{ modulo: o.modulo, codigo: x.rol }], nuevo: true })
-        .then(function (r) { res.push({ u: r.usuario || x.u, rn: x.rn, clave: r.clave || '' }) }, function (e) { res.push({ u: x.u, rn: x.rn, error: msg(e) }) })
-        .then(paso);
+      intento(x, x.u, 0).then(paso);
     };
     paso();
   }
