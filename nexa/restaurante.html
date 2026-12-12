@@ -177,6 +177,51 @@ main{padding:16px max(4vw,16px) calc(150px + env(safe-area-inset-bottom,0px))}
 @keyframes pbm{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}.pst small{display:block;margin-top:4px;font-size:12.5px;color:var(--mut)}.pst .okt{color:#1a7f37}.nmok{border-color:#1a7f37!important;padding-right:40px!important;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='10' fill='%231a7f37'/%3E%3Cpath d='M5.5 10.5l3 3 6-6.5' stroke='%23fff' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center!important}.pst .malt{color:#b42318}
 @media (prefers-reduced-motion:reduce){.pbar i{animation-duration:2.5s}}
 textarea.autoh{resize:none;overflow:hidden;line-height:1.35;min-height:44px;display:block}
+/* v627 · modo compacto (DESIGN.md §4.12): body.cpt solo en Caja, Cocina y Barra. Solo presentación: tamaños y espacios. */
+body.cpt .top{margin-bottom:10px;gap:8px}
+body.cpt .top h1{font-size:20px;letter-spacing:-.015em}
+body.cpt .top .sub{font-size:12.5px;line-height:1.35}
+body.cpt .top .btn.sm{padding:5px 10px;font-size:12.5px;min-height:30px}
+body.cpt .aviso{font-size:12px;padding:6px 10px;margin-bottom:8px}
+body.cpt .allday{gap:5px;margin-bottom:10px}
+body.cpt .allday span{padding:3px 8px;font-size:12.5px;border-radius:8px}
+/* cocina y barra */
+body.cpt .kds{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px}
+body.cpt .tk{border-radius:12px}
+body.cpt .tk .hd{padding:5px 9px;gap:6px}
+body.cpt .tk .hd b{font-size:14.5px}
+body.cpt .tk .hd .tag{font-size:11px;padding:1px 7px}
+body.cpt .tk .hd .tm{font-size:13px}
+body.cpt .tk .who{font-size:11px;padding:3px 9px 0}
+body.cpt .tk ul{padding:1px 9px 5px}
+body.cpt .tk li{padding:4px 0;gap:6px;font-size:13.5px;line-height:1.3}
+body.cpt .tk li .q{min-width:16px}
+body.cpt .tk li .m{font-size:11.5px}
+body.cpt .tk li .c{font-size:11px}
+body.cpt .tk .ft{padding:0 9px 9px;gap:6px}
+body.cpt .tk .ft .btn{padding:6px 8px;font-size:13.5px;border-radius:9px;min-height:34px}
+/* caja */
+@media(min-width:1181px){body.cpt .grid3{grid-template-columns:220px minmax(0,1fr) 320px}}
+body.cpt .grid3{gap:12px}
+body.cpt .grp{font-size:11.5px;margin:6px 0 2px}
+body.cpt .acct{padding:6px 10px;border-radius:10px;margin-bottom:6px;font-size:13.5px}
+body.cpt .acct .money{font-size:14px}
+body.cpt .acct .tag{font-size:11px;padding:1px 7px}
+body.cpt .acctlist .acct{min-width:172px}
+body.cpt .card{padding:12px;border-radius:14px}
+body.cpt .card h2,body.cpt .card h3{font-size:15px;margin-bottom:8px}
+body.cpt .seg{margin-bottom:8px;border-radius:9px;padding:2px}
+body.cpt .seg button{padding:6px 4px;font-size:12.5px;border-radius:7px}
+body.cpt .cl{padding:5px 0;gap:8px;font-size:13.5px}
+body.cpt .tot{padding:3px 0;font-size:13px}
+body.cpt .tot.big{font-size:19px;padding-top:6px}
+body.cpt .fld{margin-bottom:7px}
+body.cpt .fld label{font-size:12px;margin-bottom:2px}
+body.cpt .fld input,body.cpt .fld select{min-height:38px;padding:7px 10px}
+body.cpt .btn.full{margin-top:8px;padding:9px;font-size:14.5px;border-radius:10px}
+body.cpt .btn.pri.full{padding:11px;font-size:15.5px}
+body.cpt .note{font-size:11.5px}
+@media(max-width:900px),(pointer:coarse){body.cpt .fld input,body.cpt .fld select,body.cpt textarea{min-height:40px}}
 </style>
 <style>/* v619 · precuenta imprimible (ticket 80 mm): en pantalla no se ve; al imprimir solo sale ella */
 #prn{display:none}
@@ -759,6 +804,7 @@ function render(){
   if(!S.v)return;
   nav();$('#sendbar').hidden=true;
   const v=S.v;
+  document.body.classList.toggle('cpt',v==='caja'||v==='cocina'||v==='barra');
   const html=(S.demo?'<div class="aviso">DEMOSTRACIÓN · Datos ficticios, sin conexión a NEXA ni cobros reales</div>':'')+(v==='salon'?vSalon():v==='comanda'?vComanda():v==='cocina'?vKDS('cocina'):v==='barra'?vKDS('barra'):v==='caja'?(S.cierre&&D.turno?vCierre():vCaja()):v==='historial'?vHist():v==='tablero'?vTablero():vGestion());
   $('#main').innerHTML=html;altoAuto($('#main'));firma=html.replace(/data-at="[^"]*">[^<]*</g,'');
 }

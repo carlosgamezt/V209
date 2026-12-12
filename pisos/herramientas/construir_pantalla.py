@@ -19,6 +19,19 @@ CSS = """@font-face{font-family:"Inter";src:url("apple/InterVariable.woff2") for
 #realpie{font-size:12.5px;color:var(--mut);line-height:1.5}
 body:not(.demo) .mtop [data-nxv]:not(:empty)+.logo{display:none}
 @media print{.side,.tabbar,#mbar,.sheet .ft,.x-btn{display:none!important}.ov{position:static!important;background:none!important}.sheet{box-shadow:none!important;max-height:none!important}}
+/* v627 · modo compacto (DESIGN.md §4.12): body.cpt solo en Vender (Pisos). Solo presentación: tamaños y espacios. */
+body.cpt .pick .tx{width:44px;height:44px;border-radius:9px}
+body.cpt .pick .x b{font-size:14.5px}
+body.cpt .pick .x span{font-size:12px}
+body.cpt .res{gap:6px;padding:10px 12px;border-radius:12px;margin-bottom:8px}
+body.cpt .res .n{font-size:30px}
+body.cpt .res .u{font-size:15px}
+body.cpt .res .sub{font-size:13px}
+body.cpt .chips{gap:5px}
+body.cpt .chip{padding:4px 10px;font-size:13px}
+body.cpt .ib{width:34px;height:34px}
+body.cpt .acc{padding:6px 0;font-size:13px}
+body.cpt .top h1{font-size:20px}
 """
 
 # (texto del prototipo, reemplazo, veces)
@@ -34,6 +47,8 @@ CAMBIOS = [
   ('<div id="modal"></div>', '<div id="modal"></div>\n<div id="gate"></div>\n<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=624"></script><script src="apple/nx-volver.js?v=614"></script>', 1),
   # --- v614: «‹ NEXA» con la versión en la barra del teléfono (en PC siguen en el pie del menú) ---
   ('<div class="mtop"><span class="logo">', '<div class="mtop"><span data-nxv></span><span class="logo">', 1),
+  # --- v627: modo compacto (DESIGN.md §4.12) solo en Vender ---
+  ("function render(keep){\n if(!can(st.v))st.v='inicio';\n", "function render(keep){\n if(!can(st.v))st.v='inicio';\n document.body.classList.toggle('cpt',st.v==='vender');\n", 1),
   # --- guardar: en REAL solo la sucursal elegida (los datos viven en el servidor) ---
   ("const save=()=>{try{", "const save=()=>{if(REAL){try{localStorage.setItem('pisos.ui',JSON.stringify({suc:st.suc}))}catch(e){}return}try{", 1),
   ("bod:['inicio','despachos','existencias','catalogo','como']})[st.rol].includes(k);", "bod:['inicio','despachos','existencias','catalogo','como']})[st.rol].includes(k)&&!(REAL&&(k==='como'||(R.lector&&['vender','ajustes','despachos'].includes(k))));", 1),
