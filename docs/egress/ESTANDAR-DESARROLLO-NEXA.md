@@ -76,3 +76,7 @@ Salen de la optimización de NEXA y de los hallazgos reales de producción. Un m
 - Comprobar antes de publicar: `bash pruebas/oscuro/verificar.sh` (hojas al día) y `node pruebas/oscuro/contraste.cjs oscuro` (0 textos bajo 4.5:1; agregar la app nueva a ese script con sus datos simulados).
 - Impresiones, facturas y PDF siempre en blanco (la hoja oscura va dentro de `@media screen`; zonas que deben verse claras: clase `nx-claro`).
 
+
+## 10. Diseño visual (obligatorio para toda app o pantalla nueva)
+- El sistema visual de NEXA está en `DESIGN.md` (raíz del repositorio): colores `--nx-*`, letra Inter, botones, tarjetas, campos de 16 px, barras del teléfono, tabla tipo Excel, estados, lo prohibido y prompts para agentes. Vista previa: `docs/diseno/preview.html`.
+- Toda app nueva (Taller, Parqueos, Colegios…) parte de él. Si el código publicado cambia un estilo aprobado, actualizar `DESIGN.md` en el mismo PR.

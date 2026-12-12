@@ -21,6 +21,19 @@ var d=t==='oscuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matc
 #realpie{font-size:12.5px;color:var(--mut);line-height:1.5}
 body:not(.demo) .mtop [data-nxv]:not(:empty)+.logo{display:none}
 @media print{.side,.tabbar,#mbar,.sheet .ft,.x-btn{display:none!important}.ov{position:static!important;background:none!important}.sheet{box-shadow:none!important;max-height:none!important}}
+/* v627 · modo compacto (DESIGN.md §4.12): body.cpt solo en Vender (Pisos). Solo presentación: tamaños y espacios. */
+body.cpt .pick .tx{width:44px;height:44px;border-radius:9px}
+body.cpt .pick .x b{font-size:14.5px}
+body.cpt .pick .x span{font-size:12px}
+body.cpt .res{gap:6px;padding:10px 12px;border-radius:12px;margin-bottom:8px}
+body.cpt .res .n{font-size:30px}
+body.cpt .res .u{font-size:15px}
+body.cpt .res .sub{font-size:13px}
+body.cpt .chips{gap:5px}
+body.cpt .chip{padding:4px 10px;font-size:13px}
+body.cpt .ib{width:34px;height:34px}
+body.cpt .acc{padding:6px 0;font-size:13px}
+body.cpt .top h1{font-size:20px}
 /* VOICE: herramienta de mostrador para vendedores de pisos: segura, rápida, sin adornos
    IDEA: la libreta del vendedor de cerámica (medidas → cajas → de qué bodega sale) hecha app
    PICTURE: el piso elegido puesto en un ambiente, junto al resultado grande en unidades
@@ -1173,6 +1186,7 @@ function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());con
 function counts(){return{despachos:String(misMov().filter(m=>m.estado==='prep'||m.estado==='cam').length||''),ventas:String(S.ven.filter(v=>v.tipo==='C'&&v.estado==='Abierta'&&(st.rol==='ger'||v.suc===st.suc)).length||''),vender:st.cart.lin.length?String(st.cart.lin.length):''}}
 function render(keep){
  if(!can(st.v))st.v='inicio';
+ document.body.classList.toggle('cpt',st.v==='vender');
  const n=counts();
  $('#nav').innerHTML=Object.entries(VIEWS).filter(([k])=>can(k)).map(([k,[t,i]])=>`<button class="nav ${st.v===k?'on':''}" data-act="go" data-k="${k}">${ic(i)}${t}<span class="n">${n[k]||''}</span></button>`).join('');
  const tabs=st.rol==='bod'?['inicio','despachos','existencias','catalogo','mas']:['inicio','existencias','vender','ventas','mas'];

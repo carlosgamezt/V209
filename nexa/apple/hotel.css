@@ -590,3 +590,18 @@ html:root body #dlg button.cargando::before{content:"";width:18px;height:18px;bo
 html:root body .fac-sat{font-variant-numeric:tabular-nums;white-space:nowrap}
 html:root body .est-fel .line small{display:block}
 html:root body .est-fel .fac-serie{font-variant-numeric:tabular-nums;word-break:break-all}
+/* v627 · modo compacto (DESIGN.md §4.12): body.cpt solo en Caja (Hotel). Solo presentación: tamaños y espacios. */
+body.cpt .heading{margin-bottom:10px}
+body.cpt .heading h1{font-size:22px;letter-spacing:-.02em}
+body.cpt .heading p{font-size:12.5px}
+body.cpt .heading .primary{min-height:36px!important;padding:6px 14px;font-size:14px}
+body.cpt .tabs{margin-bottom:10px}
+body.cpt .tabs button{min-height:30px;padding:4px 8px;font-size:12.5px}
+body.cpt .metrics{grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px;margin-bottom:10px}
+body.cpt .metric{min-height:0!important;padding:8px 9px!important;border-radius:12px}
+body.cpt .metric>span:first-child,body.cpt .metric span{font-size:11px}
+body.cpt .metric strong{font-size:16px!important;margin-top:2px}
+body.cpt .metric-sub{font-size:10px}
+body.cpt .columns .card{padding:12px;border-radius:14px}
+body.cpt .columns .card h3{font-size:15px;margin:0 0 6px}
+body.cpt .line{padding:6px 0;font-size:13.5px}

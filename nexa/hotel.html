@@ -2,7 +2,7 @@
 <html lang="es"><head><meta charset="utf-8"><script src="apple/tema.js?v=588" data-oscuro="apple/oscuro-hotel.css"></script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f5f5f7">
 <link rel="icon" href="icon-192.png?v=424"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>NEXA Hotel</title>
-<link rel="stylesheet" href="apple/nexa-apple-v48.css?v=1"><link rel="stylesheet" href="apple/hotel.css?v=32"><link rel="stylesheet" href="apple/nexa-apple-fijo.css?v=1">
+<link rel="stylesheet" href="apple/nexa-apple-v48.css?v=1"><link rel="stylesheet" href="apple/hotel.css?v=33"><link rel="stylesheet" href="apple/nexa-apple-fijo.css?v=1">
 <style>/* v614 · el botón «‹ NEXA» ya lleva la versión */.cab-izq [data-nxv]:not(:empty)~.cab-ver{display:none!important}@media(max-width:650px){.cab-izq [data-nxv]:not(:empty)~#cabNexa{display:none!important}}</style>
 </head><body>
 <div class="shell"><aside><div class="brand" id="brandNexa"><span class="logo">N</span>Nexa</div><img id="brandHotel" class="brand-hotel" alt="" hidden><nav id="nav" aria-label="Secciones de Hotel"></nav><div class="nexa-firma" id="nxFirma" hidden><span class="logo">N</span>Nexa</div><div class="account" id="cuenta">—</div></aside>
@@ -204,7 +204,7 @@ function menus(){const vis=SECC.filter(s=>secOn(s)&&puedeAlguno(s[3])&&s[0]!=='c
   $('#nav').innerHTML='<div class="group">HOTEL</div>'+vis.map(([k,n,d])=>`<button type="button" class="${S.vista===k?'active':''}" data-ir="${k}" ${S.vista===k?'aria-current="page"':''}>${ico(d)}${n}</button>`).join('')+`<div class="group">CUENTA</div><button type="button" class="${S.vista==='cuenta'?'active':''}" data-ir="cuenta">${ico(SECC[8][2])}Mi cuenta</button>`;
   const b=barra().map(k=>SECC.find(s=>s[0]===k));
   $('#mobile').innerHTML=b.map(([k,n,d])=>`<button type="button" class="${S.vista===k?'active':''}" data-ir="${k}" ${S.vista===k?'aria-current="page"':''}>${ico(d)}<span>${n}</span></button>`).join('')+`<button type="button" data-act="mas">${ico('M5 12h.01 M12 12h.01 M19 12h.01')}<span>Más</span></button>`}
-function ir(v,tab){if(v==='tareas'&&!TAREAS_ON){v=S.rol==='limpieza'?'habitaciones':'inicio';if(v==='habitaciones'&&!tab&&!S.tab[v])tab='limpieza'}try{if(!window.__NXR&&S.vista&&(v!==S.vista||(tab&&tab!==S.tab[v]))){const P=window.__NXV||(window.__NXV=[]);P.push({v:S.vista,t:S.tab[S.vista]||''});if(P.length>20)P.shift()}}catch(e){}S.vista=v;if(tab)S.tab[v]=tab;menus();const m=$('#main');const V=VISTAS[v]||VISTAS.inicio;
+function ir(v,tab){if(v==='tareas'&&!TAREAS_ON){v=S.rol==='limpieza'?'habitaciones':'inicio';if(v==='habitaciones'&&!tab&&!S.tab[v])tab='limpieza'}try{if(!window.__NXR&&S.vista&&(v!==S.vista||(tab&&tab!==S.tab[v]))){const P=window.__NXV||(window.__NXV=[]);P.push({v:S.vista,t:S.tab[S.vista]||''});if(P.length>20)P.shift()}}catch(e){}S.vista=v;document.body.classList.toggle('cpt',v==='caja');if(tab)S.tab[v]=tab;menus();const m=$('#main');const V=VISTAS[v]||VISTAS.inicio;
   if(!S.demo&&!['inicio','habitaciones','cuenta','gestion','tareas','reservaciones','estadias','caja','cierre','reportes'].includes(v)){m.innerHTML=pendienteReal(v);return}
   if(!S.demo&&S.real.err&&v!=='cuenta'){m.innerHTML=`<div class="card empty">${ico('M12 9v4 M12 17h.01')}<h2>No se pudieron cargar los datos del hotel</h2><p>${esc(S.real.err)}</p></div>`;return}
   m.innerHTML=V();const post=POST[v];if(post)post();window.scrollTo(0,0)}
