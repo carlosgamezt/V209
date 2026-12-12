@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<html lang="es"><head><meta charset="utf-8"><script src="apple/tema.js?v=588" data-oscuro="apple/oscuro-restaurante.css"></script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f5f5f7">
 <link rel="icon" href="icon-192.png?v=424"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>NEXA Restaurantes</title>
 <style>
@@ -266,6 +266,8 @@ label.opc input.sw:checked{background:var(--ok)}label.opc input.sw:checked::afte
 @media(max-width:900px){.app{grid-template-rows:auto minmax(0,1fr)}.rtop{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) max(4vw,16px) 8px;background:rgba(255,255,255,.85);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--line);min-width:0}.rtop b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body.demo .rtop{display:none}}
 </style>
 <style>/* v623 · Historial (tabla tipo Excel), Dashboard y Cierre de caja */
+/* v629 · Ajustes → Menú y Mesas en el celular: la tabla se desliza de lado y cada casilla se lee completa */
+@media(max-width:900px){#main .scroll table{min-width:820px}#main .scroll td input,#main .scroll td select{min-width:0}}
 /* v626 · celular: la barra de abajo cabe con 8 secciones y los montos no se salen de las tarjetas de cuentas */
 .tabbar button{min-width:0}.tabbar .tl{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;letter-spacing:-.1px}
 .acct>span:first-child{min-width:0;flex:1;overflow-wrap:anywhere}.acct .money{flex:none;white-space:nowrap}.acctlist .acct{min-width:220px;max-width:280px}
