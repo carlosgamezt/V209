@@ -336,15 +336,21 @@
     };
     pinta();
     /* v629 · «Ya creados»: lista las personas de la empresa con su usuario y rol, y «Nueva contraseña» (core-accesos restablecer). Una sola consulta al abrir. */
-    var eYa = el.querySelector('[data-nxe=ya]'), rn = {}, ya = [];
+    var eYa = el.querySelector('[data-nxe=ya]'), rn = {}, ya = [], tocado = false;
     pl.forEach(function (p) { rn[o.modulo + '.' + p.rol] = p.rn }); rn['core.propietario'] = 'Propietario';
     var usrDe = function (e) { return String(e || '').toLowerCase().replace(/@planes\.sistegua\.com$/, '') };
-    var rolesDe = function (m) { return (m.roles || []).map(function (x) { return rn[x] || String(x).split('.').pop() }).join(' · ') };
+    var rolesDe = function (m) { var v = []; (m.roles || []).forEach(function (x) { var c = String(x).split('.').pop(), t = rn[x] || (c.charAt(0).toUpperCase() + c.slice(1)); if (v.indexOf(t) < 0) v.push(t) }); return v.join(' · ') };
+    /* v630: «Ya creados» en el orden de la plantilla (meseros 1, 2…, cocina, barra, caja, encargado, gerente) y al final los demás por nombre */
+    var orden = function (m) { var u = usrDe(m.email), r = 999, n = 0; pl.forEach(function (p, i) { var mm = u.match(new RegExp('^[a-z0-9_-]*?' + p.k + '(\\d+)$')); if (r === 999 && mm) { r = i; n = +mm[1] } }); return [r, n, u] };
     var nada = function (t, c) { eYa.innerHTML = '<div class="i" style="cursor:default"><div class="t"><small' + (c ? ' style="color:#d70015"' : '') + '>' + esc(t) + '</small></div></div>' };
     o.sb.schema('api').rpc('pla_miembros_listar', { p_empresa: emp.id, p_limite: 200 }).then(function (r) {
       if (r.error) return nada(msg(r.error), 1);
       ya = (r.data || []).filter(function (m) { return m.estado !== 'baja' });
-      ya.forEach(function (m) { var mm = usrDe(m.email).match(/^([a-z0-9_-]*?[a-z_-])(\d+)$/); if (mm) desde[mm[1]] = Math.max(desde[mm[1]] || 0, +mm[2]) }); pinta();
+      ya.sort(function (x, y) { var a = orden(x), b = orden(y); return a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0) });
+      ya.forEach(function (m) { var mm = usrDe(m.email).match(/^([a-z0-9_-]*?[a-z_-])(\d+)$/); if (mm) desde[mm[1]] = Math.max(desde[mm[1]] || 0, +mm[2]) });
+      /* si la empresa ya tiene usuarios de inicio, los contadores empiezan en 0: solo se crean los que se pidan (no se duplica la plantilla) */
+      if (ya.some(function (m) { return orden(m)[0] < 999 }) && !tocado) pl.forEach(function (p) { p.c = 0 });
+      pinta();
       if (!ya.length) return nada('Todavía no hay usuarios en esta empresa.');
       eYa.innerHTML = ya.map(function (m, i) { return '<div class="i" style="cursor:default"><div class="t mono">' + esc(usrDe(m.email)) + '<small style="white-space:normal">' + esc(rolesDe(m) || 'Sin rol') + (m.estado === 'activa' ? '' : ' · ' + esc(m.estado)) + '</small></div><button class="b2" style="width:auto;margin:0;padding:6px 10px;font-size:13px" data-nxe="nc" data-i="' + i + '">Nueva contraseña</button></div>' }).join('');
     }, function (e) { nada(msg(e), 1) });
@@ -352,7 +358,7 @@
     el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-nxe]'); if (!b) return; var k = b.dataset.nxe;
       if (k === 'x') return cerrar();
-      if (k === 'm' || k === 'p') { var p = pl[+b.dataset.i]; p.c = Math.max(0, Math.min(9, p.c + (k === 'p' ? 1 : -1))); return pinta() }
+      if (k === 'm' || k === 'p') { tocado = true; var p = pl[+b.dataset.i]; p.c = Math.max(0, Math.min(9, p.c + (k === 'p' ? 1 : -1))); return pinta() }
       if (k === 'nc') { var m = ya[+b.dataset.i]; if (!m) return; if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = '¿Seguro? Toca otra vez'; return }
         b.disabled = true; b.textContent = 'Generando…'; err.hidden = true;
         return invocar(o, { accion: 'restablecer', empresa: emp.id, user: m.user_id }).then(function (r) { fin(o, emp, [{ u: usrDe(m.email), rn: rolesDe(m), clave: r.clave }], true) }, function (e) { b.disabled = false; b.dataset.ok = ''; b.textContent = 'Nueva contraseña'; err.textContent = msg(e); err.hidden = false });
