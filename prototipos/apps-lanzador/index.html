@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexa · Apps (prototipo)</title>
+<style>
+@font-face{font-family:Inter;src:url(InterVariable.woff2) format("woff2");font-weight:100 900}
+:root{--bg:#f5f5f7;--card:#fff;--el:#f2f2f7;--sep:#e5e5ea;--tx:#1d1d1f;--lb:#3a3a3c;--mu:#86868b;--ac:#0071e3;--glass:rgba(255,255,255,.82);--red:#ff3b30;
+--b1:#0071e3;--b2:#cfe3fb;--i1:#5856d6;--i2:#dcdbf7;--o1:#ff9500;--o2:#ffe3b8;--g1:#28a745;--g2:#cdeed6;--p1:#af52de;--p2:#eed6f8;--t1:#0fa3b8;--t2:#c8edf2}
+.dark{--bg:#000;--card:#1c1c1e;--el:#2c2c2e;--sep:#38383a;--tx:#f5f5f7;--lb:#d1d1d6;--mu:#98989d;--ac:#0a84ff;--glass:rgba(22,22,24,.78);--red:#ff453a;
+--b1:#409cff;--b2:#1f3a5c;--i1:#7d7aff;--i2:#2e2d5a;--o1:#ff9f0a;--o2:#4a3410;--g1:#30d158;--g2:#163d22;--p1:#da8fff;--p2:#3d2550;--t1:#40c8e0;--t2:#123d45}
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,system-ui,sans-serif;background:#e8e8ed;color:#1d1d1f;-webkit-font-smoothing:antialiased;padding:28px}
+h1.pg{font-size:26px;letter-spacing:-.02em;margin-bottom:4px}.pgs{color:#6e6e73;margin-bottom:22px;font-size:14px}
+.row{padding-top:4px;display:flex;gap:30px;flex-wrap:wrap;align-items:flex-start;margin-bottom:36px}
+.cap{font-size:13px;font-weight:600;color:#3a3a3c;margin:0 0 8px 4px}.cap small{font-weight:400;color:#6e6e73}
+.note{background:#fff;border-radius:16px;padding:18px 22px;max-width:1440px;font-size:14px;line-height:1.55;color:#3a3a3c;margin-bottom:30px}.note ul{padding-left:18px;margin-top:6px}
+/* teléfono */
+.ph{width:390px;height:844px;border-radius:44px;overflow:hidden;position:relative;background:var(--bg);color:var(--tx);box-shadow:0 0 0 10px #1d1d1f,0 20px 50px rgba(0,0,0,.25)}
+.shot{position:absolute;inset:0;background-size:390px auto;background-repeat:no-repeat}
+.sb{height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-size:15px;font-weight:600}
+.big{font-size:40px;font-weight:700;letter-spacing:-.03em;padding:22px 30px 26px}
+/* mosaicos */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 16px;padding:0 26px}
+.app{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;position:relative;cursor:pointer}
+.ico{width:100%;aspect-ratio:1;border-radius:26px;background:var(--card);display:grid;place-items:center;position:relative;box-shadow:0 1px 2px rgba(0,0,0,.03),0 6px 18px rgba(0,0,0,.035)}
+.dark .ico{box-shadow:none}
+.ico>svg{width:52px;height:52px}.main .ico>svg{width:72px;height:72px}.pop .ico>svg{width:38px;height:38px}
+.app span{font-size:15px;font-weight:500;line-height:1.2;color:var(--lb)}
+.bd{position:absolute;top:-8px;right:-8px;background:var(--red);color:#fff;font-size:14px;font-weight:700;min-width:28px;height:28px;border-radius:14px;display:grid;place-items:center;padding:0 7px}
+.lk{position:absolute;bottom:9px;right:9px;width:22px;height:22px;border-radius:50%;background:var(--el);display:grid;place-items:center}
+.lk svg{width:12px;height:12px;stroke:var(--mu);stroke-width:2.4;fill:none}
+/* barra inferior */
+.tab{position:absolute;left:0;right:0;bottom:0;height:86px;background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--sep);display:flex;justify-content:space-around;padding-top:10px}
+.tab div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:500;color:var(--mu);width:70px}
+.tab svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab .on{color:var(--ac)}.tab .on::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--ac)}
+.tab .n{position:relative}.tab .n i{position:absolute;top:-4px;left:38px;background:var(--red);color:#fff;font-style:normal;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:9px;display:grid;place-items:center;padding:0 4px}
+/* encabezado dentro de una app */
+.nh{position:absolute;top:0;left:0;right:0;background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--sep);z-index:2;padding-bottom:10px}
+.nh .r{display:flex;align-items:center;gap:8px;padding:2px 14px 0}
+.ib{width:40px;height:40px;border-radius:50%;background:var(--card);display:grid;place-items:center;position:relative;border:1px solid var(--sep);color:var(--tx);flex:none}
+.ib svg{width:20px;height:20px}
+.ab{display:flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--sep);border-radius:21px;padding:4px 12px 4px 4px;font-weight:600;font-size:15px;height:40px;flex:none}
+.mini{width:30px;height:30px;border-radius:9px;background:var(--el);display:grid;place-items:center}.mini svg{width:20px;height:20px}
+.sel{flex:1;min-width:0;height:40px;border-radius:20px;background:var(--card);border:1px solid var(--sep);display:flex;align-items:center;padding:0 12px;font-size:14px;white-space:nowrap;overflow:hidden}
+.sel i{font-style:normal;color:var(--mu);margin-left:auto;padding-left:6px}
+.av{width:40px;height:40px;border-radius:50%;background:var(--b2);color:var(--b1);font-weight:700;font-size:14px;display:grid;place-items:center;flex:none}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.3);z-index:3}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:28px 28px 0 0;z-index:4;padding:8px 0 34px}
+.grab{width:38px;height:5px;border-radius:3px;background:#c7c7cc;margin:0 auto 8px}
+.sheet h3{font-size:22px;letter-spacing:-.02em;padding:6px 26px 18px;display:flex;justify-content:space-between;align-items:baseline}
+.sheet h3 small{font-size:15px;font-weight:500;color:var(--ac)}
+.list{margin:0 18px;background:var(--card);border-radius:16px;overflow:hidden}
+.li{display:flex;align-items:center;gap:12px;padding:13px 14px;border-top:1px solid var(--sep)}.li:first-child{border-top:0}
+.li .mi{width:30px;height:30px;border-radius:8px;background:var(--el);display:grid;place-items:center}.li .mi svg{width:17px;height:17px;stroke:var(--tx);fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.li .t{flex:1;font-size:15px}.li .t small{display:block;color:var(--mu);font-size:12.5px}
+.chev{color:var(--mu);font-size:20px}
+.sw{width:50px;height:30px;border-radius:15px;background:#d1d1d6;position:relative}.sw::after{content:"";position:absolute;left:2px;top:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+.red{color:var(--red)}
+.app.cur .ico{box-shadow:0 0 0 2.5px var(--ac)}
+/* PC */
+.pc{width:1440px;height:900px;border-radius:14px;overflow:hidden;position:relative;background:var(--bg);color:var(--tx);box-shadow:0 0 0 1px rgba(0,0,0,.08),0 20px 50px rgba(0,0,0,.18)}
+.side{position:absolute;top:0;left:0;bottom:0;width:240px;background:var(--card);border-right:1px solid var(--sep);padding:22px 12px}
+.side .lgx{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:700;letter-spacing:-.02em;padding:0 10px 24px}.side .lgx img{width:34px;height:34px;border-radius:9px}
+.side a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;font-size:15px;color:var(--tx);margin-bottom:2px;position:relative}
+.side a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.side a.on{background:var(--el);color:var(--ac);font-weight:600}
+.side a i{margin-left:auto;background:var(--red);color:#fff;font-style:normal;font-size:12px;font-weight:700;border-radius:10px;padding:1px 7px}
+.side .who{position:absolute;left:12px;right:12px;bottom:18px;display:flex;gap:10px;align-items:center;padding:10px;border-top:1px solid var(--sep)}
+.side .who small{display:block;color:var(--mu);font-size:12px}
+.main{position:absolute;left:240px;right:0;top:0;bottom:0}
+.main .big{padding:46px 64px 34px;font-size:44px}
+.main .grid{grid-template-columns:repeat(6,1fr);gap:30px 26px;padding:0 64px;max-width:1180px}
+.main .ico{border-radius:30px}.main .app span{font-size:15.5px}
+.pcnh{position:absolute;top:0;left:240px;right:0;height:62px;background:var(--glass);border-bottom:1px solid var(--sep);backdrop-filter:blur(20px);display:flex;align-items:center;gap:10px;padding:0 24px;z-index:2}
+.pcnh .sel{flex:0 0 230px}
+.pop{position:absolute;top:58px;left:256px;width:440px;background:var(--bg);border-radius:22px;box-shadow:0 12px 40px rgba(0,0,0,.18),0 0 0 1px var(--sep);z-index:5;padding:18px 8px 22px}
+.pop h3{font-size:17px;padding:0 18px 16px;display:flex;justify-content:space-between;align-items:baseline}.pop h3 small{color:var(--ac);font-weight:500;font-size:14px}
+.pop .grid{grid-template-columns:repeat(4,1fr);gap:16px 12px;padding:0 14px}
+.pop .ico{border-radius:20px;box-shadow:none}.pop .app span{font-size:12.5px}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<!-- íconos propios de Nexa en dos tonos -->
+<symbol id="i-sg" viewBox="0 0 48 48"><rect x="10" y="8" width="28" height="34" rx="6" fill="var(--b2)"/><rect x="17" y="5" width="14" height="7" rx="3.5" fill="var(--b1)"/><path d="M17 26l5 5 9-10" fill="none" stroke="var(--b1)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-ht" viewBox="0 0 48 48"><rect x="5" y="22" width="38" height="13" rx="4" fill="var(--i2)"/><rect x="5" y="10" width="5" height="30" rx="2.5" fill="var(--i1)"/><circle cx="17" cy="18" r="5" fill="var(--i1)"/><path d="M24 22v-5a4 4 0 0 1 4-4h9a6 6 0 0 1 6 6v3z" fill="var(--i1)"/><rect x="38" y="33" width="5" height="7" rx="2.5" fill="var(--i1)"/></symbol>
+<symbol id="i-fe" viewBox="0 0 48 48"><path d="M11 5h26v38l-4.3-3-4.4 3-4.3-3-4.3 3-4.4-3L11 43z" fill="var(--o2)"/><rect x="17" y="14" width="14" height="4" rx="2" fill="var(--o1)"/><rect x="17" y="22" width="14" height="4" rx="2" fill="var(--o1)"/><rect x="17" y="30" width="8" height="4" rx="2" fill="var(--o1)"/></symbol>
+<symbol id="i-ga" viewBox="0 0 48 48"><rect x="6" y="13" width="36" height="27" rx="7" fill="var(--g2)"/><path d="M10 14l20-7a3 3 0 0 1 3.8 1.9L35.5 13z" fill="var(--g1)"/><rect x="28" y="22" width="14" height="10" rx="5" fill="var(--g1)"/><circle cx="33" cy="27" r="2" fill="var(--g2)"/></symbol>
+<symbol id="i-ac" viewBox="0 0 48 48"><circle cx="19" cy="16" r="8" fill="var(--p2)"/><path d="M4 40c0-8 6.7-13 15-13s15 5 15 13z" fill="var(--p2)"/><circle cx="36" cy="30" r="9" fill="var(--p1)"/><path d="M36 25.5v9M31.5 30h9" stroke="#fff" stroke-width="3" stroke-linecap="round"/></symbol>
+<symbol id="i-co" viewBox="0 0 48 48"><rect x="6" y="6" width="16" height="16" rx="5" fill="var(--t1)"/><rect x="26" y="6" width="16" height="16" rx="5" fill="var(--t2)"/><rect x="6" y="26" width="16" height="16" rx="5" fill="var(--t2)"/><rect x="26" y="26" width="16" height="16" rx="5" fill="var(--t2)"/><path d="M34 29.5v9M29.5 34h9" stroke="var(--t1)" stroke-width="3" stroke-linecap="round"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M10 21h4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="t-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol>
+<symbol id="t-apps" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></symbol>
+<symbol id="t-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></symbol>
+<symbol id="t-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
+</defs></svg>
+
+<template id="apps">
+ <div class="app" data-k="sg"><div class="ico"><svg><use href="#i-sg"/></svg><b class="bd">10</b></div><span>Planes de acción</span></div>
+ <div class="app" data-k="ht"><div class="ico"><svg><use href="#i-ht"/></svg></div><span>Hotel</span></div>
+ <div class="app" data-k="fe"><div class="ico"><svg><use href="#i-fe"/></svg></div><span>Facturación</span></div>
+ <div class="app" data-k="ga"><div class="ico"><svg><use href="#i-ga"/></svg><i class="lk"><svg><use href="#i-lock"/></svg></i></div><span>Gastos</span></div>
+ <div class="app" data-k="ac"><div class="ico"><svg><use href="#i-ac"/></svg></div><span>Dar acceso</span></div>
+ <div class="app" data-k="co"><div class="ico"><svg><use href="#i-co"/></svg></div><span>Panel CORE</span></div>
+</template>
+<template id="tabbar"><div class="tab"><div><svg><use href="#t-home"/></svg>Inicio</div><div class="on"><svg><use href="#t-apps"/></svg>Apps</div><div class="n"><svg><use href="#t-bell"/></svg><i>3</i>Avisos</div><div><svg><use href="#t-user"/></svg>Perfil</div></div></template>
+<template id="nhead"><div class="nh"><div class="sb"><span>9:41</span><span>●●●</span></div><div class="r"><div class="ab"><span class="mini"><svg><use href="#i-sg"/></svg></span>Planes<span style="color:var(--mu);font-size:11px">▾</span></div><div class="sel">Región 2<i>▾</i></div><button class="ib"><svg><use href="#i-bell"/></svg></button><div class="av">CG</div></div></div></template>
+
+<h1 class="pg">Nexa · Apps (estilo de la referencia)</h1>
+<p class="pgs">Prototipo 8-dic-2026 · mosaicos blancos con ícono de dos tonos, 3 columnas en celular, barra inferior con «Apps». Íconos y colores propios de Nexa (Apple V48). Datos de ejemplo.</p>
+<div class="note"><b>Qué cambia</b><ul>
+<li><b>Pantalla «Apps»:</b> al entrar, quien tiene 2 o más apps ve sus apps como mosaicos. Cada persona ve solo las de su rol; Gastos (con candado), Dar acceso y Panel CORE solo los ves tú. El número rojo sale de datos que la app ya tiene (evidencias por revisar).</li>
+<li><b>Encabezado limpio:</b> Hotel, ＋ Acceso y Gastos salen del encabezado. Queda un botón con el ícono de la app («Planes ▾») que abre tus apps.</li>
+<li><b>Perfil:</b> Avisos, Instalar, Seguridad (🔐) y Salir pasan a un menú al tocar tus iniciales. Funcionan igual.</li>
+<li><b>Quien solo usa Planes de acción</b> (sucursales, supervisores) entra directo como hoy, sin pantalla extra.</li>
+<li><b>Supabase:</b> cero consultas nuevas; usa el mismo dato que hoy decide si aparece el botón Hotel.</li></ul></div>
+
+<div class="row">
+ <div><p class="cap">ANTES <small>· hoy (captura real v573)</small></p><div class="ph"><div class="shot" style="background-image:url(antes-cel.png)"></div></div></div>
+ <div><p class="cap">DESPUÉS 1 <small>· Apps</small></p><div class="ph" id="m-apps"><div class="sb"><span>9:41</span><span>●●●</span></div><h2 class="big">Apps</h2><div class="grid g"></div><div class="tb"></div></div></div>
+ <div><p class="cap">DESPUÉS 2 <small>· Apps en modo oscuro</small></p><div class="ph dark" id="m-dark"></div></div>
+</div>
+<div class="row">
+ <div><p class="cap">DESPUÉS 3 <small>· dentro de Planes: encabezado limpio</small></p><div class="ph"><div class="shot" style="background-image:url(antes-cel.png);background-position:0 -22px"></div><div class="hd"></div></div></div>
+ <div><p class="cap">DESPUÉS 4 <small>· tocar «Planes ▾» = cambiar de app</small></p><div class="ph"><div class="shot" style="background-image:url(antes-cel.png);background-position:0 -22px"></div><div class="hd"></div><div class="dim"></div><div class="sheet"><div class="grab"></div><h3>Tus apps <small>Ver todas</small></h3><div class="grid g" data-cur="sg"></div></div></div></div>
+ <div><p class="cap">DESPUÉS 5 <small>· tocar «CG» = Perfil</small></p><div class="ph"><div class="shot" style="background-image:url(antes-cel.png);background-position:0 -22px"></div><div class="hd"></div><div class="dim"></div>
+  <div class="sheet"><div class="grab"></div>
+   <div style="display:flex;gap:12px;align-items:center;padding:6px 24px 18px"><div class="av" style="width:50px;height:50px;font-size:17px">CG</div><div><b style="font-size:17px">Carlos Gamez</b><div style="color:var(--mu);font-size:13px">Administrador · v573</div></div></div>
+   <div class="list">
+    <div class="li"><span class="mi"><svg viewBox="0 0 24 24"><use href="#t-bell"/></svg></span><div class="t">Avisos en este teléfono</div><span class="sw"></span></div>
+    <div class="li"><span class="mi"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><div class="t">Instalar Nexa</div><span class="chev">›</span></div>
+    <div class="li"><span class="mi"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg></span><div class="t">Seguridad de la cuenta<small>Verificación en dos pasos</small></div><span class="chev">›</span></div>
+   </div>
+   <div class="list" style="margin-top:14px"><div class="li"><span class="mi"><svg viewBox="0 0 24 24" style="stroke:var(--red)"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></span><div class="t red">Salir</div></div></div>
+  </div></div></div>
+</div>
+
+<div class="row"><div><p class="cap">ANTES <small>· PC hoy (captura real v573)</small></p><div class="pc"><div class="shot" style="background-image:url(antes-pc.png);background-size:1440px auto"></div></div></div></div>
+<div class="row"><div><p class="cap">DESPUÉS 1 <small>· PC, Apps</small></p><div class="pc" id="p-apps">
+ <div class="side"><div class="lgx"><img src="icon-192.png">Nexa</div>
+  <a><svg><use href="#t-home"/></svg>Inicio</a><a class="on"><svg><use href="#t-apps"/></svg>Apps</a><a><svg><use href="#t-bell"/></svg>Avisos<i>3</i></a><a><svg><use href="#t-user"/></svg>Perfil</a>
+  <div class="who"><div class="av">CG</div><div><b style="font-size:14px">Carlos Gamez</b><small>Administrador · v573</small></div></div></div>
+ <div class="main"><h2 class="big">Apps</h2><div class="grid g"></div></div>
+</div></div></div>
+<div class="row"><div><p class="cap">DESPUÉS 2 <small>· PC, dentro de Planes con el cambio de app abierto</small></p><div class="pc">
+ <div class="shot" style="background-image:url(antes-pc.png);background-size:1440px auto"></div>
+ <div class="pcnh"><div class="ab"><span class="mini"><svg><use href="#i-sg"/></svg></span>Planes de acción<span style="color:var(--mu);font-size:11px">▾</span></div><div class="sel">Región 2 · Carlos Gamez<i>▾</i></div><span style="flex:1"></span><button class="ib"><svg><use href="#i-bell"/></svg></button><div class="av">CG</div></div>
+ <div class="pop"><h3>Tus apps <small>Ver todas</small></h3><div class="grid g" data-cur="sg"></div></div>
+</div></div></div>
+<div class="row"><div><p class="cap">DESPUÉS 3 <small>· PC, Apps en modo oscuro</small></p><div class="pc dark" id="p-dark"></div></div></div>
+
+<script>
+const tpl=id=>document.getElementById(id).innerHTML;
+document.querySelectorAll('.tb').forEach(e=>e.outerHTML=tpl('tabbar'));
+document.querySelectorAll('.hd').forEach(e=>e.outerHTML=tpl('nhead'));
+document.getElementById('m-dark').innerHTML=document.getElementById('m-apps').innerHTML;
+document.getElementById('p-dark').innerHTML=document.getElementById('p-apps').innerHTML;
+document.querySelectorAll('.g').forEach(g=>{g.innerHTML=tpl('apps');const c=g.dataset.cur;if(c)g.querySelector(`[data-k=${c}]`).classList.add('cur')});
+</script>
+</body></html>

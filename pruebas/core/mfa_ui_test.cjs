@@ -32,12 +32,16 @@ async function abrir(browser, port, { user = 'admin', movil = false, mfaUi = 'ad
   await page.goto(`http://127.0.0.1:${port}/index.html`); await page.waitForFunction(() => typeof me !== 'undefined' && me && db, null, { timeout: 60000 }); await page.clock.runFor(2500); return page;
 }
 const btn = 'button[title^="Seguridad de la cuenta"]';
+/* v575: «Seguridad de la cuenta» vive en el menú Mi cuenta (iniciales en la cabecera) */
+const cerrarApps = pg => pg.evaluate(() => { const d = document.getElementById('nxap'); if (d) d.remove() });
+const abrirMfa = async pg => { await cerrarApps(pg); await pg.locator('header .nxav').click(); await pg.locator('#nxpf [data-a=mfa]').click() };
+const tieneMfa = async pg => { await cerrarApps(pg); await pg.locator('header .nxav').click(); const n = await pg.locator('#nxpf [data-a=mfa]').count(); await pg.keyboard.press('Escape'); return n };
 (async () => {
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const port = srv.address().port, browser = await chromium.launch();
   for (const movil of [false, true]) {
     const D = movil ? 'celular 390 px' : 'PC 1280 px', page = await abrir(browser, port, { movil }), tx = s => page.locator(s).innerText();
-    ok(await page.locator(btn).count() === 1 && await page.locator('button.hout').count() === 1, `${D}: el administrador ve el botón 🔐 y el botón Salir sigue ahí`);
-    await page.locator(btn).click(); await page.clock.runFor(500);
+    ok(await tieneMfa(page) === 1 && await page.locator('header .nxav').count() === 1, `${D}: el administrador ve el botón 🔐 y el botón Salir sigue ahí`);
+    await abrirMfa(page); await page.clock.runFor(500);
     ok((await tx('#mfab')).includes('no activada') && (await tx('#mfab')).includes('Activar verificación en dos pasos'), `${D}: estado inicial «no activada»`);
     await page.waitForSelector('#mfapl'); ok((await page.locator('#mfapl').getAttribute('href')) === 'core.html', `${D}: el administrador de plataforma ve el enlace «Abrir el panel maestro de NEXA CORE»`);
     await page.locator('#mfa1').click(); await page.clock.runFor(500);
@@ -48,24 +52,24 @@ const btn = 'button[title^="Seguridad de la cuenta"]';
     if (movil) ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'celular: la pantalla no se sale del ancho (sin desplazamiento horizontal)');
     await page.fill('#mfac', '123456'); await page.locator('#mfa4').click(); await page.clock.runFor(800);
     ok((await tx('#mfab')).includes('activada') && (await tx('#mfab')).includes('nivel 2'), `${D}: con el código correcto queda activada y la sesión en nivel 2`);
-    await page.evaluate(() => { window.__MFA.aal = 'aal1' }); await page.locator('#mfax').click(); await page.locator(btn).click(); await page.clock.runFor(500);
+    await page.evaluate(() => { window.__MFA.aal = 'aal1' }); await page.locator('#mfax').click(); await abrirMfa(page); await page.clock.runFor(500);
     ok((await tx('#mfab')).includes('sin verificar'), `${D}: una sesión nueva se muestra «sin verificar (nivel 1)»`);
     await page.fill('#mfac', '000000'); await page.locator('#mfa2').click(); await page.clock.runFor(300); ok((await tx('#mfae')).includes('incorrecto'), `${D}: verificar con código incorrecto se rechaza`);
     await page.fill('#mfac', '123456'); await page.locator('#mfa2').click(); await page.clock.runFor(800); ok((await tx('#mfab')).includes('nivel 2'), `${D}: verificar la sesión con el código correcto la sube a nivel 2`);
-    page.once('dialog', d => d.accept()); await page.evaluate(() => { window.__MFA.aal = 'aal1' }); await page.locator('#mfaov #mfax').click(); await page.locator(btn).click(); await page.clock.runFor(400);
+    page.once('dialog', d => d.accept()); await page.evaluate(() => { window.__MFA.aal = 'aal1' }); await page.locator('#mfaov #mfax').click(); await abrirMfa(page); await page.clock.runFor(400);
     await page.fill('#mfac', '000000'); page.removeAllListeners('dialog'); page.once('dialog', d => d.accept()); await page.locator('#mfa3').click(); await page.clock.runFor(400); ok((await tx('#mfae')).includes('incorrecto') && await page.evaluate(() => window.__MFA.factors.length === 1), `${D}: desactivar con código incorrecto no quita el factor`);
     await page.fill('#mfac', '123456'); page.once('dialog', d => d.accept()); await page.locator('#mfa3').click(); await page.clock.runFor(800); ok((await tx('#mfab')).includes('no activada') && await page.evaluate(() => window.__MFA.factors.length === 0), `${D}: con código correcto y confirmación se desactiva (el factor se elimina)`);
-    await page.locator('#mfa1').click(); await page.clock.runFor(400); await page.locator('#mfaov #mfax').click(); await page.locator(btn).click(); await page.clock.runFor(300); await page.locator('#mfa1').click(); await page.clock.runFor(500);
+    await page.locator('#mfa1').click(); await page.clock.runFor(400); await page.locator('#mfaov #mfax').click(); await abrirMfa(page); await page.clock.runFor(300); await page.locator('#mfa1').click(); await page.clock.runFor(500);
     ok(await page.locator('#mfas').count() === 1 && await page.evaluate(() => window.__MFA.factors.filter(f => f.status === 'unverified').length === 1), `${D}: una activación abandonada se limpia y se puede empezar de nuevo`);
     const log = await page.evaluate(() => localStorage.getItem('nx_log') || '');
     ok(!log.includes('123456') && !log.includes('JBSWY3DPEHPK3PXP') && !log.includes('otpauth'), `${D}: el registro técnico no contiene códigos ni claves`);
-    await page.locator('#mfaov #mfax').click(); ok(await page.locator('#mfaov').count() === 0 && await page.locator('button.hout').count() === 1 && page.__errs.length === 0, `${D}: se cierra la pantalla, la app sigue normal y no hubo errores de JavaScript` + (page.__errs.length ? ' ' + page.__errs[0] : ''));
+    await page.locator('#mfaov #mfax').click(); ok(await page.locator('#mfaov').count() === 0 && await page.locator('header .nxav').count() === 1 && page.__errs.length === 0, `${D}: se cierra la pantalla, la app sigue normal y no hubo errores de JavaScript` + (page.__errs.length ? ' ' + page.__errs[0] : ''));
     await page.context().close();
   }
   // otros roles y configuración
   const us = await (async () => { const p = await abrir(browser, port); const u = await p.evaluate(() => __EG.api.db.__users); await p.context().close(); return u })();
-  for (const rol of ['sucursal', 'supervisor', 'inventarios']) { const u = us.find(x => x.role === rol); if (!u) continue; const p = await abrir(browser, port, { user: u.id }); ok(await p.locator(btn).count() === 0 && await p.locator('button.hout').count() === 1, `rol ${rol}: no ve el botón (piloto solo administrador)`); await p.context().close() }
-  { const u = us.find(x => x.role === 'sucursal'); const p = await abrir(browser, port, { user: u.id, mfaUi: 'all' }); ok(await p.locator(btn).count() === 1, 'con mfaUi:\'all\' el rol sucursal también lo ve (activación progresiva por configuración)'); await p.context().close() }
-  { const p = await abrir(browser, port, { mfaUi: false }); ok(await p.locator(btn).count() === 0 && p.__errs.length === 0, 'con mfaUi:false (reversión) el administrador tampoco lo ve y la app funciona igual'); await p.context().close() }
+  for (const rol of ['sucursal', 'supervisor', 'inventarios']) { const u = us.find(x => x.role === rol); if (!u) continue; const p = await abrir(browser, port, { user: u.id }); ok(await tieneMfa(p) === 0 && await p.locator('header .nxav').count() === 1, `rol ${rol}: no ve el botón (piloto solo administrador)`); await p.context().close() }
+  { const u = us.find(x => x.role === 'sucursal'); const p = await abrir(browser, port, { user: u.id, mfaUi: 'all' }); ok(await tieneMfa(p) === 1, 'con mfaUi:\'all\' el rol sucursal también lo ve (activación progresiva por configuración)'); await p.context().close() }
+  { const p = await abrir(browser, port, { mfaUi: false }); ok(await tieneMfa(p) === 0 && p.__errs.length === 0, 'con mfaUi:false (reversión) el administrador tampoco lo ve y la app funciona igual'); await p.context().close() }
   await browser.close(); srv.close(); console.log(fallos ? 'MFA UI FALLO ' + fallos : 'MFA UI OK'); process.exit(fallos ? 1 : 0);
 })().catch(e => { console.log('ERROR ' + e.stack); process.exit(1) });

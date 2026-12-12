@@ -15,15 +15,15 @@ async function abrir(browser, port, modo, movil, inv, enl) {
   await page.clock.install({ time: new Date('2026-12-02T14:00:00Z') });
   await page.goto(`http://127.0.0.1:${port}/index.html` + (enl ? '?invitacion=' + TOK : '')); await page.waitForFunction(() => typeof me !== 'undefined' && me && db, null, { timeout: 60000 }); await page.clock.runFor(2500); return page;
 }
-const B = 'button[title="Abrir NEXA Hotel"]', TOK = 'ab'.repeat(32);
+const B = '#nxap .nxapp[data-k=ht]' /* v575: Hotel es un mosaico de la pantalla Apps */, TOK = 'ab'.repeat(32);
 (async () => {
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const port = srv.address().port, browser = await chromium.launch();
   for (const movil of [false, true]) {
     const D = movil ? 'celular 390 px' : 'PC 1280 px';
     let p = await abrir(browser, port, 'hotel', movil);
-    ok(await p.locator(B).count() === 1 && await p.locator('button.hout').count() === 1, `${D}: con Hotel activo en su empresa aparece «🏨 Hotel» y Salir sigue ahí`);
+    ok(await p.locator(B).count() === 1 && await p.locator('header .nxav').count() === 1, `${D}: con Hotel activo en su empresa aparece «🏨 Hotel» y Salir sigue ahí`);
     if (movil) ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'celular: la cabecera no se sale del ancho');
-    await p.evaluate(() => navTo('plans')); await p.clock.runFor(300); ok(await p.locator(B).count() === 1, `${D}: el botón se mantiene al cambiar de sección`);
+    await p.evaluate(() => navTo('plans')); await p.clock.runFor(300); ok(await p.locator('header .nxapb').count() === 1, `${D}: el botón se mantiene al cambiar de sección`);
     ok(await p.evaluate(() => window.__RPC) === 1, `${D}: una sola consulta a CORE por carga`);
     const [nav] = await Promise.all([p.waitForRequest(r => r.url().includes('/hotel.html')), p.locator(B).click()]); ok(!!nav, `${D}: el botón abre hotel.html`);
     ok(p.__errs.length === 0, `${D}: sin errores de JavaScript` + (p.__errs[0] ? ' ' + p.__errs[0] : '')); await p.context().close();
@@ -43,10 +43,10 @@ const B = 'button[title="Abrir NEXA Hotel"]', TOK = 'ab'.repeat(32);
     ok(p.__errs.length === 0, `${D}: enlace sin errores de JavaScript` + (p.__errs[0] ? ' ' + p.__errs[0] : '')); await p.context().close();
     for (const e of ['usada', 'vencida', 'no_valida']) { p = await abrir(browser, port, 'sin', movil, '', e); ok(await p.locator('.nxinv').count() === 0 && !(await p.evaluate(() => window.__ENLACEPT)) && await p.evaluate(() => sessionStorage.getItem('nx_inv_tok')) === null && p.__errs.length === 0, `${D}: enlace ${e}: no aparece aviso, no acepta nada y NEXA sigue igual`); await p.context().close() }
     for (const inv of ['', 'error']) { p = await abrir(browser, port, 'hotel', movil, inv); ok(await p.locator('.nxinv').count() === 0 && await p.locator(B).count() === 1 && p.__errs.length === 0, `${D}: ${inv ? 'si la consulta de invitaciones falla' : 'sin invitaciones'} no aparece aviso y NEXA sigue igual`); await p.context().close() }
-    p = await abrir(browser, port, 'plat', movil); const AC = 'button[title="Dar acceso a una persona"]';
-    ok(await p.locator(AC).count() === 1 && await p.locator(B).count() === 0 && await p.locator('button.hout').count() === 1, `${D}: el creador ve «＋ Acceso» (sin Hotel si no tiene rol de Hotel)`);
+    p = await abrir(browser, port, 'plat', movil); const AC = '#nxap .nxapp[data-k=ac]';
+    ok(await p.locator(AC).count() === 1 && await p.locator(B).count() === 0 && await p.locator('header .nxav').count() === 1, `${D}: el creador ve «＋ Acceso» (sin Hotel si no tiene rol de Hotel)`);
     if (movil) ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'celular: con «＋ Acceso» la cabecera no se sale del ancho');
-    p = await abrir(browser, port, 'plat', movil); await p.evaluate(() => localStorage.setItem('sb-prueba-auth-token', '{}')); await p.locator('button.hout').click(); await p.waitForTimeout(1900);
+    p = await abrir(browser, port, 'plat', movil); await p.evaluate(() => localStorage.setItem('sb-prueba-auth-token', '{}')); await p.keyboard.press('Escape'); await p.locator('header .nxav').click(); await p.locator('#nxpf [data-a=salir]').click(); await p.waitForTimeout(1900);
     ok(await p.evaluate(() => localStorage.getItem('sb-prueba-auth-token')) === null, `${D}: «Salir» borra la sesión guardada aunque el servidor diga que ya no existe`); await p.context().close();
     p = await abrir(browser, port, 'plat', movil); const [na] = await Promise.all([p.waitForRequest(r => r.url().includes('/core.html')), p.locator(AC).click()]); ok(!!na, `${D}: «＋ Acceso» abre la pantalla Dar acceso`); await p.context().close();
     { const ctx = await browser.newContext(movil ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' } : { viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' }), q = await ctx.newPage();
@@ -54,7 +54,7 @@ const B = 'button[title="Abrir NEXA Hotel"]', TOK = 'ab'.repeat(32);
       await q.addInitScript(({ P }) => { window.__EG = P; window.__CTXMODO = 'hotel'; window.__INVMODO = '' }, { P: { ...DATA, user: 'solocore' } }); await q.addInitScript(FAKE); await q.addInitScript(CTX);
       const [nv] = await Promise.all([q.waitForRequest(r => r.url().includes('/hotel.html'), { timeout: 30000 }).catch(() => null), q.goto(`http://127.0.0.1:${port}/index.html`)]);
       ok(!!nv, `${D}: una cuenta solo de CORE (sin perfil de Planes de Acción) con rol de Hotel entra directo a Hotel`); await ctx.close() }
-    for (const modo of ['sin', 'sinrol', 'error', 'excepcion']) { p = await abrir(browser, port, modo, movil); ok(await p.locator(B).count() === 0 && await p.locator('button.hout').count() === 1 && p.__errs.length === 0, `${D}: ${{ sin: 'sin el módulo Hotel', sinrol: 'con Hotel activo pero sin rol de Hotel', error: 'si CORE responde con error', excepcion: 'si la red falla' }[modo]} no aparece el botón y NEXA funciona igual`); ok(await p.locator('button[title="Dar acceso a una persona"]').count() === 0, `${D}: ${modo}: sin plataforma no aparece «＋ Acceso»`); await p.context().close() }
+    for (const modo of ['sin', 'sinrol', 'error', 'excepcion']) { p = await abrir(browser, port, modo, movil); ok(await p.locator(B).count() === 0 && await p.locator('header .nxav').count() === 1 && p.__errs.length === 0, `${D}: ${{ sin: 'sin el módulo Hotel', sinrol: 'con Hotel activo pero sin rol de Hotel', error: 'si CORE responde con error', excepcion: 'si la red falla' }[modo]} no aparece el botón y NEXA funciona igual`); ok(await p.locator(AC).count() === 0, `${D}: ${modo}: sin plataforma no aparece «＋ Acceso»`); await p.context().close() }
   }
   await browser.close(); srv.close(); console.log(fallos ? 'BOTON HOTEL FALLO ' + fallos : 'BOTON HOTEL OK'); process.exit(fallos ? 1 : 0);
 })().catch(e => { console.log('ERROR ' + e.stack); process.exit(1) });
