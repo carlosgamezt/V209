@@ -320,7 +320,9 @@
   function usuarios(o) {
     var emp = X.actual; if (!emp || !PL[o.modulo]) return;
     var pl = PL[o.modulo].map(function (p) { return { k: p[0], n: p[1], rol: p[2], rn: p[3], c: p[4] } }), pre = prefijo(emp.nombre);
-    var nombres = function () { var out = []; pl.forEach(function (p) { for (var i = 1; i <= p.c; i++) out.push({ u: pre + p.k + i, rol: p.rol, rn: p.rn }) }); return out };
+    /* v630: correlativo. Empieza después del número más alto que ya tiene la empresa (lista «Ya creados») y, si un nombre ya existe en Nexa, crearLote pasa solo al siguiente. */
+    var desde = {};
+    var nombres = function () { var out = []; pl.forEach(function (p) { var d = desde[pre + p.k] || 0; for (var i = 1; i <= p.c; i++) out.push({ u: pre + p.k + (d + i), base: pre + p.k, rol: p.rol, rn: p.rn }) }); return out };
     var el = abrir('<div class="grab"></div><div class="hd"><h2>Usuarios de inicio<small>' + esc(emp.nombre) + ' · ' + esc(o.app) + '</small></h2><button class="x" data-nxe="x" aria-label="Cerrar">✕</button></div><div class="bd">'
       + '<p class="tx">Cada usuario lleva delante el nombre corto de la empresa, porque un usuario no se repite en todo Nexa. Al entrar por primera vez, cada persona crea su contraseña.</p>'
       + '<div class="g">Nombre corto</div><label class="pf"><input class="mono" data-nxe="pre" value="' + esc(pre) + '" maxlength="14" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Nombre corto"><span data-nxe="ej"></span></label>'
@@ -328,8 +330,8 @@
       + '<div class="g">Ya creados</div><div class="l" data-nxe="ya"><div class="i" style="cursor:default"><div class="t"><small>Cargando…</small></div></div></div></div><button class="b1" data-nxe="crear"></button>', true);
     var ePl = el.querySelector('[data-nxe=pl]'), ePre = el.querySelector('[data-nxe=pre]'), eEj = el.querySelector('[data-nxe=ej]'), bt = el.querySelector('[data-nxe=crear]'), err = el.querySelector('.err');
     var pinta = function () {
-      ePl.innerHTML = pl.map(function (p, i) { var ej = []; for (var j = 1; j <= Math.min(p.c, 2); j++) ej.push(pre + p.k + j); return '<div class="i" style="cursor:default"><div class="t">' + esc(p.n) + '<small class="mono">' + esc(ej.join(', ') || 'ninguno') + (p.c > 2 ? '…' : '') + '</small></div><div class="st"><button data-nxe="m" data-i="' + i + '" aria-label="Menos">−</button><b>' + p.c + '</b><button data-nxe="p" data-i="' + i + '" aria-label="Más">+</button></div></div>' }).join('');
-      var n = nombres().length, okp = /^[a-z0-9][a-z0-9_-]{1,13}$/.test(pre); eEj.textContent = okp ? pre + pl[0].k + '1' : 'solo letras y números';
+      ePl.innerHTML = pl.map(function (p, i) { var ej = [], d0 = desde[pre + p.k] || 0; for (var j = 1; j <= Math.min(p.c, 2); j++) ej.push(pre + p.k + (d0 + j)); return '<div class="i" style="cursor:default"><div class="t">' + esc(p.n) + '<small class="mono">' + esc(ej.join(', ') || 'ninguno') + (p.c > 2 ? '…' : '') + '</small></div><div class="st"><button data-nxe="m" data-i="' + i + '" aria-label="Menos">−</button><b>' + p.c + '</b><button data-nxe="p" data-i="' + i + '" aria-label="Más">+</button></div></div>' }).join('');
+      var n = nombres().length, okp = /^[a-z0-9][a-z0-9_-]{1,13}$/.test(pre); eEj.textContent = okp ? pre + pl[0].k + ((desde[pre + pl[0].k] || 0) + 1) : 'solo letras y números';
       bt.textContent = n ? 'Crear ' + n + (n === 1 ? ' usuario' : ' usuarios') : 'Elige al menos uno'; bt.disabled = !n || !okp;
     };
     pinta();
@@ -342,6 +344,7 @@
     o.sb.schema('api').rpc('pla_miembros_listar', { p_empresa: emp.id, p_limite: 200 }).then(function (r) {
       if (r.error) return nada(msg(r.error), 1);
       ya = (r.data || []).filter(function (m) { return m.estado !== 'baja' });
+      ya.forEach(function (m) { var mm = usrDe(m.email).match(/^([a-z0-9_-]*?[a-z_-])(\d+)$/); if (mm) desde[mm[1]] = Math.max(desde[mm[1]] || 0, +mm[2]) }); pinta();
       if (!ya.length) return nada('Todavía no hay usuarios en esta empresa.');
       eYa.innerHTML = ya.map(function (m, i) { return '<div class="i" style="cursor:default"><div class="t mono">' + esc(usrDe(m.email)) + '<small style="white-space:normal">' + esc(rolesDe(m) || 'Sin rol') + (m.estado === 'activa' ? '' : ' · ' + esc(m.estado)) + '</small></div><button class="b2" style="width:auto;margin:0;padding:6px 10px;font-size:13px" data-nxe="nc" data-i="' + i + '">Nueva contraseña</button></div>' }).join('');
     }, function (e) { nada(msg(e), 1) });
@@ -365,12 +368,19 @@
   }
   function crearLote(o, emp, lista, bt, err) {
     if (!lista.length) return; bt.disabled = true; err.hidden = true; var res = [], i = 0;
+    var tope = {}; lista.forEach(function (x) { var n = +(x.u.slice((x.base || '').length)) || 0; if (x.base) tope[x.base] = Math.max(tope[x.base] || 0, n) });
+    var intento = function (x, u, k) {
+      return invocar(o, { accion: 'crear', empresa: emp.id, usuario: u, nombre: u, roles: [{ modulo: o.modulo, codigo: x.rol }], nuevo: true })
+        .then(function (r) { res.push({ u: r.usuario || u, rn: x.rn, clave: r.clave || '' }) }, function (e) {
+          /* ya existe en Nexa (otra empresa o creado antes): sigue con el siguiente número libre, hasta 30 intentos */
+          if (x.base && k < 30 && /ya existe|ya está en uso/i.test(String(e && e.message))) { tope[x.base] = (tope[x.base] || 0) + 1; return intento(x, x.base + tope[x.base], k + 1) }
+          res.push({ u: u, rn: x.rn, error: msg(e) });
+        });
+    };
     var paso = function () {
       if (i >= lista.length) return fin(o, emp, res);
       var x = lista[i++]; bt.textContent = 'Creando ' + i + ' de ' + lista.length + '…';
-      invocar(o, { accion: 'crear', empresa: emp.id, usuario: x.u, nombre: x.u, roles: [{ modulo: o.modulo, codigo: x.rol }], nuevo: true })
-        .then(function (r) { res.push({ u: r.usuario || x.u, rn: x.rn, clave: r.clave || '' }) }, function (e) { res.push({ u: x.u, rn: x.rn, error: msg(e) }) })
-        .then(paso);
+      intento(x, x.u, 0).then(paso);
     };
     paso();
   }
