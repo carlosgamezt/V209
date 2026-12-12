@@ -9,17 +9,41 @@ function deps(existentes: string[]) {
     buscar: async (c) => existentes.includes(c) ? { id: "u-" + c, sistegua: false, plataforma: false } : null,
     crearCuenta: async (c) => { log.push("crear " + c); return "n-" + c; }, borrarCuenta: async () => {},
     otorgar: async (_a, _e, u, r, nueva) => { log.push("otorgar " + u + " " + r[0].codigo + " " + nueva); },
-    restablecer: async () => {}, ponerClave: async () => {}, claveCambiada: async () => {}, azar: (n) => new Uint32Array(n).map((_, i) => i * 7),
+    validarGerente: async (_j, _e, roles) => { if (roles && roles.some((r) => r.codigo === "administrador")) throw new Error("CORE_ROL_NO_PERMITIDO: el gerente solo crea meseros"); return "gerente"; },
+    otorgarGerente: async (a, _e, u, r) => { log.push("gotorgar " + a + " " + u + " " + r[0].codigo); },
+    restablecerGerente: async (a, _e, u) => { log.push("grestablecer " + a + " " + u); },
+    restablecer: async () => { log.push("restablecer"); }, ponerClave: async (_u, c) => { log.push("clave " + c); }, claveCambiada: async (u) => { log.push("opcional " + u); }, azar: (n) => new Uint32Array(n).map((_, i) => i * 7),
   };
   return { d, log };
 }
 const cuerpo = (x: Record<string, unknown>) => JSON.stringify({ accion: "crear", empresa: E, roles: [{ modulo: "restaurante", codigo: "mesero" }], ...x });
 { const { d, log } = deps([]); const s = await manejar("Bearer x", cuerpo({ usuario: "trigal.mesero1", nuevo: true }), d);
-  ok(s.status === 200 && s.json.usuario === "trigal.mesero1" && typeof s.json.clave === "string" && log.join("|") === "crear trigal.mesero1@planes.sistegua.com|otorgar n-trigal.mesero1@planes.sistegua.com mesero true", "nuevo: crea la cuenta con clave temporal y le da el rol Mesero"); }
+  ok(s.status === 200 && s.json.usuario === "trigal.mesero1" && s.json.clave === "123456" && log.join("|") === "crear trigal.mesero1@planes.sistegua.com|otorgar n-trigal.mesero1@planes.sistegua.com mesero true|opcional n-trigal.mesero1@planes.sistegua.com", "v631 nuevo: crea la cuenta con 123456, le da el rol Mesero y el cambio de contraseña es opcional"); }
 { const { d, log } = deps(["fratelli.mesero1@planes.sistegua.com"]); const s = await manejar("Bearer x", cuerpo({ usuario: "fratelli.mesero1", nuevo: true }), d);
   ok(s.status === 409 && log.length === 0 && /ya existe/.test(String(s.json.error)), "nuevo: si el usuario ya existe NO se le da acceso (409) y no se toca nada"); }
 { const { d, log } = deps(["fratelli.mesero1@planes.sistegua.com"]); const s = await manejar("Bearer x", cuerpo({ usuario: "fratelli.mesero1" }), d);
   ok(s.status === 200 && s.json.existente === true && log[0].startsWith("otorgar"), "sin «nuevo», Dar acceso sigue sumando acceso a una cuenta existente (sin cambios)"); }
 { const { d } = deps([]); d.validar = async () => { throw new Error("CORE_PLATAFORMA_REQUERIDA"); }; const s = await manejar("Bearer x", cuerpo({ usuario: "trigal.mesero2", nuevo: true }), d);
   ok(s.status === 403, "solo el creador (lo decide PostgreSQL): otro usuario recibe 403"); }
+{ const { d, log } = deps([]); const s = await manejar("Bearer x", cuerpo({ usuario: "ana@correo.com" }), d);
+  ok(s.status === 200 && s.json.clave !== "123456" && String(s.json.clave).length === 10 && !log.some((x) => x.startsWith("opcional")), "Dar acceso (sin «nuevo») sigue con clave aleatoria y cambio obligatorio"); }
+{ const { d, log } = deps([]); const s = await manejar("Bearer x", JSON.stringify({ accion: "restablecer", empresa: E, user: E, inicio: true }), d);
+  ok(s.status === 200 && s.json.clave === "123456" && log.join("|") === "restablecer|clave 123456|opcional " + E, "v631 restablecer de usuario de inicio: vuelve a 123456 sin cambio obligatorio"); }
+{ const { d, log } = deps([]); const s = await manejar("Bearer x", JSON.stringify({ accion: "restablecer", empresa: E, user: E }), d);
+  ok(s.status === 200 && s.json.clave !== "123456" && !log.some((x) => x.startsWith("opcional")), "restablecer desde Panel CORE (sin «inicio»): aleatoria y obligatoria, como antes"); }
+// C26 · gerente
+{ const { d, log } = deps([]); const s = await manejar("Bearer x", cuerpo({ usuario: "casamesero3", nuevo: true, gerente: true }), d);
+  ok(s.status === 200 && s.json.clave === "123456" && log.join("|") === "crear casamesero3@planes.sistegua.com|gotorgar gerente n-casamesero3@planes.sistegua.com mesero|opcional n-casamesero3@planes.sistegua.com", "C26 gerente: crea cuenta nueva de mesero con 123456 por core.gerente_otorgar"); }
+{ const { d, log } = deps(["casamesero1@planes.sistegua.com"]); const s = await manejar("Bearer x", cuerpo({ usuario: "casamesero1", gerente: true }), d);
+  ok(s.status === 409 && log.length === 0, "C26 gerente: nunca da acceso a una cuenta que ya existe (409, sin tocar nada)"); }
+{ const { d, log } = deps([]); const s = await manejar("Bearer x", JSON.stringify({ accion: "crear", empresa: E, usuario: "casagerente2", roles: [{ modulo: "restaurante", codigo: "administrador" }], gerente: true }), d);
+  ok(s.status === 403 && log.length === 0 && /solo crea/.test(String(s.json.error)), "C26 gerente: no puede crear otro gerente (403)"); }
+{ const { d, log } = deps([]); const s = await manejar("Bearer x", cuerpo({ usuario: "ana@correo.com", gerente: true }), d);
+  ok(s.status === 400 && log.length === 0, "C26 gerente: solo usuarios cortos, no correos"); }
+{ const { d, log } = deps([]); d.validarGerente = async () => { throw new Error("CORE_GERENTE_REQUERIDO: solo el gerente o el dueño del restaurante"); }; const s = await manejar("Bearer x", cuerpo({ usuario: "casamesero4", gerente: true }), d);
+  ok(s.status === 403 && log.length === 0 && /solo el gerente/.test(String(s.json.error)), "C26: un mesero o cajero no crea usuarios (403)"); }
+{ const { d, log } = deps([]); const s = await manejar("Bearer x", JSON.stringify({ accion: "restablecer", empresa: E, user: E, gerente: true }), d);
+  ok(s.status === 200 && s.json.clave === "123456" && log.join("|") === "grestablecer gerente " + E + "|clave 123456|opcional " + E, "C26 gerente: nueva contraseña 123456 por core.gerente_restablecer"); }
+{ const { d, log } = deps([]); d.restablecerGerente = async () => { throw new Error("CORE_NO_PERMITIDO: a esta persona solo le cambia la contraseña el creador de Nexa"); }; const s = await manejar("Bearer x", JSON.stringify({ accion: "restablecer", empresa: E, user: E, gerente: true }), d);
+  ok(s.status === 403 && !log.some((x) => x.startsWith("clave")), "C26 gerente: si PostgreSQL lo niega, no se toca la contraseña"); }
 console.log(fallos ? "CON FALLOS" : "TODO OK"); if (fallos) Deno.exit(1);

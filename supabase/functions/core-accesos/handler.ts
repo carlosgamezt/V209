@@ -11,6 +11,10 @@ export interface Deps {
   borrarCuenta(id: string): Promise<void>;
   otorgar(actor: string, empresa: string, user: string, roles: Rol[], nueva: boolean): Promise<void>;
   restablecer(actor: string, empresa: string, user: string): Promise<void>;
+  // C26 · gerente del restaurante (sus propios usuarios de operación)
+  validarGerente(jwt: string, empresa: string, roles: Rol[] | null): Promise<string>;
+  otorgarGerente(actor: string, empresa: string, user: string, roles: Rol[]): Promise<void>;
+  restablecerGerente(actor: string, empresa: string, user: string): Promise<void>;
   ponerClave(id: string, clave: string): Promise<void>;
   claveCambiada(id: string): Promise<void>;
   azar(n: number): Uint32Array;
@@ -22,6 +26,8 @@ const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const USUARIO = /^[a-z0-9][a-z0-9._-]{2,39}$/;
 const COD = /^[a-z][a-z0-9_]{1,29}$/;
 const ALFA = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+// «Usuarios de inicio» (v631, decisión de Carlos 12-dic-2026): contraseña inicial fija y cambio OPCIONAL dentro de la app (no se obliga). Solo con nuevo = true o inicio = true.
+export const CLAVE_INICIO = "123456";
 export const generarClave = (d: Deps, n = 10) => Array.from(d.azar(n), (x) => ALFA[x % ALFA.length]).join("");
 export function normalizarUsuario(u: unknown): { correo: string; usuario: string } | null {
   const s = String(u ?? "").trim().toLowerCase();
@@ -51,11 +57,13 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
   }
   if (accion !== "crear" && accion !== "restablecer") return mal(400, "Acción no válida.");
   const empresa = String(b.empresa || ""); if (!UUID.test(empresa)) return mal(400, "Empresa no válida.");
+  if (b.gerente === true) return gerente(accion, empresa, jwt, b, d);
   if (accion === "restablecer") {
     const user = String(b.user || ""); if (!UUID.test(user)) return mal(400, "Persona no válida.");
     let actor: string; try { actor = await d.validar(jwt, empresa, []); } catch (e) { return mal(403, codigo(e)); }
     try { await d.restablecer(actor, empresa, user); } catch (e) { return mal(400, codigo(e)); }
-    const clave = generarClave(d); await d.ponerClave(user, clave);
+    const inicio = b.inicio === true, clave = inicio ? CLAVE_INICIO : generarClave(d); await d.ponerClave(user, clave);
+    if (inicio) await d.claveCambiada(user);   // sin cambio obligatorio
     return { status: 200, json: { ok: true, clave } };
   }
   const roles = rolesValidos(b.roles); if (!roles) return mal(400, "Elige un rol.");
@@ -68,8 +76,31 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
     try { await d.otorgar(actor, empresa, ex.id, roles, false); } catch (e) { return mal(400, codigo(e)); }
     return { status: 200, json: { ok: true, existente: true, usuario: n.usuario } };
   }
-  const clave = generarClave(d); let id: string;
+  const inicio = b.nuevo === true, clave = inicio ? CLAVE_INICIO : generarClave(d); let id: string;
   try { id = await d.crearCuenta(n.correo, clave, String(b.nombre || n.usuario).slice(0, 80)); } catch (e) { return mal(400, /already|registered|exists/i.test(String((e as Error)?.message)) ? "Ese usuario ya está en uso." : "No se pudo crear la cuenta."); }
   try { await d.otorgar(actor, empresa, id, roles, true); } catch (e) { await d.borrarCuenta(id); return mal(400, codigo(e)); }
+  if (inicio) await d.claveCambiada(id);   // usuarios de inicio: cambiar la contraseña es opcional
   return { status: 200, json: { ok: true, existente: false, usuario: n.usuario, clave } };
 }
+
+// C26 (12-dic-2026): el gerente o dueño de un restaurante crea usuarios NUEVOS de operación de su restaurante y les pone 123456.
+// PostgreSQL decide (api.gerente_acceso_validar con la sesión de quien llama; core.gerente_* vuelven a comprobar). Nunca da acceso a una cuenta existente.
+async function gerente(accion: string, empresa: string, jwt: string, b: Record<string, unknown>, d: Deps): Promise<Salida> {
+  if (accion === "restablecer") {
+    const user = String(b.user || ""); if (!UUID.test(user)) return mal(400, "Persona no válida.");
+    let actor: string; try { actor = await d.validarGerente(jwt, empresa, null); } catch (e) { return mal(403, mensaje(e)); }
+    try { await d.restablecerGerente(actor, empresa, user); } catch (e) { return mal(403, mensaje(e)); }
+    await d.ponerClave(user, CLAVE_INICIO); await d.claveCambiada(user);
+    return { status: 200, json: { ok: true, clave: CLAVE_INICIO } };
+  }
+  const roles = rolesValidos(b.roles); if (!roles) return mal(400, "Elige un rol.");
+  const n = normalizarUsuario(b.usuario); if (!n || String(b.usuario).includes("@")) return mal(400, "Escribe un usuario (3 a 40 letras o números).");
+  let actor: string; try { actor = await d.validarGerente(jwt, empresa, roles); } catch (e) { return mal(403, mensaje(e)); }
+  if (await d.buscar(n.correo)) return mal(409, "El usuario " + n.usuario + " ya existe en Nexa. Usa otro nombre corto.");
+  let id: string;
+  try { id = await d.crearCuenta(n.correo, CLAVE_INICIO, String(b.nombre || n.usuario).slice(0, 80)); } catch (e) { return mal(/already|registered|exists/i.test(String((e as Error)?.message)) ? 409 : 400, /already|registered|exists/i.test(String((e as Error)?.message)) ? "El usuario " + n.usuario + " ya existe en Nexa. Usa otro nombre corto." : "No se pudo crear la cuenta."); }
+  try { await d.otorgarGerente(actor, empresa, id, roles); } catch (e) { await d.borrarCuenta(id); return mal(403, mensaje(e)); }
+  await d.claveCambiada(id);
+  return { status: 200, json: { ok: true, existente: false, usuario: n.usuario, clave: CLAVE_INICIO } };
+}
+const mensaje = (e: unknown) => { const m = String((e as Error)?.message ?? e); const t = m.match(/CORE_[A-Z_]+:\s*(.+)$/); return t ? t[1] : codigo(e); };

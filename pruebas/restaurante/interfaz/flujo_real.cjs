@@ -43,6 +43,10 @@ const agrega = async (pg, n) => { /* los productos de la carta de ejemplo usados
   await admin.waitForSelector('text=Carta y mesas de ejemplo cargadas', { timeout: 30000 });
   ok(await admin.locator('tr[data-pid]').count() === 22, 'administrador: carga la carta de ejemplo (21 productos + fila nueva)');
   await admin.click('[data-gtab="ajustes"]'); ok(await admin.locator('#cf-lim').count() === 1 && await admin.locator('#cf-wa').count() === 1 && !(await admin.isChecked('#cf-lim')) && !(await admin.isChecked('#cf-wa')) && await admin.isChecked('#cf-fel') && await admin.isChecked('#cf-pf'), 'Opciones: FEL y propina en la factura encendidas; «Por limpiar» y WhatsApp vienen apagados');
+  /* C26: el dueño/gerente (no creador) ve «Usuarios del restaurante» en Ajustes y la lista de su restaurante, sin la fila Gerente */
+  await admin.click('[data-act="gusuarios"]'); await admin.waitForSelector('.nxe [data-nxe=ya] .i .t.mono', { timeout: 10000 });
+  { const t = await admin.locator('.nxe').innerText(); ok(/Usuarios de inicio/i.test(t) && /Ya creados/i.test(t) && /mesero/.test(t) && !/Gerente\n/.test(await admin.locator('.nxe [data-nxe=pl]').innerText()) && /123456/.test(t), 'C26: el dueño abre «Usuarios: crear y ver» de su restaurante (lista real, sin crear gerentes, entran con 123456)'); }
+  await admin.click('.nxe [data-nxe=x]'); await admin.waitForTimeout(300);
   await admin.check('#cf-lim'); await admin.check('#cf-wa'); await admin.click('[data-act="cfg"]'); await admin.waitForSelector('text=Ajustes guardados'); ok(true, 'el administrador activa «Por limpiar» y WhatsApp');
   await admin.reload(); await admin.waitForSelector('#main .top');
   ok(await admin.locator('#emplogo').isVisible() && (await admin.getAttribute('#emplogo', 'src')) === 'logos/la-casa-del-marisco.png' && await admin.evaluate(() => document.querySelector('#emplogo').naturalWidth > 0), 'el logo del restaurante se ve y sigue ahí después de guardar Ajustes');
