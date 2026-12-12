@@ -197,5 +197,9 @@ const agrega = async (pg, n) => { /* los productos de la carta de ejemplo usados
     await cocina.waitForTimeout(1200);
     ok(reqs > 0, 'al desbloquear, la pantalla se pone al día sola en menos de 1.2 s (' + reqs + ' consultas)'); }
   for (const [n, p] of [['admin', admin], ['caja', caja], ['mesero', mesero], ['cocina', cocina]]) ok(!p.errs.length, n + ': sin errores de JavaScript ' + p.errs.join(' | '));
+  // v633 (Carlos, 12-dic): «Cerrar sesión» en el perfil (👤): borra la sesión guardada y vuelve a NEXA
+  await mesero.click('#yo'); await mesero.waitForSelector('#modal [data-salir]'); ok(/Cerrar sesión/.test(await mesero.locator('#modal [data-salir]').innerText()), 'v633: el perfil 👤 tiene «Cerrar sesión»');
+  mesero.once('dialog', d => d.accept()); await Promise.all([mesero.waitForURL(u => !/restaurante\.html/.test(String(u)), { timeout: 8000 }), mesero.click('#modal [data-salir]')]);
+  ok(await mesero.evaluate(() => !Object.keys(localStorage).some(k => /^sb-.*-auth-token/.test(k))), 'v633: al cerrar sesión no queda la sesión guardada y sale de Restaurantes');
   await br.close(); process.exit(fallos ? 1 : 0);
 })().catch(async e => { console.log('FALLO', e.message.split('\n')[0], (e.stack||'').split('\n').find(l=>l.includes('flujo_real'))||''); try{for(const p of (global.__P||[])){console.log('TOAST:', await p.locator('.toast').allInnerTexts(), 'ERR:', p.errs);await p.screenshot({path:'/tmp/claude-0/-home-user/4830596a-3f77-583a-b29a-1bd17fb8bf24/scratchpad/ui/falla-'+(global.__P.indexOf(p))+'.png'})}}catch(_){} process.exit(1) });
