@@ -287,7 +287,7 @@ body.sin-app .app,body.sin-app .tabbar{display:none}
 <div id="modal"></div>
 <script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-volver.js?v=614"></script>
 <script>
-/* NEXA · Herrería (R01, v600, 9-dic-2026). Pedidos de estantes, cobros con recibo, venta rápida con existencia, caja y clientes.
+/* NEXA · Herrería (R01, v600, 9-dic-2026; R02 historial de facturas de NEXA FEL, v625, 11-dic-2026). Pedidos de estantes, cobros con recibo, venta rápida con existencia, caja y clientes.
    Datos en Supabase de CORE por funciones api.her_* (el servidor autoriza: dueño o ayudante del negocio; el ayudante no ve precios ni dinero).
    La factura FEL la certifica NEXA FEL (producción): aquí se abre ya llena y luego se anota su serie y número. */
 const I={
@@ -328,7 +328,7 @@ const medida=i=>i.med||'';
 const m2=n=>(+n).toFixed(2);
 const medCat=c=>c.al?`${m2(c.al)} × ${m2(c.an)} × ${m2(c.fo)} m · ${c.ni} nivel${c.ni>1?'es':''} · ${c.col.toLowerCase()}`:'';
 
-const NAV=[['inicio','Inicio','home'],['trabajos','Pedidos','job'],['caja','Caja','cash'],['clientes','Clientes','users'],['catalogo','Estantes','box'],['cuenta','Cuenta','users']];
+const NAV=[['inicio','Inicio','home'],['trabajos','Pedidos','job'],['caja','Caja','cash'],['facturas','Facturas','doc'],['clientes','Clientes','users'],['catalogo','Estantes','box'],['cuenta','Cuenta','users']];
 function navFor(){return S.rol==='ayu'?NAV.filter(n=>['inicio','trabajos','catalogo','cuenta'].includes(n[0])):NAV}
 function renderNav(){
  const cnt={trabajos:D.tra.filter(t=>t.est!=='ent').length};
@@ -404,7 +404,7 @@ V.caja=()=>{
  D.tra.forEach(t=>t.co.filter(c=>c.f===h).forEach(c=>L.push({n:`${c.doc} · ${t.num} ${cliOf(t).n}`,s:'Recibo',m:c.m,fp:c.fp})));
  D.ven.filter(v=>v.f===h).forEach(v=>L.push({n:`Venta rápida · ${v.n}`,s:v.fac?`Factura ${v.fac.serie}-${v.fac.num}`:`Recibo ${v.doc}`,m:v.it.reduce((a,i)=>a+sub(i),0),fp:v.fp}));
  const by={};L.forEach(x=>by[x.fp]=(by[x.fp]||0)+x.m);const T=L.reduce((a,x)=>a+x.m,0);
- return`<div class="top"><h1>Caja de hoy</h1><div class="sub">La caja suma lo cobrado hoy (recibos y ventas), no las facturas.</div></div>
+ return`<div class="top"><h1>Caja de hoy</h1><div class="sub">La caja suma lo cobrado hoy (recibos y ventas), no las facturas.</div><div class="right"><button class="btn" onclick="go('facturas')">${ic('doc')}Facturas</button></div></div>
  <div class="kpis"><div class="card kpi"><div class="l">Total cobrado</div><div class="v money">${fin(T)}</div></div>${['Efectivo','Transferencia','Tarjeta'].map(f=>`<div class="card kpi"><div class="l">${f}</div><div class="v money">${fin(by[f]||0)}</div></div>`).join('')}</div>
  <div class="card"><h2>Movimientos</h2><div class="rows">${L.map(x=>`<div class="row"><div><div class="t">${esc(x.n)}</div><div class="s">${esc(x.s)} · ${x.fp}</div></div><div class="e"><span class="big money">${fin(x.m)}</span></div></div>`).join('')||'<div class="empty">Todavía no hay cobros hoy</div>'}</div></div>
  <div class="card" style="margin-top:14px"><h2>${ic('doc')}Ventas rápidas</h2><div class="rows">${D.ven.slice().reverse().slice(0,30).map((v,i)=>`<button class="row" onclick="verFactura('v','${v.id}')"><div><div class="t">${esc(v.it.map(x=>x.n).join(', '))}</div><div class="s">${fdate(v.f)} · ${esc(v.n)}</div></div><div class="e"><span class="money">${fin(v.it.reduce((a,x)=>a+sub(x),0))}</span><span class="small ${v.fac?'c-ok':'c-mut'}">${v.fac?'Factura FEL':'Recibo'}</span></div></button>`).join('')}</div></div>`};
@@ -513,17 +513,53 @@ async function anotarFel(k,i,marcar){const x=getX(k,i);
  if(marcar&&FELDAT&&FELDAT.k===k&&FELDAT.i===i)await rpc('her_fel',{p_tipo:k==='t'?'pedido':'venta',p_id:+i,p_nit:FELDAT.nit||'CF',p_nombre:FELDAT.nom||''});
  modal(`<div class="hd"><h2>Anotar la factura</h2>${xb()}</div><p class="mut small">Cuando NEXA FEL la certifique, copia aquí la serie y el número para que quede como Facturado.</p>
  <div class="f2"><div class="field"><label>Serie</label><input id="fs" autocapitalize="characters" placeholder="Ej. CDF0A574"></div><div class="field"><label>Número</label><input id="fn" inputmode="numeric" placeholder="Ej. 1211190196"></div></div>
- <div class="ft"><button class="btn" onclick="cerrar()">Más tarde</button><button class="btn pri" onclick="guardaFel('${k}','${i}')">Guardar</button></div>`)}
+ <div id="felsug" class="small mut">Buscando facturas recientes en NEXA FEL…</div>
+ <div class="ft"><button class="btn" onclick="cerrar()">Más tarde</button><button class="btn pri" onclick="guardaFel('${k}','${i}')">Guardar</button></div>`);
+ sugFel(k,i)}
+async function sugFel(k,i){const x=getX(k,i);const T=x?x.it.reduce((a,l)=>a+sub(l),0):0;let e=document.getElementById('felsug');if(!e)return;e.innerHTML='Buscando facturas recientes en NEXA FEL…';
+ const F=await cargarFac(true);e=document.getElementById('felsug');if(!e)return;
+ const L=(F&&F.facturas||[]).filter(f=>f.estado==='certificado'&&!f.pedido&&!f.venta).sort((a,b)=>(Math.abs(+a.total-T)<0.005?0:1)-(Math.abs(+b.total-T)<0.005?0:1)).slice(0,5);
+ e.innerHTML=(L.length?`<p class="small mut" style="margin:8px 0 6px">O elige la factura de NEXA FEL:</p><div class="rows">${L.map(f=>`<button class="row" onclick="document.getElementById('fs').value='${esc(f.serie)}';document.getElementById('fn').value='${esc(f.numero)}'"><div><div class="t">${facNum(f)}</div><div class="s">${fdate(f.fecha)} · ${esc(f.nombre)}</div></div><div class="e"><span class="money">${fin(+f.total||0)}</span>${Math.abs(+f.total-T)<0.005?'<span class="small c-ok">Mismo total</span>':''}</div></button>`).join('')}</div>`:'<p class="small mut" style="margin:8px 0 0">Todavía no aparece en NEXA FEL una factura sin anotar.</p>')+`<button class="btn sm" style="margin-top:8px" onclick="sugFel('${k}','${i}')">Buscar otra vez</button>`}
 async function guardaFel(k,i){const x=getX(k,i);const se=document.getElementById('fs').value.trim().toUpperCase(),nu=document.getElementById('fn').value.trim();
  if(!/^[A-Z0-9]{4,20}$/.test(se)||!/^\d{4,12}$/.test(nu)){toast('Revisa la serie y el número');return}
- const r=await rpc('her_fel',{p_tipo:k==='t'?'pedido':'venta',p_id:+i,p_nit:x.felNit||x.cli&&k==='v'&&x.cli||'CF',p_nombre:x.felNom||'',p_serie:se,p_numero:nu},'Factura anotada');if(r)cerrar()}
+ const r=await rpc('her_fel',{p_tipo:k==='t'?'pedido':'venta',p_id:+i,p_nit:x.felNit||x.cli&&k==='v'&&x.cli||'CF',p_nombre:x.felNom||'',p_serie:se,p_numero:nu},'Factura anotada');if(r){FAC=null;cerrar()}}
 function verFactura(k,i){const x=getX(k,i);if(!x)return;const T=x.it.reduce((a,l)=>a+sub(l),0);const f=x.fac;
  if(!f){modal(`<div class="hd"><h2>Recibo ${x.doc}</h2>${xb()}</div><div class="fh"><b>${esc((NEG.nombre||'').toUpperCase())}</b><p>Recibo de caja ${x.doc} · ${fdate(x.f)} · ${esc(x.fp)}</p><table><tr><th>Descripción</th><th class="n">Total</th></tr>${x.it.map(l=>`<tr><td>${l.c} × ${esc(l.n)}</td><td class="n">${fin(sub(l))}</td></tr>`).join('')}</table><div class="gt"><span>TOTAL</span><span>${fin(T)}</span></div><p>Recibo interno, no es factura.</p></div>
   ${x.docTipo==='fel'?`<div class="ft"><button class="btn" onclick="cerrar()">Cerrar</button><button class="btn ok" onclick="modalFel('v','${x.id}','CF','CONSUMIDOR FINAL','')">Facturar en NEXA FEL</button></div>`:`<div class="ft"><button class="btn" onclick="cerrar()">Cerrar</button></div>`}`);return}
  modal(`<div class="hd"><h2>Factura ${esc(f.serie)}-${esc(f.num)}</h2>${xb()}</div>
  <div class="card" style="box-shadow:0 0 0 1px var(--line)"><div class="tot"><span>Fecha</span><span>${fdate(f.f)}</span></div><div class="tot"><span>Cliente</span><span>NIT ${esc(f.nit||'CF')} · ${esc(f.nom||'')}</span></div><div class="tot big"><span>Total</span><span class="money">${fin(T)}</span></div></div>
  <p class="small mut">Certificada en NEXA FEL. El PDF oficial y el reenvío por WhatsApp están en NEXA FEL.</p>
- <div class="ft"><button class="btn" onclick="cerrar()">Cerrar</button><a class="btn wa" target="_blank" rel="noopener" href="${FEL_URL}">${ic('doc')}Ver en NEXA FEL</a></div>`)}
+ <div class="ft"><button class="btn" onclick="cerrar()">Cerrar</button><a class="btn wa" target="_blank" rel="noopener" href="${(facDe(f.serie,f.num)||{}).id?felDoc(facDe(f.serie,f.num).id):FEL_URL}">${ic('doc')}Ver en NEXA FEL</a></div>`)}
+
+/* ---------- historial de facturas (R02, v625): se lee de NEXA FEL al abrir la pestaña; una consulta, sin sondeo ---------- */
+let FAC=null,FACC=false,FQ='';
+async function cargarFac(forzar){if(FACC||(FAC&&!forzar))return FAC;FACC=true;
+ try{const r=await sb.schema('api').rpc('her_facturas');if(r.error)throw r.error;FAC=r.data||{enlazada:false,facturas:[]}}
+ catch(e){FAC=FAC||{error:msgDe(e),facturas:[]}}finally{FACC=false}
+ if(S.v==='facturas'&&document.getElementById('main'))render();return FAC}
+const felDoc=id=>FEL_URL+'#/f/'+encodeURIComponent(id);
+const facNum=f=>`${esc(f.serie||'')}-${esc(f.numero||'')}`;
+const facEst=f=>f.estado==='anulado'?['Anulada','c-bad']:f.estado==='anulacion_solicitada'?['Anulación en proceso','c-warn']:['Vigente','c-ok'];
+const facTipo={FPEQ:'Factura',FACT:'Factura',NCRE:'Nota de crédito',NDEB:'Nota de débito',RECI:'Recibo'};
+function facDe(se,nu){return FAC&&FAC.facturas?FAC.facturas.find(f=>(f.serie||'').toUpperCase()===String(se||'').toUpperCase()&&f.numero===String(nu||'')):null}
+V.facturas=()=>{
+ if(!FAC){cargarFac();return`<div class="top"><h1>Facturas</h1></div><div class="card"><div class="empty">Cargando el historial de NEXA FEL…</div></div>`}
+ const top=`<div class="top"><h1>Facturas</h1><div class="sub">Historial real de NEXA FEL: todo lo certificado de ${esc(NEG.nombre||'tu negocio')}, también lo emitido directo en NEXA FEL.</div><div class="right"><button class="btn" onclick="FAC=null;render()">Actualizar</button><a class="btn pri" target="_blank" rel="noopener" href="${FEL_URL}">${ic('doc')}Abrir NEXA FEL</a></div></div>`;
+ if(FAC.error)return top+`<div class="card"><div class="empty">No se pudo leer el historial: ${esc(FAC.error)}</div></div>`;
+ if(!FAC.enlazada)return top+`<div class="card"><div class="empty">${FAC.motivo==='sin_nit'?'Este negocio todavía no tiene NIT de NEXA FEL enlazado.':'No se encontró la empresa de este negocio en NEXA FEL.'}</div></div>`;
+ const q=FQ.trim().toLowerCase();const L=FAC.facturas.filter(f=>!q||[f.serie,f.numero,f.nombre,f.nit,f.pedido?'P-'+pad(f.pedido):''].join(' ').toLowerCase().includes(q));
+ const vig=FAC.facturas.filter(f=>f.estado==='certificado'&&f.tipo!=='NCRE'),anu=FAC.facturas.filter(f=>f.estado==='anulado');
+ return top+`<div class="kpis"><div class="card kpi"><div class="l">Vigentes</div><div class="v">${vig.length}</div></div><div class="card kpi"><div class="l">Total vigente</div><div class="v money">${fin(vig.reduce((a,f)=>a+(+f.total||0),0))}</div></div><div class="card kpi"><div class="l">Anuladas</div><div class="v">${anu.length}</div></div></div>
+ <div class="field" style="margin:0 0 12px"><input id="fq" type="search" placeholder="Buscar por número, cliente, NIT o pedido" value="${esc(FQ)}" oninput="FQ=this.value;const p=this.selectionStart;render();const e=document.getElementById('fq');e.focus();e.setSelectionRange(p,p)"></div>
+ <div class="card"><div class="rows">${L.map(f=>{const[el,ec]=facEst(f);return`<button class="row" onclick="verFel('${esc(f.id)}')"><div><div class="t">${facTipo[f.tipo]||esc(f.tipo)} ${facNum(f)}</div><div class="s">${fdate(f.fecha)} · ${esc(f.nombre)}${f.nit&&f.nit!=='CF'?' · NIT '+esc(f.nit):''}${f.pedido?' · P-'+pad(f.pedido):f.venta?' · venta rápida':''}</div></div><div class="e"><span class="money ${f.estado==='anulado'?'c-mut':''}" style="${f.estado==='anulado'?'text-decoration:line-through':''}">${fin(+f.total||0)}</span><span class="small ${ec}">${el}</span></div></button>`}).join('')||`<div class="empty">${q?'Nada coincide con la búsqueda':'Todavía no hay facturas certificadas'}</div>`}</div></div>`};
+function verFel(id){const f=FAC&&FAC.facturas.find(x=>x.id===id);if(!f)return;const[el,ec]=facEst(f);const t=f.pedido?D.tra.find(x=>x.num==='P-'+pad(f.pedido)):null;
+ modal(`<div class="hd"><h2>${facTipo[f.tipo]||esc(f.tipo)} ${facNum(f)}</h2>${xb()}</div>
+ <div class="card" style="box-shadow:0 0 0 1px var(--line)"><div class="tot"><span>Estado</span><span class="${ec}"><b>${el}</b></span></div><div class="tot"><span>Fecha</span><span>${fdate(f.fecha)}</span></div><div class="tot"><span>Cliente</span><span>NIT ${esc(f.nit)} · ${esc(f.nombre)}</span></div>${f.autorizacion?`<div class="tot"><span>Autorización</span><span class="small" style="word-break:break-all">${esc(f.autorizacion)}</span></div>`:''}
+ ${f.estado==='anulado'?`<div class="tot"><span>Anulada</span><span>${fdate(f.anulada)}${f.motivo?' · '+esc(f.motivo):''}</span></div>`:''}</div>
+ <table class="items"><tbody>${(f.lineas||[]).map(l=>`<tr><td>${+l.c} × ${esc(l.d)}</td><td class="n">${fin((+l.c)*(+l.p))}</td></tr>`).join('')}</tbody></table>
+ <div class="tot big"><span>Total</span><span class="money">${fin(+f.total||0)}</span></div>
+ <p class="small mut">El PDF oficial, el reenvío por WhatsApp y la anulación ante la SAT se hacen en NEXA FEL. Como pequeño contribuyente no se emiten notas de crédito: para corregir, se anula y se emite de nuevo.</p>
+ <div class="ft"><button class="btn" onclick="cerrar()">Cerrar</button>${t?`<button class="btn" onclick="cerrar();go('trabajo','${t.id}')">Ver ${t.num}</button>`:''}<a class="btn ok" target="_blank" rel="noopener" href="${felDoc(f.id)}">${ic('doc')}Abrir en NEXA FEL</a></div>`)}
 
 /* ---------- venta rápida ---------- */
 let VR=null;
