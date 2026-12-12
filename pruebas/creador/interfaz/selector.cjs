@@ -49,9 +49,9 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await cel.click('.nxe [data-nxe=crear]');
   await cel.waitForSelector('.nxe h2:has-text("usuarios creados")', { timeout: 15000 });
   const fin = await cel.locator('.nxe').innerText();
-  ok(acc.length === 7 && acc.every(b => b.nuevo === true && b.accion === 'crear' && b.roles[0].modulo === 'restaurante'), 'usuarios de inicio: 7 llamadas a core-accesos, todas con nuevo = true');
-  ok(acc.map(b => b.usuario + ':' + b.roles[0].codigo).join(',') === 'trigalmesero1:mesero,trigalmesero2:mesero,trigalcocina1:cocina,trigalbarra1:bartender,trigalcaja1:cajero,trigalencargado1:encargado,trigalgerente1:administrador', 'usuarios de inicio: nombres y roles correctos');
-  ok(/6 usuarios creados/.test(fin) && /ya existe/.test(fin), 'usuarios de inicio: muestra 6 creados y explica el que ya existía (no se le dio acceso)');
+  ok(acc.length === 8 && acc.every(b => b.nuevo === true && b.accion === 'crear' && b.roles[0].modulo === 'restaurante'), 'usuarios de inicio: 8 llamadas a core-accesos (7 + reintento de barra), todas con nuevo = true');
+  ok(acc.map(b => b.usuario + ':' + b.roles[0].codigo).join(',') === 'trigalmesero1:mesero,trigalmesero2:mesero,trigalcocina1:cocina,trigalbarra1:bartender,trigalbarra2:bartender,trigalcaja1:cajero,trigalencargado1:encargado,trigalgerente1:administrador', 'v630 usuarios de inicio: si trigalbarra1 ya existe sigue el correlativo (trigalbarra2); nombres y roles correctos');
+  ok(/7 usuarios creados/.test(fin) && /trigalbarra2/.test(fin) && !/ya existe/.test(fin), 'v630 usuarios de inicio: crea los 7 (barra como trigalbarra2) sin detenerse');
   await shot(cel, '3-cel-usuarios-creados');
   await cel.click('.nxe [data-nxe=x]');
   await cel.waitForSelector('#main .top', { timeout: 15000 });

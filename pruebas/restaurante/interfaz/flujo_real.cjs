@@ -54,9 +54,13 @@ const agrega = async (pg, n) => { /* los productos de la carta de ejemplo usados
   ok(await mesero.locator('#minom').count() === 1, 'v630: el mesero sin nombre ve «¿Cómo te llamas?» al entrar');
   await mesero.fill('#minom', ' x '); await mesero.click('#minomok'); await mesero.waitForSelector('#minomerr:has-text("Escribe tu nombre")');
   await mesero.fill('#minom', '  Luis   Pérez '); await mesero.click('#minomok'); await mesero.waitForSelector('#main .top', { timeout: 15000 });
+  ok((await mesero.locator('#yo').innerText()).includes('Luis Pérez'), 'v630: arriba se ve «👤 Luis Pérez»');
+  await mesero.click('#yo'); await mesero.waitForSelector('#minom2'); ok(await mesero.inputValue('#minom2') === 'Luis Pérez', 'v630: tocar el nombre abre «Tu nombre» con el actual');
+  await mesero.fill('#minom2', 'Luis Pérez G.'); await mesero.click('#minomok2'); await mesero.waitForSelector('#yo:has-text("Luis Pérez G.")'); await mesero.waitForSelector('text=ahora apareces como Luis Pérez G.');
+  await mesero.reload(); await mesero.waitForSelector('#main .top'); ok((await mesero.locator('#yo').innerText()).includes('Luis Pérez G.'), 'v630: el mesero cambia su nombre después y queda guardado');
   ok((await mesero.locator('#tabbar button').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Mesas,Pedido', 'mesero (celular): solo Mesas y Pedido');
   await mesero.click('[data-mesa]:has-text("M1")'); await mesero.click('[data-ok]'); await mesero.waitForSelector('text=Pedido · Mesa M1');
-  ok((await mesero.locator('body').innerText()).includes('Luis Pérez'), 'v630: el nombre que escribió el mesero (espacios limpios) sale en su cuenta');
+  ok((await mesero.locator('#main .top').innerText()).includes('mesero Luis Pérez G.'), 'v630: el nombre del mesero sale en su cuenta');
   await mesero.click('[data-cat="Platos fuertes"]'); await mesero.click('[data-add]:has-text("Churrasco")'); await mesero.waitForSelector('.sheet [data-confirm]:disabled');
   ok(await mesero.locator('.sheet [data-mo].on').count() === 0 && !(await mesero.locator('.sheet .nrap').innerText()).includes('hielo'), 'v626: plato con opciones abre su hoja sin opción marcada (Agregar bloqueado) y notas de cocina');
   await mesero.click('.sheet [data-close]', { position: { x: 5, y: 5 } }).catch(() => {}); await mesero.evaluate(() => { document.querySelector('#modal').innerHTML = '' });
