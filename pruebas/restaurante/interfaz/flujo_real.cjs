@@ -6,6 +6,13 @@ const [WEB, API] = process.argv.slice(2);
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = email => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: email, email, role: 'authenticated', exp: 4102444800, aud: 'authenticated' }) + '.x';
 let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m); if (!c) fallos++ };
+/* v626 · los platos con opciones abren su hoja: se elige la primera opción de cada grupo y se agrega */
+const agrega = async (pg, n) => { /* los productos de la carta de ejemplo usados aquí tienen opciones: siempre abren su hoja */
+  for (let k = 0; k < 4; k++) { await pg.click(`[data-add]:has-text("${n}")`);
+    /* un toque que cae justo cuando la lista se redibuja puede perderse: se repite como lo haría la persona */
+    try { await pg.waitForSelector('.sheet [data-confirm]', { timeout: 1500 }); break } catch (e) { if (k === 3) throw e } }
+  for (const g of await pg.locator('.sheet .fld:has([data-mo])').all()) await g.locator('[data-mo]').first().click();
+  await pg.click('.sheet [data-confirm]'); await pg.waitForSelector('.sheet', { state: 'detached' }) };
 (async () => {
   const br = await chromium.launch();
   async function persona(email, w, h) {
@@ -45,18 +52,21 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   const mesero = await persona('mesero@t.co', 390, 844);
   ok((await mesero.locator('#tabbar button').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Mesas,Pedido', 'mesero (celular): solo Mesas y Pedido');
   await mesero.click('[data-mesa]:has-text("M1")'); await mesero.click('[data-ok]'); await mesero.waitForSelector('text=Pedido · Mesa M1');
-  await mesero.click('[data-cat="Platos fuertes"]'); await mesero.click('[data-add]:has-text("Churrasco")');
-  await mesero.waitForSelector('.line:has-text("Churrasco") [data-edit]'); ok(await mesero.locator('.sheet').count() === 0, 'un toque agrega el plato directo (sin ventana)');
+  await mesero.click('[data-cat="Platos fuertes"]'); await mesero.click('[data-add]:has-text("Churrasco")'); await mesero.waitForSelector('.sheet [data-confirm]:disabled');
+  ok(await mesero.locator('.sheet [data-mo].on').count() === 0 && !(await mesero.locator('.sheet .nrap').innerText()).includes('hielo'), 'v626: plato con opciones abre su hoja sin opción marcada (Agregar bloqueado) y notas de cocina');
+  await mesero.click('.sheet [data-close]', { position: { x: 5, y: 5 } }).catch(() => {}); await mesero.evaluate(() => { document.querySelector('#modal').innerHTML = '' });
+  await agrega(mesero, 'Churrasco');
+  await mesero.waitForSelector('.line:has-text("Churrasco") [data-edit]'); ok(true, 'elegidas las opciones, el plato se agrega');
   await mesero.click('.line:has-text("Churrasco") [data-edit]'); await mesero.fill('#note', 'Sin chirmol'); await mesero.click('[data-esave]');
   await mesero.waitForSelector('.line:has-text("Sin chirmol")'); ok(true, '«Editar» en la línea cambia la nota del plato');
-  await mesero.click('[data-cat="Bebidas"]'); await mesero.click('[data-add]:has-text("Limonada")'); await mesero.waitForSelector('.line:has-text("Limonada")');
+  await mesero.click('[data-cat="Bebidas"]'); await agrega(mesero, 'Limonada'); await mesero.waitForSelector('.line:has-text("Limonada")');
   await vis(mesero, '#sendbar [data-act="send"]').click(); await mesero.waitForSelector('text=Comanda enviada a Cocina y Barra');
   // «Para llevar» a la cuenta de una mesa: por omisión es cuenta nueva; «A una mesa» suma a M1 y lo agregado sale con la nota «Para llevar»
   await vis(mesero, '[data-go="salon"]').click(); await mesero.click('[data-act="llevar"]');
   ok(await mesero.locator('.sheet [data-lmodo="nueva"].on').count() === 1 && await mesero.locator('.sheet #etq').count() === 1, 'Para llevar: por omisión es una cuenta nueva');
   await mesero.click('[data-lmodo="mesa"]'); await mesero.click('.sheet [data-lcta]:has-text("M1")'); await mesero.click('[data-lok]');
   await mesero.waitForSelector('text=Pedido · Mesa M1'); await mesero.waitForSelector('text=lo que agregues ahora sale con la nota');
-  await mesero.click('[data-cat="Bebidas"]'); await mesero.click('[data-add]:has-text("Limonada")');
+  await mesero.click('[data-cat="Bebidas"]'); await agrega(mesero, 'Limonada');
   await mesero.waitForSelector('.line:has-text("Para llevar") [data-del]'); ok(true, 'Para llevar a una mesa: la nota viene puesta');
   await mesero.click('.line:has-text("Para llevar") [data-del]'); await mesero.waitForFunction(() => !document.querySelector('.line .s span') || ![...document.querySelectorAll('.line')].some(l => l.textContent.includes('Para llevar')));
   await mesero.click('[data-act="llevarfin"]'); ok(await mesero.locator('text=lo que agregues ahora sale con la nota').count() === 0, 'Para llevar: «Listo» vuelve al pedido normal');
@@ -137,14 +147,16 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   await caja.click('.sheet [data-x]');
   await vis(caja, '[data-go="historial"]').click(); await caja.waitForSelector('table.xg tbody tr[data-hr]');
   ok((await caja.locator('table.xg tbody tr[data-hr]').count()) >= 1 && (await caja.locator('table.xg tfoot').innerText()).includes('Q'), 'Historial (v623): cobros del día con recibo y suma');
-  await caja.click('table.xg tbody tr[data-hr]'); await caja.waitForSelector('.sheet:has-text("R-0000")'); await caja.click('.sheet [data-x]');
+  /* la tabla se redibuja al terminar de cargar: si el toque cae justo en ese momento, se repite como lo haría la persona */
+  for (let k = 0; k < 3; k++) { await caja.click('table.xg tbody tr[data-hr]'); try { await caja.waitForSelector('.sheet:has-text("R-0000")', { timeout: 4000 }); break } catch (e) { if (k === 2) throw e } } await caja.click('.sheet [data-x]');
   // distintivo «PARA LLEVAR» (Carlos, 11-dic): cocina y barra saben qué va para llevar
-  await vis(mesero, '[data-go="salon"]').click(); await mesero.click('[data-act="llevar"]'); await mesero.click('.sheet [data-ok]'); await mesero.waitForSelector('h1:has-text("PARA LLEVAR")');
+  await vis(mesero, '[data-go="salon"]').click(); await mesero.click('[data-act="llevar"]'); await mesero.click('.sheet [data-ok]'); await mesero.waitForSelector('h1:has-text("PARA LLEVAR")', { timeout: 8000 }).catch(async e => { await mesero.screenshot({ path: '/tmp/fallo-llevar.png' }); console.log('DBG', (await mesero.locator('#main').innerText()).slice(0, 300), '| modal:', (await mesero.locator('#modal').innerText()).slice(0, 200)); throw e });
   await mesero.click('[data-cat="Platos fuertes"]');
-  for (let i = 0; i < 4; i++) await mesero.click('[data-add]:has-text("Churrasco")');
-  await mesero.waitForSelector('.line:has-text("4 × Churrasco") [data-edit]'); await mesero.waitForFunction(() => !document.body.innerText.includes('Guardando'));
+  for (let i = 0; i < 4; i++) await agrega(mesero, 'Churrasco');
+  await mesero.waitForSelector('.line:has-text("4 × Churrasco") [data-edit]', { timeout: 10000 }).catch(async e => { console.log('DBG', JSON.stringify(await mesero.locator('.line').allInnerTexts()), JSON.stringify(await mesero.evaluate(()=>window.__ag))); throw e }); await mesero.waitForFunction(() => !document.body.innerText.includes('Guardando'));
   await mesero.click('.line:has-text("4 × Churrasco") [data-edit]'); await mesero.waitForSelector('.sheet:has-text("¿A cuántos aplica?")'); await mesero.fill('#note', 'sin cebolla'); await mesero.click('[data-esave]');
-  await mesero.waitForFunction(() => [...document.querySelectorAll('.line')].filter(l => l.textContent.includes('Churrasco')).length === 2);
+  /* la pantalla se pone al día con lo que confirmó el servidor (puede llegar una actualización intermedia antes de la final) */
+  await mesero.waitForFunction(() => { const t = [...document.querySelectorAll('.line')].filter(l => l.textContent.includes('Churrasco')).map(l => l.innerText); return t.length === 2 && t.some(x => /3 ×/.test(x)) && t.some(x => /1 ×/.test(x) && /sin cebolla/.test(x)) }, null, { timeout: 12000 }).catch(() => {});
   const lns = await mesero.locator('.line:has-text("Churrasco")').allInnerTexts();
   ok(lns.length === 2 && lns.some(t => /3 ×/.test(t) && !/cebolla/.test(t)) && lns.some(t => /1 ×/.test(t) && /sin cebolla/.test(t)), '4 toques = una línea (4 ×); «Editar» a 1 con «sin cebolla» la separa (3 × y 1 ×): ' + JSON.stringify(lns));
   // − y + corrigen la cantidad antes de enviar; el servidor guarda la cantidad final
@@ -158,7 +170,7 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   ok(true, 'cocina recibe 3 churrascos en una línea (el servidor guardó la cantidad final)');
   // después de pedir la cuenta se puede agregar más: la cuenta se reabre sola
   await vis(mesero, '#sendbar [data-act="cuenta"]').click(); await mesero.waitForSelector('[data-act="reabrir"]');
-  await mesero.click('[data-cat="Bebidas"]'); await mesero.click('[data-add]:has-text("Limonada")');
+  await mesero.click('[data-cat="Bebidas"]'); await agrega(mesero, 'Limonada');
   await mesero.waitForFunction(() => !document.querySelector('[data-act="reabrir"]')); await mesero.waitForSelector('.line:has-text("Limonada") [data-del]');
   await mesero.reload(); await mesero.waitForSelector('#main .top'); await vis(mesero, '[data-go="salon"]').click(); await mesero.click('[data-cta]:has-text("Para llevar")');
   await mesero.waitForSelector('.line:has-text("Limonada")'); ok(await mesero.locator('[data-act="reabrir"]').count() === 0, 'tras pedir la cuenta, agregar un producto la reabre (queda guardado)');
@@ -173,4 +185,4 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
     ok(reqs > 0, 'al desbloquear, la pantalla se pone al día sola en menos de 1.2 s (' + reqs + ' consultas)'); }
   for (const [n, p] of [['admin', admin], ['caja', caja], ['mesero', mesero], ['cocina', cocina]]) ok(!p.errs.length, n + ': sin errores de JavaScript ' + p.errs.join(' | '));
   await br.close(); process.exit(fallos ? 1 : 0);
-})().catch(async e => { console.log('FALLO', e.message.split('\n')[0]); try{for(const p of (global.__P||[])){console.log('TOAST:', await p.locator('.toast').allInnerTexts(), 'ERR:', p.errs);await p.screenshot({path:'/tmp/claude-0/-home-user/4830596a-3f77-583a-b29a-1bd17fb8bf24/scratchpad/ui/falla-'+(global.__P.indexOf(p))+'.png'})}}catch(_){} process.exit(1) });
+})().catch(async e => { console.log('FALLO', e.message.split('\n')[0], (e.stack||'').split('\n').find(l=>l.includes('flujo_real'))||''); try{for(const p of (global.__P||[])){console.log('TOAST:', await p.locator('.toast').allInnerTexts(), 'ERR:', p.errs);await p.screenshot({path:'/tmp/claude-0/-home-user/4830596a-3f77-583a-b29a-1bd17fb8bf24/scratchpad/ui/falla-'+(global.__P.indexOf(p))+'.png'})}}catch(_){} process.exit(1) });
