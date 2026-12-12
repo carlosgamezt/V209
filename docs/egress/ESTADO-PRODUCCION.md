@@ -286,3 +286,9 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - No incluido: «ventas de hoy» por restaurante en la vista del dueño (estaba en el prototipo); consulta de nombre en SAT al crear (necesita FEL habilitada en la empresa).
 - PUBLICADO (REAL) servidor 11-dic-2026 20:04 UTC: PR #84 (merge cc59d15), «Publicar Supabase» OK: c24 ok, 3 funciones, grupos_rls true, columna_grupo true, anon_ejecuta false.
 - Pruebas (SIMULADO/local): `pruebas/creador/test_grupos_empresas.sh` (27 OK), `test_grupos_interfaz.sh` (23 OK, teléfono y PC, RLS real), C24 en `test_auto_incremental.sh` (como postgres sin superusuario). Suite integral completa en verde sobre el candidato.
+
+## v627 · modo compacto en caja y cocina (12-dic-2026, autorizado por Carlos: «Autorizo todo» sobre el antes/después https://claude.ai/artifact/EgyCeKvQPPyKvxdQV3WLVU)
+- Qué: `DESIGN.md` §4.12 aplicado a lo ya publicado. Solo CSS de tamaños y espacios bajo `body.cpt`, que se pone solo en Restaurantes (Caja, Cocina, Barra), Hotel (Caja) y Pisos (Vender). Sin cambios de datos, permisos, Supabase ni colores.
+- Archivos: `nexa/restaurante.html` (bloque CSS + 1 línea en `render`), `nexa/apple/hotel.css` (?v=33) + 1 línea en `ir()` de `nexa/hotel.html`, `pisos/herramientas/construir_pantalla.py` → `nexa/pisos.html`, versión v627 (index, sw, manifest, version.json).
+- Pruebas (SIMULADO/local): `test_restaurante_interfaz.sh` OK, `test_pisos_demo.sh` OK, Hotel `cobro_checkin` y `auditoria_operacion` OK, `botones_estados` 0 contrastes insuficientes (sus AVISOS ya estaban en main), `contraste.cjs oscuro` 0 fallos, hojas oscuras al día, capturas 390/1280 px claro y oscuro sin desborde.
+- Pendiente conocido: en el modo demostración de Restaurantes los tiempos de algunas comandas salen «NaN:NaN» (también antes de v627; no se revisó en producción). v626 (PR #97) sigue abierto: al unirlo después, conservar v627 o subir a v628.
