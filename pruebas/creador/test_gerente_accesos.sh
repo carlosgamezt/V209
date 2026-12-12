@@ -66,4 +66,27 @@ SQL
 Q -f $D/t.sql > $D/raw.txt 2>&1 || true; grep -oE "(OK|FALLO) .*" $D/raw.txt | sed 's/ *$//' | tee $D/r.txt
 grep -q "^FALLO\|ERROR" $D/r.txt $D/raw.txt && { grep -E "ERROR|FALLO" $D/raw.txt | head -3; fallo "C26"; }
 [ "$(grep -c '^OK' $D/r.txt)" -ge 24 ] || { tail -5 $D/raw.txt; fallo "faltan comprobaciones"; }
+# C27 (12-dic): el ENCARGADO también administra usuarios; los límites de C26 siguen
+C27=supabase/auto/core_accesos_encargado.sql
+Q -At -f $C27 > $D/o27.txt 2>$D/err.txt || { head -4 $D/err.txt; fallo "no carga C27"; }
+grep -q '"encargado": true' $D/o27.txt && grep -q '"anon": false' $D/o27.txt && grep -q '"authenticated": false' $D/o27.txt && ok "C27 carga ($(tr -d '\n' < $D/o27.txt))" || { cat $D/o27.txt; fallo "C27 salida"; }
+Q -At -f $C27 >/dev/null 2>$D/err.txt && ok "C27 es idempotente" || fallo "C27 idempotencia"
+cat > $D/t27.sql <<'SQL'
+\set ON_ERROR_STOP 1
+do $$ declare e1 uuid; e2 uuid; m uuid := '00000000-0000-0000-0000-0000000000b2'; begin
+  select id into e1 from core.empresas where nit = '1000001-1'; select id into e2 from core.empresas where nit = '2000002-2';
+  perform t.como('mesero@t.co'); perform t.ok(t.falla(format('select api.gerente_acceso_validar(%L, ''[{"modulo":"restaurante","codigo":"mesero"}]'')', e1), 'CORE_GERENTE_REQUERIDO'), 'C27: un mesero sigue sin crear usuarios');
+  reset role; perform t.como('dueno@t.co'); perform api.miembro_roles_asignar(e1, m, '[{"modulo":"restaurante","codigo":"encargado"}]'::jsonb);
+  perform t.como('mesero@t.co'); perform t.ok(api.gerente_acceso_validar(e1, '[{"modulo":"restaurante","codigo":"mesero"}]') = m, 'C27: el encargado crea meseros');
+  perform t.ok(jsonb_array_length(api.gerente_miembros(e1)) >= 4, 'C27: el encargado ve los usuarios de su restaurante');
+  perform t.ok(t.falla(format('select api.gerente_acceso_validar(%L, ''[{"modulo":"restaurante","codigo":"administrador"}]'')', e1), 'CORE_ROL_NO_PERMITIDO'), 'C27: el encargado NO crea gerentes');
+  perform t.ok(t.falla(format('select api.gerente_acceso_validar(%L, ''[{"modulo":"restaurante","codigo":"mesero"}]'')', e2), 'CORE_GERENTE_REQUERIDO'), 'C27: el encargado NO crea en otro restaurante');
+  reset role; perform t.ok(t.falla(format('select core.gerente_restablecer(%L,%L,%L)', m, e1, '00000000-0000-0000-0000-0000000000b3'), 'CORE_'), 'C27: el encargado NO cambia la contraseña de un gerente');
+  perform t.ok(t.falla(format('select core.gerente_restablecer(%L,%L,%L)', m, e1, '00000000-0000-0000-0000-0000000000b1'), 'CORE_'), 'C27: el encargado NO cambia la contraseña del dueño');
+end $$;
+SQL
+Q -f $D/t27.sql > $D/raw27.txt 2>&1 || true; grep -oE "(OK|FALLO) .*" $D/raw27.txt | sed 's/ *$//' | tee $D/r27.txt
+grep -q "^FALLO\|ERROR" $D/r27.txt $D/raw27.txt && { grep -E "ERROR|FALLO" $D/raw27.txt | head -3; fallo "C27"; }
+[ "$(grep -c '^OK' $D/r27.txt)" -ge 7 ] || { tail -5 $D/raw27.txt; fallo "faltan comprobaciones C27"; }
+Q -At -f core/supabase/migraciones/reversion_C27.sql > $D/rv.txt 2>&1 && grep -q '"encargado": false' $D/rv.txt && ok "reversión C27: vuelve a C26 (sin encargado)" || { cat $D/rv.txt; fallo "reversión C27"; }
 echo "TODO OK"

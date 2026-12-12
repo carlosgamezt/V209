@@ -46,8 +46,10 @@ const agrega = async (pg, n) => { /* los productos de la carta de ejemplo usados
   /* C26: el dueño/gerente (no creador) ve «Usuarios del restaurante» en Ajustes y la lista de su restaurante, sin la fila Gerente */
   await admin.click('[data-act="gusuarios"]'); await admin.waitForSelector('.nxe [data-nxe=ya] .i .t.mono', { timeout: 10000 });
   { const t = await admin.locator('.nxe').innerText(); ok(/Usuarios de inicio/i.test(t) && /Ya creados/i.test(t) && /mesero/.test(t) && !/Gerente\n/.test(await admin.locator('.nxe [data-nxe=pl]').innerText()) && /del 1 al 6/.test(t), 'C26: el dueño abre «Usuarios: crear y ver» de su restaurante (lista real, sin crear gerentes, claves de 6 números)'); }
+  { const mas = admin.locator('.nxe [data-nxe=p]').first(); for (let i = 0; i < 15; i++) await mas.click(); const n = +(await admin.locator('.nxe [data-nxe=pl] .st b').first().innerText()); ok(n >= 15 && /Crear \d+/.test(await admin.locator('.nxe [data-nxe=crear]').innerText()), 'v634: sin tope, 15 meseros de una vez (' + n + ')'); }
   await admin.click('.nxe [data-nxe=x]'); await admin.waitForTimeout(300);
   await admin.check('#cf-lim'); await admin.check('#cf-wa'); await admin.click('[data-act="cfg"]'); await admin.waitForSelector('text=Ajustes guardados'); ok(true, 'el administrador activa «Por limpiar» y WhatsApp');
+  await admin.locator('[data-yo]:visible').first().click(); await admin.waitForSelector('#modal [data-salir]'); ok(await admin.locator('#modal [data-act=gusuarios]').count() === 1, 'v634: el dueño/gerente/encargado tiene «Usuarios del restaurante» también en su perfil 👤'); await admin.click('#modal [data-x]'); await admin.waitForTimeout(200);
   await admin.reload(); await admin.waitForSelector('#main .top');
   ok(await admin.locator('#emplogo').isVisible() && (await admin.getAttribute('#emplogo', 'src')) === 'logos/la-casa-del-marisco.png' && await admin.evaluate(() => document.querySelector('#emplogo').naturalWidth > 0), 'el logo del restaurante se ve y sigue ahí después de guardar Ajustes');
   const caja = await persona('caja@t.co', 1400, 900);
@@ -198,7 +200,7 @@ const agrega = async (pg, n) => { /* los productos de la carta de ejemplo usados
     ok(reqs > 0, 'al desbloquear, la pantalla se pone al día sola en menos de 1.2 s (' + reqs + ' consultas)'); }
   for (const [n, p] of [['admin', admin], ['caja', caja], ['mesero', mesero], ['cocina', cocina]]) ok(!p.errs.length, n + ': sin errores de JavaScript ' + p.errs.join(' | '));
   // v633 (Carlos, 12-dic): «Cerrar sesión» en el perfil (👤): borra la sesión guardada y vuelve a NEXA
-  await mesero.click('#yo'); await mesero.waitForSelector('#modal [data-salir]'); ok(/Cerrar sesión/.test(await mesero.locator('#modal [data-salir]').innerText()), 'v633: el perfil 👤 tiene «Cerrar sesión»');
+  await mesero.click('#yo'); await mesero.waitForSelector('#modal [data-salir]'); ok(await mesero.locator('#modal [data-act=gusuarios]').count() === 0, 'v634: el mesero NO tiene «Usuarios del restaurante» en su perfil'); ok(/Cerrar sesión/.test(await mesero.locator('#modal [data-salir]').innerText()), 'v633: el perfil 👤 tiene «Cerrar sesión»');
   mesero.once('dialog', d => d.accept()); await Promise.all([mesero.waitForURL(u => !/restaurante\.html/.test(String(u)), { timeout: 8000 }), mesero.click('#modal [data-salir]')]);
   ok(await mesero.evaluate(() => !Object.keys(localStorage).some(k => /^sb-.*-auth-token/.test(k))), 'v633: al cerrar sesión no queda la sesión guardada y sale de Restaurantes');
   await br.close(); process.exit(fallos ? 1 : 0);
