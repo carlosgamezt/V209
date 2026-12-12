@@ -359,7 +359,7 @@
     el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-nxe]'); if (!b) return; var k = b.dataset.nxe;
       if (k === 'x') return cerrar();
-      if (k === 'm' || k === 'p') { tocado = true; var p = pl[+b.dataset.i]; p.c = Math.max(0, Math.min(30, p.c + (k === 'p' ? 1 : -1))); return pinta() }
+      if (k === 'm' || k === 'p') { tocado = true; var p = pl[+b.dataset.i]; p.c = Math.max(0, p.c + (k === 'p' ? 1 : -1))  /* v634: sin tope (Carlos: «si quiero crear 15 de un solo, que se cree») */; return pinta() }
       if (k === 'nc') { var m = ya[+b.dataset.i]; if (!m) return; if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = '¿Seguro? Toca otra vez'; return }
         b.disabled = true; b.textContent = 'Generando…'; err.hidden = true;
         return invocar(o, { accion: 'restablecer', empresa: emp.id, user: m.user_id, inicio: orden(m)[0] < 999 }).then(function (r) { fin(o, emp, [{ u: usrDe(m.email), rn: rolesDe(m), clave: r.clave }], true) }, function (e) { b.disabled = false; b.dataset.ok = ''; b.textContent = 'Nueva contraseña'; err.textContent = msg(e); err.hidden = false });
