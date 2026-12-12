@@ -91,7 +91,7 @@ const agrega = async (pg, n) => { /* los productos de la carta de ejemplo usados
   ok(true, 'el mesero ve el churrasco listo sin recargar');
   await mesero.click('[data-cat="Platos fuertes"]'); await mesero.waitForSelector('.prod.off:has-text("Pepián")', { timeout: 12000 }); ok(true, 'el mesero ve el pepián agotado');
   await mesero.click('[data-serve]'); await mesero.waitForSelector('.line:has-text("Churrasco") .tag:text("Servido")');
-  await vis(mesero, '[data-void]').click(); await mesero.waitForSelector('text=Anularlo requiere al encargado'); await mesero.click('[data-x]');
+  await vis(mesero, '[data-void]').click(); await mesero.waitForSelector('text=Anularlo requiere al cajero o al encargado'); await mesero.click('[data-x]');
   await vis(mesero, '#sendbar [data-act="cuenta"]').click(); await mesero.waitForSelector('text=La caja ya tiene la cuenta lista');
   await mesero.waitForSelector('[data-act="reabrir"]'); ok(true, 'pidió la cuenta: el mesero ve «Agregar más»');
   await mesero.evaluate(() => { window.__imp = 0; window.print = () => { window.__imp++ } }); await mesero.click('[data-act="precuenta"]');

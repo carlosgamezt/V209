@@ -21,7 +21,7 @@
   {"codigo": "mesero", "nombre": "Mesero", "permisos": ["salon.ver", "comanda.tomar"]},
   {"codigo": "cocina", "nombre": "Cocina", "permisos": ["cocina.operar"]},
   {"codigo": "bartender", "nombre": "Bartender", "permisos": ["barra.operar"]},
-  {"codigo": "cajero", "nombre": "Cajero", "permisos": ["salon.ver", "caja.cobrar", "caja.operar", "reportes.ver"]},
+  {"codigo": "cajero", "nombre": "Cajero", "permisos": ["salon.ver", "caja.cobrar", "caja.operar", "comanda.anular", "reportes.ver"]},
   {"codigo": "lector", "nombre": "Lector", "permisos": ["salon.ver", "reportes.ver"]}
  ],
  "eventos": [

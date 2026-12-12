@@ -190,7 +190,8 @@ T("emitir con DPI (CUI) como receptor", async () => {
 T("R08 anular factura y corregir: permiso del encargado, motivo y ANULAR; el cobro queda sin factura; nueva factura «Por consumo» en el mismo cobro", async () => {
   const st0 = await llamar("dueno@t.co", { accion: "estado", pago: P1 });
   assertEquals([st0.json.anulacion, st0.json.puedeAnular], [true, true], JSON.stringify(st0.json));
-  assertEquals((await llamar("caja@t.co", { accion: "anular", pago: P1, motivo: "NIT equivocado", confirmacion: "ANULAR" })).status, 403, "el cajero no anula");
+  assert([403, 404].includes((await llamar("mesero@t.co", { accion: "anular", pago: P1, motivo: "NIT equivocado", confirmacion: "ANULAR" })).status), "el mesero no anula (ni ve el cobro)");
+  assertEquals((await llamar("caja@t.co", { accion: "estado", pago: P1 })).json.puedeAnular, true, "R09: el cajero sí puede anular");
   assert((await llamar("dueno@t.co", { accion: "anular", pago: P1, motivo: "x", confirmacion: "ANULAR" })).status >= 400, "motivo corto");
   assert((await llamar("dueno@t.co", { accion: "anular", pago: P1, motivo: "NIT equivocado" })).status >= 400, "sin ANULAR");
   assertEquals(sim.anular, 0);

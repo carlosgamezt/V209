@@ -1,0 +1,12 @@
+/* NEXA · modo oscuro. GENERADO por pruebas/oscuro/generar.py desde las hojas claras (no editar a mano; ajustes en pruebas/oscuro/base-*.css).
+   Solo pantalla: impresiones y facturas siguen en blanco. */
+@media screen{html[data-tema=oscuro]:root{--azul:#5daeff;--tinta:#f5f5f7;--gris:#a7a7a9;--linea:#38383a;--fondo:#2c2c2e;--verde:#30d158;--card:#1c1c1e}html[data-tema=oscuro][data-tema="oscuro"]{--tinta:#8e8e90;--gris:#929294;--linea:#98989a;--fondo:#3a3a3c;--card:#3a3a3c}html[data-tema=oscuro] .seg button{border:0;background:transparent;border-radius:8px;color:var(--tinta)}html[data-tema=oscuro] .seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,0.264)}html[data-tema=oscuro] .btn{border:0;border-radius:12px;background:#0071e3;color:#ffffff}html[data-tema=oscuro] .btn.sec{background:color-mix(in srgb,#0071e3 12%,transparent);color:var(--azul)}html[data-tema=oscuro] .vis:first-of-type{border-top:0}html[data-tema=oscuro] .chip{border-radius:99px;background:color-mix(in srgb,#0071e3 12%,transparent);color:var(--azul)}html[data-tema=oscuro] .bar i{border-radius:4px;background:#0071e3}html[data-tema=oscuro] .toast{background:#3a3a3c;color:#ffffff;border-radius:12px}
+html[data-tema=oscuro]{color-scheme:dark}
+html[data-tema=oscuro] body{background:#000!important;color:#f5f5f7}
+html[data-tema=oscuro] ::selection{background:rgba(10,132,255,.35)}
+html[data-tema=oscuro] *{scrollbar-color:#48484a transparent}
+html[data-tema=oscuro] ::-webkit-scrollbar-thumb{background-color:#48484a}
+html[data-tema=oscuro] input::-webkit-calendar-picker-indicator{filter:invert(1)}
+
+html[data-tema=oscuro] .nx-claro{color-scheme:light}
+}

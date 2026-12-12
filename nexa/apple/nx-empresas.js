@@ -118,7 +118,7 @@
           + '<div class="ac"><button data-nxe="nuevo"><b>＋</b>' + esc(nom(o.modulo, 2)) + '</button><button data-nxe="unir" style="color:var(--t)"><b style="background:var(--e);color:var(--a)">⧉</b>Unir…</button></div>'
           + (n > 4 ? '<label class="q">' + Q_SVG + '<input type="search" placeholder="' + esc(o.buscar || 'Buscar empresa') + '" aria-label="Buscar" autocomplete="off"></label>' : '')
           + '<div class="err" hidden></div><div class="bd"><div data-nxe="l">' + listaHtml(o, l, actual) + '</div>'
-          + (actual && PL[o.modulo] ? '<button class="b2" data-nxe="usr" style="margin-bottom:12px">Crear usuarios de inicio</button>' : '')
+          + (actual && PL[o.modulo] ? '<button class="b2" data-nxe="usr" style="margin-bottom:12px">Usuarios: crear y ver</button>' : '')
           + '<p class="ft">Solo tú ves este listado. Entrar a una empresa donde no tienes usuario te da acceso de administración de la app y queda anotado en la bitácora de esa empresa. Unir solo agrupa: cada una conserva su NIT, sus datos, su caja y su facturación.</p></div>', cerrable);
         var inp = el.querySelector('input'), box = el.querySelector('[data-nxe=l]'), err = el.querySelector('.err');
         el.oninput = function () { if (inp) box.innerHTML = listaHtml(o, l, actual, inp.value) };
@@ -323,7 +323,8 @@
     var el = abrir('<div class="grab"></div><div class="hd"><h2>Usuarios de inicio<small>' + esc(emp.nombre) + ' · ' + esc(o.app) + '</small></h2><button class="x" data-nxe="x" aria-label="Cerrar">✕</button></div><div class="bd">'
       + '<p class="tx">Cada usuario lleva delante el nombre corto de la empresa, porque un usuario no se repite en todo Nexa. Al entrar por primera vez, cada persona crea su contraseña.</p>'
       + '<div class="g">Nombre corto</div><label class="pf"><input class="mono" data-nxe="pre" value="' + esc(pre) + '" maxlength="14" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Nombre corto"><span data-nxe="ej"></span></label>'
-      + '<div class="g">Cuántos de cada uno</div><div class="l" data-nxe="pl"></div><div class="err" hidden></div></div><button class="b1" data-nxe="crear"></button>', true);
+      + '<div class="g">Cuántos de cada uno</div><div class="l" data-nxe="pl"></div><div class="err" hidden></div>'
+      + '<div class="g">Ya creados</div><div class="l" data-nxe="ya"><div class="i" style="cursor:default"><div class="t"><small>Cargando…</small></div></div></div></div><button class="b1" data-nxe="crear"></button>', true);
     var ePl = el.querySelector('[data-nxe=pl]'), ePre = el.querySelector('[data-nxe=pre]'), eEj = el.querySelector('[data-nxe=ej]'), bt = el.querySelector('[data-nxe=crear]'), err = el.querySelector('.err');
     var pinta = function () {
       ePl.innerHTML = pl.map(function (p, i) { var ej = []; for (var j = 1; j <= Math.min(p.c, 2); j++) ej.push(pre + p.k + j); return '<div class="i" style="cursor:default"><div class="t">' + esc(p.n) + '<small class="mono">' + esc(ej.join(', ') || 'ninguno') + (p.c > 2 ? '…' : '') + '</small></div><div class="st"><button data-nxe="m" data-i="' + i + '" aria-label="Menos">−</button><b>' + p.c + '</b><button data-nxe="p" data-i="' + i + '" aria-label="Más">+</button></div></div>' }).join('');
@@ -331,11 +332,27 @@
       bt.textContent = n ? 'Crear ' + n + (n === 1 ? ' usuario' : ' usuarios') : 'Elige al menos uno'; bt.disabled = !n || !okp;
     };
     pinta();
+    /* v629 · «Ya creados»: lista las personas de la empresa con su usuario y rol, y «Nueva contraseña» (core-accesos restablecer). Una sola consulta al abrir. */
+    var eYa = el.querySelector('[data-nxe=ya]'), rn = {}, ya = [];
+    pl.forEach(function (p) { rn[o.modulo + '.' + p.rol] = p.rn }); rn['core.propietario'] = 'Propietario';
+    var usrDe = function (e) { return String(e || '').toLowerCase().replace(/@planes\.sistegua\.com$/, '') };
+    var rolesDe = function (m) { return (m.roles || []).map(function (x) { return rn[x] || String(x).split('.').pop() }).join(' · ') };
+    var nada = function (t, c) { eYa.innerHTML = '<div class="i" style="cursor:default"><div class="t"><small' + (c ? ' style="color:#d70015"' : '') + '>' + esc(t) + '</small></div></div>' };
+    o.sb.schema('api').rpc('pla_miembros_listar', { p_empresa: emp.id, p_limite: 200 }).then(function (r) {
+      if (r.error) return nada(msg(r.error), 1);
+      ya = (r.data || []).filter(function (m) { return m.estado !== 'baja' });
+      if (!ya.length) return nada('Todavía no hay usuarios en esta empresa.');
+      eYa.innerHTML = ya.map(function (m, i) { return '<div class="i" style="cursor:default"><div class="t mono">' + esc(usrDe(m.email)) + '<small style="white-space:normal">' + esc(rolesDe(m) || 'Sin rol') + (m.estado === 'activa' ? '' : ' · ' + esc(m.estado)) + '</small></div><button class="b2" style="width:auto;margin:0;padding:6px 10px;font-size:13px" data-nxe="nc" data-i="' + i + '">Nueva contraseña</button></div>' }).join('');
+    }, function (e) { nada(msg(e), 1) });
     ePre.addEventListener('input', function () { pre = ePre.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''); if (pre !== ePre.value) ePre.value = pre; pinta() });
     el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-nxe]'); if (!b) return; var k = b.dataset.nxe;
       if (k === 'x') return cerrar();
       if (k === 'm' || k === 'p') { var p = pl[+b.dataset.i]; p.c = Math.max(0, Math.min(9, p.c + (k === 'p' ? 1 : -1))); return pinta() }
+      if (k === 'nc') { var m = ya[+b.dataset.i]; if (!m) return; if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = '¿Seguro? Toca otra vez'; return }
+        b.disabled = true; b.textContent = 'Generando…'; err.hidden = true;
+        return invocar(o, { accion: 'restablecer', empresa: emp.id, user: m.user_id }).then(function (r) { fin(o, emp, [{ u: usrDe(m.email), rn: rolesDe(m), clave: r.clave }], true) }, function (e) { b.disabled = false; b.dataset.ok = ''; b.textContent = 'Nueva contraseña'; err.textContent = msg(e); err.hidden = false });
+      }
       if (k === 'crear') crearLote(o, emp, nombres().filter(function (x) { return USR.test(x.u) }), bt, err);
     });
   }
@@ -356,12 +373,12 @@
     };
     paso();
   }
-  function fin(o, emp, res) {
+  function fin(o, emp, res, nueva) {
     var hechos = res.filter(function (r) { return r.clave }), url = location.origin + '/';
-    if (X.lista) { X.lista.forEach(function (e) { if (e.id === emp.id) e.usuarios = (e.usuarios || 0) + hechos.length }); ss('nxe.l.' + o.modulo, JSON.stringify(X.lista)) }
+    if (X.lista && !nueva) { X.lista.forEach(function (e) { if (e.id === emp.id) e.usuarios = (e.usuarios || 0) + hechos.length }); ss('nxe.l.' + o.modulo, JSON.stringify(X.lista)) }
     var txt = 'NEXA · ' + emp.nombre + '\nEntra en ' + url + ' con tu usuario y la contraseña temporal; al entrar crearás la tuya.\n\n' + hechos.map(function (r) { return r.u + ' · ' + r.rn + ' · ' + r.clave }).join('\n');
-    var el = abrir('<div class="grab"></div><div class="hd"><div class="lg" style="width:44px;height:44px;border-radius:12px;background:var(--okb);color:var(--ok);display:grid;place-items:center;font-size:22px;font-weight:700">✓</div><h2>' + hechos.length + (hechos.length === 1 ? ' usuario creado' : ' usuarios creados') + '<small>' + esc(emp.nombre) + ' · ' + esc(o.app) + '</small></h2><button class="x" data-nxe="x" aria-label="Cerrar">✕</button></div><div class="bd">'
-      + '<p class="tx">Las contraseñas temporales solo se muestran ahora. Al entrar, cada persona crea la suya.</p><div class="l">'
+    var el = abrir('<div class="grab"></div><div class="hd"><div class="lg" style="width:44px;height:44px;border-radius:12px;background:var(--okb);color:var(--ok);display:grid;place-items:center;font-size:22px;font-weight:700">✓</div><h2>' + (nueva ? 'Nueva contraseña' : hechos.length + (hechos.length === 1 ? ' usuario creado' : ' usuarios creados')) + '<small>' + esc(emp.nombre) + ' · ' + esc(o.app) + '</small></h2><button class="x" data-nxe="x" aria-label="Cerrar">✕</button></div><div class="bd">'
+      + '<p class="tx">' + (nueva ? 'La contraseña anterior ya no sirve. ' : '') + 'Las contraseñas temporales solo se muestran ahora. Al entrar, cada persona crea la suya.</p><div class="l">'
       + res.map(function (r) { return '<div class="i" style="cursor:default"><div class="t mono">' + esc(r.u) + '<small style="white-space:normal">' + esc(r.rn) + (r.clave ? ' · temporal <b style="color:var(--t)">' + esc(r.clave) + '</b>' : ' · <span style="color:#d70015">' + esc(r.error) + '</span>') + '</small></div></div>' }).join('')
       + '</div></div>' + (hechos.length ? '<a class="b1 wa" style="display:grid;place-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(txt) + '">Enviar por WhatsApp</a><button class="b2" data-nxe="cp">Copiar todo</button>' : '<button class="b2" data-nxe="x">Cerrar</button>'), true);
     el.addEventListener('click', function (e) {
