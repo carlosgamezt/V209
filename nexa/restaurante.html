@@ -221,7 +221,10 @@ label.opc input.sw:checked{background:var(--ok)}label.opc input.sw:checked::afte
 @media(max-width:900px){.app{grid-template-rows:auto minmax(0,1fr)}.rtop{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) max(4vw,16px) 8px;background:rgba(255,255,255,.85);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--line);min-width:0}.rtop b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body.demo .rtop{display:none}}
 </style>
 <style>/* v623 · Historial (tabla tipo Excel), Dashboard y Cierre de caja */
-.llv{display:inline-block;background:#fff1e0;color:#c2410c;border:2px solid #f59e0b;border-radius:10px;padding:0 10px;font-size:.8em;vertical-align:middle}
+/* v626 · celular: la barra de abajo cabe con 8 secciones y los montos no se salen de las tarjetas de cuentas */
+.tabbar button{min-width:0}.tabbar .tl{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;letter-spacing:-.1px}
+.acct>span:first-child{min-width:0;flex:1;overflow-wrap:anywhere}.acct .money{flex:none;white-space:nowrap}.acctlist .acct{min-width:220px;max-width:280px}
+.llvh{display:inline-block;background:#fff1e0;color:#c2410c;border:2px solid #f59e0b;border-radius:10px;padding:0 10px;font-size:.8em;vertical-align:middle}
 .hbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.hseg{margin:0!important;display:inline-flex!important;flex-wrap:wrap;width:auto!important}.hseg button{flex:none!important;white-space:nowrap;padding:6px 11px;font-size:13px}
 .hrng{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--mut)}.hrng input{width:auto;padding:5px 8px;font-size:14px}
 .hq{flex:1;min-width:200px;max-width:360px;padding:7px 10px}
@@ -474,7 +477,7 @@ function nav(){pintarLogo();
   const badge={cocina:pendientes('cocina'),barra:pendientes('barra'),caja:D.cuentas.filter(c=>c.estado==='cuenta').length};
   const vs=vistas();
   $('#nav').innerHTML=vs.map(([k,n])=>`<button class="nav ${S.v===k?'on':''}" data-go="${k}">${IC[k]}${n}<span class="n">${badge[k]||''}</span></button>`).join('');
-  $('#tabbar').hidden=vs.length<2;$('#tabbar').innerHTML=vs.map(([k,n])=>`<button class="${S.v===k?'on':''}" data-go="${k}">${IC[k]}${n}<span class="n">${badge[k]||''}</span></button>`).join('');
+  $('#tabbar').hidden=vs.length<2;$('#tabbar').innerHTML=vs.map(([k,n])=>`<button class="${S.v===k?'on':''}" data-go="${k}">${IC[k]}<span class="tl">${k==='tablero'?'Ventas':n}</span><span class="n">${badge[k]||''}</span></button>`).join('');
   $('#foot').innerHTML=`${esc(S.empNombre)}<br>${esc(nombreYo())}${S.ver?`<br>Nexa ${esc(S.ver)}`:''}${S.demo?'':'<br><a href="./"><button class="btn sm">Volver a NEXA</button></a>'}`;
 }
 function vSalon(){
@@ -515,7 +518,7 @@ function vComanda(){
   const n=nuevos.length;
   $('#sendbar').hidden=false;
   $('#sendbar').innerHTML=`<button class="btn" data-act="cuenta" ${env.length&&c.estado!=='cuenta'?'':'disabled'}>Pedir cuenta</button><button class="btn pri" data-act="send" ${n?'':'disabled'}>Enviar ${n?'('+n+')':''}</button>`;
-  return `<div class="top"><h1>${c.mesa_id?'Pedido · Mesa '+esc(c.etiqueta):'<span class="llv">🛍 PARA LLEVAR</span> '+esc(String(c.etiqueta).replace(/^Para llevar\s*/i,'Pedido ')||'Pedido')}</h1><div class="sub">${c.mesa_id?c.comensales+' comensales · ':'No es una mesa: se entrega empacado · '}mesero ${esc(c.mesero_nombre||'—')} · abierta hace ${mins(c.abierta_en)} min${c.estado==='cuenta'?' · <b style="color:var(--warn)">pidió la cuenta</b>':''}</div></div>
+  return `<div class="top"><h1>${c.mesa_id?'Pedido · Mesa '+esc(c.etiqueta):'<span class="llvh">🛍 PARA LLEVAR</span> '+esc(String(c.etiqueta).replace(/^Para llevar\s*/i,'Pedido ')||'Pedido')}</h1><div class="sub">${c.mesa_id?c.comensales+' comensales · ':'No es una mesa: se entrega empacado · '}mesero ${esc(c.mesero_nombre||'—')} · abierta hace ${mins(c.abierta_en)} min${c.estado==='cuenta'?' · <b style="color:var(--warn)">pidió la cuenta</b>':''}</div></div>
   ${c.estado==='cuenta'?`<div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:12px;background:var(--warnb);border-color:transparent"><span style="flex:1"><b>Pidió la cuenta</b> · si piden algo más, agrégalo aquí: la cuenta se reabre sola y la caja ve el total nuevo</span><button class="btn sm" data-act="precuenta">Imprimir precuenta</button><button class="btn sm" data-act="reabrir">Agregar más</button></div>`:''}
   ${S.llevar===c.id?`<div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:12px;background:var(--warnb);border-color:transparent"><span style="flex:1"><b>Para llevar</b> · lo que agregues ahora sale con la nota «Para llevar»</span><button class="btn sm" data-act="llevarfin">Listo</button></div>`:''}
   <div class="chips">${abiertas.map(x=>`<button class="chip ${x.id===c.id?'on':''}" data-tab="${x.id}">${x.mesa_id?'Mesa '+esc(x.etiqueta):'🛍 '+esc(x.etiqueta)}</button>`).join('')}</div>
@@ -602,7 +605,7 @@ function vCaja(){
   const ls=c?lineasDe(c.id).filter(l=>l.estado!=='nuevo'):[];
   return head+`<div class="grid3">
   <div><div class="grp" style="margin-top:0">Cuentas abiertas</div><div class="acctlist">${open.map(x=>`<button class="acct ${x.id===S.caja?'on':''}" data-caja="${x.id}"><span><b>${esc(x.etiqueta)}</b> <span style="color:var(--mut);font-size:13px">${esc(x.mesero_nombre||'')}</span><br>${x.estado==='cuenta'?'<span class="tag t-warn">Pidió la cuenta</span>':'<span class="tag t-pri">Consumiendo</span>'}</span><span class="money"><b>${q(saldo(x.id))}</b></span></button>`).join('')||'<div class="empty">No hay cuentas abiertas.</div>'}</div></div>
-  ${c?`<div class="card"><h2>Cuenta de ${esc(c.etiqueta)} · ${c.comensales} comensales</h2>
+  ${c?`<div class="card"><h2>${c.mesa_id?'Cuenta de Mesa '+esc(c.etiqueta)+' · '+c.comensales+' comensales':'🛍 Para llevar · '+esc(c.etiqueta)}</h2>
    <div class="seg">${[['una','Una cuenta'],['iguales','Partes iguales'],['producto','Por producto']].map(([k,n])=>`<button class="${S.split===k?'on':''}" data-split="${k}">${n}</button>`).join('')}</div>
    ${S.split==='iguales'?`<div class="row" style="margin-bottom:8px"><span>Faltan</span><button class="btn sm" data-n="-1">−</button><b style="min-width:22px;text-align:center">${S.partes[c.id]||S.n}</b><button class="btn sm" data-n="1">+</button><span style="color:var(--mut)">personas por pagar</span></div>`:''}
    ${ls.map(l=>{const pg=!!l.pago_id,an=l.estado==='anulado';return `<div class="cl ${pg||an?'pag':''}">${S.split==='producto'&&!pg&&!an?`<label><input type="checkbox" data-sel="${l.id}" ${S.sel[l.id]?'checked':''}><span>${l.cantidad} × ${esc(l.nombre)}</span></label>`:`<span style="flex:1">${l.cantidad} × ${esc(l.nombre)}${pg?' <span class="tag t-ok">Pagado</span>':''}${an?' <span class="tag t-bad">Anulado</span>':''}${l.modificadores?`<br><span style="color:var(--mut);font-size:12.5px">${esc(l.modificadores)}</span>`:''}</span>`}<span class="money" ${an?'style="text-decoration:line-through"':''}>${q(l.precio*l.cantidad)}</span></div>`}).join('')}
