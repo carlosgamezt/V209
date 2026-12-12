@@ -46,7 +46,7 @@ CAMBIOS = [
   ('      <label for="rol">Ver como (prototipo)</label>\n      <select id="rol"><option value="ger">Gerente general</option><option value="ven">Vendedor</option><option value="bod">Bodega</option></select>\n',
    '      <div id="rolbox" style="display:contents"><label for="rol">Ver como (prototipo)</label>\n      <select id="rol"><option value="ger">Gerente general</option><option value="ven">Vendedor</option><option value="bod">Bodega</option></select></div>\n', 1),
   ('      <span style="margin-top:6px">Prototipo:', '      <span id="realpie"></span>\n      <span id="protonote" style="margin-top:6px">Prototipo:', 1),
-  ('<div id="modal"></div>', '<div id="modal"></div>\n<div id="gate"></div>\n<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=630"></script><script src="apple/nx-volver.js?v=614"></script>', 1),
+  ('<div id="modal"></div>', '<div id="modal"></div>\n<div id="gate"></div>\n<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=631"></script><script src="apple/nx-volver.js?v=614"></script>', 1),
   # --- v614: «‹ NEXA» con la versión en la barra del teléfono (en PC siguen en el pie del menú) ---
   ('<div class="mtop"><span class="logo">', '<div class="mtop"><span data-nxv></span><span class="logo">', 1),
   # --- v627: modo compacto (DESIGN.md §4.12) solo en Vender ---
