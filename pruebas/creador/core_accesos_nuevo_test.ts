@@ -18,7 +18,7 @@ function deps(existentes: string[]) {
 }
 const cuerpo = (x: Record<string, unknown>) => JSON.stringify({ accion: "crear", empresa: E, roles: [{ modulo: "restaurante", codigo: "mesero" }], ...x });
 { const { d, log } = deps([]); const s = await manejar("Bearer x", cuerpo({ usuario: "trigal.mesero1", nuevo: true }), d);
-  ok(s.status === 200 && s.json.usuario === "trigal.mesero1" && s.json.clave === "123456" && log.join("|") === "crear trigal.mesero1@planes.sistegua.com|otorgar n-trigal.mesero1@planes.sistegua.com mesero true|opcional n-trigal.mesero1@planes.sistegua.com", "v631 nuevo: crea la cuenta con 123456, le da el rol Mesero y el cambio de contraseña es opcional"); }
+  ok(s.status === 200 && s.json.usuario === "trigal.mesero1" && String(s.json.clave).split("").sort().join("") === "123456" && log.join("|") === "crear trigal.mesero1@planes.sistegua.com|otorgar n-trigal.mesero1@planes.sistegua.com mesero true|opcional n-trigal.mesero1@planes.sistegua.com", "v632 nuevo: crea la cuenta con 1 al 6 aleatorio, le da el rol Mesero y el cambio de contraseña es opcional"); }
 { const { d, log } = deps(["fratelli.mesero1@planes.sistegua.com"]); const s = await manejar("Bearer x", cuerpo({ usuario: "fratelli.mesero1", nuevo: true }), d);
   ok(s.status === 409 && log.length === 0 && /ya existe/.test(String(s.json.error)), "nuevo: si el usuario ya existe NO se le da acceso (409) y no se toca nada"); }
 { const { d, log } = deps(["fratelli.mesero1@planes.sistegua.com"]); const s = await manejar("Bearer x", cuerpo({ usuario: "fratelli.mesero1" }), d);
@@ -33,7 +33,7 @@ const cuerpo = (x: Record<string, unknown>) => JSON.stringify({ accion: "crear",
   ok(s.status === 200 && s.json.clave !== "123456" && !log.some((x) => x.startsWith("opcional")), "restablecer desde Panel CORE (sin «inicio»): aleatoria y obligatoria, como antes"); }
 // C26 · gerente
 { const { d, log } = deps([]); const s = await manejar("Bearer x", cuerpo({ usuario: "casamesero3", nuevo: true, gerente: true }), d);
-  ok(s.status === 200 && s.json.clave === "123456" && log.join("|") === "crear casamesero3@planes.sistegua.com|gotorgar gerente n-casamesero3@planes.sistegua.com mesero|opcional n-casamesero3@planes.sistegua.com", "C26 gerente: crea cuenta nueva de mesero con 123456 por core.gerente_otorgar"); }
+  ok(s.status === 200 && String(s.json.clave).split("").sort().join("") === "123456" && log.join("|") === "crear casamesero3@planes.sistegua.com|gotorgar gerente n-casamesero3@planes.sistegua.com mesero|opcional n-casamesero3@planes.sistegua.com", "C26 gerente: crea cuenta nueva de mesero (1 al 6 aleatorio) por core.gerente_otorgar"); }
 { const { d, log } = deps(["casamesero1@planes.sistegua.com"]); const s = await manejar("Bearer x", cuerpo({ usuario: "casamesero1", gerente: true }), d);
   ok(s.status === 409 && log.length === 0, "C26 gerente: nunca da acceso a una cuenta que ya existe (409, sin tocar nada)"); }
 { const { d, log } = deps([]); const s = await manejar("Bearer x", JSON.stringify({ accion: "crear", empresa: E, usuario: "casagerente2", roles: [{ modulo: "restaurante", codigo: "administrador" }], gerente: true }), d);
