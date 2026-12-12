@@ -1,5 +1,5 @@
 // core-accesos · «usuarios de inicio» (C23): con nuevo=true un usuario que ya existe NO recibe acceso a la empresa; sin nuevo, el comportamiento anterior no cambia.
-import { manejar, type Deps } from "../../supabase/functions/core-accesos/handler.ts";
+import { manejar, claveReinicio, type Deps } from "../../supabase/functions/core-accesos/handler.ts";
 let fallos = 0; const ok = (c: boolean, m: string) => { console.log((c ? "OK    " : "FALLO ") + m); if (!c) fallos++; };
 const E = "11111111-1111-4111-8111-111111111111";
 function deps(existentes: string[]) {
@@ -28,7 +28,7 @@ const cuerpo = (x: Record<string, unknown>) => JSON.stringify({ accion: "crear",
 { const { d, log } = deps([]); const s = await manejar("Bearer x", cuerpo({ usuario: "ana@correo.com" }), d);
   ok(s.status === 200 && s.json.clave !== "123456" && String(s.json.clave).length === 10 && !log.some((x) => x.startsWith("opcional")), "Dar acceso (sin «nuevo») sigue con clave aleatoria y cambio obligatorio"); }
 { const { d, log } = deps([]); const s = await manejar("Bearer x", JSON.stringify({ accion: "restablecer", empresa: E, user: E, inicio: true }), d);
-  ok(s.status === 200 && s.json.clave === "123456" && log.join("|") === "restablecer|clave 123456|opcional " + E, "v631 restablecer de usuario de inicio: vuelve a 123456 sin cambio obligatorio"); }
+  const c = String(s.json.clave); ok(s.status === 200 && /^[1-6]{6}$/.test(c) && c.split("").sort().join("") === "123456" && log.join("|") === "restablecer|clave " + c + "|opcional " + E, "v632 restablecer de usuario de inicio: números del 1 al 6 en orden aleatorio (" + c + "), sin cambio obligatorio"); }
 { const { d, log } = deps([]); const s = await manejar("Bearer x", JSON.stringify({ accion: "restablecer", empresa: E, user: E }), d);
   ok(s.status === 200 && s.json.clave !== "123456" && !log.some((x) => x.startsWith("opcional")), "restablecer desde Panel CORE (sin «inicio»): aleatoria y obligatoria, como antes"); }
 // C26 · gerente
@@ -43,7 +43,9 @@ const cuerpo = (x: Record<string, unknown>) => JSON.stringify({ accion: "crear",
 { const { d, log } = deps([]); d.validarGerente = async () => { throw new Error("CORE_GERENTE_REQUERIDO: solo el gerente o el dueño del restaurante"); }; const s = await manejar("Bearer x", cuerpo({ usuario: "casamesero4", gerente: true }), d);
   ok(s.status === 403 && log.length === 0 && /solo el gerente/.test(String(s.json.error)), "C26: un mesero o cajero no crea usuarios (403)"); }
 { const { d, log } = deps([]); const s = await manejar("Bearer x", JSON.stringify({ accion: "restablecer", empresa: E, user: E, gerente: true }), d);
-  ok(s.status === 200 && s.json.clave === "123456" && log.join("|") === "grestablecer gerente " + E + "|clave 123456|opcional " + E, "C26 gerente: nueva contraseña 123456 por core.gerente_restablecer"); }
+  const c = String(s.json.clave); ok(s.status === 200 && c.split("").sort().join("") === "123456" && log.join("|") === "grestablecer gerente " + E + "|clave " + c + "|opcional " + E, "v632 gerente: nueva contraseña con 1 al 6 aleatorio (" + c + ") por core.gerente_restablecer"); }
 { const { d, log } = deps([]); d.restablecerGerente = async () => { throw new Error("CORE_NO_PERMITIDO: a esta persona solo le cambia la contraseña el creador de Nexa"); }; const s = await manejar("Bearer x", JSON.stringify({ accion: "restablecer", empresa: E, user: E, gerente: true }), d);
   ok(s.status === 403 && !log.some((x) => x.startsWith("clave")), "C26 gerente: si PostgreSQL lo niega, no se toca la contraseña"); }
+{ const { d } = deps([]); d.azar = (n) => crypto.getRandomValues(new Uint32Array(n)); const vistas = new Set<string>(); for (let i = 0; i < 200; i++) vistas.add(claveReinicio(d));
+  ok([...vistas].every((c) => c.split("").sort().join("") === "123456") && vistas.size > 50, "v632: claveReinicio siempre usa 1–6 una vez cada uno y varía (" + vistas.size + " distintas en 200)"); }
 console.log(fallos ? "CON FALLOS" : "TODO OK"); if (fallos) Deno.exit(1);
