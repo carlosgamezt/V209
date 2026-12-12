@@ -322,7 +322,7 @@ table.cz input:focus{outline:2px solid var(--pri);box-shadow:none}table.cz tr.tt
 <div id="modal"></div>
 <div id="prn" aria-hidden="true"></div>
 <div id="gate"></div>
-<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=624"></script><script src="apple/nx-volver.js?v=614"></script>
+<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=629"></script><script src="apple/nx-volver.js?v=614"></script>
 <script>
 {
 /* NEXA Restaurantes · interfaz del módulo local «restaurante» de CORE (esquema res). Misma sesión de NEXA (mismo origen).
@@ -346,7 +346,7 @@ historial:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx=
 tablero:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
 gestion:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>'};
 /* permisos por rol: copia del manifiesto SOLO para mostrar u ocultar botones; el servidor vuelve a exigir cada permiso */
-const ROLES={administrador:['salon.ver','comanda.tomar','cocina.operar','barra.operar','caja.cobrar','caja.operar','comanda.anular','carta.gestionar','reportes.ver'],encargado:['salon.ver','comanda.tomar','cocina.operar','barra.operar','caja.cobrar','caja.operar','comanda.anular','reportes.ver'],mesero:['salon.ver','comanda.tomar'],cocina:['cocina.operar'],bartender:['barra.operar'],cajero:['salon.ver','caja.cobrar','caja.operar','reportes.ver'],lector:['salon.ver','reportes.ver']};
+const ROLES={administrador:['salon.ver','comanda.tomar','cocina.operar','barra.operar','caja.cobrar','caja.operar','comanda.anular','carta.gestionar','reportes.ver'],encargado:['salon.ver','comanda.tomar','cocina.operar','barra.operar','caja.cobrar','caja.operar','comanda.anular','reportes.ver'],mesero:['salon.ver','comanda.tomar'],cocina:['cocina.operar'],bartender:['barra.operar'],cajero:['salon.ver','caja.cobrar','caja.operar','comanda.anular','reportes.ver'],lector:['salon.ver','reportes.ver']};
 const VIEWS=[['salon','Mesas',p=>p['salon.ver']||p['comanda.tomar']||p['caja.cobrar']],['comanda','Pedido',p=>p['comanda.tomar']],['cocina','Cocina',p=>p['cocina.operar']],['barra','Barra',p=>p['barra.operar']],['caja','Caja',p=>p['caja.cobrar']||p['caja.operar']],['historial','Historial',p=>p['reportes.ver']||p['caja.cobrar']],['tablero','Dashboard',p=>p['reportes.ver']],['gestion','Ajustes',p=>p['carta.gestionar']]];
 const S={sb:null,demo:false,me:null,emp:null,empNombre:'',P:{},v:null,mesa:null,cuenta:null,cat:null,caja:null,split:'una',n:2,partes:{},sel:{},tip:null,pay:'efectivo',recv:'',mix:{efectivo:'',tarjeta:'',transferencia:''},aut:'',nit:'',nitName:'',nitSt:null,gtab:'carta',ver:'',busy:false,cierre:false,felExtra:{},felDet:'detalle',felTxt:'',felItems:{},felEtq:{},felT:null};
 let D={config:{propina:10,cocina:[10,15],barra:[4,7]},mesas:[],productos:[],cuentas:[],lineas:[],comandas:[],turno:null,pagos:[],since:{}};
@@ -395,7 +395,7 @@ const DEMO={
  async editar(lid,mods,nota){const l=D.lineas.find(x=>x.id===lid);if(l&&l.estado==='nuevo'){l.modificadores=mods;l.nota=nota}},
  async enviar(cid){const c=C_(cid),r={};['cocina','barra'].forEach(e=>{const ls=lineasDe(cid).filter(l=>l.estado==='nuevo'&&l.estacion===e);if(ls.length){const k={id:DEMO.id(),cuenta_id:cid,estacion:e,etiqueta:c.etiqueta,mesero_nombre:c.mesero_nombre,estado:'nueva',creada_en:Date.now(),lista_en:null};D.comandas.push(k);ls.forEach(l=>{l.estado='enviado';l.comanda_id=k.id});r[e]=ls.length}});lineasDe(cid).filter(l=>l.estado==='nuevo'&&!l.estacion).forEach(l=>{l.estado='servido';r.directo=(r.directo||0)+1});return r},
  async servir(lid){D.lineas.find(l=>l.id===lid).estado='servido'},
- async anular(lid,mot){if(!puede('comanda.anular'))throw new Error('MESA_SIN_PERMISO: anular un plato enviado requiere al encargado');const l=D.lineas.find(x=>x.id===lid);l.estado='anulado';l.motivo=mot},
+ async anular(lid,mot){if(!puede('comanda.anular'))throw new Error('MESA_SIN_PERMISO: anular un plato enviado requiere al encargado o al cajero');const l=D.lineas.find(x=>x.id===lid);l.estado='anulado';l.motivo=mot},
  async pedirCuenta(cid){const c=C_(cid);c.estado='cuenta';const m=c.mesa_id&&M_(c.mesa_id);if(m)m.estado='cuenta'},
  async reabrir(cid){const c=C_(cid);if(c.estado!=='cuenta')return;c.estado='abierta';const m=c.mesa_id&&M_(c.mesa_id);if(m&&m.estado==='cuenta')m.estado='ocupada'},
  async comandaEstado(kid,est){const k=D.comandas.find(x=>x.id===kid);k.estado=est;k.lista_en=est==='lista'?Date.now():null;D.lineas.filter(l=>l.comanda_id===kid).forEach(l=>{if(est==='lista'&&l.estado==='enviado'){l.estado='listo';l.hecho=true}if(est!=='lista'&&l.estado==='listo'){l.estado='enviado';l.hecho=false}})},
@@ -431,7 +431,7 @@ const DEMO={
   const grp=(rs,fk)=>{const o={};rs.forEach(r=>{const x=fk(r);o[x]=o[x]||{v:0,c:0};o[x].v+=r.consumo;o[x].c++});return o};const sg=grp(act,key),mg=grp(act,r=>r.metodo),wg=grp(act,r=>r.mesero),pg=grp(act,r=>r._p);
   return{actual:k(act),anterior:k(ant),hay_anterior:true,serie:Object.keys(sg).sort().map(x=>({k:x,v:r2(sg[x].v)})),metodos:Object.keys(mg).map(x=>({n:x,v:r2(mg[x].v),c:mg[x].c})).sort((a,b)=>b.v-a.v),meseros:Object.keys(wg).map(x=>({n:x,v:r2(wg[x].v),c:wg[x].c})).sort((a,b)=>b.v-a.v),platos:Object.keys(pg).map(x=>({n:x,c:pg[x].c,v:r2(pg[x].v)})).sort((a,b)=>b.v-a.v).slice(0,8),devoluciones:{n:DEMO.hist().filter(r=>r.anulado&&Date.parse(r.fecha)>=A_&&Date.parse(r.fecha)<B_).length,total:r2(DEMO.hist().filter(r=>r.anulado&&Date.parse(r.fecha)>=A_&&Date.parse(r.fecha)<B_).reduce((x,r)=>x+r.total,0))}}},
  anularFactura(id){const r=DEMO.hist().find(x=>x.id===id);if(r&&r.fel){r.anuladas.push(r.fel.serie+'-'+r.fel.numero);r.fel=null;r.serie=null;r.numero=null}},
- async anularCobro(id,mot){if(!puede('comanda.anular'))throw new Error('MESA_SIN_PERMISO: anular un cobro requiere al encargado');const r=DEMO.hist().find(x=>x.id===id);if(r){r.anulado=true;r.anulado_motivo=mot;r.anulado_en=new Date().toISOString()}return{pago:id,devolucion:r?r.total:0}},
+ async anularCobro(id,mot){if(!puede('comanda.anular'))throw new Error('MESA_SIN_PERMISO: anular un cobro requiere al encargado o al cajero');const r=DEMO.hist().find(x=>x.id===id);if(r){r.anulado=true;r.anulado_motivo=mot;r.anulado_en=new Date().toISOString()}return{pago:id,devolucion:r?r.total:0}},
  async devoluciones(){return[{id:1,total:66,metodo:'efectivo',detalle:{}}]},
  async cierres(){const h=Date.now();return[{id:901,fondo:500,abierto_en:new Date(h-30*3600000).toISOString(),cerrado_en:new Date(h-20*3600000).toISOString(),abierto_por_nombre:'Ana López',resumen:{fondo:500,pagos:31,facturas:12,recibos:19,consumo:4870,propinas:487,efectivo:2950,tarjeta:1907,transferencia:500,devoluciones:{n:0,efectivo:0},salidas:45,esperado:3405,contado:3405,diferencia:0},cierre:{conteo:{'200':10,'100':12,'50':5,'20':6,'10':4,'5':1},salidas:[{concepto:'Hielo',monto:45}],voucher:1907,nota:null,cerrado_por_nombre:'Ana López'}}]},
  async turnoCierre(tid,body){const c=czCalc(),r=c.r;const res={fondo:r.fondo,pagos:r.pagos,facturas:D.pagos.filter(p=>p.fel_serie).length,recibos:D.pagos.filter(p=>!p.fel_serie).length,consumo:r.consumo,propinas:r.propinas,efectivo:r.efectivo,tarjeta:r.tarjeta,transferencia:r.transferencia,devoluciones:{n:c.dev.n,efectivo:c.dev.ef},salidas:c.sal,esperado:c.esp,contado:c.cont,diferencia:c.dif,cierre:{...body,nota:body.nota||null},abierto_en:D.turno.abierto_en,cerrado_en:new Date().toISOString(),abierto_por_nombre:D.turno.abierto_por_nombre};D.turno=null;return res}
@@ -821,7 +821,7 @@ function go(v){if(!vistas().some(x=>x[0]===v))return;S.v=v;render();$('#main').s
 
 /* ================= v623 · Historial, Dashboard y Cierre de caja (R08) =================
    Una consulta por periodo (res.historial / res.tablero); nada de sondeo. Las sumas no cuentan cobros anulados.
-   Anular / corregir factura y anular cobro: solo encargado o administrador (el servidor lo vuelve a exigir). */
+   Anular / corregir factura y anular cobro: encargado, cajero o administrador (R09; el servidor lo vuelve a exigir). */
 const fR=n=>n?'R-'+String(n).padStart(6,'0'):'—';
 const fFecha=v=>new Date(ts(v)).toLocaleDateString('es-GT',{day:'2-digit',month:'2-digit',year:'numeric'});
 const fHora=v=>new Date(ts(v)).toLocaleTimeString('es-GT',{hour:'2-digit',minute:'2-digit'});
@@ -908,7 +908,7 @@ function hDetalle(id){const r=(H.rows||[]).find(x=>x.id===id);if(!r)return;const
     ${enc&&fin&&f&&f.estado==='certificado'?'<button class="btn" data-hd2="corregir">Corregir factura</button><button class="btn bad" data-hd2="anfac">Anular factura</button>':''}
     ${enc&&fin&&f&&f.estado==='anulacion_solicitada'?'<button class="btn" data-hd2="conciliar">Consultar la anulación con Digifact</button>':''}
     ${enc&&!r.anulado&&!ext?'<button class="btn bad" data-hd2="ancobro">Anular cobro</button>':''}</div>
-   ${ext?'<p class="note">Esta factura se certificó en NEXA FEL: anúlala allí.</p>':''}${!enc&&!r.anulado?'<p class="note">Anular o corregir requiere al encargado o al administrador.</p>':''}
+   ${ext?'<p class="note">Esta factura se certificó en NEXA FEL: anúlala allí.</p>':''}${!enc&&!r.anulado?'<p class="note">Anular o corregir requiere al cajero, al encargado o al administrador.</p>':''}
    <button class="btn full" data-x="1" style="margin-top:10px">Cerrar</button>`);
   $('#modal').onclick=async e=>{const b=e.target.closest('button,[data-close]');if(!b)return;
     if(b.dataset.x||(b.dataset.close&&e.target===b)){close();return}
@@ -1131,7 +1131,7 @@ function openTable(m,etq){
     if(b.dataset.ok){const et=$('#etq')?$('#etq').value.trim():null;close();const id=await hacer(()=>A.abrirCuenta(m?m.id:null,g,et));if(id){S.cuenta=id;go('comanda')}}};
 }
 function voidItem(l){
-  if(!puede('comanda.anular')){modal(`<h2>Anular ${esc(l.nombre)}</h2><div class="sub">Ya se envió. Anularlo requiere al encargado: que lo haga desde su usuario en Pedido o en Caja.</div><button class="btn full" data-x="1">Entendido</button>`);$('#modal').onclick=e=>{const b=e.target.closest('button,[data-close]');if(b&&(b.dataset.x||(b.dataset.close&&e.target===b)))close()};return}
+  if(!puede('comanda.anular')){modal(`<h2>Anular ${esc(l.nombre)}</h2><div class="sub">Ya se envió. Anularlo requiere al cajero o al encargado: que lo haga desde su usuario en Pedido o en Caja.</div><button class="btn full" data-x="1">Entendido</button>`);$('#modal').onclick=e=>{const b=e.target.closest('button,[data-close]');if(b&&(b.dataset.x||(b.dataset.close&&e.target===b)))close()};return}
   modal(`<h2>Anular ${esc(l.nombre)}</h2><div class="sub">Ya fue enviado. Queda registrado quién lo anuló y por qué.</div>
    <div class="fld"><label for="mot">Motivo</label><select id="mot"><option>El cliente cambió de opinión</option><option>Error del mesero</option><option>Plato devuelto</option><option>Cortesía de la casa</option></select></div>
    <div class="row"><button class="btn" style="flex:1" data-x="1">Cancelar</button><button class="btn bad" style="flex:1" data-vok="1">Anular</button></div>`);
