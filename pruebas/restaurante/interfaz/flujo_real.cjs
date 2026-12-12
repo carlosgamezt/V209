@@ -143,7 +143,8 @@ const agrega = async (pg, n) => { await pg.click(`[data-add]:has-text("${n}")`);
   await caja.click('.sheet [data-x]');
   await vis(caja, '[data-go="historial"]').click(); await caja.waitForSelector('table.xg tbody tr[data-hr]');
   ok((await caja.locator('table.xg tbody tr[data-hr]').count()) >= 1 && (await caja.locator('table.xg tfoot').innerText()).includes('Q'), 'Historial (v623): cobros del día con recibo y suma');
-  await caja.click('table.xg tbody tr[data-hr]'); await caja.waitForSelector('.sheet:has-text("R-0000")'); await caja.click('.sheet [data-x]');
+  /* la tabla se redibuja al terminar de cargar: si el toque cae justo en ese momento, se repite como lo haría la persona */
+  for (let k = 0; k < 3; k++) { await caja.click('table.xg tbody tr[data-hr]'); try { await caja.waitForSelector('.sheet:has-text("R-0000")', { timeout: 4000 }); break } catch (e) { if (k === 2) throw e } } await caja.click('.sheet [data-x]');
   // distintivo «PARA LLEVAR» (Carlos, 11-dic): cocina y barra saben qué va para llevar
   await vis(mesero, '[data-go="salon"]').click(); await mesero.click('[data-act="llevar"]'); await mesero.click('.sheet [data-ok]'); await mesero.waitForSelector('h1:has-text("PARA LLEVAR")');
   await mesero.click('[data-cat="Platos fuertes"]');
