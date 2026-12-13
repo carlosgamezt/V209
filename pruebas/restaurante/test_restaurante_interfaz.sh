@@ -26,6 +26,7 @@ end $$;
 SQL
 Q -f supabase/auto/core_accesos_gerente.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; echo "FALLO: no carga C26"; exit 1; }
 Q -f supabase/auto/core_accesos_encargado.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; echo "FALLO: no carga C27"; exit 1; }
+Q -f supabase/auto/core_accesos_encargado_limite.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; echo "FALLO: no carga C28"; exit 1; }
 Q -f supabase/auto/core_mi_nombre.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; echo "FALLO: no carga C25 core_mi_nombre"; exit 1; }
 # v630: dueño, cocina y caja ya tienen nombre; el mesero entra con su usuario (nombre = usuario) y escribe el suyo en la pantalla
 Q -c "update core.perfiles p set nombre = v.n from (values ('dueno@t.co','Dueño Portal'),('cocina@t.co','Cocina Uno'),('caja@t.co','Ana Caja')) v(e,n), auth.users u where u.email = v.e and p.user_id = u.id" >/dev/null

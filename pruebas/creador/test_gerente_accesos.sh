@@ -89,4 +89,27 @@ Q -f $D/t27.sql > $D/raw27.txt 2>&1 || true; grep -oE "(OK|FALLO) .*" $D/raw27.t
 grep -q "^FALLO\|ERROR" $D/r27.txt $D/raw27.txt && { grep -E "ERROR|FALLO" $D/raw27.txt | head -3; fallo "C27"; }
 [ "$(grep -c '^OK' $D/r27.txt)" -ge 7 ] || { tail -5 $D/raw27.txt; fallo "faltan comprobaciones C27"; }
 Q -At -f core/supabase/migraciones/reversion_C27.sql > $D/rv.txt 2>&1 && grep -q '"encargado": false' $D/rv.txt && ok "reversión C27: vuelve a C26 (sin encargado)" || { cat $D/rv.txt; fallo "reversión C27"; }
+# C28 (12-dic): el encargado solo restablece meseros, cocina, barra y caja; gerente y dueño siguen igual
+Q -At -f $C27 >/dev/null; C28=supabase/auto/core_accesos_encargado_limite.sql
+Q -At -f $C28 > $D/o28.txt 2>$D/err.txt || { head -4 $D/err.txt; fallo "no carga C28"; }
+grep -q '"regla": true' $D/o28.txt && grep -q '"anon": false' $D/o28.txt && grep -q '"authenticated": false' $D/o28.txt && ok "C28 carga ($(tr -d '\n' < $D/o28.txt))" || { cat $D/o28.txt; fallo "C28 salida"; }
+Q -At -f $C28 >/dev/null 2>$D/err.txt && ok "C28 es idempotente" || fallo "C28 idempotencia"
+cat > $D/t28.sql <<'SQL'
+\set ON_ERROR_STOP 1
+do $$ declare e1 uuid; m uuid := '00000000-0000-0000-0000-0000000000b2'; g uuid := '00000000-0000-0000-0000-0000000000b3'; x uuid := '00000000-0000-0000-0000-0000000000b4'; begin
+  select id into e1 from core.empresas where nit = '1000001-1';
+  perform t.como('dueno@t.co'); perform api.miembro_roles_asignar(e1, x, '[{"modulo":"restaurante","codigo":"cocina"}]'::jsonb); reset role;
+  perform t.ok((core.gerente_restablecer(m, e1, x) ->> 'ok')::boolean, 'C28: el encargado restablece a cocina');
+  perform t.como('dueno@t.co'); perform api.miembro_roles_asignar(e1, x, '[{"modulo":"restaurante","codigo":"cajero"}]'::jsonb); reset role;
+  perform t.ok((core.gerente_restablecer(m, e1, x) ->> 'ok')::boolean, 'C28: el encargado restablece a caja');
+  perform t.como('dueno@t.co'); perform api.miembro_roles_asignar(e1, x, '[{"modulo":"restaurante","codigo":"encargado"}]'::jsonb); reset role;
+  perform t.ok(t.falla(format('select core.gerente_restablecer(%L,%L,%L)', m, e1, x), 'CORE_NO_PERMITIDO'), 'C28: el encargado NO restablece a otro encargado');
+  perform t.ok((core.gerente_restablecer(g, e1, x) ->> 'ok')::boolean, 'C28: el gerente sí restablece a un encargado');
+  perform t.ok((core.gerente_restablecer(g, e1, m) ->> 'ok')::boolean, 'C28: el gerente restablece al encargado de turno');
+end $$;
+SQL
+Q -f $D/t28.sql > $D/raw28.txt 2>&1 || true; grep -oE "(OK|FALLO) .*" $D/raw28.txt | sed 's/ *$//' | tee $D/r28.txt
+grep -q "^FALLO\|ERROR" $D/r28.txt $D/raw28.txt && { grep -E "ERROR|FALLO" $D/raw28.txt | head -3; fallo "C28"; }
+[ "$(grep -c '^OK' $D/r28.txt)" -ge 5 ] || { tail -5 $D/raw28.txt; fallo "faltan comprobaciones C28"; }
+Q -At -f core/supabase/migraciones/reversion_C28.sql > $D/rv28.txt 2>&1 && grep -q '"regla": false' $D/rv28.txt && ok "reversión C28: vuelve a C26" || { cat $D/rv28.txt; fallo "reversión C28"; }
 echo "TODO OK"

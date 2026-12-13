@@ -46,6 +46,16 @@ const agrega = async (pg, n) => { /* los productos de la carta de ejemplo usados
   /* C26: el dueño/gerente (no creador) ve «Usuarios del restaurante» en Ajustes y la lista de su restaurante, sin la fila Gerente */
   await admin.click('[data-act="gusuarios"]'); await admin.waitForSelector('.nxe [data-nxe=ya] .i .t.mono', { timeout: 10000 });
   { const t = await admin.locator('.nxe').innerText(); ok(/Usuarios de inicio/i.test(t) && /Ya creados/i.test(t) && /mesero/.test(t) && !/Gerente\n/.test(await admin.locator('.nxe [data-nxe=pl]').innerText()) && /del 1 al 6/.test(t), 'C26: el dueño abre «Usuarios: crear y ver» de su restaurante (lista real, sin crear gerentes, claves de 6 números)'); }
+  /* v635: «Nueva contraseña» a varios (core-accesos se SIMULA aquí; su lógica y C28 tienen sus pruebas) */
+  { const pedidos = []; await admin.route(/\/functions\/v1\/core-accesos/, async r => { const b = r.request().postDataJSON(); pedidos.push(b); await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, clave: '35261' + pedidos.length }) }) });
+    const cs = admin.locator('.nxe [data-nxe=sel]'); const n = await cs.count();
+    ok(n >= 2 && await admin.locator('.nxe [data-nxe=ya] .i:has-text("dueno") [data-nxe=sel]').count() === 0, 'v635: casillas para restablecer varios (' + n + '), nunca en el dueño');
+    await admin.click('.nxe [data-nxe=todos]'); ok(/Nueva contraseña a \d+/.test(await admin.locator('.nxe [data-nxe=ncv]').innerText()), 'v635: «Seleccionar todos» marca a todos');
+    await admin.click('.nxe [data-nxe=ncv]'); await admin.click('.nxe [data-nxe=ncv]'); await admin.waitForSelector('.nxe h2:has-text("Nuevas contraseñas")', { timeout: 10000 });
+    const t = await admin.locator('.nxe').innerText();
+    ok(pedidos.length === n && pedidos.every(b => b.accion === 'restablecer' && b.gerente === true) && /Copiar todo/i.test(t) && /352611/.test(t), 'v635: una nueva contraseña por persona y «Copiar todo» con todas (' + pedidos.length + ')');
+    await admin.unroute(/\/functions\/v1\/core-accesos/); await admin.click('.nxe [data-nxe=x]'); await admin.waitForTimeout(300);
+    await admin.click('[data-act="gusuarios"]'); await admin.waitForSelector('.nxe [data-nxe=ya] .i .t.mono', { timeout: 10000 }); }
   { const mas = admin.locator('.nxe [data-nxe=p]').first(); for (let i = 0; i < 15; i++) await mas.click(); const n = +(await admin.locator('.nxe [data-nxe=pl] .st b').first().innerText()); ok(n >= 15 && /Crear \d+/.test(await admin.locator('.nxe [data-nxe=crear]').innerText()), 'v634: sin tope, 15 meseros de una vez (' + n + ')'); }
   await admin.click('.nxe [data-nxe=x]'); await admin.waitForTimeout(300);
   await admin.check('#cf-lim'); await admin.check('#cf-wa'); await admin.click('[data-act="cfg"]'); await admin.waitForSelector('text=Ajustes guardados'); ok(true, 'el administrador activa «Por limpiar» y WhatsApp');
