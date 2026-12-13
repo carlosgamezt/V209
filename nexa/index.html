@@ -16,7 +16,7 @@ window.PA_CONFIG = {
   /* v578 · C22: verificación en dos pasos EN PAUSA (Carlos 8-dic-2026); se reemplazará por un PIN de 4 dígitos. Reactivar: 'admin'. */
   mfaUi: false
 };
-</script><title>Nexa v635</title>
+</script><title>Nexa v636</title>
 <style>
 :root{--nexa-primary:#4654F5;--nexa-secondary:#747CF5;--nexa-background:#EDEEF9;--nexa-neutral:#D0D2DC;--nexa-surface:#FFFFFF;--nexa-text:#19191D;--nexa-text-secondary:#8B8D9B;--nexa-success:#79ED91;--nexa-danger:#FF5967;--nexa-logo-background:#C1FF72;--nexa-logo-symbol:#000000;--ink:#19191D;--mut:#8B8D9B;--line:#E7E8F3;--pri:#4654F5;--soft:#E8EAFF;--ok:#16a34a;--bad:#ef233c;--warn:#f59e0b}
 *{box-sizing:border-box}button,input,select,textarea{font-family:inherit}body{margin:0;font:14px/1.5 'Plus Jakarta Sans',Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(135deg,#f9fbff,#f1f6fd);color:var(--ink);letter-spacing:-.01em}
@@ -932,6 +932,25 @@ table.pl td .pb{display:none!important}table.pl td:nth-child(6){justify-content:
 .sqtabs{display:flex;gap:6px;overflow-x:auto;width:0;min-width:100%;padding:2px 0 8px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}.sqtab{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;background:#fff;color:var(--ink);border:1.5px solid var(--line);border-radius:999px;padding:7px 12px;font-weight:700;font-size:13px;box-shadow:none}
 .sqtab.on{background:var(--pri);border-color:var(--pri);color:#fff}.sqtab i{font-style:normal;min-width:20px;height:20px;border-radius:10px;display:inline-grid;place-items:center;font-size:11px;font-weight:800;padding:0 5px;background:#FFE3E6;color:#c81e35}.sqtab i.z{background:#DDF8E4;color:#15803d}
 .sqban{background:#FFF1D0;color:#7a3d00;border-radius:14px;padding:10px 14px;margin:8px 0;font-size:14px}.sqban.ok{background:#DDF8E4;color:#14532d}
+/* v636 · Supervisión: avance por sucursal (cuadrícula pareja, pasada al Forms, ocultar pasadas, Copiado). Selectores fuertes: la regla global de botones de main usa !important */
+.sqtabs{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;overflow:visible;width:auto;min-width:0;padding:2px 0 10px}
+html:root body main .sqtabs button.sqtab{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-width:0;height:38px;min-height:38px;padding:0 6px 0 14px!important;font-size:14px!important;font-weight:600!important;background:#fff!important;border:1.5px solid #0071e3!important;color:#0066cc!important;border-radius:999px!important}
+html:root body main .sqtabs button.sqtab:hover{background:#e8f1fc!important}
+.sqtab>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sqtab i{flex:none;height:24px;min-width:26px;border-radius:12px;font-size:12px;font-weight:700;display:inline-grid;place-items:center}
+.sqtab i.p{background:#e8f1fc;color:#0066cc}.sqtab i.k{background:#1f7a35;color:#fff;padding:0}.sqtab i.k svg{width:14px;height:14px}
+html:root body main .sqtabs button.sqtab.ok{background:#e8f6ee!important;border-color:#e8f6ee!important;color:#1f7a35!important}
+html:root body main .sqtabs button.sqtab.on{background:#0071e3!important;border-color:#0071e3!important;color:#fff!important}.sqtab.on i{background:#fff}.sqtab.on i.k{color:#1f7a35}
+html:root body main .sqtabs button.sqtab.on.ok{background:#1f7a35!important;border-color:#1f7a35!important}
+.sqprog{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0;font-size:15px}.sqprog b{white-space:nowrap}
+.sqprog .sqbr{flex:1 1 160px;height:8px;border-radius:99px;background:#e5e5ea;overflow:hidden}.sqprog .sqbr u{display:block;height:100%;background:#1f7a35;border-radius:99px;transition:width .25s cubic-bezier(.2,.8,.2,1)}
+.sqhide{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--mut);margin:0 0 8px;cursor:pointer}
+.sqdone{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.sqdone b{font-size:17px}.sqdone small{display:block;color:var(--mut);font-size:13.5px}
+html:root body main .sqdone button{min-width:190px;height:38px}html:root body main .sqdone button.sqok{background:#1f7a35!important;border-color:#1f7a35!important;color:#fff!important}
+html:root body main .card.sq.cpd .sqc button.sec{color:#1f7a35!important;box-shadow:inset 0 0 0 1px #1f7a35!important}.card.sq.cpd .sqn{background:#e8f6ee;color:#1f7a35}
+@media(max-width:640px){.sqtabs{grid-template-columns:repeat(2,minmax(0,1fr))}html:root body main .sqdone button{width:100%}}
+@media(prefers-reduced-motion:reduce){.sqprog .sqbr u{transition:none}}
+:root[data-theme="dark"] body main .sqtabs button.sqtab,html[data-tema=oscuro] body main .sqtabs button.sqtab{background:#1c1c1e!important;color:#5daeff!important;border-color:#5daeff!important}:root[data-theme="dark"] body main .sqtabs button.sqtab.ok,html[data-tema=oscuro] body main .sqtabs button.sqtab.ok{background:rgba(48,209,88,.2)!important;border-color:transparent!important;color:#30d158!important}:root[data-theme="dark"] body main .sqtabs button.sqtab.on,html[data-tema=oscuro] body main .sqtabs button.sqtab.on{background:#0071e3!important;border-color:#0071e3!important;color:#fff!important}:root[data-theme="dark"] body main .sqtabs button.sqtab.on.ok,html[data-tema=oscuro] body main .sqtabs button.sqtab.on.ok{background:#1f7a35!important;border-color:#1f7a35!important}:root[data-theme="dark"] .sqprog .sqbr,html[data-tema=oscuro] .sqprog .sqbr{background:#3a3a3c}
 .sqchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.sqchip{display:inline-flex;gap:5px;max-width:100%;background:#fff;color:#7a3d00;border:1.5px solid #f5c26b;border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sqchip b{color:#c2410c}
 .sqav{background:#fff7ed;border:1px solid #fed7aa;color:#7c2d12;border-radius:14px;padding:10px 14px;margin:8px 0;font-size:13px}.sqav ul{margin:6px 0 0 18px;padding:0}
 .sqsec{margin:18px 2px 4px}.sqsec h3{margin:0;font-size:16px}.sqsec small{color:var(--mut)}
@@ -2304,7 +2323,7 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v594 · Vacaciones STG: programación de vacaciones del personal por sucursal (15 días hábiles sin domingos ni asuetos, goce + cobro, quién cubre con comodines sin choques, propuesta de la sucursal → supervisor programa → RR. HH. confirma). Tablas pa_vac_col y pa_vac (vacaciones_stg.sql). Interruptor: localStorage nx_vac=0. */
 /* v602 · Ausencias STG: la sucursal reporta o solicita ausencias por código de colaborador (personal de Vacaciones STG), el supervisor autoriza/rechaza y corrige con historial, «No se ha presentado» espera motivo, consolidado MENSUAL con Excel y correo por Outlook (Excel adjunto). Tablas pa_aus, pa_aus_foto y pa_aus_cfg (ausencias_stg.sql). Interruptor: localStorage nx_aus=0. */
 /* v603 · Teléfono: barra inferior estilo Apps (Inicio, Planes, Nuevo, Evidencias, Apps, Perfil); «Más» pasa a la pantalla Apps con un mosaico por sección (compacto, 4 por fila). PC sin cambios. Cero consultas nuevas. */
-const APP_VER='v635';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+const APP_VER='v636';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
@@ -4161,10 +4180,10 @@ const SUP_SUC0=['136','128','13','131','21','18','3','146','151'];let SUP_SUC=[[
 const SUP_MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const supMesDef=()=>{const d=new Date(),y=d.getFullYear(),m=d.getMonth();return m===0?(y-1)+'-12':y+'-'+String(m).padStart(2,'0')};
 const supMeses=()=>{const d=new Date(),r=[];for(let i=0;i<12;i++){const x=new Date(d.getFullYear(),d.getMonth()-i,1);r.push([x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'),SUP_MESES[x.getMonth()]+' '+x.getFullYear()])}return r};
-const SUP={mes:supMesDef(),suc:'136',rows:{},log:null,loaded:false,loading:false,err:'',running:false,avisos:[]};
+const SUP={mes:supMesDef(),suc:'136',rows:{},log:null,loaded:false,loading:false,err:'',running:false,avisos:[],hide:false};
 const supTyping=()=>{const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest&&a.closest('#supBody'))};
 const supMonto=v=>{const t=String(v).trim(),m=t.match(/^(-?\d+)(?:\.(\d+))?$/);if(!m||!m[2])return String(v);const d=m[2];if(/^0+$/.test(d))return m[1];return d.length===1?m[1]+'.'+d+'0':t};   // v505: .00 se omite; .9 -> .90
-const supFmt=(n,v)=>[3,7,8,13].includes(n)?String(v).replace(/(\d{4})-(\d{2})-(\d{2})/,'$3/$2/$1'):[38,39].includes(n)?supMonto(v):String(v);
+const supFmt=(n,v)=>[3,7,8,13].includes(n)?String(v).replace(/(\d{4})-(\d{2})-(\d{2})/,'$3/$2/$1'):[38,39].includes(n)?supMonto(supSinComas(v)):SUP_DIN.includes(n)?supSinComas(v):String(v);
 const supDT=iso=>{const d=new Date(iso);if(isNaN(d))return '—';const z=x=>String(x).padStart(2,'0');return z(d.getDate())+'/'+z(d.getMonth()+1)+'/'+d.getFullYear()+' '+z(d.getHours())+':'+z(d.getMinutes())};
 const supRow=(suc,n)=>SUP.rows[suc+'|'+n];
 function supDerivado(suc,n){if(n===1)return 'Operaciones 2 - '+((me&&me.name)||'');if(n===2){const s=SUP_SUC.find(x=>x[0]===suc);return s?s[0]+' - '+s[1]:''}if(n===3){const a=SUP.mes.split('-');return '01/'+a[1]+'/'+a[0]}return ''}
@@ -4174,6 +4193,21 @@ const supFalta=(suc,n)=>!SUP_OPC.has(n)&&!supVal(suc,n).v.trim();
 const supFaltas=suc=>SUP_Q.filter(q=>supFalta(suc,q[0])).map(q=>q[0]);
 const supTag=(n,vv,f)=>f?['Falta','sqf']:vv.f==='hojas'?['Tuyo','sqh']:vv.f==='sucursal'?['Sucursal','sqs']:vv.f==='admin'?['Manual','sqm']:vv.f==='auto'?['Auto','sqa']:vv.f==='visita'?['Visita','sqa']:['Opcional','sqo'];
 const supSucNom=c=>{const s=SUP_SUC.find(x=>x[0]===c);return s?s[1]:c};
+/* v636 · avance por sucursal: «pasada al Forms» y datos copiados (se guardan en este equipo, por mes) */
+const supLS=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v}catch(e){return d}};
+const supLSset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const supDoneL=()=>supLS('nx_sup_ok_'+SUP.mes,[]);
+const supIsDone=c=>supDoneL().includes(c);
+const supCpL=()=>supLS('nx_sup_cp_'+SUP.mes,{});
+const supCpd=(c,n)=>(supCpL()[c]||[]).includes(n);
+const SUP_CK='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>';
+function supTabTag(c){if(!SUP.loaded)return['',''];if(supIsDone(c))return[SUP_CK,'k'];const p=(supCpL()[c]||[]).length;if(p)return[p+'/'+SUP_Q.length,'p'];const k=supFaltas(c).length;return k?[String(k),'']:['0','z']}
+function supTab(x){const c=x[0],t=supTabTag(c),d=supIsDone(c);return '<button type="button" class="sqtab'+(c===SUP.suc?' on':'')+(d?' ok':'')+'" onclick="supSuc(\''+c+'\')" aria-pressed="'+(c===SUP.suc)+'" title="'+esc(x[1])+(d?' · pasada al Forms':'')+'"><span>'+esc(x[1])+'</span><i id="supb_'+c+'" class="'+t[1]+'">'+t[0]+'</i></button>'}
+function supProg(){const n=SUP_SUC.filter(x=>supIsDone(x[0])).length,t=SUP_SUC.length;return '<div class="sqprog"><b>'+n+' de '+t+' sucursales pasadas al Forms</b><div class="sqbr" role="progressbar" aria-valuemin="0" aria-valuemax="'+t+'" aria-valuenow="'+n+'"><u style="width:'+(t?Math.round(n/t*100):0)+'%"></u></div></div>'}
+function supDoneCard(c){const d=supIsDone(c),p=(supCpL()[c]||[]).length;return '<div class="card sqdone"><div><b>'+esc(supSucNom(c))+'</b><small>'+(d?'Ya la pasaste al Forms':p+' de '+SUP_Q.length+' datos copiados')+'</small></div><button type="button" class="'+(d?'sec':'sqok')+'" onclick="supDoneTog()">'+(d?'Desmarcar':'Ya la pasé al Forms')+'</button></div>'}
+function supDoneTog(){const c=SUP.suc,l=supDoneL(),i=l.indexOf(c);if(i<0){l.push(c);toast(supSucNom(c)+' marcada como pasada al Forms')}else l.splice(i,1);supLSset('nx_sup_ok_'+SUP.mes,l);
+ if(i<0){const nx=SUP_SUC.find(x=>!l.includes(x[0]));if(nx){SUP.suc=nx[0];render();window.scrollTo(0,0);return}}render()}
+function supHide(v){SUP.hide=!!v;supLSset('nx_sup_hide',SUP.hide);render()}
 async function supLoad(silent){
  if(!Supa.on||!Supa.sb||!me||SUP.loading)return;SUP.loading=true;if(!silent)SUP.loaded=false;
  const mes=SUP.mes,antes=JSON.stringify([SUP.rows,SUP.log]);
@@ -4211,9 +4245,14 @@ async function supSync(){
  }catch(e){msg='No se pudo contactar el servidor ('+(e.message||e)+')'}
  SUP.running=false;if(msg)toast(msg);
  await supLoad(true);if(view==='sup'&&!supTyping())render()}
+const SUP_DIN=[38,39,48,53,55];
+const supSinComas=v=>{const t=String(v).trim().replace(/^Q\s*/i,'');return /^-?[\d,]+(\.\d+)?$/.test(t)?t.replace(/,/g,''):String(v)};
+function supMarkCp(n){const c=SUP.suc,o=supCpL(),l=o[c]||[];if(!l.includes(n)){l.push(n);o[c]=l;supLSset('nx_sup_cp_'+SUP.mes,o)}const q=document.getElementById('sq_'+n);if(q){q.classList.add('cpd');const b=q.querySelector('.sqc button');if(b)b.textContent='Copiado'}supPaint()}
 function supCopy(n){
- const e=document.getElementById('sqv_'+n),v=e?String(e.value||''):'';
+ const e=document.getElementById('sqv_'+n);let v=e?String(e.value||''):'';
+ if(SUP_DIN.includes(n))v=supSinComas(v);
  if(!v.trim()){toast('Está vacío');return}
+ supMarkCp(n);
  const ok=()=>toast('Copiado: '+(v.length>40?v.slice(0,40)+'…':v));
  const fb=()=>{const t=document.createElement('textarea');t.value=v;t.style.cssText='position:fixed;top:0;opacity:0';document.body.appendChild(t);t.select();try{document.execCommand('copy');ok()}catch(x){toast('No se pudo copiar')}t.remove()};
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(ok,fb);else fb()}
@@ -4225,7 +4264,7 @@ function supPaint(){
  const suc=SUP.suc;
  SUP_Q.forEach(q=>{const n=q[0],c=document.getElementById('sq_'+n);if(!c)return;const f=supFalta(suc,n),vv=supVal(suc,n);c.classList.toggle('falta',f);const g=document.getElementById('sqg_'+n);if(g){const t=supTag(n,vv,f);g.className='sqtag '+t[1];g.textContent=t[0]}});
  const b=document.getElementById('sup-falt');if(b){b.className='sqban'+(supFaltas(suc).length?'':' ok');b.innerHTML=supBanner(suc)}
- SUP_SUC.forEach(x=>{const e=document.getElementById('supb_'+x[0]);if(e){const k=supFaltas(x[0]).length;e.textContent=k;e.className=k?'':'z'}})}
+ SUP_SUC.forEach(x=>{const e=document.getElementById('supb_'+x[0]);if(e){const t=supTabTag(x[0]);e.innerHTML=t[0];e.className=t[1]}});const dc=document.querySelector('.sqdone small');if(dc&&!supIsDone(SUP.suc))dc.textContent=(supCpL()[SUP.suc]||[]).length+' de '+SUP_Q.length+' datos copiados'}
 async function supSave(n,el){
  const suc=el.dataset.suc,mes=SUP.mes+'-01',val=String(el.value||'').trim(),key=suc+'|'+n,prev=SUP.rows[key];
  if(prev&&val===supFmt(n,prev.v).trim())return;
@@ -4254,7 +4293,7 @@ function supQ(suc,q){
  else if(tp==='r')ctl='<select id="sqv_'+n+'"'+dd.replace(' placeholder="Escríbelo aquí"','')+'>'+supOpts(['1','2','3','4','5','6','7','8','9','10'],vv.v)+'</select>';
  else ctl='<input id="sqv_'+n+'" value="'+esc(vv.v)+'" autocomplete="off"'+d+'>';
  const r35=n===35&&!supRow(suc,35)?supRow(suc,3501):null,hint=r35&&r35.v!==''?'<small class="sqcd">CD (hojas): '+esc(r35.v)+' — suma las transferencias</small>':'';
- return '<div class="card sq'+(f?' falta':'')+'" id="sq_'+n+'"><div class="sqh"><span class="sqn">'+n+'</span><div class="sqt"><b>'+esc(t)+'</b>'+(h?'<small>'+esc(h)+'</small>':'')+'</div><span class="sqtag '+tg[1]+'" id="sqg_'+n+'">'+tg[0]+'</span></div><div class="sqc">'+ctl+'<button class="sec" type="button" onclick="supCopy('+n+')">Copiar</button></div>'+hint+'</div>'}
+ const cp=supCpd(suc,n);return '<div class="card sq'+(f?' falta':'')+(cp?' cpd':'')+'" id="sq_'+n+'"><div class="sqh"><span class="sqn">'+n+'</span><div class="sqt"><b>'+esc(t)+'</b>'+(h?'<small>'+esc(h)+'</small>':'')+'</div><span class="sqtag '+tg[1]+'" id="sqg_'+n+'">'+tg[0]+'</span></div><div class="sqc">'+ctl+'<button class="sec" type="button" onclick="supCopy('+n+')">'+(cp?'Copiado':'Copiar')+'</button></div>'+hint+'</div>'}
 async function spVisLoad(){try{const r=await Supa.sb.from('supervision_visitas').select('id,sucursal_codigo,fecha,nota,registrado_por').order('fecha',{ascending:false}).limit(1000);SUP.vis=r.error?[]:(r.data||[]);SUP.visErr=r.error?(/does not exist|relation|schema cache/i.test(r.error.message||'')?'Falta crear la tabla de visitas (se crea al publicar).':String(r.error.message)):''}catch(e){SUP.vis=[]}
  if(view==='sup'&&!supTyping())render()}
 const spHoy=()=>{const d=new Date();return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear()};
@@ -4284,7 +4323,8 @@ function supView(){
  if(!SUP.visL){SUP.visL=1;spVisLoad()}
  const suc=SUP.suc;
  const bar='<div class="sqbar"><div><label>Mes a evaluar</label><select onchange="supMes(this.value)">'+supMeses().map(m=>'<option value="'+m[0]+'"'+(m[0]===SUP.mes?' selected':'')+'>'+m[1]+'</option>').join('')+'</select></div><div><button type="button" class="swt'+(SUP.edit?' on':'')+'" role="switch" aria-checked="'+(SUP.edit?'true':'false')+'" onclick="supEdit()"><i></i>Editar</button></div></div>';
- const tabs='<div class="sqtabs">'+SUP_SUC.map(x=>{const k=SUP.loaded?supFaltas(x[0]).length:0;return '<button type="button" class="sqtab'+(x[0]===suc?' on':'')+'" onclick="supSuc(\''+x[0]+'\')">'+esc(x[1])+' <i id="supb_'+x[0]+'" class="'+(k?'':'z')+'">'+k+'</i></button>'}).join('')+'</div>';
+ SUP.hide=supLS('nx_sup_hide',false);
+ const tabs=(SUP.loaded?supProg():'')+'<label class="sqhide"><input type="checkbox"'+(SUP.hide?' checked':'')+' onchange="supHide(this.checked)"> Ocultar las ya pasadas al Forms</label><div class="sqtabs">'+SUP_SUC.filter(x=>!(SUP.hide&&x[0]!==suc&&supIsDone(x[0]))).map(supTab).join('')+'</div>';
  let body;
  if(SUP.err)body='<div class="card" style="border:1px solid #fca5a5;background:#fff5f5;color:#9b1c1c"><b>No se pudo cargar:</b> '+esc(SUP.err)+'</div>';
  else if(!SUP.loaded)body='<div class="card">Cargando…</div>';
@@ -4293,7 +4333,7 @@ function supView(){
   const vacio=Object.keys(SUP.rows).length?'':'<div class="card">No hay datos de este mes todavía. Toca <b>Actualizar todo</b> para traerlos de tus hojas.</div>';
   let lst='';SUP_Q.forEach(q=>{const sec=SUP_SEC[q[0]];if(sec)lst+='<div class="sqsec"><h3>'+esc(sec[0])+'</h3>'+(sec[1]?'<small>'+esc(sec[1])+'</small>':'')+'</div>';lst+=supQ(suc,q)});
   const l=SUP.log,foot='<div class="sqfoot">'+(l?'Última sincronización: <b>'+supDT(l.ejecutado_en)+'</b> · '+esc(l.ejecutado_por||'—')+' · '+(l.filas==null?'—':l.filas)+' filas'+(l.ok===false?' · <span style="color:#c81e35">con error</span>':''):'Todavía no se ha sincronizado.')+'</div>';
-  body=av+vacio+'<div id="sup-falt" class="sqban'+(supFaltas(suc).length?'':' ok')+'">'+supBanner(suc)+'</div>'+lst+foot}
+  body=av+vacio+supDoneCard(suc)+'<div id="sup-falt" class="sqban'+(supFaltas(suc).length?'':' ok')+'">'+supBanner(suc)+'</div>'+lst+foot}
  return head+spVisPanel()+spPanel()+bar+tabs+'<div id="supBody">'+body+'</div>'}
 V.sup=()=>supView();
 /* ===== v476 · DATOS DEL MES (sucursal): cada sucursal captura lo suyo; cae en la hoja de Google y en Supabase ===== */
