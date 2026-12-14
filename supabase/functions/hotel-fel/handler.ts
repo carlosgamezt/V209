@@ -8,6 +8,7 @@ import { ivaIncluidoPdf, pdfDemo, type FormatoPdf } from "./pdf_hotel.ts";
 import { logoDe } from "./marcas.ts";
 import { AlmacenHotel, type Filas } from "./almacen.ts";
 import type { Canal } from "./entorno.ts";
+import type { Whatsapp } from "./whatsapp.ts";
 
 export interface LineaHotel { tipo: "Servicio" | "Bien"; descripcion: string; cantidad: string; precioUnitario: string; descuento: string }
 export interface CtxHotel { empresa_id: string; hotel_id: number; reserva_id: number; codigo: string; estado: string; actor: string | null; puede_certificar: boolean; puede_ver: boolean; cargos: number; saldo: number; lineas: LineaHotel[] }
@@ -28,6 +29,8 @@ export interface Deps {
   /** Trabajo que no debe retrasar la respuesta (p. ej. la medición): en producción EdgeRuntime.waitUntil. Sin él, se espera. */
   enSegundoPlano?(p: Promise<unknown>): void;
   ahora?: () => Date;
+  /** v640 · envío de la factura por WhatsApp (Cloud API de Meta, la misma cuenta «Nexa FEL» de Restaurantes) o el motivo por el que está apagado. Opcional (sin él, no hay WhatsApp). */
+  whatsapp?(): Whatsapp | { motivo: string };
 }
 export interface Salida { status: number; json: Record<string, unknown> }
 interface DocFila { id: string; empresa_id: string; receptor: ReceptorGt; lineas: LineaHotel[]; total: string; estado_fiscal: string; autorizacion: string | null; serie: string | null; numero: string | null; fecha_certificacion: string | null; parte?: number; concepto?: string | null; enviado?: boolean }
@@ -76,12 +79,21 @@ function receptorDe(r: unknown): ReceptorGt {
   return { tipoId: tipo, id, nombre };
 }
 
+// v640 · WhatsApp (como Restaurantes): número completo visible para verificar, máximo 5 envíos aceptados por factura, 3 por minuto.
+export const MAX_WHATSAPP = 5;
+export const telefonoVisible = (e164: string) => e164.length === 11 && e164.startsWith("502") ? `+502 ${e164.slice(3, 7)} ${e164.slice(7)}` : "+" + e164;
+export function telefonoE164(t: unknown): string | null {
+  const dg = String(t ?? "").replace(/\D/g, ""), n = dg.length === 8 ? "502" + dg : dg;
+  return /^[1-9][0-9]{7,14}$/.test(n) ? n : null;
+}
+const motivoWa = (c: string) => c === "telefono_no_autorizado_en_prueba" ? "Ese teléfono no está autorizado en la cuenta de WhatsApp." : c === "no_tiene_whatsapp" ? "Ese número no tiene WhatsApp." : c === "ventana_24h_cerrada" ? "WhatsApp no permite el mensaje ahora (ventana de 24 h)." : `WhatsApp no aceptó el envío (${c}).`;
+
 export async function manejar(auth: string | null, cuerpo: string, d: Deps): Promise<Salida> {
   const jwt = (auth ?? "").replace(/^Bearer\s+/i, "").trim();
   if (!jwt) return { status: 401, json: { ok: false, error: "Inicia sesión de nuevo." } };
   let b: Record<string, unknown>; try { b = JSON.parse(cuerpo || "{}"); } catch { return { status: 400, json: { ok: false, error: "Solicitud no válida." } }; }
   const accion = String(b.accion ?? ""), reserva = Number(b.reserva), hotel = Number(b.hotel);
-  if (!["estado", "nit", "cui", "preparar", "certificar", "emitir", "conciliar", "descargar", "calentar"].includes(accion)) return { status: 400, json: { ok: false, error: "Acción no válida." } };
+  if (!["estado", "nit", "cui", "preparar", "certificar", "emitir", "conciliar", "descargar", "calentar", "whatsapp"].includes(accion)) return { status: 400, json: { ok: false, error: "Acción no válida." } };
   // nit/cui también por HOTEL (alta de huésped sin reserva): mismos permisos por la empresa del hotel (hot.fel_contexto_hotel), mismo tope y bitácora
   const porHotel = (accion === "nit" || accion === "cui") && b.reserva == null && b.hotel != null;
   if (porHotel ? !Number.isSafeInteger(hotel) || hotel <= 0 : !Number.isSafeInteger(reserva) || reserva <= 0) return { status: 400, json: { ok: false, error: porHotel ? "Falta el hotel." : "Falta la reserva." } };
@@ -110,11 +122,43 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
   const facturadoCent = (ds: DocFila[]) => ds.filter((x) => x.enviado).reduce((a, x) => a + aCent(x.total), 0);
   const canal = await d.canal();
   const habilitado = "cliente" in canal && canal.empresas.includes(ctx.empresa_id);
+  const wa = d.whatsapp ? d.whatsapp() : { motivo: "WhatsApp no está habilitado en el servidor." };
+  // impresión en hoja carta o ticket térmico (80/58 mm), igual que NEXA FEL: la genera NEXA con los datos GUARDADOS de la factura certificada (rótulo «PRUEBAS»)
+  const pdfDe = async (doc: DocFila, fmt: FormatoPdf): Promise<Uint8Array> => {
+    const em = (canal as Canal).emisor.emisor;
+    const netos = doc.lineas.map((l) => centavos(l.cantidad, l.precioUnitario, l.descuento));
+    const nombres = (await d.filas<{ hotel: string; empresa: string }>("select h.nombre as hotel, coalesce(e.nombre_comercial, '') || ' ' || coalesce(e.razon_social, '') as empresa from hot.hoteles h left join core.empresas e on e.id = h.empresa_id where h.id = $1::bigint", [ctx.hotel_id]))[0];
+    const logo = logoDe(nombres?.hotel ?? "", nombres?.empresa ?? "", em.establecimiento.nombre ?? "");
+    return pdfDemo({ ...(logo ? { logo } : {}), formato: fmt, modo: "prueba", empresa: em.establecimiento.nombre || em.nombre, nit: em.nit, receptor: doc.receptor.nombre, receptorId: doc.receptor.tipoId === "CF" ? "CF" : `${doc.receptor.tipoId} ${doc.receptor.id}`,
+      fecha: String(doc.fecha_certificacion ?? "").slice(0, 10).split("-").reverse().join("/") || "—", numeroBorrador: ctx.codigo || "—", estado: "Certificado en PRUEBAS (Digifact TEST)", serie: doc.serie, numero: doc.numero, autorizacion: doc.autorizacion,
+      lineas: doc.lineas.map((l, i) => ({ descripcion: l.descripcion, cantidad: l.cantidad, precio: l.precioUnitario, neto: netos[i] })), subtotal: doc.total, descuento: "0", base: doc.total, iva: ivaIncluidoPdf(netos), total: doc.total });
+  };
+  // v640 · manda la factura certificada por WhatsApp y lo deja registrado (hot.fel_envios, H23). Nunca lanza: devuelve el resultado.
+  const enviarWa = async (doc: DocFila, tel: string, automatico: boolean): Promise<{ ok: boolean; codigo?: string; error?: string; status: number; enviados?: number }> => {
+    if (!("enviar" in wa)) return { ok: false, status: 409, error: wa.motivo };
+    try {
+      const hechos = Number((await d.filas<{ n: string }>("select count(*)::text as n from hot.fel_envios where documento_id = $1::uuid and estado = 'aceptado'", [doc.id]))[0]?.n ?? 0);
+      if (hechos >= MAX_WHATSAPP) return { ok: false, status: 429, enviados: hechos, error: `Esta factura ya se envió ${MAX_WHATSAPP} veces por WhatsApp (máximo).` };
+      const rec = await d.filas<{ n: string }>("select count(*)::text as n from hot.fel_envios where documento_id = $1::uuid and creado_en > now() - interval '1 minute'", [doc.id]);
+      if (Number(rec[0]?.n ?? 0) >= 3) return { ok: false, status: 429, error: "Espera un minuto antes de volver a enviar." };
+      const em = (canal as Canal).emisor.emisor;
+      const r = await wa.enviar({ telefono: tel, pdf: { nombre: `FACTURA-PRUEBAS-${doc.serie}-${doc.numero}.pdf`, contenido: await pdfDe(doc, "carta") },
+        parametros: [doc.receptor.nombre, em.establecimiento.nombre || em.nombre, String(doc.serie), String(doc.numero), `Q${doc.total}`], leyenda: `Factura de pruebas ${doc.serie}-${doc.numero} por Q${doc.total}` });
+      await d.filas("insert into hot.fel_envios (empresa_id, reserva_id, documento_id, telefono, estado, codigo, mensaje_id, automatico, actor_id) values ($1::uuid, $2::bigint, $3::uuid, $4::text, $5::text, $6::text, $7::text, $8::boolean, $9::uuid)",
+        [ctx.empresa_id, reserva, doc.id, tel, r.estado, "codigo" in r ? r.codigo : null, "mensajeId" in r ? r.mensajeId : null, automatico, ctx.actor]);
+      if (r.estado !== "aceptado") return { ok: false, status: 502, codigo: r.codigo, error: motivoWa(r.codigo) };
+      return { ok: true, status: 200, enviados: hechos + 1 };
+    } catch { return { ok: false, status: 500, error: "No se pudo enviar por WhatsApp." }; }
+  };
+  // envíos registrados de esta reserva (para la ficha y el cobro); si H23 aún no está, lista vacía
+  const leerEnvios = async () => { try { return await d.filas<{ documento_id: string; telefono: string; estado: string; codigo: string | null; automatico: boolean; creado_en: string }>("select documento_id::text, telefono, estado, codigo, automatico, creado_en::text from hot.fel_envios where empresa_id = $1::uuid and reserva_id = $2::bigint order by creado_en", [ctx.empresa_id, reserva]); } catch { return []; } };
   try {
     if (accion === "estado") {
       const ds = await leerDocs(), doc = (parteP === null ? ds[ds.length - 1] : ds.find((x) => Number(x.parte ?? 1) === parteP)) ?? null, fac = facturadoCent(ds);
       const ops = habilitado && doc ? await servicioDe(canal as Canal, d).estadoDocumento(fel, doc.id) : [];
-      return { status: 200, json: { ok: true, habilitado, ...(habilitado ? {} : { motivo: "cliente" in canal ? "La factura de pruebas no está habilitada para esta empresa." : canal.motivo }), puedeCertificar: ctx.puede_certificar,
+      const envs = ds.length ? await leerEnvios() : [], partePorDoc = new Map(ds.map((x) => [x.id, Number(x.parte ?? 1)]));
+      const envios = envs.map((e) => ({ parte: partePorDoc.get(e.documento_id) ?? null, telefono: telefonoVisible(e.telefono), estado: e.estado, motivo: e.estado === "aceptado" ? null : motivoWa(e.codigo ?? "error"), automatico: e.automatico, fecha: e.creado_en }));
+      return { status: 200, json: { ok: true, habilitado, whatsapp: "enviar" in wa, envios, ...(habilitado ? {} : { motivo: "cliente" in canal ? "La factura de pruebas no está habilitada para esta empresa." : canal.motivo }), puedeCertificar: ctx.puede_certificar,
         ambiente: "test", reserva: { codigo: ctx.codigo, estado: ctx.estado, cargos: ctx.cargos, saldo: ctx.saldo, lineas: ctx.lineas }, documento: publicoDoc(doc), operaciones: ops,
         documentos: ds.map(publicoDoc), facturado: deCent(fac), porFacturar: deCent(Math.max(0, aCent(ctx.cargos) - fac)) } };
     }
@@ -134,13 +178,7 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
       const doc = await leerDoc(); if (!doc) return { status: 404, json: { ok: false, error: "Esta reserva aún no tiene factura." } };
       if (["carta", "ticket", "ticket58"].includes(String(b.tipo))) {   // impresión en hoja carta o ticket térmico (80/58 mm), igual que NEXA FEL: la genera NEXA con los datos GUARDADOS de la factura certificada (rótulo «PRUEBAS»)
         if (doc.estado_fiscal !== "certificado") return { status: 409, json: { ok: false, error: "La factura aún no está certificada." } };
-        const em = (canal as Canal).emisor.emisor, fmt = String(b.tipo) as FormatoPdf;
-        const netos = doc.lineas.map((l) => centavos(l.cantidad, l.precioUnitario, l.descuento));
-        const nombres = (await d.filas<{ hotel: string; empresa: string }>("select h.nombre as hotel, coalesce(e.nombre_comercial, '') || ' ' || coalesce(e.razon_social, '') as empresa from hot.hoteles h left join core.empresas e on e.id = h.empresa_id where h.id = $1::bigint", [ctx.hotel_id]))[0];
-        const logo = logoDe(nombres?.hotel ?? "", nombres?.empresa ?? "", em.establecimiento.nombre ?? "");
-        const bytes = pdfDemo({ ...(logo ? { logo } : {}), formato: fmt, modo: "prueba", empresa: em.establecimiento.nombre || em.nombre, nit: em.nit, receptor: doc.receptor.nombre, receptorId: doc.receptor.tipoId === "CF" ? "CF" : `${doc.receptor.tipoId} ${doc.receptor.id}`,
-          fecha: String(doc.fecha_certificacion ?? "").slice(0, 10).split("-").reverse().join("/") || "—", numeroBorrador: ctx.codigo || "—", estado: "Certificado en PRUEBAS (Digifact TEST)", serie: doc.serie, numero: doc.numero, autorizacion: doc.autorizacion,
-          lineas: doc.lineas.map((l, i) => ({ descripcion: l.descripcion, cantidad: l.cantidad, precio: l.precioUnitario, neto: netos[i] })), subtotal: doc.total, descuento: "0", base: doc.total, iva: ivaIncluidoPdf(netos), total: doc.total });
+        const fmt = String(b.tipo) as FormatoPdf, bytes = await pdfDe(doc, fmt);
         await d.filas("insert into hot.fel_bitacora (empresa_id, actor_id, evento, detalle) values ($1::uuid, $2::uuid, 'documento.impreso', $3::text::jsonb)", [ctx.empresa_id, ctx.actor, JSON.stringify({ documento: doc.id, formato: fmt })]);
         let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
         return { status: 200, json: { ok: true, nombre: `FACTURA-PRUEBAS-${doc.serie}-${doc.numero}-${fmt.toUpperCase()}.pdf`, mime: "application/pdf", base64: btoa(bin) } };
@@ -167,6 +205,13 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
       return { status: 200, json: { ok: true, regiones } };
     }
     if (!ctx.puede_certificar) return { status: 403, json: { ok: false, error: "Tu rol no puede emitir facturas (requiere cobrar en caja)." } };
+    // v640 · enviar (o reenviar) por WhatsApp una factura certificada de la estadía
+    if (accion === "whatsapp") {
+      const tel = telefonoE164(b.telefono); if (!tel) return { status: 400, json: { ok: false, error: "Escribe un teléfono válido (8 dígitos o con código de país)." } };
+      const doc = await leerDoc(); if (!doc || doc.estado_fiscal !== "certificado") return { status: 409, json: { ok: false, error: "Primero certifica la factura." } };
+      const r = await enviarWa(doc, tel, false);
+      return { status: r.status, json: r.ok ? { ok: true, enviado: true, telefono: telefonoVisible(tel), enviados: r.enviados, maximo: MAX_WHATSAPP } : { ok: false, error: r.error, ...(r.codigo ? { codigo: r.codigo } : {}), ...(r.enviados != null ? { enviados: r.enviados, maximo: MAX_WHATSAPP } : {}) } };
+    }
     if (!["en_casa", "salida"].includes(ctx.estado)) return { status: 409, json: { ok: false, error: "Solo se factura una reserva en casa o con salida." } };
     if (!(Number(ctx.cargos) > 0) || !ctx.lineas.length) return { status: 409, json: { ok: false, error: "La cuenta no tiene cargos para facturar." } };
     // preparar (y «emitir» = preparar + certificar en UNA llamada, como «certificar-todo» de NEXA FEL: un viaje menos; mismas garantías y misma confirmación explícita)
@@ -217,6 +262,19 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
       const documento = cc.operacion?.estado === "certificada" && (cc.aplicacion === "aplicada" || cc.aplicacion === "ya_aplicada") && rs?.autorizacion
         ? { ...publicoDoc(doc)!, estadoFiscal: "certificado", serie: rs.serie ?? null, numero: rs.numero ?? null, autorizacion: rs.autorizacion, fechaCertificacion: rs.fechaCertificacion ?? null }
         : publicoDoc(await leerDoc(Number(doc.parte ?? 1)));
+      // v640 · si la estadía pide WhatsApp, la factura certificada se manda sola DESPUÉS de responder (no retrasa el cobro); queda en hot.fel_envios y la ficha lo muestra
+      let whatsapp: Record<string, unknown> | undefined;
+      const telWa = b.whatsapp == null || b.whatsapp === "" ? null : telefonoE164(b.whatsapp);
+      if (b.whatsapp != null && b.whatsapp !== "") {
+        if (!telWa) whatsapp = { enviado: false, error: "El teléfono de WhatsApp no es válido." };
+        else if (!("enviar" in wa)) whatsapp = { enviado: false, error: wa.motivo };
+        else if (documento?.estadoFiscal !== "certificado") whatsapp = { enviado: false, error: "La factura aún no está certificada; se envía cuando se certifique." };
+        else {
+          whatsapp = { pendiente: true, telefono: telefonoVisible(telWa) };
+          const parte = Number(doc.parte ?? 1);
+          await segundoPlano((async () => { const dc = await leerDoc(parte); if (dc && dc.estado_fiscal === "certificado") await enviarWa(dc, telWa, true); })());
+        }
+      }
       // medición (como NEXA FEL): cuánto es de la base/función y cuánto de Digifact; solo milisegundos y nombres de región (sin datos personales). Queda en la bitácora para medir en producción.
       const ms = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 600_000 ? Math.round(v) : null, cli = (b.cliente && typeof b.cliente === "object" ? b.cliente : {}) as Record<string, unknown>;
       const tiempos = { contextoMs, prepararMs, digifactMs: cc.tiempoDigifactMs ?? null, prevueloMs: cc.prevueloMs ?? null, totalMs: Math.round(performance.now() - t0), ...(d.regiones ? { region: d.regiones().funcion, regionBase: d.regiones().base } : {}),
@@ -225,7 +283,7 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
         ...(cli.ultimo && typeof cli.ultimo === "object" && ms((cli.ultimo as Record<string, unknown>).fnMs) !== null ? { ultimoFnMs: ms((cli.ultimo as Record<string, unknown>).fnMs), ultimoTotalMs: ms((cli.ultimo as Record<string, unknown>).totalMs), ultimoAntesMs: ms((cli.ultimo as Record<string, unknown>).antesMs) } : {}) };
       // v563: la medición se guarda DESPUÉS de responder (no retrasa la factura); nunca la bloquea
       await segundoPlano(d.filas("insert into hot.fel_bitacora (empresa_id, actor_id, evento, detalle) values ($1::uuid, $2::uuid, 'hotel.tiempos', $3::text::jsonb)", [ctx.empresa_id, ctx.actor, JSON.stringify(tiempos)]));
-      return { status: 200, json: { ok: true, ...c, preparacion: r, documento, tiempos } };
+      return { status: 200, json: { ok: true, ...c, preparacion: r, documento, tiempos, ...(whatsapp ? { whatsapp } : {}) } };
     }
     // certificar: lo que se envía es EXACTAMENTE lo preparado, y la cuenta no debe haber cambiado desde entonces
     const doc = await leerDoc(); if (!doc) return { status: 404, json: { ok: false, error: "Primero revisa la factura." } };
