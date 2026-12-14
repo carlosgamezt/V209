@@ -792,3 +792,13 @@ body.rp-abierto main{padding-right:356px}
 .cal-b.r-en_casa.pp-p,.cal-b.r-en_casa.pp-p:hover{background:linear-gradient(90deg,#1f9d55 0 calc(var(--pp) - 1px),#fff calc(var(--pp) - 1px) calc(var(--pp) + 1px),#0071e3 calc(var(--pp) + 1px))}
 .cal-b.pp-t:hover,.cal-b.pp-p:hover{filter:brightness(.94)}
 .cal-ley i.ley-pag{background:#1f9d55}
+
+/* v641 · calendario con medidas de Excel (Carlos 14-dic-2026): filas de 26 px, barras de 20 px, habitación y tipo en una línea */
+.cal-row{min-height:26px}
+.cal-head{min-height:34px}
+.cal-h{display:flex;align-items:center;gap:6px;padding:0 8px;white-space:nowrap;overflow:hidden}
+.cal-h b{font-size:13px;line-height:1}.cal-h small{font-size:10.5px;line-height:1;overflow:hidden;text-overflow:ellipsis}
+.cal-b,.cal.cal-mes .cal-b,.cal7 .cal-b{min-height:20px;height:20px;padding:0 6px;border-radius:5px;font-size:11.5px;line-height:20px}
+.cal-d{line-height:1}
+.cal7 .cal-h{padding:0 6px}
+.cal7 .cal-h small{display:none}
