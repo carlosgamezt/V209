@@ -9,6 +9,7 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
   const orig = S.sb.functions.invoke;
   S.sb.functions.invoke = async (fn, o) => { if (fn !== 'hotel-fel') return orig(fn, o); const b = o.body; st.llamadas.push(b.accion); st.regiones = st.regiones || []; st.regiones.push(o.region || null);
     const est = () => ({ ok: true, habilitado: true, puedeCertificar: true, ambiente: 'test', reserva: { codigo: 'R-00001', estado: 'en_casa', cargos: 500, saldo: 0, lineas }, documento: st.doc, operaciones: [] });
+    if (b.accion === 'whatsapp') { st.wa = b; return { data: st.waFalla ? { ok: false, error: 'WhatsApp no está habilitado en el servidor.' } : { ok: true, enviado: true, telefono: '5555-1234' }, error: null }; }
     if (b.accion === 'estado') return { data: est(), error: null };
     if (b.accion === 'cui') return { data: { ok: true, encontrado: true, nombre: 'JUAN PEREZ DE PRUEBA' }, error: null };
     if (b.accion === 'nit') return { data: { ok: true, encontrado: true, nit: b.nit, nombre: 'CLIENTE DE PRUEBA, S.A.' }, error: null };
@@ -84,6 +85,13 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
     else { const n = await p.evaluate(() => (window.__fel.tipos || []).length); await p.locator('#estFel [data-act=efImp][data-k=carta]').click(); await p.waitForFunction(n => (window.__fel.tipos || []).length > n, n, { timeout: 4000 }).catch(() => {}); ok(await p.evaluate(() => window.__fel.tipos[window.__fel.tipos.length - 1]) === 'carta', `${D}: «Carta» desde la estadía manda a imprimir la carta`); }
     // WhatsApp: el PDF de la factura con un saludo según la hora (teléfono: compartir el PDF; PC: descarga el PDF y abre el chat del huésped por wa.me)
     { await p.evaluate(() => { const r = D().reservas.find(r => r.estado === 'en_casa'); hues(r.huesped).tel = '5555-1234'; dlg.close(); fichaEst(r.id) }); await p.waitForSelector('#estFel [data-act=efWa]', { timeout: 4000 }).catch(() => {});
+      /* v642: primero por la API oficial de WhatsApp (número «Nexa FEL»); si el servidor no puede, el siguiente toque comparte el PDF a mano */
+      await p.click('#estFel [data-act=efWa]'); await p.waitForFunction(() => window.__fel.wa, null, { timeout: 4000 }).catch(() => {});
+      { const w = await p.evaluate(() => window.__fel.wa); ok(!!w && w.telefono === '50255551234' && !!w.reserva, `${D}: «WhatsApp» envía la factura por la API al Tel. del huésped (${w && w.telefono})`); }
+      await p.waitForFunction(() => /Enviada por WhatsApp/.test((document.querySelector('#estFelErr') || {}).textContent || '') || /enviada por WhatsApp/.test(document.body.innerText), null, { timeout: 3000 }).catch(() => {});
+      ok(await p.evaluate(() => /nviada por WhatsApp/.test(document.body.innerText)), `${D}: avisa «Enviada por WhatsApp»`);
+      await p.evaluate(() => { window.__fel.waFalla = true; window.__fel.wa = null }); await p.click('#estFel [data-act=efWa]'); await p.waitForTimeout(300);
+      ok(await p.evaluate(() => /no está habilitado/.test(document.body.innerText) && document.querySelector('#estFel [data-act=efWa]').dataset.wame === '1'), `${D}: si la API falla lo dice y deja compartir a mano`);
       if (movil) { await p.evaluate(() => { window.__share = null; navigator.canShare = () => true; navigator.share = async d => { window.__share = { n: d.files[0].name, t: d.text } } }); await p.click('#estFel [data-act=efWa]'); await p.waitForFunction(() => window.__share, null, { timeout: 4000 }).catch(() => {});
         const sh = await p.evaluate(() => window.__share); ok(!!sh && sh.n.endsWith('CARTA.pdf') && /^(Buenos días|Buenas tardes|Buenas noches), compartimos su factura de /.test(sh.t), `${D}: «WhatsApp» comparte el PDF de la factura con el saludo (${sh && sh.t})`); }
       else { await p.evaluate(() => { window.__w = { opener: 1, location: { href: '' } }; window.__wo = window.open; window.open = () => window.__w }); const [d5] = await Promise.all([p.waitForEvent('download'), p.click('#estFel [data-act=efWa]')]);
