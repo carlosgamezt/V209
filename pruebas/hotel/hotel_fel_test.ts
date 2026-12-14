@@ -223,11 +223,40 @@ Deno.test("una factura por cada pago: solo lo pagado, una parte por pago, lo pen
   const suma = (await sql`select sum(total)::text as s from hot.fel_documentos where reserva_id = ${R4}`)[0].s;
   assertEquals(suma, "1585.00", "la suma de las facturas es exactamente la cuenta (hospedaje + restaurante)");
 });
+Deno.test("v640 · WhatsApp: envío manual y automático al certificar, registro en hot.fel_envios, máximo por factura y estado con el historial", async () => {
+  const R4 = reservas[3]; const enviados: { telefono: string; pdf: number; parametros: string[] }[] = []; let respuesta: "aceptado" | "rechazado" = "aceptado";
+  const waFalso = { async enviar(m: { telefono: string; pdf: { contenido: Uint8Array }; parametros: string[] }) { enviados.push({ telefono: m.telefono, pdf: m.pdf.contenido.length, parametros: m.parametros }); return respuesta === "aceptado" ? { estado: "aceptado" as const, mensajeId: "wamid.X" + enviados.length } : { estado: "rechazado" as const, codigo: "no_tiene_whatsapp" }; } };
+  const DW: Deps = { ...D, whatsapp: () => waFalso };
+  let r = await llamar("dueno@t.co", { accion: "whatsapp", reserva: R4, parte: 1, telefono: "4011 2233" }, D);
+  assert(!r.json.ok && /no está habilitado/.test(r.json.error), "sin WhatsApp en el servidor, lo dice");
+  r = await llamar("recep@t.co", { accion: "whatsapp", reserva: R4, parte: 1, telefono: "40112233" }, DW);
+  assertEquals(r.status, 403, "recepción sin caja.cobrar no envía facturas");
+  r = await llamar("dueno@t.co", { accion: "whatsapp", reserva: R4, parte: 1, telefono: "12" }, DW);
+  assertEquals(r.status, 400, "teléfono inválido");
+  r = await llamar("dueno@t.co", { accion: "whatsapp", reserva: R4, parte: 1, telefono: "4011 2233" }, DW);
+  assertEquals([r.status, r.json.telefono, r.json.enviados], [200, "+502 4011 2233", 1]);
+  assert(enviados[0].telefono === "50240112233" && enviados[0].pdf > 1000 && enviados[0].parametros[4] === "Q480.00", "manda el PDF de Nexa de la parte 1 con su total");
+  respuesta = "rechazado";
+  r = await llamar("dueno@t.co", { accion: "whatsapp", reserva: R4, parte: 2, telefono: "55556666" }, DW);
+  assert(!r.json.ok && /no tiene WhatsApp/.test(r.json.error), "un rechazo de Meta se explica");
+  respuesta = "aceptado";
+  // automático: al emitir con «whatsapp», la factura certificada se manda sola (en segundo plano; aquí se espera)
+  await sql.begin(async (tx) => { await tx`select t.como('dueno@t.co')`; await tx`insert into hot.consumos (empresa_id, reserva_id, concepto, monto) select empresa_id, id, 'Lavandería', 55 from hot.reservas where id = ${R4}`; });
+  r = await llamar("dueno@t.co", { accion: "emitir", reserva: R4, receptor: { tipoId: "CF" }, whatsapp: "40112233", confirmacion: "CERTIFICAR-TEST" }, DW);
+  assertEquals([r.json.operacion?.estado, r.json.documento?.parte, r.json.whatsapp?.pendiente, r.json.whatsapp?.telefono], ["certificada", 4, true, "+502 4011 2233"]);
+  assertEquals(enviados.length, 3, "la factura nueva se envió sola");
+  r = await llamar("caja@t.co", { accion: "estado", reserva: R4 }, DW);
+  assertEquals([r.json.whatsapp, r.json.envios.length, r.json.envios.map((e: any) => `${e.parte}:${e.estado}:${e.automatico}`).join(",")], [true, 3, "1:aceptado:false,2:rechazado:false,4:aceptado:true"]);
+  assert(r.json.envios[1].motivo && r.json.envios[0].telefono === "+502 4011 2233", "el estado trae el historial con número visible y motivo");
+  for (let i = 0; i < 4; i++) await sql`insert into hot.fel_envios (empresa_id, reserva_id, documento_id, telefono, estado, creado_en) select empresa_id, reserva_id, id, '50240112233', 'aceptado', now() - interval '1 hour' from hot.fel_documentos where reserva_id = ${R4} and parte = 1`;
+  r = await llamar("dueno@t.co", { accion: "whatsapp", reserva: R4, parte: 1, telefono: "40112233" }, DW);
+  assertEquals([r.status, r.json.enviados], [429, 5], "máximo 5 envíos por factura");
+});
 T("la bitácora queda escrita y ninguna respuesta ni registro contiene la contraseña", async () => {
   const n = await sql`select count(*)::int as n, bool_or(detalle::text like ${"%" + CLAVE + "%"}) as fuga from hot.fel_bitacora`;
   assert(n[0].n >= 6); assertEquals(n[0].fuga, false); assert(!todas.includes(CLAVE));
   const ops = await sql`select estado, count(*)::int n from hot.fel_operaciones group by 1 order by 1`;
-  assertEquals(ops.filter((o) => o.estado === "certificada").reduce((a, o) => a + o.n, 0), 6);   // 3 de las reservas de una factura + 3 de la estadía que paga por noches (H20)
+  assertEquals(ops.filter((o) => o.estado === "certificada").reduce((a, o) => a + o.n, 0), 7);   // 3 de las reservas de una factura + 3 de la estadía que paga por noches (H20) + 1 con WhatsApp (v640)
   await sql.end();
 });
 

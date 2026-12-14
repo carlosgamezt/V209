@@ -698,9 +698,51 @@ select jsonb_build_object('paso', 'hotel_h22_demo_visitas',
   'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h22_demo_visitas;
 """
     return s
+SALIDA_H23 = R / "supabase/auto/hotel_h23_factura_whatsapp.sql"
+def generar_h23():
+    s = f"""-- NEXA HOTEL · H23 (factura por WhatsApp desde la reservación: preferencia por reserva y registro de envíos). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
+-- Aditivo e idempotente; columna nueva con permiso de edición y tabla nueva con RLS (solo lectura para quien ya ve las facturas); no cambia datos ni políticas existentes. No toca public ni FEL. Pedido de Carlos 2026-12-14.
+-- Una transacción; si cualquier comprobación falla, todo se deshace. Reversión: hotel/migraciones/H23_reversion.sql (conserva los datos).
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '100s';
+create temp table _g (clave text primary key, valor text) on commit drop;
+insert into _g select 'huella', {core.HUELLA};
+insert into _g select 'reservas', (select count(*)::text from hot.reservas);
+insert into _g select 'facturas', (select count(*)::text from hot.fel_documentos);
+do $g$ begin
+  if to_regclass('hot.reservas') is null or to_regclass('hot.fel_documentos') is null then raise exception 'Detenido: falta Hotel H09'; end if;
+end $g$;
+-- ====== H23_factura_whatsapp ======
+{cuerpo('H23_factura_whatsapp')}
+"""
+    s += core.verificacion("huella")
+    s += """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+end $h$;
+do $hv$ declare n int; begin
+  if (select valor from _g where clave = 'reservas') is distinct from (select count(*)::text from hot.reservas) then raise exception 'DESHECHO: cambió el número de reservas'; end if;
+  if (select valor from _g where clave = 'facturas') is distinct from (select count(*)::text from hot.fel_documentos) then raise exception 'DESHECHO: cambió el número de facturas'; end if;
+  if not has_column_privilege('authenticated', 'hot.reservas', 'fac_whatsapp', 'UPDATE') then raise exception 'DESHECHO: falta el permiso de editar fac_whatsapp'; end if;
+  if not has_column_privilege('authenticated', 'hot.politicas', 'limpieza', 'UPDATE') then raise exception 'DESHECHO: falta el permiso de editar limpieza'; end if;
+  if not exists (select 1 from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname = 'hot' and c.relname = 'fel_envios' and c.relrowsecurity) then raise exception 'DESHECHO: hot.fel_envios sin RLS'; end if;
+  if has_table_privilege('authenticated', 'hot.fel_envios', 'INSERT') or has_table_privilege('authenticated', 'hot.fel_envios', 'UPDATE') or has_table_privilege('authenticated', 'hot.fel_envios', 'DELETE') then raise exception 'DESHECHO: hot.fel_envios solo lo escribe el servidor'; end if;
+  select count(*) into n from pg_class c join pg_namespace s on s.oid = c.relnamespace, lateral aclexplode(c.relacl) a where s.nspname = 'hot' and a.grantee in (0::oid, 'anon'::regrole::oid);
+  if n > 0 then raise exception 'DESHECHO: anon o público con permisos en tablas de hot (%)', n; end if;
+end $hv$;
+commit;
+select jsonb_build_object('paso', 'hotel_h23_factura_whatsapp',
+  'fac_whatsapp', (select count(*) from information_schema.columns where table_schema = 'hot' and table_name = 'reservas' and column_name = 'fac_whatsapp'),
+  'limpieza', (select count(*) from information_schema.columns where table_schema = 'hot' and table_name = 'politicas' and column_name = 'limpieza'),
+  'envios', (select count(*) from hot.fel_envios),
+  'reservas', (select count(*) from hot.reservas),
+  'facturas', (select count(*) from hot.fel_documentos),
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h23_factura_whatsapp;
+"""
+    return s
 if __name__ == "__main__":
     mal = 0
-    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H09, generar_h09()), (SALIDA_H08, generar_h08()), (SALIDA_H10, generar_h10()), (SALIDA_H11, generar_h11()), (SALIDA_H12, generar_h12()), (SALIDA_H13, generar_h13()), (SALIDA_H14, generar_h14()), (SALIDA_H15, generar_h15()), (SALIDA_H16, generar_h16()), (SALIDA_H17, generar_h17()), (SALIDA_H18, generar_h18()), (SALIDA_H19, generar_h19()), (SALIDA_H20, generar_h20()), (SALIDA_H21, generar_h21()), (SALIDA_H22, generar_h22())):
+    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H09, generar_h09()), (SALIDA_H08, generar_h08()), (SALIDA_H10, generar_h10()), (SALIDA_H11, generar_h11()), (SALIDA_H12, generar_h12()), (SALIDA_H13, generar_h13()), (SALIDA_H14, generar_h14()), (SALIDA_H15, generar_h15()), (SALIDA_H16, generar_h16()), (SALIDA_H17, generar_h17()), (SALIDA_H18, generar_h18()), (SALIDA_H19, generar_h19()), (SALIDA_H20, generar_h20()), (SALIDA_H21, generar_h21()), (SALIDA_H22, generar_h22()), (SALIDA_H23, generar_h23())):
         if len(sys.argv) > 1 and sys.argv[1] == "--verificar":
             if not (salida.exists() and salida.read_text() == sql): print("NO coincide:", salida.name); mal = 1
         else: salida.write_text(sql); print("generado", salida.relative_to(R), len(sql))
