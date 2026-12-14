@@ -38,12 +38,12 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     ok(cu.ro && cu.v.length > 3 && cu.hun === 'Juan Huésped', `${D}: con DPI trae su nombre aparte y fijo (${cu.v})`);
     await p.dblclick('#fRes [name=hunn]'); await p.waitForTimeout(80); ok(await p.evaluate(() => $('#fRes [name=hunn]').readOnly), `${D}: el nombre del DPI no se desbloquea`);
     await p.fill('#fRes [name=hud]', '2999888770101'); await p.waitForTimeout(900); ok((await p.evaluate(() => $('#fRes').hun.value)) === 'Juan Huésped', `${D}: escribir el documento del huésped no cambia su nombre`);
-    if (real) { await p.evaluate(() => { window.__MOCK.felHotel = false }); await p.fill('#fRes [name=hunit]', '1234567'); await p.waitForTimeout(1100);
+    if (real) { await p.evaluate(() => { window.__MOCK.felHotel = false }); await p.fill('#fRes [name=hunit]', '1234560'); await p.waitForTimeout(1100);
       ok(/aún no está activa/.test(await p.innerText('#fRes')) && await p.evaluate(() => !$('#fRes [name=hunn]').readOnly), `${D}: si la función aún no busca sin reserva, deja escribir el nombre`);
       await p.fill('#fRes [name=hunn]', 'EMPRESA ESCRITA');
       const hab = await p.evaluate(() => { const f = $('#fRes'), o = [...f.hab.options].find(x => x.value); if (o) { f.hab.value = o.value } return o && o.value });
       if (hab) { await p.evaluate(() => $('#fRes').requestSubmit()); await p.waitForTimeout(600);
-        ok(await p.evaluate(() => window.__db.huespedes.some(h => h.nombre === 'Juan Huésped' && h.nit === '1234567' && h.nit_nombre === 'EMPRESA ESCRITA')), `${D}: el huésped nuevo se guarda con su nombre y aparte el nombre del NIT`) } else ok(false, `${D}: sin habitación libre para la prueba`) }
+        ok(await p.evaluate(() => window.__db.huespedes.some(h => h.nombre === 'Juan Huésped' && h.nit === '1234560' && h.nit_nombre === 'EMPRESA ESCRITA')), `${D}: el huésped nuevo se guarda con su nombre y aparte el nombre del NIT`) } else ok(false, `${D}: sin habitación libre para la prueba`) }
     ok(!errs.length, `${D}: sin errores ${errs.join(' | ')}`); await ctx.close();
   }
   await b.close(); srv.close(); console.log(fallos ? `${fallos} FALLOS` : 'EDITAR HUESPED OK'); process.exit(fallos ? 1 : 0);

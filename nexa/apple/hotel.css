@@ -803,6 +803,8 @@ body.rp-abierto main{padding-right:356px}
 .cal7 .cal-h{padding:0 6px}
 .cal7 .cal-h small{display:none}
 
+/* v643 · estadía con la salida vencida (sigue en casa): la barra llega hasta hoy con borde rojo */
+.cal-b.cal-venc{box-shadow:inset 0 0 0 2px #ff3b30;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.18) 0 5px,transparent 5px 10px)}
 /* v642 · todo Hotel «tipo Excel» donde hay datos en filas (Carlos 14-dic-2026): filas de ~30 px, una línea por fila,
    columnas angostas, números alineados a la derecha; en el teléfono la tabla se desliza de lado en vez de esconder columnas */
 html body .tablewrap{overflow-x:auto}
