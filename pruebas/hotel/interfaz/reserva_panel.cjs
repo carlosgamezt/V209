@@ -34,7 +34,7 @@ const NOM = 'María Fernanda de los Ángeles Castañeda Hernández de Rodríguez
     await p.fill('#resPanel [name=hun]', NOM); await p.evaluate(() => { $('#huSug').hidden = true }); await p.waitForTimeout(150);
     const hh = await p.evaluate(() => { const t = $('#resPanel [name=hun]'); return [t.tagName, t.clientHeight, t.scrollHeight] });
     ok(hh[0] === 'TEXTAREA' && hh[2] <= hh[1] + 4 && hh[1] > 50, `${D}: el nombre largo se ve completo (${hh.join(' · ')})`);
-    await p.fill('#resPanel [name=hunit]', '1234567'); await p.waitForTimeout(1000);
+    await p.fill('#resPanel [name=hunit]', '1234560'); await p.waitForTimeout(1000);
     ok(await p.locator('#resPanel [name=hunn]').isVisible() && (real || (await p.inputValue('#resPanel [name=hunn]')).length > 3), `${D}: NIT con el nombre del contribuyente a la vista${real ? ' (búsqueda simulada sin servidor: se escribe)' : ' y lleno'}`);
     const tot = await p.evaluate(() => Number($('#fRes').dataset.tot)); const mitad = Math.round(tot * 50) / 100;
     ok(await p.inputValue('#resPanel [name=ant]') === '', `${D}: el anticipo empieza vacío`);
