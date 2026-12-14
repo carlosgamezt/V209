@@ -605,3 +605,34 @@ body.cpt .metric-sub{font-size:10px}
 body.cpt .columns .card{padding:12px;border-radius:14px}
 body.cpt .columns .card h3{font-size:15px;margin:0 0 6px}
 body.cpt .line{padding:6px 0;font-size:13.5px}
+/* v637 · «Llega ahora», reservación corta y check-in compacto */
+.head-acc{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ll-btn{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid #0071e3;background:#fff;color:#0066cc;font-size:14px;font-weight:600}
+.ll-noches{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:#f2f2f7;margin:4px 0 12px}
+.ll-noches small{display:block;font-size:12px;color:#6e6e73;font-weight:400}
+.ll-paso{display:flex;align-items:center;gap:8px}.ll-paso b{min-width:24px;text-align:center;font-size:17px;font-variant-numeric:tabular-nums}
+.ll-paso button{width:40px;height:40px;min-height:40px;padding:0;border-radius:10px;border:0;background:#fff;color:#0066cc;font-size:20px;font-weight:600}
+.ll-paso button:disabled{opacity:.45}
+.ll-tit{font-size:13px;font-weight:600;color:#6e6e73;margin:0 0 8px}
+.res-llega .rp-chips{margin-bottom:8px}
+.ll-habs{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-bottom:12px}
+.ll-hab{display:flex;flex-direction:column;align-items:center;gap:1px;min-height:64px;padding:8px 4px;border-radius:12px;border:1px solid #d2d2d7;background:#fff;color:#1d1d1f;line-height:1.2}
+.ll-hab b{font-size:16px}.ll-hab small{font-size:12px;color:#6e6e73;font-variant-numeric:tabular-nums}
+.ll-hab.on{border-color:#0071e3;background:#eef4fd;box-shadow:0 0 0 1px #0071e3 inset}
+.rp-cambiar{display:block;width:100%;min-height:44px;margin:0 0 10px;border-radius:12px;border:0;background:#f2f2f7;color:#0066cc;font-size:14px;font-weight:600;text-align:left;padding:0 14px}
+.ant-rap{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 12px}
+.ant-rap .rp-chip.on{background:#1d1d1f;color:#fff;border-color:#1d1d1f}
+.res-canal{margin:0 0 12px}.res-lbl{display:block;font-size:13px;font-weight:600;color:#6e6e73;margin:0 0 6px}
+.res-canal .rp-chip{min-height:36px}
+.res-mas{margin:0 0 10px;border-radius:12px;background:#f5f5f7;padding:0 12px}
+.res-mas summary{min-height:44px;display:flex;align-items:center;color:#0066cc;font-size:14px;font-weight:600;cursor:pointer;list-style:none}
+.res-mas summary::-webkit-details-marker{display:none}
+.res-mas[open]{padding-bottom:10px}
+#fRes .ci-pie{margin-top:12px}
+.cob-modos.cob-4{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cob-4 .cob-x{display:none}.cob-4.abre .cob-x{display:block}.cob-4.abre .cob-masm{display:none}
+.cob-4 .cob-modo span{font-size:13px;padding:6px 2px}
+.cob-masm{min-height:44px;padding:0 4px;border-radius:12px;border:1px solid #d2d2d7;background:#f2f2f7;color:#0066cc;font-size:13px;font-weight:600}
+.cob-pagado .cob-ok{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;background:#e8f6ee}
+.cob-pagado .cob-ok b{color:#1f7a35;font-size:15px}.cob-pagado .cob-ok small{color:#3a3a3c;font-size:13px}
+@media (max-width:700px){.heading .head-acc{width:100%;flex-wrap:nowrap}.heading .head-acc button{flex:1;min-height:46px;padding:0 10px;border-radius:999px;white-space:nowrap;font-size:14px}}

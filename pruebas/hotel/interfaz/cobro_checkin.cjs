@@ -19,11 +19,11 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     ok(await p.locator('#fIn [name=cm]').count() === 6, `${D}: el check-in ofrece Efectivo, Tarjeta, Transferencia, Depósito, Mixto y Después`);
     ok(await p.locator('#fIn [name=cm][value=Efectivo]').isChecked() && Number(await p.inputValue('#cobLineas [name=lq]')) === s0, `${D}: por omisión cobra el saldo completo en efectivo`);
     // transferencia: pide boleta y fecha
-    await p.click('#fIn .cob-modo:has-text("Transferencia")');
+    await p.click('#fIn .cob-modo:has(input[value=Transferencia])');
     ok(await p.locator('#cobLineas [name=lb]').isVisible() && await p.locator('#cobLineas [name=lf]').isVisible() && await p.locator('#cobLineas [name=lv]').count() === 1, `${D}: transferencia muestra boleta, fecha del pago y «ya está verificado»`);
     ok(await p.inputValue('#cobLineas [name=lf]') === await p.evaluate(() => HOY), `${D}: la fecha del pago empieza en hoy`);
     // mixto
-    await p.click('#fIn .cob-modo:has-text("Mixto")'); await p.waitForSelector('#cobLineas .cob-linea:nth-child(2)');
+    await p.click('#fIn .cob-masm'); await p.click('#fIn .cob-modo:has(input[value=Mixto])'); await p.waitForSelector('#cobLineas .cob-linea:nth-child(2)');
     ok(await p.locator('#cobLineas .cob-linea').count() === 2 && await p.locator('.cob-mas').isVisible(), `${D}: mixto abre dos formas de pago y permite agregar más`);
     const l = p.locator('#cobLineas .cob-linea');
     await l.nth(0).locator('[name=lq]').fill('300');
@@ -68,7 +68,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     ok(await p.evaluate(id => D().movs.find(m => m.reserva === id && m.metodo === 'Depósito bancario').verificado === true, rid) && !/Por verificar en el banco/.test(await p.innerText('body')), `${D}: «Verificar» marca el pago y desaparece de pendientes`);
     // «Después»: check-in sin cobro
     const rid2 = await p.evaluate(() => { const r = resH().find(r => r.pn <= HOY && ['confirmada', 'tentativa'].includes(r.estado)); if (!r) return null; r.pn = HOY; const h = habDe(r.hab); h.estado = 'disponible'; return r.id });
-    if (rid2) { await p.evaluate(id => checkin(id), rid2); await p.waitForSelector('#fIn .cobro-bloque'); await p.click('#fIn .cob-modo:has-text("Después")'); await p.click('#fIn [type=submit]'); await p.waitForSelector('#dlg .ci-fin'); ok(/Sin cobro ahora/.test(await p.innerText('#dlg')), `${D}: «Después» muestra «Sin cobro ahora» en la hoja final`); await p.click('#dlg .ci-ok'); await p.waitForFunction(() => !document.querySelector('#dlg').open);
+    if (rid2) { await p.evaluate(id => checkin(id), rid2); await p.waitForSelector('#fIn .cobro-bloque'); await p.click('#fIn .cob-masm'); await p.click('#fIn .cob-modo:has(input[value=Despues])'); await p.click('#fIn [type=submit]'); await p.waitForSelector('#dlg .ci-fin'); ok(/Sin cobro ahora/.test(await p.innerText('#dlg')), `${D}: «Después» muestra «Sin cobro ahora» en la hoja final`); await p.click('#dlg .ci-ok'); await p.waitForFunction(() => !document.querySelector('#dlg').open);
       if (process.env.DEPURA) console.log(await p.evaluate(id => JSON.stringify([D().reservas.find(r => r.id === id), D().movs.filter(m => m.reserva === id), document.querySelector('#hotErr') && document.querySelector('#hotErr').textContent]), rid2));
       ok(await p.evaluate(id => D().reservas.find(r => r.id === id).estado === 'en_casa' && D().movs.filter(m => m.reserva === id && !m.previo).length === 0, rid2), `${D}: «Después» hace el check-in sin cobrar`) }
     // llamada real simulada: lo que se envía al servidor
