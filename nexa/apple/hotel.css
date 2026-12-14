@@ -785,3 +785,10 @@ body.rp-abierto main{padding-right:356px}
 .res-qd{flex:1;min-width:0;text-align:left;border:0;background:none;padding:8px 6px;border-radius:8px;font:inherit;color:inherit;cursor:pointer}.res-qd:hover{background:#f5f5f7}
 .res-qd b{display:block;font-size:14.5px}.res-qd small{display:block;color:#6e6e73;font-size:12.5px;margin-top:1px}
 @media (max-width:650px){.fac-ftab>div,.fac-ftab>label{grid-template-columns:100px 1fr}.res-busca{max-width:none}}
+
+/* v640 · pagos por noche: las noches pagadas se pintan de verde; las que faltan conservan el color del estado */
+.cal-b.pp-t,.cal-b.pp-t:hover{background:#1f9d55}
+.cal-b.r-confirmada.pp-p,.cal-b.r-confirmada.pp-p:hover{background:linear-gradient(90deg,#1f9d55 0 calc(var(--pp) - 1px),#fff calc(var(--pp) - 1px) calc(var(--pp) + 1px),#7a5af8 calc(var(--pp) + 1px))}
+.cal-b.r-en_casa.pp-p,.cal-b.r-en_casa.pp-p:hover{background:linear-gradient(90deg,#1f9d55 0 calc(var(--pp) - 1px),#fff calc(var(--pp) - 1px) calc(var(--pp) + 1px),#0071e3 calc(var(--pp) + 1px))}
+.cal-b.pp-t:hover,.cal-b.pp-p:hover{filter:brightness(.94)}
+.cal-ley i.ley-pag{background:#1f9d55}
