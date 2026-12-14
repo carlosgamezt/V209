@@ -636,3 +636,68 @@ body.cpt .line{padding:6px 0;font-size:13.5px}
 .cob-pagado .cob-ok{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;background:#e8f6ee}
 .cob-pagado .cob-ok b{color:#1f7a35;font-size:15px}.cob-pagado .cob-ok small{color:#3a3a3c;font-size:13px}
 @media (max-width:700px){.heading .head-acc{width:100%;flex-wrap:nowrap}.heading .head-acc button{flex:1;min-height:46px;padding:0 10px;border-radius:999px;white-space:nowrap;font-size:14px}}
+/* v638 · reservar en la misma pantalla: selección en el calendario + panel compacto (PC a la derecha; teléfono desde abajo) */
+.cal-b.cal-sel{background:#1d1d1f;color:#fff;pointer-events:none;z-index:3;justify-content:space-between}
+#resPanel{position:fixed;top:0;right:0;bottom:0;width:340px;z-index:40;background:#fff;border-left:1px solid #e5e5ea;box-shadow:-12px 0 32px rgba(0,0,0,.08);overflow-y:auto;padding:12px 14px 0;font-size:14px}
+body.rp-abierto main{padding-right:356px}
+#resPanel .ci-cab h2{font-size:17px;margin:0}
+#resPanel .ci-x{width:30px;height:30px;min-height:30px;font-size:18px}
+#resPanel .rp-ayuda{font-size:12px;color:#6e6e73;margin:2px 0 8px;line-height:1.35}
+#resPanel .res-cols{display:block}
+#resPanel #resPick,#resPanel .rp-campos,#resPanel .grp-modo,#resPanel .pol,#resPanel .per-tope{display:none}
+#resPanel #resResumen{padding:8px 10px;font-size:12.5px;margin:0 0 8px;border-radius:10px}
+#resPanel #resResumen .desglose{display:none}
+#resPanel .hot-form label,#resPanel .res-lbl{font-size:12px;margin-bottom:6px}
+#resPanel .hot-form{gap:0}
+#resPanel input:not([type=checkbox]):not([type=radio]),#resPanel select,#resPanel textarea{min-height:38px;padding:6px 10px}
+#resPanel .grid2{gap:8px}
+#resPanel .num-step button{min-width:34px;min-height:36px}
+#resPanel .num-step{gap:4px}
+/* Carlos 14-dic: sin botones de anticipo ni de canal (el canal queda el último usado); anticipo = monto y al lado el % abonado */
+#resPanel .ant-rap,#resPanel .res-canal{display:none}
+#resPanel .res-extra{display:grid;grid-template-columns:minmax(0,1fr) 116px;column-gap:8px;align-items:end}
+#resPanel .res-extra>*{grid-column:1/-1}
+#resPanel .res-extra>.grid2:first-child{display:contents}
+#resPanel .res-extra label:has([name=ant]){grid-column:1;grid-row:1}
+#resPanel .ant-pct{grid-column:2;grid-row:1;margin:0 0 6px;padding:5px 8px;border-radius:10px;background:#f2f2f7;color:#6e6e73;font-size:12px;line-height:1.25;text-align:center;align-self:end;min-height:38px;display:flex;flex-direction:column;justify-content:center}
+#resPanel .ant-pct[hidden]{display:none}
+#resPanel .ant-pct b{display:block;font-size:14.5px;color:#1d1d1f}#resPanel .ant-pct small{display:block;font-size:11px}
+#resPanel .ant-pct.on{background:#fff4e0;color:#8a5a00}#resPanel .ant-pct.on b{color:#8a5a00}
+#resPanel .ant-pct.ok{background:#e8f6ee;color:#1f7a35}#resPanel .ant-pct.ok b{color:#1f7a35}
+#resPanel .ant-met{display:none}#resPanel .con-ant .ant-met{display:flex;flex-direction:column;align-items:stretch}
+#resPanel .res-extra label:has([name=ant]) input{font-size:16px}
+#resPanel .nw{white-space:nowrap}
+/* recuadro de noches: discreto pero notorio */
+#resPanel #resResumen{padding:0;background:none;border:0}
+#resPanel .rp-noches{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;background:#f5f8fc;border:1px solid #e1e9f4;color:#6e6e73;font-size:12.5px;font-weight:500}
+#resPanel .rp-noches>b{font-size:16px;font-weight:650;line-height:1;color:#0071e3;white-space:nowrap}
+#resPanel .rp-noches>span{display:flex;flex-wrap:wrap;column-gap:10px;row-gap:1px;border-left:1px solid #dbe4f0;padding-left:10px}
+#resPanel .rp-noches>span b{color:#1d1d1f;font-weight:600}
+#resPanel .ci-cab h2{white-space:normal;line-height:1.2}
+/* huésped: el campo crece con nombres largos */
+#resPanel textarea[name=hun]{resize:none;overflow:hidden;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}
+/* NIT + nombre del contribuyente siempre a la vista */
+#resPanel .nit-nom[hidden]{display:flex}
+#resPanel .nit-nom textarea{font-size:15px}
+/* PC: NIT, hora y notas a la vista (hay espacio); en el teléfono, plegados */
+#resPanel .res-mas.pc-abierto{background:none;padding:0}#resPanel .res-mas.pc-abierto>summary{display:none}
+#resPanel .res-mas{margin:0 0 8px}#resPanel .res-mas summary{min-height:36px;font-size:13px}
+#resPanel .hu-nota{font-size:12px;margin:4px 0}
+#resPanel .ci-pie{margin:8px -14px 0;padding:8px 14px calc(10px + env(safe-area-inset-bottom));bottom:0}
+#resPanel .ci-ok{min-height:44px;font-size:16px;border-radius:12px}
+#resPanel .ci-res{margin:0 0 6px;font-size:12.5px}
+@media (max-width:900px){
+  #resPanel{top:auto;left:0;width:auto;height:48vh;border-left:0;border-top:1px solid #e5e5ea;border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.16);padding:10px 14px 0}
+  body.rp-abierto main{padding-right:0;padding-bottom:50vh}
+  #resPanel .rp-ayuda{display:none}
+}
+#resPanel label:has([name=hud]),#resPanel label:has([name=huc]){display:none}
+/* orden del panel como el prototipo: huésped, personas, teléfono + NIT, anticipo */
+#resPanel .res-col{display:flex;flex-direction:column}
+#resPanel #resResumen{order:0;margin-bottom:8px}#resPanel .hu-busca,#resPanel #huFicha{order:1}#resPanel .res-per{order:2}#resPanel .hu-nuevo{order:3}#resPanel .res-extra{order:4}#resPanel #grpBox{order:5}
+#resPanel .hu-nota{display:none}
+#resPanel .hu-nuevo:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:8px}
+#resPanel .hu-nuevo>*{grid-column:1/-1}#resPanel .hu-nuevo>.grid2{display:contents}
+#resPanel .hu-nuevo label:has([name=hut]){grid-column:1}#resPanel .hu-nuevo label:has([name=hunit]){grid-column:2}
+#resPanel .num-step input{min-width:0;text-align:center}
+#resPanel .ci-ok{width:100%}
