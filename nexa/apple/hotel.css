@@ -701,3 +701,52 @@ body.rp-abierto main{padding-right:356px}
 #resPanel .hu-nuevo label:has([name=hut]){grid-column:1}#resPanel .hu-nuevo label:has([name=hunit]){grid-column:2}
 #resPanel .num-step input{min-width:0;text-align:center}
 #resPanel .ci-ok{width:100%}
+/* v639 · calendario: HOY con el día, mes arriba, ir a una fecha; panel: − / + noches, fechas tocables, total a cobrar, sobrante, hora a. m./p. m., editar */
+.cal-hoyt{display:block;color:#fff!important;font-weight:700;letter-spacing:.02em;font-size:9.5px!important;line-height:1.1}
+.cal-c.hoy{background:#eef5ff}
+.cal-meses{min-height:0!important;border-bottom:0!important}
+.cal-mes{padding:6px 6px 0;font-size:12px;font-weight:700;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:2px solid #0071e3;margin-top:4px}
+.cal-ir{position:relative;display:inline-grid;place-items:center;width:36px;height:36px;border-radius:10px;background:#f2f2f7;color:#0071e3;cursor:pointer;flex:none}
+.cal-ir svg{width:18px;height:18px}
+.cal-ir input,.rp-fec input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;cursor:pointer;min-height:0!important}
+.cal-ir input::-webkit-calendar-picker-indicator,.rp-fec input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;margin:0;padding:0;opacity:0;cursor:pointer}
+.cal-b.cal-sel.uno{justify-content:center;padding:0 4px}
+.cal-b.cal-fant{background:transparent!important;border:2px dashed #a09fd8;pointer-events:none;z-index:0}
+#resPanel .rp-nn{display:flex;align-items:center;gap:6px;flex:none}
+#resPanel .rp-nn button{width:28px;height:28px;min-height:28px!important;padding:0!important;border-radius:8px;border:1px solid #d6e2f1;background:#fff;color:#0071e3;font-size:17px;font-weight:600;line-height:1;display:grid;place-items:center}
+#resPanel .rp-nn button:disabled{opacity:.35}
+#resPanel .rp-noches>span:last-child{min-width:0}
+#resPanel .rp-fec{position:relative;display:inline-block;cursor:pointer;border-bottom:1px dashed currentColor}
+#resPanel .ci-res{text-align:left}
+#resPanel .rp-tt{display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:#1d1d1f;font-size:14px;font-weight:600}
+#resPanel .rp-tt b{font-size:24px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+#resPanel .rp-td{display:block;font-size:12px;color:#6e6e73;margin-top:1px}#resPanel .rp-td b{color:#1d1d1f}#resPanel .rp-td .rp-sob{color:#0b5cc7}
+#resPanel .ant-pct.sob{background:#e8f0ff;color:#0b5cc7}#resPanel .ant-pct.sob b{color:#0b5cc7;font-size:13.5px}
+#resPanel .rp-cam{margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#fff8e6;font-size:12.5px;color:#6e6e73;max-height:30vh;overflow:auto}
+#resPanel .rp-cam[hidden]{display:none}#resPanel .rp-cam b{color:#1d1d1f}#resPanel .rp-cam ul{margin:4px 0 0;padding-left:16px}
+#resPanel .rp-cam .rp-dif{display:block;margin-top:4px;font-weight:600;color:#8a5a00}
+#resPanel .rp-hora{display:grid;grid-template-columns:64px auto 64px 1fr;gap:6px;align-items:center}
+#resPanel .rp-hora select{padding:4px 6px!important}
+#resPanel .rp-ampm{display:flex;background:#f2f2f7;border-radius:10px;padding:3px;gap:2px}
+#resPanel .rp-ampm button{flex:1;min-height:32px!important;padding:0 6px!important;border:0;border-radius:8px;background:none;font-size:13px;font-weight:600;color:#6e6e73}
+#resPanel .rp-ampm button.on{background:#fff;color:#0071e3;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+#resPanel .rp-htxt{display:block;margin:2px 0 6px;font-size:12px}
+#resPanel .hu-tel{position:relative}
+#resPanel #telSug{position:absolute;left:0;top:100%;z-index:5;min-width:240px}
+#resPanel textarea.hu-fijo{background:#f5f5f7;cursor:default}
+.dlg-pie .btn-editar{color:#0071e3}
+@media (max-width:700px){#resPanel .rp-cam{max-height:18vh}}
+/* v639 · Ficha de la reservación compacta, filas bajas tipo hoja de cálculo (Carlos 14-dic). */
+.ficha-comp{border:1px solid #e5e5ea;border-radius:10px;overflow:hidden;margin:4px 0 0}
+.ficha-comp .line{min-height:0;padding:6px 12px;margin:0;font-size:14px;border-bottom:1px solid #e5e5ea}
+.ficha-comp .line:last-child{border-bottom:0}.ficha-comp .line:nth-child(even){background:#fafafc}
+.grp-ficha{padding:8px 10px;margin:0 0 10px}.grp-ftit{margin:0 0 6px}
+#fGrpNom{display:block;border:1px solid #d9e2ef;border-radius:8px;overflow:hidden;background:#fff}
+.grp-fnom{grid-template-columns:118px 1fr;gap:0;margin:0;border-bottom:1px solid #e5e5ea}
+.grp-fnom span{display:flex;align-items:baseline;gap:6px;padding:0 8px;border-right:1px solid #e5e5ea;height:100%;align-items:center}
+.grp-fnom span small{display:inline;font-size:11px}
+.grp-fnom input{min-height:0;height:30px;border:0;border-radius:0;padding:0 8px;font-size:14px;background:transparent;box-shadow:none}
+.grp-fnom input:focus{outline:2px solid #0071e3;outline-offset:-2px}
+.grp-fnom.yo{background:#eef5ff}
+#fGrpNom>button[type=submit]{display:block;width:100%;min-height:32px;margin:0;border:0;border-radius:0;font-size:13px}
+@media (max-width:650px){.grp-fnom{grid-template-columns:100px 1fr}.grp-fnom span{gap:4px;padding:0 6px}.grp-fnom span small{font-size:10px}}

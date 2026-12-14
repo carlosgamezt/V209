@@ -1,4 +1,4 @@
-/* Hotel v638 · reservar en la misma pantalla (Carlos 14-dic-2026): en el calendario de Reservaciones se toca la primera
+/* Hotel v638 (v639: hora con a. m./p. m. en .rp-hora; «Total a cobrar» fijo sin el %) · · reservar en la misma pantalla (Carlos 14-dic-2026): en el calendario de Reservaciones se toca la primera
    noche y luego la última; sale un panel (PC a la derecha, teléfono desde abajo) sin abrir la ventana «Nueva reservación».
    Panel: recuadro «N noches · Llega · Sale», huésped que crece con nombres largos, anticipo solo por monto con «Abonó N %»,
    sin botones de canal (queda el último usado), NIT + nombre del contribuyente, en PC hora y notas a la vista.
@@ -39,9 +39,9 @@ const NOM = 'María Fernanda de los Ángeles Castañeda Hernández de Rodríguez
     const tot = await p.evaluate(() => Number($('#fRes').dataset.tot)); const mitad = Math.round(tot * 50) / 100;
     ok(await p.inputValue('#resPanel [name=ant]') === '', `${D}: el anticipo empieza vacío`);
     await p.fill('#resPanel [name=ant]', String(mitad)); await p.waitForTimeout(150);
-    ok(/Abonó\s*50 %/.test(await p.locator('#antPct').innerText()) && /50 %/.test(await p.locator('#resTot').innerText()), `${D}: con la mitad del total dice «Abonó 50 %»`);
-    if (!movil) ok(await p.locator('#resPanel [name=hll]').isVisible() && await p.locator('#resPanel [name=no]').isVisible(), `${D}: hora y notas a la vista en PC`);
-    else ok(!(await p.locator('#resPanel [name=hll]').isVisible()), `${D}: en el teléfono hora y notas quedan plegadas`);
+    ok(/Abonó\s*50 %/.test(await p.locator('#antPct').innerText()), `${D}: con la mitad del total dice «Abonó 50 %»`);
+    if (!movil) ok(await p.locator('#resPanel .rp-hora').isVisible() && await p.locator('#resPanel [name=no]').isVisible(), `${D}: hora y notas a la vista en PC`);
+    else ok(!(await p.locator('#resPanel .rp-hora').isVisible()), `${D}: en el teléfono hora y notas quedan plegadas`);
     if (CAP) await p.screenshot({ path: `${CAP}/${K}.png` });
     const n0 = await p.evaluate(() => D().reservas.length);
     await p.evaluate(() => $('#resPanel [type=submit]').click()); await p.waitForTimeout(real ? 900 : 400);
