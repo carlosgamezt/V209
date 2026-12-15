@@ -17,9 +17,9 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     await p.click('#huFicha [data-act=huEditar]'); await p.waitForTimeout(100);
     await p.fill('#huFicha [data-he=nit]', '12345abc'); await p.click('#huFicha [data-act=huEditOk]'); await p.waitForTimeout(150);
     ok(/Revisa el NIT/.test(await p.innerText('#huEditErr')), `${D}: no acepta un NIT con letras`);
-    await p.fill('#huFicha [data-he=nit]', '4389174'); await p.fill('#huFicha [data-he=tel]', '5555-1234'); await p.click('#huFicha [data-act=huEditOk]'); await p.waitForTimeout(300);
-    ok(/NIT 4389174/.test(await p.innerText('#huFicha')) && /5555-1234/.test(await p.innerText('#huFicha')), `${D}: guarda el NIT y el teléfono y vuelve a la ficha`);
-    if (real) ok(await p.evaluate(id => { const h = window.__db.huespedes.find(x => x.id === id); return h.nit === '4389174' && h.telefono === '5555-1234' && window.__log.includes('update huespedes') }, id), `${D}: se guarda en hot.huespedes`);
+    await p.fill('#huFicha [data-he=nit]', '4389174'); await p.fill('#huFicha [data-he=tel]', '5555-1234'); /* v663: el teléfono queda «5555 1234» (espacio a los 4 dígitos) */ await p.click('#huFicha [data-act=huEditOk]'); await p.waitForTimeout(300);
+    ok(/NIT 4389174/.test(await p.innerText('#huFicha')) && /5555 1234/.test(await p.innerText('#huFicha')), `${D}: guarda el NIT y el teléfono y vuelve a la ficha`);
+    if (real) ok(await p.evaluate(id => { const h = window.__db.huespedes.find(x => x.id === id); return h.nit === '4389174' && h.telefono === '5555 1234' && window.__log.includes('update huespedes') }, id), `${D}: se guarda en hot.huespedes`);
     await p.click('#huFicha [data-act=huEditar]'); await p.click('#huFicha [data-act=huEditNo]'); await p.waitForTimeout(100);
     ok(/NIT 4389174/.test(await p.innerText('#huFicha')), `${D}: «Cancelar» vuelve sin cambios`);
     ok(await p.evaluate(() => $('#fRes').hu.value !== 'nuevo'), `${D}: la reservación sigue con el mismo huésped`);
