@@ -814,9 +814,50 @@ select jsonb_build_object('paso', 'hotel_h24_auditoria_casos',
   'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h24_auditoria_casos;
 """
     return s
+SALIDA_H26 = R / "supabase/auto/hotel_h26_factura_programada.sql"
+def generar_h26():
+    s = f"""-- NEXA HOTEL · H26 (factura programada: certificación sola a la hora de salida y WhatsApp al certificar, interruptor por hotel). GENERADO por hotel/herramientas/generar_auto.py desde migraciones probadas. NO EDITAR A MANO.
+-- Aditivo e idempotente; columnas nuevas en hot.politicas, tabla hot.fel_programadas (RLS), funciones solo del servidor y tarea pg_cron que solo llama a la función si hay algo listo. No cambia datos ni políticas existentes. No toca public ni FEL. Pedido de Carlos 2026-12-15.
+-- Una transacción; si cualquier comprobación falla, todo se deshace. Reversión: hotel/migraciones/H26_reversion.sql (conserva los datos, apaga la tarea).
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '100s';
+create temp table _g (clave text primary key, valor text) on commit drop;
+insert into _g select 'huella', {core.HUELLA};
+insert into _g select 'reservas', (select count(*)::text from hot.reservas);
+insert into _g select 'politicas', (select count(*)::text from hot.politicas);
+do $g$ begin
+  if to_regclass('hot.politicas') is null or to_regclass('hot.fel_envios') is null or to_regprocedure('hot.fel_contexto(bigint)') is null then raise exception 'Detenido: falta Hotel H05, H09 o H23'; end if;
+end $g$;
+-- ====== H26_factura_programada ======
+{cuerpo('H26_factura_programada')}
+"""
+    s += core.verificacion("huella")
+    s += """do $h$ begin
+  if (select valor from _g where clave = 'huella') is distinct from ((select core_verificar_fase0::jsonb ->> 'huella_estructura_public' from _core_v)) then raise exception 'DESHECHO: cambió el esquema public de NEXA'; end if;
+end $h$;
+do $hv$ declare n int; begin
+  if (select valor from _g where clave = 'reservas') is distinct from (select count(*)::text from hot.reservas) then raise exception 'DESHECHO: cambió el número de reservas'; end if;
+  if (select valor from _g where clave = 'politicas') is distinct from (select count(*)::text from hot.politicas) then raise exception 'DESHECHO: cambió el número de políticas'; end if;
+  if not (select relrowsecurity from pg_class where oid = 'hot.fel_programadas'::regclass) then raise exception 'DESHECHO: hot.fel_programadas sin RLS'; end if;
+  if has_function_privilege('authenticated', 'hot.fel_programadas_listas()', 'execute') or has_function_privilege('authenticated', 'hot.fel_programada_contexto(bigint)', 'execute') then raise exception 'DESHECHO: funciones del servidor ejecutables por personas'; end if;
+  if has_table_privilege('authenticated', 'hot.fel_programadas', 'DELETE') or has_column_privilege('authenticated', 'hot.fel_programadas', 'resultado', 'UPDATE') then raise exception 'DESHECHO: permisos de más en hot.fel_programadas'; end if;
+  select count(*) into n from pg_class c join pg_namespace s on s.oid = c.relnamespace, lateral aclexplode(c.relacl) a where s.nspname = 'hot' and a.grantee in (0::oid, 'anon'::regrole::oid);
+  if n > 0 then raise exception 'DESHECHO: anon o público con permisos en tablas de hot (%)', n; end if;
+  select count(*) into n from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'hot' and has_function_privilege('anon', p.oid, 'execute');
+  if n > 0 then raise exception 'DESHECHO: % funciones de hot ejecutables por anon', n; end if;
+end $hv$;
+commit;
+select jsonb_build_object('paso', 'hotel_h26_factura_programada',
+  'programadas', (select count(*) from hot.fel_programadas),
+  'hoteles_con_opcion', (select count(*) from hot.politicas where fac_programada),
+  'tarea_cada_minuto', (select count(*) from cron.job where jobname = 'hotel-fel-programada'),
+  'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h26_factura_programada;
+"""
+    return s
 if __name__ == "__main__":
     mal = 0
-    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H09, generar_h09()), (SALIDA_H08, generar_h08()), (SALIDA_H10, generar_h10()), (SALIDA_H11, generar_h11()), (SALIDA_H12, generar_h12()), (SALIDA_H13, generar_h13()), (SALIDA_H14, generar_h14()), (SALIDA_H15, generar_h15()), (SALIDA_H16, generar_h16()), (SALIDA_H17, generar_h17()), (SALIDA_H18, generar_h18()), (SALIDA_H19, generar_h19()), (SALIDA_H20, generar_h20()), (SALIDA_H21, generar_h21()), (SALIDA_H22, generar_h22()), (SALIDA_H23, generar_h23()), (SALIDA_H24, generar_h24()), (SALIDA_H25, generar_h25())):
+    for salida, sql in ((SALIDA, generar()), (SALIDA_H06, generar_h06()), (SALIDA_H07, generar_h07()), (SALIDA_H09, generar_h09()), (SALIDA_H08, generar_h08()), (SALIDA_H10, generar_h10()), (SALIDA_H11, generar_h11()), (SALIDA_H12, generar_h12()), (SALIDA_H13, generar_h13()), (SALIDA_H14, generar_h14()), (SALIDA_H15, generar_h15()), (SALIDA_H16, generar_h16()), (SALIDA_H17, generar_h17()), (SALIDA_H18, generar_h18()), (SALIDA_H19, generar_h19()), (SALIDA_H20, generar_h20()), (SALIDA_H21, generar_h21()), (SALIDA_H22, generar_h22()), (SALIDA_H23, generar_h23()), (SALIDA_H24, generar_h24()), (SALIDA_H25, generar_h25()), (SALIDA_H26, generar_h26())):
         if len(sys.argv) > 1 and sys.argv[1] == "--verificar":
             if not (salida.exists() and salida.read_text() == sql): print("NO coincide:", salida.name); mal = 1
         else: salida.write_text(sql); print("generado", salida.relative_to(R), len(sql))

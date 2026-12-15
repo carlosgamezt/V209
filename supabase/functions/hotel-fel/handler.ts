@@ -88,9 +88,12 @@ export function telefonoE164(t: unknown): string | null {
 }
 const motivoWa = (c: string) => c === "telefono_no_autorizado_en_prueba" ? "Ese teléfono no está autorizado en la cuenta de WhatsApp." : c === "no_tiene_whatsapp" ? "Ese número no tiene WhatsApp." : c === "ventana_24h_cerrada" ? "WhatsApp no permite el mensaje ahora (ventana de 24 h)." : `WhatsApp no aceptó el envío (${c}).`;
 
-export async function manejar(auth: string | null, cuerpo: string, d: Deps): Promise<Salida> {
+/** v663 · factura programada (H26): el SERVIDOR (función hotel-fel-programada, tarea pg_cron con secreto) certifica sin sesión de una persona. El contexto lo arma PostgreSQL
+ *  (hot.fel_programada_contexto: quien la programó o quien encendió la opción, con «caja.cobrar» activo); solo se permite «emitir». */
+export interface Programada { contexto(reserva: number): Promise<CtxHotel> }
+export async function manejar(auth: string | null, cuerpo: string, d: Deps, prog?: Programada): Promise<Salida> {
   const jwt = (auth ?? "").replace(/^Bearer\s+/i, "").trim();
-  if (!jwt) return { status: 401, json: { ok: false, error: "Inicia sesión de nuevo." } };
+  if (!jwt && !prog) return { status: 401, json: { ok: false, error: "Inicia sesión de nuevo." } };
   let b: Record<string, unknown>; try { b = JSON.parse(cuerpo || "{}"); } catch { return { status: 400, json: { ok: false, error: "Solicitud no válida." } }; }
   const accion = String(b.accion ?? ""), reserva = Number(b.reserva), hotel = Number(b.hotel);
   if (!["estado", "nit", "cui", "preparar", "certificar", "emitir", "conciliar", "descargar", "calentar", "whatsapp"].includes(accion)) return { status: 400, json: { ok: false, error: "Acción no válida." } };
@@ -98,11 +101,12 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
   const porHotel = (accion === "nit" || accion === "cui") && b.reserva == null && b.hotel != null;
   if (porHotel ? !Number.isSafeInteger(hotel) || hotel <= 0 : !Number.isSafeInteger(reserva) || reserva <= 0) return { status: 400, json: { ok: false, error: porHotel ? "Falta el hotel." : "Falta la reserva." } };
   if (porHotel && !d.contextoHotel) return { status: 400, json: { ok: false, error: "Falta la reserva." } };
+  if (prog && accion !== "emitir") return { status: 400, json: { ok: false, error: "Acción no válida." } };
   const t0 = performance.now();
   // con EdgeRuntime.waitUntil la medición se termina después de responder; sin él (pruebas) se espera aquí. Nunca falla hacia afuera.
   const segundoPlano = (p: Promise<unknown>): Promise<unknown> => { const q = p.catch(() => {}); if (d.enSegundoPlano) { d.enSegundoPlano(q); return Promise.resolve(); } return q; };
   let ctx: CtxHotel;
-  try { ctx = porHotel ? { ...(await d.contextoHotel!(jwt, hotel)), reserva_id: 0, codigo: "", estado: "", cargos: 0, saldo: 0, lineas: [] } : await d.contexto(jwt, reserva); }
+  try { ctx = prog ? await prog.contexto(reserva) : porHotel ? { ...(await d.contextoHotel!(jwt, hotel)), reserva_id: 0, codigo: "", estado: "", cargos: 0, saldo: 0, lineas: [] } : await d.contexto(jwt, reserva); }
   catch (e) {
     const m = String((e as Error)?.message ?? "");
     if (/HOTEL_NO_EXISTE|no encontrad/.test(m)) return { status: 404, json: { ok: false, error: porHotel ? "No encontramos ese hotel." : "No encontramos esa reserva." } };
