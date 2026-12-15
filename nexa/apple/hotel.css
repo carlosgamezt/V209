@@ -860,3 +860,15 @@ html body .cal7-libres::-webkit-scrollbar{display:none}
 html body .cal7-libres>b{display:inline;margin:0;font-size:13px;white-space:nowrap;flex:none}
 html body .cal7-libres>span{flex-wrap:nowrap;gap:5px}
 html body .cal7-libres .chip-f{padding:3px 9px;min-height:26px;font-size:12.5px;white-space:nowrap;flex:none}
+/* v655 · Reservaciones compacta (Carlos: «ya solo es compactar la pantalla»): filas de 36 px, sin etiqueta «Desde», menos aire entre bloques */
+html body .vh7{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+html body.v-res .res-top{margin:0 0 8px}
+html body.v-res .res-busca{margin:0 0 8px}
+html body.v-res .res-busca .res-bic{height:36px}
+html body.v-res .res-busca #resQ{min-height:36px;height:36px;border-radius:10px}
+html body.v-res .cal7-bar{margin-bottom:8px;gap:6px;align-items:center}
+html body.v-res .cal7-bar button{min-height:36px;min-width:36px;height:36px;padding:0}
+html body.v-res .cal7-bar input{min-height:36px;height:36px;padding-top:0;padding-bottom:0}
+html body.v-res .cal7-libres{margin-bottom:6px}
+html body.v-res .cal-ley.cal-ley7{margin:0 2px 6px;font-size:11.5px}
+@media(max-width:760px){html body.v-res #main{padding-top:10px}}
