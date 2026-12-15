@@ -16,7 +16,7 @@ window.PA_CONFIG = {
   /* v578 · C22: verificación en dos pasos EN PAUSA (Carlos 8-dic-2026); se reemplazará por un PIN de 4 dígitos. Reactivar: 'admin'. */
   mfaUi: false
 };
-</script><title>Nexa v654</title>
+</script><title>Nexa v655</title>
 <style>
 :root{--nexa-primary:#4654F5;--nexa-secondary:#747CF5;--nexa-background:#EDEEF9;--nexa-neutral:#D0D2DC;--nexa-surface:#FFFFFF;--nexa-text:#19191D;--nexa-text-secondary:#8B8D9B;--nexa-success:#79ED91;--nexa-danger:#FF5967;--nexa-logo-background:#C1FF72;--nexa-logo-symbol:#000000;--ink:#19191D;--mut:#8B8D9B;--line:#E7E8F3;--pri:#4654F5;--soft:#E8EAFF;--ok:#16a34a;--bad:#ef233c;--warn:#f59e0b}
 *{box-sizing:border-box}button,input,select,textarea{font-family:inherit}body{margin:0;font:14px/1.5 'Plus Jakarta Sans',Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(135deg,#f9fbff,#f1f6fd);color:var(--ink);letter-spacing:-.01em}
@@ -1536,6 +1536,7 @@ html:root body header.top:has(.nxav) #fcs{font-size:15px!important;height:40px!i
 /* v628 · Restaurantes: plato con opciones abre su hoja al tocarlo (sin opción marcada); notas rápidas según cocina o barra; celular sin desborde (barra de 8 secciones, montos en tarjetas); tiempo de comandas sin «NaN». */
 /* v635 · Usuarios: «Nueva contraseña» a varios (casillas + Seleccionar todos) y «Copiar todo»; el encargado solo restablece meseros, cocina, barra y caja (C28). */
 /* v634 · Usuarios: sin tope por ronda (15 o más de una vez) y el ENCARGADO también crea y ve usuarios (C27); entrada también en el perfil 👤. */
+/* v655 · Hotel: Reservaciones más compacta (filas de 36 px, sin etiqueta «Desde», menos aire). */
 /* v654 · Hotel: Reservaciones sin título, subtítulo ni recuadro de empresa arriba (Carlos 15-dic). */
 /* v653 · Hotel: check-out de estadías ya facturadas (la hoja ofrecía «Facturar lo pendiente» como botón principal porque aún no leía las facturas) y al recargar una app ya no vuelve a preguntar la empresa. */
 /* v652 · Indicador de carga ondulado en TODO Nexa (apple/nx-carga.js en las 9 apps): el gusano se pone solo junto a cada «Cargando…/Buscando…/Guardando…/Certificando…/Enviando…»; no cambia textos ni funciones; cero consultas; apagado nexa_carga_off=1 (Carlos 14-dic «Autorizo todo»). */
@@ -2342,7 +2343,7 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v594 · Vacaciones STG: programación de vacaciones del personal por sucursal (15 días hábiles sin domingos ni asuetos, goce + cobro, quién cubre con comodines sin choques, propuesta de la sucursal → supervisor programa → RR. HH. confirma). Tablas pa_vac_col y pa_vac (vacaciones_stg.sql). Interruptor: localStorage nx_vac=0. */
 /* v602 · Ausencias STG: la sucursal reporta o solicita ausencias por código de colaborador (personal de Vacaciones STG), el supervisor autoriza/rechaza y corrige con historial, «No se ha presentado» espera motivo, consolidado MENSUAL con Excel y correo por Outlook (Excel adjunto). Tablas pa_aus, pa_aus_foto y pa_aus_cfg (ausencias_stg.sql). Interruptor: localStorage nx_aus=0. */
 /* v603 · Teléfono: barra inferior estilo Apps (Inicio, Planes, Nuevo, Evidencias, Apps, Perfil); «Más» pasa a la pantalla Apps con un mosaico por sección (compacto, 4 por fila). PC sin cambios. Cero consultas nuevas. */
-const APP_VER='v654';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+const APP_VER='v655';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
