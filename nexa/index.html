@@ -16,7 +16,7 @@ window.PA_CONFIG = {
   /* v578 · C22: verificación en dos pasos EN PAUSA (Carlos 8-dic-2026); se reemplazará por un PIN de 4 dígitos. Reactivar: 'admin'. */
   mfaUi: false
 };
-</script><title>Nexa v648</title>
+</script><title>Nexa v649</title>
 <style>
 :root{--nexa-primary:#4654F5;--nexa-secondary:#747CF5;--nexa-background:#EDEEF9;--nexa-neutral:#D0D2DC;--nexa-surface:#FFFFFF;--nexa-text:#19191D;--nexa-text-secondary:#8B8D9B;--nexa-success:#79ED91;--nexa-danger:#FF5967;--nexa-logo-background:#C1FF72;--nexa-logo-symbol:#000000;--ink:#19191D;--mut:#8B8D9B;--line:#E7E8F3;--pri:#4654F5;--soft:#E8EAFF;--ok:#16a34a;--bad:#ef233c;--warn:#f59e0b}
 *{box-sizing:border-box}button,input,select,textarea{font-family:inherit}body{margin:0;font:14px/1.5 'Plus Jakarta Sans',Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(135deg,#f9fbff,#f1f6fd);color:var(--ink);letter-spacing:-.01em}
@@ -1536,6 +1536,7 @@ html:root body header.top:has(.nxav) #fcs{font-size:15px!important;height:40px!i
 /* v628 · Restaurantes: plato con opciones abre su hoja al tocarlo (sin opción marcada); notas rápidas según cocina o barra; celular sin desborde (barra de 8 secciones, montos en tarjetas); tiempo de comandas sin «NaN». */
 /* v635 · Usuarios: «Nueva contraseña» a varios (casillas + Seleccionar todos) y «Copiar todo»; el encargado solo restablece meseros, cocina, barra y caja (C28). */
 /* v634 · Usuarios: sin tope por ronda (15 o más de una vez) y el ENCARGADO también crea y ve usuarios (C27); entrada también en el perfil 👤. */
+/* v649 · Nexa abre directo en la última app usada (Hotel, Restaurantes, Pisos, Herrería) y en la última empresa elegida; «‹ NEXA» vuelve a Apps y ahí se elige. «Salir» la olvida. Sin consultas nuevas. */
 /* v648 · NEXA Hotel más fluido (Carlos 14-dic): la carga del hotel pide sus datos en paralelo (~6 esperas seguidas → 2) y después de confirmar, cobrar, check-in/out, consumos, traslados o anulaciones se leen solo las reservaciones tocadas (≈5 consultas en vez de ~15). Mismas consultas, ninguna nueva. */
 /* v647 · NEXA Hotel: «Factura certificada» compacta (filas tipo Excel, número y serie en una línea, botones en cuadrícula) y nombre de la SAT sin comas (Carlos 14-dic). */
 /* v645 · NEXA Hotel: la ficha de una reservación en casa trae «Ver estadía» y «Check-out» (Carlos 14-dic). */
@@ -1645,7 +1646,7 @@ window.nxApps=function(modo,btn){cerrar('nxpf');cerrar('nxap');const full=modo==
  d.innerHTML=full?`<div class="nxapbox"><div class="nxtop"><img src="icon-192.png?v=473" alt=""><b>Nexa</b><button type="button" class="nxav" data-pf aria-label="Mi cuenta">${ini()}</button></div><h1>Apps</h1><p class="nxhi">${nom?'Hola, '+E(nom)+'. ':''}Elige con qué quieres trabajar.</p>${tiles(false,true)}</div>`
   :`<div class="nxdim"></div><div class="nxapbox"><div class="nxgrab"></div><h3 class="nxh3">Tus apps</h3>${tiles(true)}</div>`;
  document.body.appendChild(d);posicion(d,btn);
- d.addEventListener('click',ev=>{const t=ev.target;if(t.closest('[data-pf]')){nxPerfil(t.closest('[data-pf]'));return}const a=t.closest('.nxapp');if(a&&a.dataset.v){cerrar('nxap');navTo(a.dataset.v);return}if(a){const x=lista().find(z=>z.k===a.dataset.k);if(x&&x.u){try{sessionStorage.setItem('nx_desde_apps','1')}catch(_){}location.href=x.u;return}cerrar('nxap');return}if(t.classList.contains('nxdim'))cerrar('nxap')});
+ d.addEventListener('click',ev=>{const t=ev.target;if(t.closest('[data-pf]')){nxPerfil(t.closest('[data-pf]'));return}const a=t.closest('.nxapp');if(a&&a.dataset.v){nxUlt(null);cerrar('nxap');navTo(a.dataset.v);return}if(a){const x=lista().find(z=>z.k===a.dataset.k);if(x&&x.u){try{sessionStorage.setItem('nx_desde_apps','1')}catch(_){}nxUlt(/^(hotel|restaurante|pisos|herreria)\.html$/.test(x.u)?x.u:null);location.href=x.u;return}nxUlt(null);cerrar('nxap');return}if(t.classList.contains('nxdim'))cerrar('nxap')});
  document.addEventListener('keydown',esc);const f=d.querySelector('.nxapp');if(f&&!full)try{f.focus({preventScroll:true})}catch(_){}};
 window.nxPerfil=function(btn){cerrar('nxpf');const d=document.createElement('div');d.id='nxpf';d.style.cssText='position:fixed;inset:0';d.setAttribute('role','dialog');d.setAttribute('aria-label','Mi cuenta');
  const st=matchMedia('(display-mode: standalone)').matches||navigator.standalone;const pon=typeof Push!=='undefined'&&!!Push.on;const mfa=typeof MFA!=='undefined'&&!!(MFA.ok&&MFA.ok());
@@ -1663,7 +1664,9 @@ window.nxPerfil=function(btn){cerrar('nxpf');const d=document.createElement('div
   cerrar('nxpf');if(k==='push'){pon?Push.disableSafe():Push.enable()}else if(k==='inst'){window.pwaInstall&&pwaInstall()}else if(k==='mfa'){mfaOpen()}else if(k==='salir'){logout()}});
  document.addEventListener('keydown',esc)};
 /* Al entrar: quien tiene 2 o más apps ve la pantalla Apps una vez por sesión; desde Hotel/Gastos/CORE se vuelve con #apps. */
-window.nxAppsAuto=function(){try{if(!nxAppsVarias()||typeof me==='undefined'||!me)return;const h=location.hash==='#apps';if(h)history.replaceState(null,'',location.pathname+location.search);
+/* v649 · última app abierta: se guarda al entrar a Hotel/Restaurantes/Pisos/Herrería y se olvida al volver a Apps o elegir Planes */
+window.nxUlt=u=>{try{u?localStorage.setItem('nx_ultima',u):localStorage.removeItem('nx_ultima')}catch(_){}};
+window.nxAppsAuto=function(){try{if(!nxAppsVarias()||typeof me==='undefined'||!me)return;const h=location.hash==='#apps';if(h){nxUlt(null);history.replaceState(null,'',location.pathname+location.search)}
  if(!h&&(sessionStorage.getItem('nx_apps')===String(me.id)||view!=='dash'||(typeof cur!=='undefined'&&cur)))return;sessionStorage.setItem('nx_apps',String(me.id));if(!document.getElementById('nxap'))nxApps('full')}catch(_){}};
 })();
 </script><style></style><style id="mejoras-auditoria">/* v575 · Mejoras de la auditoría (estilo Apple fijo: Inter, #0071e3, punto de color + texto, sin píldoras) */
@@ -2307,7 +2310,9 @@ html[data-tema=oscuro]:root body .aw .kc-SR{background:#7a4b2a24!important;color
 html[data-tema=oscuro]:root body .aw .kf-SR{background:#7a4b2a2b!important;color:#b29783!important}
 html[data-tema=oscuro]:root body .aw .kp-SR{box-shadow:inset 0 0 0 1px #7a4b2a88!important;color:#b69c8a!important}
 html:root:root body .aw .lg.z{opacity:1!important}html:root:root body .aw .lg.z span:not(.k),html:root:root body .aw .lg.z b{color:var(--a-mu)!important}
-</style></head><body><script>/* v530: tras «Salir» (Hotel u otra app) se borra cualquier sesión guardada antes de arrancar, para no volver a entrar sola */try{const t=+localStorage.getItem('nx_salio');if(t){localStorage.removeItem('nx_salio');if(Date.now()-t<300000)Object.keys(localStorage).filter(k=>/^sb-.*-auth-token/.test(k)).forEach(k=>localStorage.removeItem(k))}}catch(_){}
+</style></head><body><script>/* v530: tras «Salir» (Hotel u otra app) se borra cualquier sesión guardada antes de arrancar, para no volver a entrar sola */try{const t=+localStorage.getItem('nx_salio');if(t){localStorage.removeItem('nx_salio');localStorage.removeItem('nx_ultima');if(Date.now()-t<300000)Object.keys(localStorage).filter(k=>/^sb-.*-auth-token/.test(k)).forEach(k=>localStorage.removeItem(k))}}catch(_){}
+/* v649 · Nexa abre directo en la última app que se usó (Carlos 14-dic: «mantener esa aplicación abierta»). Solo al abrir Nexa (no al volver con #apps ni al recargar en la misma sesión) y solo con sesión guardada. Desde la app, «‹ NEXA» lleva a Apps y ahí se elige. */
+try{const u=localStorage.getItem('nx_ultima');if(u&&!location.hash&&!sessionStorage.getItem('nx_ult_ya')&&/^(hotel|restaurante|pisos|herreria)\.html$/.test(u)&&Object.keys(localStorage).some(k=>/^sb-.*-auth-token$/.test(k))){sessionStorage.setItem('nx_ult_ya','1');sessionStorage.setItem('nx_desde_apps','1');sessionStorage.setItem('nx_reanuda',u.replace('.html',''));location.replace(u)}else sessionStorage.setItem('nx_ult_ya','1')}catch(_){}
 /* Fechas visibles siempre como dd/mm/aaaa */
 (function(){const re=/\b(\d{4})-(\d{2})-(\d{2})\b/g,fix=n=>{if(n.nodeType===3){const v=n.nodeValue;re.lastIndex=0;if(re.test(v)){re.lastIndex=0;n.nodeValue=v.replace(re,'$3/$2/$1')}re.lastIndex=0;return}if(n.nodeType!==1)return;const t=n.tagName;if(t==='SCRIPT'||t==='STYLE'||t==='TEXTAREA'||t==='INPUT')return;n.childNodes.forEach(fix)};
 new MutationObserver(ms=>{ms.forEach(m=>{m.addedNodes.forEach(fix);if(m.type==='characterData')fix(m.target)})}).observe(document.documentElement,{childList:true,subtree:true,characterData:true});fix(document.body)})();</script>
@@ -2333,7 +2338,7 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v594 · Vacaciones STG: programación de vacaciones del personal por sucursal (15 días hábiles sin domingos ni asuetos, goce + cobro, quién cubre con comodines sin choques, propuesta de la sucursal → supervisor programa → RR. HH. confirma). Tablas pa_vac_col y pa_vac (vacaciones_stg.sql). Interruptor: localStorage nx_vac=0. */
 /* v602 · Ausencias STG: la sucursal reporta o solicita ausencias por código de colaborador (personal de Vacaciones STG), el supervisor autoriza/rechaza y corrige con historial, «No se ha presentado» espera motivo, consolidado MENSUAL con Excel y correo por Outlook (Excel adjunto). Tablas pa_aus, pa_aus_foto y pa_aus_cfg (ausencias_stg.sql). Interruptor: localStorage nx_aus=0. */
 /* v603 · Teléfono: barra inferior estilo Apps (Inicio, Planes, Nuevo, Evidencias, Apps, Perfil); «Más» pasa a la pantalla Apps con un mosaico por sección (compacto, 4 por fila). PC sin cambios. Cero consultas nuevas. */
-const APP_VER='v648';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+const APP_VER='v649';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
@@ -3466,7 +3471,7 @@ async function mfaVerify(quitar){const c=await mfaCode();if(!c)return;if(quitar&
  if(err){const e=$('#mfae');if(e)e.textContent='Código incorrecto o vencido. Revisa que la hora del celular sea automática e inténtalo con el código nuevo.';return}
  if(quitar){const r=await Supa.sb.auth.mfa.unenroll({factorId:MFA.fid});if(r.error){const e=$('#mfae');if(e)e.textContent='No se pudo desactivar. Inténtalo de nuevo.';return}try{nxLog('mfa: verificación en dos pasos desactivada')}catch(_){}toast('Verificación en dos pasos desactivada');mfaLoad('Verificación en dos pasos desactivada.');return}
  try{nxLog('mfa: sesión verificada (nivel 2)')}catch(_){}toast('Sesión verificada');mfaLoad('Sesión verificada (nivel 2).')}
-function logout(){window.__lo=1;window.VH&&(VH.length=0);pendSend(false,true);if(Supa.on){const fin=()=>{if(!me)return;Up.resumed=false;Supa.cleanup();me=null;db=null;view='dash';cur=null;pnOpen=false;render()};
+function logout(){window.__lo=1;try{localStorage.removeItem('nx_ultima')}catch(_){}window.VH&&(VH.length=0);pendSend(false,true);if(Supa.on){const fin=()=>{if(!me)return;Up.resumed=false;Supa.cleanup();me=null;db=null;view='dash';cur=null;pnOpen=false;render()};
   Promise.resolve().then(()=>Supa.sb.auth.signOut({scope:'local'})).catch(()=>Supa.sb.auth.signOut({scope:'local'})).catch(()=>{}).finally(()=>nxSinSesion());setTimeout(()=>{nxSinSesion();fin()},1500);return}sessionStorage.removeItem('pa_me');me=null;render()}
 window.BACKV=null;const verPlan=id=>{try{if(me&&me.role==='sucursal'&&db){let ch=0;db.notifs.forEach(n=>{if(n.pid===id&&n.to.includes(me.id)&&!n.read.includes(me.id)){n.read.push(me.id);ch=1}});if(ch)save()}}catch(e){}window.BACKV=view!=='plans'?view:null;view='plans';open_(id)},backPlan=()=>{if(window.BACKV){view=window.BACKV;window.BACKV=null}open_(null)},atras=()=>{backPlan()};
 window.VH=[];const go=v=>{VH.length=0;try{document.querySelectorAll('aside.open').forEach(x=>x.classList.remove('open'))}catch(e){}window.PKALL=0;window.BACKV=null;window.PQ='';window.PK='';const _chg=v!==view;view=v;cur=null;pnOpen=false;if(_chg){try{window.scrollTo(0,0)}catch(e){}}render();if(_chg){try{window.scrollTo(0,0)}catch(e){}}try{window.__navSync&&__navSync()}catch(e){}},navTo=v=>{window.__nxApB=0;try{if(me&&v!==view&&VIEWS[view]){const S=window.__VS||(window.__VS=[]);if(S[S.length-1]!==view)S.push(view);if(S.length>20)S.shift()}}catch(e){}try{window.__mv=null;document.querySelectorAll('aside.open').forEach(x=>x.classList.remove('open'))}catch(e){}if(v===view&&!cur&&!pnOpen&&me){const up=e=>{try{e.scrollTo({top:0,behavior:'smooth'})}catch(_){e.scrollTop=0}};up(window);document.querySelectorAll('main,#app').forEach(e=>{if(e.scrollTop>0)up(e)});return}go(v)},open_=id=>{cur=id;const p=id&&db.plans.find(x=>x.id===id);if(p&&me.role==='sucursal'&&!p.readAt){p.readAt=Date.now();p.readBy=me.name;save()}render()};
