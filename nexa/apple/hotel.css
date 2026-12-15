@@ -545,6 +545,8 @@ button.chip-f:hover{border-color:#c7c7cc}
 .ci-ck.ok{background:#e6f6ec;color:#16723d}.ci-ck.pend{background:#fdecee;color:#a8262f}.ci-ck.av{background:#fff2dd;color:#8a5200}
 .ci-acc{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:14px}
 .ci-acc>span{min-width:0}
+.ci-acc>.ns-sel{flex:none;width:22px;height:22px;margin:0}.ci-acc>.ns-sel+span{flex:1}
+.ns-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0 2px;flex-wrap:wrap}.ns-bar .chk{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;color:var(--nexa-ink)}.ns-bar .chk input{width:20px;height:20px;min-height:0;flex:none}.ns-lista{max-height:40vh;overflow:auto;margin:6px 0 10px}
 .ci-bts{display:flex;gap:6px;flex:none}
 .ok-txt{color:#16723d}.av-txt{color:#8a5200}.debe{color:var(--nexa-ink)}
 .avance{display:block;height:6px;background:#ececf0;border-radius:6px;overflow:hidden;margin-top:6px}
