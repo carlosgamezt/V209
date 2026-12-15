@@ -212,7 +212,8 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
       const r = await enviarWa(doc, tel, false);
       return { status: r.status, json: r.ok ? { ok: true, enviado: true, telefono: telefonoVisible(tel), enviados: r.enviados, maximo: MAX_WHATSAPP } : { ok: false, error: r.error, ...(r.codigo ? { codigo: r.codigo } : {}), ...(r.enviados != null ? { enviados: r.enviados, maximo: MAX_WHATSAPP } : {}) } };
     }
-    if (!["en_casa", "salida"].includes(ctx.estado)) return { status: 409, json: { ok: false, error: "Solo se factura una reserva en casa o con salida." } };
+    // v661 · no show (decisión de Carlos 15-dic-2026): la noche que se retiene del anticipo se factura como hospedaje
+    if (!["en_casa", "salida", "no_show"].includes(ctx.estado)) return { status: 409, json: { ok: false, error: "Solo se factura una reserva en casa, con salida o no presentada (la noche retenida)." } };
     if (!(Number(ctx.cargos) > 0) || !ctx.lineas.length) return { status: 409, json: { ok: false, error: "La cuenta no tiene cargos para facturar." } };
     // preparar (y «emitir» = preparar + certificar en UNA llamada, como «certificar-todo» de NEXA FEL: un viaje menos; mismas garantías y misma confirmación explícita)
     const prepararDoc = async () => {
