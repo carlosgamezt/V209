@@ -832,3 +832,13 @@ html body .people .person-row td{padding:5px 10px}
 html body .people .person-row td.num,html body .people .person-row td.xl-acc{text-align:right}
 html body .card .line button{min-height:30px;padding:4px 14px;font-size:13px}
 @media(max-width:820px){html body .people .person-row td{padding:5px 8px}html body .card .line button{min-height:34px}}
+
+/* v647 · «Factura certificada» compacta */
+.fel-comp .line b{text-align:right;overflow-wrap:anywhere}
+.fel-comp .fel-aut{flex-wrap:wrap}.fel-comp .fel-aut small{font-size:11px;color:var(--nexa-muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right;flex:1;min-width:0}
+.fel-grid p.hot-ro{margin:10px 0 4px;font-size:12px}
+.fel-grid>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.fel-grid>div:first-of-type{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fel-grid button{min-height:34px;padding:4px 6px;font-size:13px;border-radius:9px;white-space:nowrap}
+@media(max-width:650px){.fel-grid>div{grid-template-columns:repeat(2,minmax(0,1fr))}.fel-grid>div:first-of-type{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.fel-comp .line{flex-wrap:nowrap;align-items:center}.fel-comp .line>span{flex:none}
