@@ -1,6 +1,6 @@
 // Supabase simulado para el modo real de NEXA Hotel (solo pruebas locales; reglas mínimas del servidor H00–H05)
 window.PA_CONFIG={url:'https://simulado.invalid',key:'simulada'};
-(function(){const M=window.__MOCK||{};const db=window.__db={hoteles:[],modulos:[],tipos_habitacion:[],habitaciones:[],reservas:[],huespedes:[],consumos:[],cajas:[],movimientos:[],politicas:[],temporadas:[],tarifas:[],fel_documentos:[],fel_operaciones:[],cierres_dia:[],fel_envios:[]};let seq=100;const hoy=new Date().toISOString().slice(0,10);
+(function(){const M=window.__MOCK||{};const db=window.__db={hoteles:[],modulos:[],tipos_habitacion:[],habitaciones:[],reservas:[],huespedes:[],consumos:[],cajas:[],movimientos:[],politicas:[],temporadas:[],tarifas:[],fel_documentos:[],fel_operaciones:[],cierres_dia:[],fel_envios:[],fel_programadas:[]};let seq=100;const hoy=new Date().toISOString().slice(0,10);
   const add=(t,r)=>{r.id=++seq;db[t].push(r);return r};
   if(!M.vacio){const h=add('hoteles',{empresa_id:'E1',nombre:'Hotel Real Uno',direccion:'Zona 1',activo:true});add('hoteles',{empresa_id:'E1',nombre:'Hotel Real Dos',direccion:null,activo:true});
     const m=add('modulos',{empresa_id:'E1',hotel_id:h.id,nombre:'Torre Norte',niveles:2,orden:0,activo:true});
@@ -10,7 +10,7 @@ window.PA_CONFIG={url:'https://simulado.invalid',key:'simulada'};
     add('reservas',{empresa_id:'E1',hotel_id:h.id,codigo:'R-00001',huesped_id:hu.id,habitacion_id:db.habitaciones[0].id,primera_noche:hoy,ultima_noche:hoy,adultos:2,ninos:0,estado:'en_casa',total_hospedaje:500})}
   window.__log=[];
   function B(t){const q={t,f:[],op:'select'};const b={single(){q.single=true;return b},select(c){q.cols=c;return b},insert(r){q.op='insert';q.rows=[].concat(r);return b},update(o){q.op='update';q.set=o;return b},
-    eq(k,v){q.f.push(r=>r[k]===v);return b},is(k,v){q.f.push(r=>(r[k]??null)===v);return b},in(k,v){q.f.push(r=>v.includes(r[k]));return b},gte(k,v){q.f.push(r=>r[k]>=v);return b},order(){return b},limit(){return b},or(e){window.__or=e;const cs=e.split(',').map(c=>{const m=c.match(/^(\w+)\.ilike\.\*(.*)\*$/);return m&&[m[1],m[2].toLowerCase()]}).filter(Boolean);q.f.push(r=>cs.some(([k,v])=>String(r[k]??'').toLowerCase().includes(v)));return b},
+    eq(k,v){q.f.push(r=>r[k]===v);return b},neq(k,v){q.f.push(r=>r[k]!==v);return b},is(k,v){q.f.push(r=>(r[k]??null)===v);return b},in(k,v){q.f.push(r=>v.includes(r[k]));return b},gte(k,v){q.f.push(r=>r[k]>=v);return b},order(){return b},limit(){return b},or(e){window.__or=e;const cs=e.split(',').map(c=>{const m=c.match(/^(\w+)\.ilike\.\*(.*)\*$/);return m&&[m[1],m[2].toLowerCase()]}).filter(Boolean);q.f.push(r=>cs.some(([k,v])=>String(r[k]??'').toLowerCase().includes(v)));return b},
     then(res,rej){const v=run(q);/* M.lat: latencia simulada por consulta (prueba de fluidez) */return(M.lat?new Promise(z=>setTimeout(z,M.lat)):Promise.resolve()).then(()=>v).then(res,rej)}};return b}
   function run(q){window.__log.push(q.op+' '+q.t);
     if(M.sinH01&&q.t!=='habitaciones')return{data:null,error:{code:'42P01',message:'relation "hot.'+q.t+'" does not exist'}};
@@ -35,7 +35,7 @@ window.PA_CONFIG={url:'https://simulado.invalid',key:'simulada'};
     if(q.op==='update'){if(M.rechazarUpdate)return{data:null,error:{code:'42501',message:'HOTEL_SIN_PERMISO: solo quien gestiona habitaciones cambia código'}};const rows=T.filter(r=>q.f.every(f=>f(r)));
       if(q.t==='movimientos'&&q.set.anulado){if(!(q.set.motivo_anulacion||'').trim())return{data:null,error:{code:'23514',message:'HOTEL_MOTIVO: anular un recibo requiere motivo'}};if(rows.some(m=>db.cajas.some(c=>c.id===m.caja_id&&c.cerrada_en)))return{data:null,error:{code:'23514',message:'HOTEL_CAJA_CERRADA: el turno de ese recibo ya se cerró; no se puede anular'}}}
       if(q.t==='cajas')rows.forEach(c=>{const ef=db.movimientos.filter(m=>m.caja_id===c.id&&!m.anulado&&m.metodo==='Efectivo').reduce((a,m)=>a+(['anticipo','pago','deposito'].includes(m.tipo)?m.monto:['devolucion','devolucion_deposito'].includes(m.tipo)?-m.monto:0),0);c.esperado=Number(c.fondo)+ef;c.cerrada_en=new Date().toISOString();c.diferencia=q.set.contado-c.esperado});
-      rows.forEach(r=>Object.assign(r,q.set));return{data:null,error:null}}}
+      rows.forEach(r=>Object.assign(r,q.set));return{data:q.cols?(q.single?rows[0]||null:rows):null,error:null}}}
   const cuenta=id=>{const r=db.reservas.find(x=>x.id===id),c=db.consumos.filter(x=>x.reserva_id===id&&!x.anulado).reduce((a,x)=>a+x.monto,0),ms=db.movimientos.filter(x=>x.reserva_id===id&&!x.anulado);const pag=ms.reduce((a,m)=>a+(['anticipo','pago','aplica_deposito'].includes(m.tipo)?m.monto:m.tipo==='devolucion'?-m.monto:0),0),dep=ms.reduce((a,m)=>a+(m.tipo==='deposito'?m.monto:['aplica_deposito','devolucion_deposito'].includes(m.tipo)?-m.monto:0),0);const car=Number(r.total_hospedaje)+c;return{cargos:car,pagado:pag,saldo:car-pag,dep}};
   window.__cuenta=cuenta;
   const E=(m,c='23514')=>({data:null,error:{code:c,message:m}});

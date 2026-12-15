@@ -878,3 +878,14 @@ html body.v-res .cal-ley.cal-ley7{margin:0 2px 6px;font-size:11.5px}
 .cal-b.cal-otro{background:#ffe3ee;color:#b0124f;border:2px solid #ff2d78;pointer-events:none;z-index:4;font-weight:700}
 .rp-pres{background:#ffe3ee;color:#8a0f3e;border:1px solid #ff9ec0;border-radius:12px;padding:9px 11px;font-size:13px;line-height:1.4;margin:0 0 10px}
 .rp-pres b{color:#b0124f}
+/* v663 · factura programada (ficha de la reservación y Caja → Facturas) */
+.mal-txt{color:#c4001a}
+.prog-f{margin:8px 0 0}
+.prog-c{padding:8px 10px;border-radius:10px;background:#e8f1fc;border:1px solid #cfe0f7}
+.prog-c>b{display:block;font-size:14px;color:#0066cc}
+.prog-c>small{display:block;font-size:12.5px;color:#6e6e73;margin-top:2px;line-height:1.4}
+.prog-c.ok{background:#e8f6ee;border-color:#cbe8d6}.prog-c.ok>b{color:#16723d}
+.prog-c.mal{background:#ffebee;border-color:#f7cdd3}.prog-c.mal>b{color:#c4001a}
+.prog-acc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.prog-acc input{width:auto;flex:0 1 150px;min-width:0;min-height:36px;margin:0}
+.prog-tab td{white-space:nowrap}
