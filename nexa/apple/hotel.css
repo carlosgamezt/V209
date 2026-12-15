@@ -842,3 +842,21 @@ html body .card .line button{min-height:30px;padding:4px 14px;font-size:13px}
 .fel-grid button{min-height:34px;padding:4px 6px;font-size:13px;border-radius:9px;white-space:nowrap}
 @media(max-width:650px){.fel-grid>div{grid-template-columns:repeat(2,minmax(0,1fr))}.fel-grid>div:first-of-type{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .fel-comp .line{flex-wrap:nowrap;align-items:center}.fel-comp .line>span{flex:none}
+
+/* v654 · Reservaciones sin título ni recuadro de empresa (Carlos 15-dic); el cambio de empresa sigue en las demás pantallas */
+html body.v-res .nxe-chip{display:none!important}
+/* v654 · fila compacta: Calendario | Lista + «＋ Nueva» (Carlos: «más compacto») */
+html body .res-top{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+html body .res-top .tabs{flex:1;margin:0;padding:2px;min-height:0}
+html body .res-top .tabs button{min-height:32px;height:32px;padding:0 10px;font-size:14px}
+html body .res-top>button.primary{height:36px;min-height:36px;padding:0 14px;font-size:14px;border-radius:18px;flex:none;white-space:nowrap}
+@media(min-width:761px){html body .res-top .tabs{flex:0 0 260px}html body .res-top>button.primary{margin-left:auto}}
+/* v654 · en el teléfono la leyenda va entre «Libres esta noche» y el calendario (Carlos) */
+html body .cal-ley7{display:none}
+@media(max-width:760px){html body .cal-ley:not(.cal-ley7){display:none}html body .cal-ley.cal-ley7{display:flex;margin:4px 2px 8px}}
+/* v654 · «Libres» en una sola fila (Carlos): título y tipos en línea, sin saltos; si no caben, se desliza */
+html body .cal7-libres{display:flex;align-items:center;gap:8px;padding:6px 10px;overflow-x:auto;scrollbar-width:none}
+html body .cal7-libres::-webkit-scrollbar{display:none}
+html body .cal7-libres>b{display:inline;margin:0;font-size:13px;white-space:nowrap;flex:none}
+html body .cal7-libres>span{flex-wrap:nowrap;gap:5px}
+html body .cal7-libres .chip-f{padding:3px 9px;min-height:26px;font-size:12.5px;white-space:nowrap;flex:none}
