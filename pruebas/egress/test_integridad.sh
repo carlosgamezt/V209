@@ -64,5 +64,6 @@ do $$ declare n int; ok boolean; d jsonb; begin
   raise notice 'OK bitácora y configuración inaccesibles para usuarios (ni el administrador por API)';
 end $$;
 SQL
+Q -c "update public.pa_integridad_cfg set modo='registro'" >/dev/null && Q -f supabase/auto/pa_integridad_obligar.sql >/dev/null && Q -f supabase/auto/pa_integridad_obligar.sql >/dev/null && Q -At -c "select modo from public.pa_integridad_cfg" | grep -qx obligar && Q -At -f supabase/consultas/integridad_modo.sql | grep -q '^obligar|' && echo "OK    supabase/auto/pa_integridad_obligar.sql pasa de registro a obligar (idempotente) y la consulta lo muestra"
 Q -f supabase/propuestas/integridad/I1_reversion.sql && Q -At -c "select count(*) from pg_trigger where tgname='pa_integridad_planes'" | grep -qx 0 && echo "OK    reversión: disparador quitado, bitácora conservada ($(Q -At -c 'select count(*) from public.pa_integridad') anotaciones)"
 echo "PRUEBAS I1 OK"
