@@ -277,9 +277,12 @@
     /* v649 · al abrir Nexa directo en la última app se sigue en la última empresa elegida, sin preguntar */
     var re = ss('nx_reanuda') === o.modulo, ult = ls('nxe.ult.' + o.modulo); if (re) ss('nx_reanuda', null);
     if (re && ult && !ss('nxe.ya.' + o.modulo)) ss('nxe.ya.' + o.modulo, ult);
-    var ya = ss('nxe.ya.' + o.modulo), desdeApps = false;
-    try { var rf = new URL(document.referrer); desdeApps = rf.origin === location.origin && /\/(index\.html)?$/.test(rf.pathname) } catch (_) { }
-    if (re && ya) desdeApps = false;
+    /* v653 · se pregunta SOLO al tocar el mosaico en Apps (marca nxe_pregunta) o al llegar navegando desde Apps; al recargar
+       (Carlos: «lo actualizo y me sigue preguntando») el referrer sigue siendo Apps, por eso se mira el tipo de navegación. Sin empresa recordada, se pregunta. */
+    var ya = ss('nxe.ya.' + o.modulo) || ult, desdeApps = ss('nxe_pregunta') === o.modulo; ss('nxe_pregunta', null);
+    if (!desdeApps && !re) { try { var rf = new URL(document.referrer), nv = (performance.getEntriesByType('navigation')[0] || {}).type; desdeApps = nv === 'navigate' && !ss('nxe_ref_' + o.modulo) && rf.origin === location.origin && /\/(index\.html)?$/.test(rf.pathname) } catch (_) { } }
+    ss('nxe_ref_' + o.modulo, '1');
+    if (ya) ss('nxe.ya.' + o.modulo, ya);
     if (ya && !desdeApps) return Promise.resolve({ id: ya, entro: false, vuelta: true });
     return o.sb.schema('api').rpc('creador_empresas', { p_modulo: o.modulo }).then(function (r) {
       if (r.error) throw r.error; var l = Array.isArray(r.data) ? r.data : []; X.lista = l; ss('nxe.l.' + o.modulo, JSON.stringify(l));
