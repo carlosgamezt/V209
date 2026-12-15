@@ -16,7 +16,7 @@ window.PA_CONFIG = {
   /* v578 · C22: verificación en dos pasos EN PAUSA (Carlos 8-dic-2026); se reemplazará por un PIN de 4 dígitos. Reactivar: 'admin'. */
   mfaUi: false
 };
-</script><title>Nexa v656</title>
+</script><title>Nexa v657</title>
 <style>
 :root{--nexa-primary:#4654F5;--nexa-secondary:#747CF5;--nexa-background:#EDEEF9;--nexa-neutral:#D0D2DC;--nexa-surface:#FFFFFF;--nexa-text:#19191D;--nexa-text-secondary:#8B8D9B;--nexa-success:#79ED91;--nexa-danger:#FF5967;--nexa-logo-background:#C1FF72;--nexa-logo-symbol:#000000;--ink:#19191D;--mut:#8B8D9B;--line:#E7E8F3;--pri:#4654F5;--soft:#E8EAFF;--ok:#16a34a;--bad:#ef233c;--warn:#f59e0b}
 *{box-sizing:border-box}button,input,select,textarea{font-family:inherit}body{margin:0;font:14px/1.5 'Plus Jakarta Sans',Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(135deg,#f9fbff,#f1f6fd);color:var(--ink);letter-spacing:-.01em}
@@ -1536,6 +1536,7 @@ html:root body header.top:has(.nxav) #fcs{font-size:15px!important;height:40px!i
 /* v628 · Restaurantes: plato con opciones abre su hoja al tocarlo (sin opción marcada); notas rápidas según cocina o barra; celular sin desborde (barra de 8 secciones, montos en tarjetas); tiempo de comandas sin «NaN». */
 /* v635 · Usuarios: «Nueva contraseña» a varios (casillas + Seleccionar todos) y «Copiar todo»; el encargado solo restablece meseros, cocina, barra y caja (C28). */
 /* v634 · Usuarios: sin tope por ronda (15 o más de una vez) y el ENCARGADO también crea y ve usuarios (C27); entrada también en el perfil 👤. */
+/* v657 · Apps: el ícono de «Datos» pasa de gris a verde azulado (Carlos: «muy gris»). */
 /* v655 · Hotel: Reservaciones más compacta (filas de 36 px, sin etiqueta «Desde», menos aire). */
 /* v654 · Hotel: Reservaciones sin título, subtítulo ni recuadro de empresa arriba (Carlos 15-dic). */
 /* v653 · Hotel: check-out de estadías ya facturadas (la hoja ofrecía «Facturar lo pendiente» como botón principal porque aún no leía las facturas) y al recargar una app ya no vuelve a preguntar la empresa. */
@@ -1623,7 +1624,7 @@ function lista(){const L=[];let b=0;try{if(typeof navCount==='function')b=+navCo
  return L}
 window.nxAppsVarias=()=>!!(window.__HOTEL||window.__MESA||window.__PISOS||window.__PLAT);
 const MOV=()=>matchMedia('(max-width:760px)').matches;
-const PAL={vac:['#0a84ff','#d7e9ff'],epp:['#248a3d','#d4f0dc'],aus:['#d70015','#fadadd'],arqueos:['#b25000','#fbe7c6'],sup:['#8944ab','#eedcf6'],datosmes:['#8944ab','#eedcf6'],hist:['#0e7490','#d2eef5'],suc:['#c93400','#fde4d3'],users:['#0071e3','#d6e6fb'],data:['#3a3a3c','#e5e5ea'],roles:['#5e5ce6','#e2e1fb'],review:['#0071e3','#d6e6fb'],todo:['#0071e3','#d6e6fb'],rev:['#b25000','#fbe7c6'],fin:['#248a3d','#d4f0dc'],plans:['#0071e3','#d6e6fb'],nuevo:['#248a3d','#d4f0dc'],dash:['#0071e3','#d6e6fb']};
+const PAL={vac:['#0a84ff','#d7e9ff'],epp:['#248a3d','#d4f0dc'],aus:['#d70015','#fadadd'],arqueos:['#b25000','#fbe7c6'],sup:['#8944ab','#eedcf6'],datosmes:['#8944ab','#eedcf6'],hist:['#0e7490','#d2eef5'],suc:['#c93400','#fde4d3'],users:['#0071e3','#d6e6fb'],data:['#00796b','#cdeee8'],roles:['#5e5ce6','#e2e1fb'],review:['#0071e3','#d6e6fb'],todo:['#0071e3','#d6e6fb'],rev:['#b25000','#fbe7c6'],fin:['#248a3d','#d4f0dc'],plans:['#0071e3','#d6e6fb'],nuevo:['#248a3d','#d4f0dc'],dash:['#0071e3','#d6e6fb']};
 /* secciones de Planes que en el teléfono estaban en «Más» (se leen de la barra ya pintada) */
 function secciones(){if(!MOV())return[];return[...document.querySelectorAll('#app aside .nv.mo')].map(b=>{const m=/navTo\('([a-z]+)'\)/.exec(b.getAttribute('onclick')||'');const sv=b.querySelector('svg');return m?{k:'s-'+m[1],v:m[1],n:(b.querySelector('.lb')||{}).textContent||m[1],sv:(sv&&sv.innerHTML.trim())||(typeof ICO!=='undefined'&&ICO[m[1]])||''}:null}).filter(Boolean)}
 const icSec=x=>{const c=PAL[x.v]||['#0071e3','#d6e6fb'];return`<svg viewBox="0 0 48 48"><rect x="4" y="4" width="40" height="40" rx="13" fill="${c[1]}"/><g transform="translate(12 12)" fill="none" stroke="${c[0]}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${x.sv}</g></svg>`};
@@ -2343,7 +2344,7 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v594 · Vacaciones STG: programación de vacaciones del personal por sucursal (15 días hábiles sin domingos ni asuetos, goce + cobro, quién cubre con comodines sin choques, propuesta de la sucursal → supervisor programa → RR. HH. confirma). Tablas pa_vac_col y pa_vac (vacaciones_stg.sql). Interruptor: localStorage nx_vac=0. */
 /* v602 · Ausencias STG: la sucursal reporta o solicita ausencias por código de colaborador (personal de Vacaciones STG), el supervisor autoriza/rechaza y corrige con historial, «No se ha presentado» espera motivo, consolidado MENSUAL con Excel y correo por Outlook (Excel adjunto). Tablas pa_aus, pa_aus_foto y pa_aus_cfg (ausencias_stg.sql). Interruptor: localStorage nx_aus=0. */
 /* v603 · Teléfono: barra inferior estilo Apps (Inicio, Planes, Nuevo, Evidencias, Apps, Perfil); «Más» pasa a la pantalla Apps con un mosaico por sección (compacto, 4 por fila). PC sin cambios. Cero consultas nuevas. */
-const APP_VER='v656';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+const APP_VER='v657';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
