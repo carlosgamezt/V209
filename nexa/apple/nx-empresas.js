@@ -272,16 +272,20 @@
   function iniciar(o) {
     X.o = o; var vuelta = ss('nxe.elegida.' + o.modulo);
     if (ls('nxe_off') === '1' || !o.sb || !o.me || !o.me.plataforma) return Promise.resolve(null);
-    if (vuelta) { ss('nxe.elegida.' + o.modulo, null); ss('nxe.ya.' + o.modulo, vuelta); try { X.lista = JSON.parse(ss('nxe.l.' + o.modulo) || 'null') } catch (_) { } return Promise.resolve({ id: vuelta, entro: false, vuelta: true }) }
+    if (vuelta) { ss('nxe.elegida.' + o.modulo, null); ss('nxe.ya.' + o.modulo, vuelta); ls('nxe.ult.' + o.modulo, vuelta); try { X.lista = JSON.parse(ss('nxe.l.' + o.modulo) || 'null') } catch (_) { } return Promise.resolve({ id: vuelta, entro: false, vuelta: true }) }
     /* Se pregunta al llegar desde Apps (o la primera vez en esta pestaña). Al recargar la app o volver a ella sin pasar por Apps, sigue en la misma empresa sin consultar. */
+    /* v649 · al abrir Nexa directo en la última app se sigue en la última empresa elegida, sin preguntar */
+    var re = ss('nx_reanuda') === o.modulo, ult = ls('nxe.ult.' + o.modulo); if (re) ss('nx_reanuda', null);
+    if (re && ult && !ss('nxe.ya.' + o.modulo)) ss('nxe.ya.' + o.modulo, ult);
     var ya = ss('nxe.ya.' + o.modulo), desdeApps = false;
     try { var rf = new URL(document.referrer); desdeApps = rf.origin === location.origin && /\/(index\.html)?$/.test(rf.pathname) } catch (_) { }
+    if (re && ya) desdeApps = false;
     if (ya && !desdeApps) return Promise.resolve({ id: ya, entro: false, vuelta: true });
     return o.sb.schema('api').rpc('creador_empresas', { p_modulo: o.modulo }).then(function (r) {
       if (r.error) throw r.error; var l = Array.isArray(r.data) ? r.data : []; X.lista = l; ss('nxe.l.' + o.modulo, JSON.stringify(l));
       var ok = l.filter(function (e) { return e.vigente });
       if (ok.length === 1 && ok[0].mio) return null;   /* con 0 empresas igual se muestra: desde ahí se crea la primera (v616) */
-      return selector(o, l, null, false).then(function (x) { cerrar(true); if (x) ss('nxe.ya.' + o.modulo, x.id); return x });
+      return selector(o, l, null, false).then(function (x) { cerrar(true); if (x) { ss('nxe.ya.' + o.modulo, x.id); ls('nxe.ult.' + o.modulo, x.id) } return x });
     }).catch(function () { cerrar(true); return null });
   }
   /* Cuando la app ya cargó la empresa: muestra el botón con el nombre arriba del contenido (solo el creador) y ofrece usuarios de inicio si está vacía. */
