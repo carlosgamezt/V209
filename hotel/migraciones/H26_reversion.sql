@@ -7,6 +7,7 @@ end $r$;
 drop trigger if exists reservas_fel_prog on hot.reservas;
 drop trigger if exists politicas_fel_prog on hot.politicas;
 drop trigger if exists politicas_fel_prog_despues on hot.politicas;
+drop function if exists hot.fel_prog_auto(); drop function if exists hot.fel_prog_politica(); drop function if exists hot.fel_prog_politica_despues();
 do $r$ begin
   if exists (select 1 from information_schema.columns where table_schema = 'hot' and table_name = 'politicas' and column_name = 'fac_programada') then
     revoke update (fac_programada, fac_prog_whatsapp) on hot.politicas from authenticated;

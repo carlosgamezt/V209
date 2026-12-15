@@ -851,7 +851,7 @@ commit;
 select jsonb_build_object('paso', 'hotel_h26_factura_programada',
   'programadas', (select count(*) from hot.fel_programadas),
   'hoteles_con_opcion', (select count(*) from hot.politicas where fac_programada),
-  'tarea_cada_minuto', (select count(*) from cron.job where jobname = 'hotel-fel-programada'),
+  'tarea_cada_minuto', case when to_regclass('cron.job') is null then null else (xpath('/row/n/text()', query_to_xml($q$select count(*) as n from cron.job where jobname = 'hotel-fel-programada'$q$, false, true, '')))[1]::text end,
   'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (""" + core.CONSULTA + """) z)) as hotel_h26_factura_programada;
 """
     return s

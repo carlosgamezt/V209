@@ -33,7 +33,7 @@ alter table hot.politicas add column if not exists fac_prog_por uuid;
 grant update (fac_programada, fac_prog_whatsapp) on hot.politicas to authenticated;
 
 create table if not exists hot.fel_programadas (
-  id bigint generated always as identity primary key, empresa_id uuid not null, hotel_id bigint not null, reserva_id bigint not null unique references hot.reservas (id),
+  id bigint generated always as identity primary key, empresa_id uuid not null, hotel_id bigint not null, reserva_id bigint not null unique,
   cuando timestamptz not null, manual boolean not null default false,
   whatsapp boolean, telefono text check (telefono is null or length(telefono) <= 40),
   estado text not null default 'programada' check (estado in ('programada', 'certificando', 'certificada', 'ya_facturada', 'revisar', 'quitada')),
@@ -167,7 +167,7 @@ revoke all on function hot.fel_programada_contexto(bigint) from public, anon, au
 do $c$ declare u text; begin
   if to_regclass('cron.job') is null or to_regnamespace('net') is null or to_regclass('public.nexa_cron_secret') is null then raise notice 'sin pg_cron/pg_net/nexa_cron_secret: no se programa la tarea'; return; end if;
   execute $e$select substring(command from 'url\s*:=\s*''(https://[^/'']+)/functions/v1/') from cron.job where command like '%functions/v1/recordatorios-de-nexa%' order by jobid limit 1$e$ into u;
-  if u is null then raise notice 'no se encontró la URL del proyecto: no se programa la tarea'; return; end if;
+  if u is null then raise exception 'DESHECHO: no se encontró la URL del proyecto en las tareas de recordatorios (no se puede programar la tarea)'; end if;
   execute 'select cron.schedule($1, $2, $3)' using 'hotel-fel-programada', '* * * * *', format($f$select net.http_post(url := %L, headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', (select valor from public.nexa_cron_secret where id = 1)), body := '{}'::jsonb, timeout_milliseconds := 60000) where exists (select 1 from hot.fel_programadas_listas())$f$, u || '/functions/v1/hotel-fel-programada');
 end $c$;
 create temp table _core_v on commit drop as
@@ -229,7 +229,7 @@ commit;
 select jsonb_build_object('paso', 'hotel_h26_factura_programada',
   'programadas', (select count(*) from hot.fel_programadas),
   'hoteles_con_opcion', (select count(*) from hot.politicas where fac_programada),
-  'tarea_cada_minuto', (select count(*) from cron.job where jobname = 'hotel-fel-programada'),
+  'tarea_cada_minuto', case when to_regclass('cron.job') is null then null else (xpath('/row/n/text()', query_to_xml($q$select count(*) as n from cron.job where jobname = 'hotel-fel-programada'$q$, false, true, '')))[1]::text end,
   'verificacion_ok', (select (core_verificar_fase0::jsonb ->> 'ok') from (with
  esq as (select nspname, oid from pg_namespace where nspname in ('core', 'api', 'core_sys', 'core_rls')),
  fn as (select p.oid, p.proname, n.nspname, p.prosecdef, p.proconfig from pg_proc p join esq n on n.oid = p.pronamespace where p.prokind = 'f'),

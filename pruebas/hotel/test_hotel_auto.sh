@@ -134,8 +134,11 @@ S -d nexa -At -f $A/hotel_h24_auditoria_casos.sql >/dev/null 2>$D/err.txt && ok 
 S -d nexa -At -f $A/hotel_h25_aviso_simultaneo.sql >$D/h25.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h25_aviso_simultaneo"; }
 grep -q '"verificacion_ok": "true"' $D/h25.txt && ok "hotel_h25_aviso_simultaneo: instalado con verificación" || { cat $D/h25.txt; fallo "verificación de hotel_h25"; }
 S -d nexa -At -f $A/hotel_h25_aviso_simultaneo.sql >/dev/null 2>$D/err.txt && ok "hotel_h25_aviso_simultaneo: repetirlo es seguro" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h25"; }
+S -d nexa -At -f $A/hotel_h26_factura_programada.sql >$D/h26.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h26_factura_programada"; }
+grep -q '"programadas": 0' $D/h26.txt && grep -q '"verificacion_ok": "true"' $D/h26.txt && ok "hotel_h26_factura_programada: instalado con verificación (nada programado: la opción nace apagada)" || { cat $D/h26.txt; fallo "verificación de hotel_h26"; }
+S -d nexa -At -f $A/hotel_h26_factura_programada.sql >/dev/null 2>$D/err.txt && ok "hotel_h26_factura_programada: repetirlo es seguro" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h26"; }
 # --- reversión (en orden inverso: H08 se aplica después de H09) ---
-for r in H23 H21 H20 H19 H18 H17 H16 H15 H14 H13 H12 H11 H10 H08 H09 H07 H06 H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
+for r in H26 H23 H21 H20 H19 H18 H17 H16 H15 H14 H13 H12 H11 H10 H08 H09 H07 H06 H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
 ok "reversión H21→H02 sobre la réplica de producción (con respaldo)"
-S -d nexa -At -f $A/hotel_h00_h05.sql >/dev/null 2>$D/err.txt && ok "se vuelve a publicar después de revertir" || { head -4 $D/err.txt; cat $D/err.txt | head -8; fallo "reaplicar tras revertir"; }
+S -d nexa -At -f $A/hotel_h00_h05.sql >/dev/null 2>$D/err.txt && ok "se vuelve a publicar después de revertir" || { grep -v NOTICE $D/err.txt | head -8; fallo "reaplicar tras revertir"; }
 echo "HOTEL AUTO OK"
