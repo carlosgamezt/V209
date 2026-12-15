@@ -753,7 +753,7 @@ insert into _g select 'huella', {core.HUELLA};
 insert into _g select 'reservas', (select count(*)::text from hot.reservas);
 insert into _g select 'hospedaje', (select coalesce(sum(total_hospedaje), 0)::text from hot.reservas);
 do $g$ begin
-  if to_regclass('hot.reservas') is null or to_regclass('hot.politicas') is null or to_regclass('hot.consumos') is null then raise exception 'Detenido: falta Hotel H05'; end if;
+  if to_regclass('hot.reservas') is null or to_regclass('hot.politicas') is null or to_regclass('hot.consumos') is null or not exists (select 1 from information_schema.columns where table_schema = 'hot' and table_name = 'movimientos' and column_name = 'boleta') then raise exception 'Detenido: falta Hotel H05 o H08'; end if;
 end $g$;
 -- ====== H24_auditoria_casos ======
 {cuerpo('H24_auditoria_casos')}

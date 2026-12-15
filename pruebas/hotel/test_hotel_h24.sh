@@ -11,7 +11,7 @@ Q() { "$PGBIN/psql" -h /tmp -p $PORT -U postgres -d h -v ON_ERROR_STOP=1 -q -X "
 ok() { echo "OK    $1"; }; fallo() { echo "FALLO $1"; exit 1; }
 Q -f pruebas/core/shim_supabase.sql >/dev/null 2>&1; Q -c "create table public.pa_profiles (auth_id uuid primary key, user_id text unique not null, role text, region text, branch text, assigned jsonb)" >/dev/null
 for f in C00_roles C01_base_empresas_identidad C02_catalogos_roles_permisos C03_planes_suscripciones_modulos C04_eventos_aprovisionamiento_auditoria C05_funciones_internas C06_api C07_semillas C08_acceso_local_rls C09_pase_de_modulo C10_integracion_operaciones C11_privilegios C12_integracion_exclusiones C13_panel_maestro C14_privilegios_minimos C15_panel_acciones; do Q -f $M/$f.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "no carga $f"; }; done
-for h in H00_esquema_base H01_estructura_fisica H02_reservas H03_estadias H04_caja H05_tarifas_reportes H06_importacion H07_creador_hoteles H09_fel_pruebas H18_nit_nombre H20_factura_por_pago H21_auditoria_operacion H23_factura_whatsapp H24_auditoria_casos; do Q -f hotel/migraciones/$h.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no carga $h"; }; done
+for h in H00_esquema_base H01_estructura_fisica H02_reservas H03_estadias H04_caja H05_tarifas_reportes H06_importacion H07_creador_hoteles H09_fel_pruebas H08_cobro_checkin H18_nit_nombre H20_factura_por_pago H21_auditoria_operacion H23_factura_whatsapp H24_auditoria_casos; do Q -f hotel/migraciones/$h.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "no carga $h"; }; done
 Q -f hotel/migraciones/H24_auditoria_casos.sql >/dev/null 2>$D/err.txt || { head -4 $D/err.txt; fallo "H24 no es idempotente"; }; ok "H00 a H24 cargan sobre CORE y H24 es idempotente"
 Q -f pruebas/core/ayudantes.sql >/dev/null
 Q -c "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1','plat@t.co'),('00000000-0000-0000-0000-0000000000b1','dueno@t.co'),('00000000-0000-0000-0000-0000000000b2','recep@t.co'),('00000000-0000-0000-0000-0000000000b4','otro@t.co'),('00000000-0000-0000-0000-0000000000b6','caja@t.co'),('00000000-0000-0000-0000-0000000000b9','limp@t.co'); insert into core.plataforma_admins (user_id, nivel) values ('00000000-0000-0000-0000-0000000000a1','maestro')" >/dev/null
@@ -61,8 +61,17 @@ do $$ declare e1 uuid; e2 uuid; inv uuid; h1 bigint; m1 bigint; td bigint; r101 
   insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche, adultos, total_hospedaje, estado) values (e1,h1,hu,r103,hoy,hoy+1,1,500,'confirmada') returning id into rv3;
   perform t.como('recep@t.co'); perform hot.hacer_checkin(rv3);
   perform t.ok((select total_hospedaje from hot.reservas where id = rv3) = 500 and (select primera_noche from hot.reservas where id = rv3) = hoy, 'si llega a tiempo, el total no cambia');
+  -- 5) sobrante: pagó 2 noches y usa 1 → se cobra solo lo usado y se devuelve el sobrante (no más)
+  perform t.como('dueno@t.co'); insert into hot.cajas (empresa_id, hotel_id, fondo) values (e1, h1, 0);
+  insert into hot.movimientos (empresa_id, hotel_id, caja_id, reserva_id, tipo, metodo, monto, concepto) values (e1, h1, (select id from hot.cajas where hotel_id = h1 and cerrada_en is null), rv3, 'pago', 'Efectivo', 500, 'Pago 2 noches');
+  update hot.reservas set ultima_noche = primera_noche, total_hospedaje = 250 where id = rv3;
+  perform t.ok(t.falla(format('insert into hot.movimientos (empresa_id, hotel_id, caja_id, reserva_id, tipo, metodo, monto, concepto) values (%L, %s, (select id from hot.cajas where hotel_id = %s and cerrada_en is null), %s, %L, %L, 251, %L)', e1, h1, h1, rv3, 'devolucion', 'Efectivo', 'x'), 'sobrante'), 'no se devuelve más que el sobrante');
+  insert into hot.movimientos (empresa_id, hotel_id, caja_id, reserva_id, tipo, metodo, monto, concepto) values (e1, h1, (select id from hot.cajas where hotel_id = h1 and cerrada_en is null), rv3, 'devolucion', 'Efectivo', 250, 'Devolución del sobrante');
+  perform t.ok((select saldo from hot.cuenta(rv3)) = 0, 'se devuelve el sobrante de una estadía en casa y la cuenta queda en cero');
+  perform hot.hacer_checkout(rv3);
+  perform t.ok((select estado from hot.reservas where id = rv3) = 'salida', 'y el check-out cierra');
   -- 4) reglas que siguen igual
-  perform t.ok(t.falla(format('select hot.hacer_checkin(%s)', rv3), 'la reserva está'), 'no se repite el check-in');
+  perform t.ok(t.falla(format('select hot.hacer_checkin(%s)', rv2), 'la reserva está'), 'no se repite el check-in');
   perform t.como('otro@t.co'); perform t.ok((select count(*) from hot.reservas where id = rv2) = 0, 'otra empresa no ve la reserva');
   perform t.como('limp@t.co'); perform t.ok(t.falla(format('select hot.hacer_checkin(%s)', rv2), ''), 'limpieza no hace check-in');
 end $$;

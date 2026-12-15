@@ -1,4 +1,4 @@
--- Reversión de H24: vuelve hot.hacer_checkin, hot.validar_consumo y hot.validar_reserva a sus versiones de H02/H03 y retira hot.hoy. No cambia ni borra datos
+-- Reversión de H24: vuelve hot.hacer_checkin, hot.validar_consumo, hot.validar_reserva y hot.validar_movimiento a sus versiones de H02/H03/H08 y retira hot.hoy. No cambia ni borra datos
 -- (las noches anuladas por llegada tardía y las fechas de consumos ya guardadas se conservan; la bitácora las registra). Volver a aplicar H24 restaura todo.
 begin;
 create or replace function hot.hacer_checkin(p_reserva bigint, p_habitacion bigint default null) returns void language plpgsql security invoker set search_path = '' as $$
@@ -61,6 +61,64 @@ begin
   if new.estado in ('en_casa', 'salida') and (tg_op = 'INSERT' or old.estado is distinct from new.estado) and not core_rls.puede(new.empresa_id, 'hotel', 'checkin.operar') then
     raise exception 'HOTEL_SIN_PERMISO: check-in y check-out requieren checkin.operar' using errcode = '42501';
   end if;
+  return new;
+end $$;
+create or replace function hot.validar_movimiento() returns trigger language plpgsql set search_path = '' as $$
+declare r hot.reservas; cu record; abierta bigint;
+begin
+  if tg_op = 'UPDATE' then
+    if old.anulado then raise exception 'HOTEL_HISTORIAL: un recibo anulado no se modifica' using errcode = '23514'; end if;
+    if new.monto is distinct from old.monto or new.tipo is distinct from old.tipo or new.metodo is distinct from old.metodo or new.reserva_id is distinct from old.reserva_id or new.caja_id is distinct from old.caja_id or new.recibo is distinct from old.recibo or new.creado_por is distinct from old.creado_por
+       or new.boleta is distinct from old.boleta or new.fecha_pago is distinct from old.fecha_pago or new.cobro_grupo is distinct from old.cobro_grupo then
+      raise exception 'HOTEL_HISTORIAL: un recibo no se edita; se anula con motivo' using errcode = '23514';
+    end if;
+    if new.verificado is distinct from old.verificado then
+      if old.verificado is null then raise exception 'HOTEL_VERIFICAR: este método de pago no requiere verificación' using errcode = '23514'; end if;
+      if old.verificado then raise exception 'HOTEL_VERIFICAR: un pago verificado no se desmarca; si hubo un error, anula el recibo' using errcode = '23514'; end if;
+      if new.anulado then raise exception 'HOTEL_VERIFICAR: no se verifica y anula a la vez' using errcode = '23514'; end if;
+      if not core_rls.puede(old.empresa_id, 'hotel', 'caja.anular') then raise exception 'HOTEL_SIN_PERMISO: verificar pagos requiere caja.anular' using errcode = '42501'; end if;
+      new.verificado_por := auth.uid(); new.verificado_en := now();
+      return new;
+    end if;
+    new.verificado_por := old.verificado_por; new.verificado_en := old.verificado_en;
+    if not core_rls.puede(old.empresa_id, 'hotel', 'caja.anular') then raise exception 'HOTEL_SIN_PERMISO: anular recibos requiere caja.anular' using errcode = '42501'; end if;
+    if new.anulado and length(btrim(coalesce(new.motivo_anulacion, ''))) = 0 then raise exception 'HOTEL_MOTIVO: anular un recibo requiere motivo' using errcode = '23514'; end if;
+    if old.caja_id is not null and exists (select 1 from hot.cajas where id = old.caja_id and cerrada_en is not null) then raise exception 'HOTEL_CAJA_CERRADA: el turno de ese recibo ya se cerró; no se puede anular' using errcode = '23514'; end if;
+    return new;
+  end if;
+  if not core_rls.puede(new.empresa_id, 'hotel', 'caja.cobrar') then raise exception 'HOTEL_SIN_PERMISO: registrar cobros requiere caja.cobrar' using errcode = '42501'; end if;
+  new.creado_por := auth.uid(); new.anulado := false; new.motivo_anulacion := null; new.recibo := 'REC-' || lpad(new.id::text, 6, '0');
+  select id into abierta from hot.cajas where hotel_id = new.hotel_id and empresa_id = new.empresa_id and cerrada_en is null;
+  if new.tipo = 'aplica_deposito' then new.metodo := 'Depósito'; new.caja_id := abierta;
+  else
+    if abierta is null then raise exception 'HOTEL_CAJA_CERRADA: abre la caja del hotel para registrar el movimiento' using errcode = '23514'; end if;
+    new.caja_id := abierta;
+    if new.metodo = 'Depósito' then raise exception 'HOTEL_METODO: método no válido' using errcode = '23514'; end if;
+  end if;
+  -- boleta, fecha del pago y verificación
+  new.boleta := nullif(btrim(coalesce(new.boleta, '')), '');
+  if new.metodo in ('Transferencia', 'Depósito bancario') and new.tipo not in ('devolucion', 'devolucion_deposito') then
+    if new.boleta is null then raise exception 'HOTEL_BOLETA: escribe el número de boleta o de transferencia' using errcode = '23514'; end if;
+    if new.fecha_pago is null then raise exception 'HOTEL_FECHA_PAGO: indica la fecha en que se hizo el pago' using errcode = '23514'; end if;
+    if new.fecha_pago > current_date then raise exception 'HOTEL_FECHA_PAGO: la fecha del pago no puede ser futura' using errcode = '23514'; end if;
+    if new.fecha_pago < current_date - 366 then raise exception 'HOTEL_FECHA_PAGO: la fecha del pago tiene más de un año' using errcode = '23514'; end if;
+    new.verificado := coalesce(new.verificado, false);
+  else
+    if new.metodo <> 'Tarjeta' or new.tipo in ('devolucion', 'devolucion_deposito') then new.boleta := null; end if;
+    new.fecha_pago := null; new.verificado := null;
+  end if;
+  if new.verificado then new.verificado_por := auth.uid(); new.verificado_en := now(); else new.verificado_por := null; new.verificado_en := null; end if;
+  if new.reserva_id is null then raise exception 'HOTEL_RESERVA: el movimiento debe ser de una reserva' using errcode = '23514'; end if;
+  select * into r from hot.reservas where id = new.reserva_id and empresa_id = new.empresa_id;
+  if r.id is null or r.hotel_id <> new.hotel_id then raise exception 'HOTEL_JERARQUIA: la reserva no es de este hotel' using errcode = '23514'; end if;
+  if new.cobro_grupo is not null and exists (select 1 from hot.movimientos m where m.cobro_grupo = new.cobro_grupo and m.reserva_id <> new.reserva_id) then raise exception 'HOTEL_COBRO: las líneas de un cobro son de la misma reserva' using errcode = '23514'; end if;
+  select * into cu from hot.cuenta(r.id);
+  if new.tipo = 'anticipo' and r.estado not in ('tentativa', 'confirmada') then raise exception 'HOTEL_ESTADO: el anticipo es para reservas que aún no llegan' using errcode = '23514'; end if;
+  if new.tipo in ('pago', 'deposito', 'aplica_deposito', 'devolucion_deposito') and r.estado <> 'en_casa' then raise exception 'HOTEL_ESTADO: pagos y depósitos son de estadías en casa' using errcode = '23514'; end if;
+  if new.tipo in ('anticipo', 'pago') and new.monto > cu.saldo then raise exception 'HOTEL_MONTO: el monto supera el saldo (%)', cu.saldo using errcode = '23514'; end if;
+  if new.tipo = 'aplica_deposito' and (new.monto > cu.deposito_disponible or new.monto > cu.saldo) then raise exception 'HOTEL_MONTO: solo se aplica hasta el depósito disponible y el saldo' using errcode = '23514'; end if;
+  if new.tipo = 'devolucion_deposito' and new.monto > cu.deposito_disponible then raise exception 'HOTEL_MONTO: solo se devuelve el depósito disponible (%)', cu.deposito_disponible using errcode = '23514'; end if;
+  if new.tipo = 'devolucion' and (r.estado not in ('cancelada', 'no_show') or new.monto > cu.pagado) then raise exception 'HOTEL_MONTO: la devolución es de una reserva cancelada y hasta lo pagado' using errcode = '23514'; end if;
   return new;
 end $$;
 drop function if exists hot.hoy(bigint);

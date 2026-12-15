@@ -252,11 +252,27 @@ Deno.test("v640 · WhatsApp: envío manual y automático al certificar, registro
   r = await llamar("dueno@t.co", { accion: "whatsapp", reserva: R4, parte: 1, telefono: "40112233" }, DW);
   assertEquals([r.status, r.json.enviados], [429, 5], "máximo 5 envíos por factura");
 });
+Deno.test("v661 · no show: la noche retenida del anticipo se factura como hospedaje; una cancelada no se factura", async () => {
+  const rec = { tipoId: "CF" };
+  const [ns] = await sql.begin(async (tx) => { await tx`select t.como('dueno@t.co')`;
+    const r = await tx`insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche, adultos, total_hospedaje, estado) select empresa_id, hotel_id, huesped_id, habitacion_id, current_date + 90, current_date + 92, 1, 1440, 'confirmada' from hot.reservas where id = ${R1} returning id::int`;
+    await tx`insert into hot.movimientos (empresa_id, hotel_id, caja_id, reserva_id, tipo, metodo, monto, concepto) select empresa_id, hotel_id, (select id from hot.cajas where cerrada_en is null limit 1), id, 'anticipo', 'Efectivo', 600, 'Anticipo' from hot.reservas where id = ${r[0].id}`;
+    // como la pantalla: se retiene 1 noche (Q480) como hospedaje, la reserva queda de 1 noche y se devuelve lo demás (Q120) en efectivo
+    await tx`update hot.reservas set estado = 'no_show', motivo = 'No se presentó (no show) · se retiene 1 noche', ultima_noche = primera_noche, total_hospedaje = 480 where id = ${r[0].id}`;
+    await tx`insert into hot.movimientos (empresa_id, hotel_id, caja_id, reserva_id, tipo, metodo, monto, concepto) select empresa_id, hotel_id, (select id from hot.cajas where cerrada_en is null limit 1), id, 'devolucion', 'Efectivo', 120, 'Devolución de anticipo' from hot.reservas where id = ${r[0].id}`;
+    return r; });
+  let r = await llamar("caja@t.co", { accion: "emitir", reserva: ns.id, receptor: rec, todoPagado: true, concepto: "Hospedaje 1 noche (no se presentó)", confirmacion: "CERTIFICAR-TEST" });
+  assertEquals([r.status, r.json.operacion?.estado, r.json.documento?.total], [200, "certificada", "480.00"], JSON.stringify(r.json));
+  const [cn] = await sql.begin(async (tx) => { await tx`select t.como('dueno@t.co')`;
+    return await tx`insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche, adultos, total_hospedaje, estado, motivo) select empresa_id, hotel_id, huesped_id, habitacion_id, current_date + 95, current_date + 95, 1, 480, 'cancelada', 'Cancelada por el huésped' from hot.reservas where id = ${R1} returning id::int`; });
+  r = await llamar("caja@t.co", { accion: "emitir", reserva: cn.id, receptor: rec, todoPagado: true, confirmacion: "CERTIFICAR-TEST" });
+  assertEquals(r.status, 409, "una reservación cancelada no se factura");
+});
 T("la bitácora queda escrita y ninguna respuesta ni registro contiene la contraseña", async () => {
   const n = await sql`select count(*)::int as n, bool_or(detalle::text like ${"%" + CLAVE + "%"}) as fuga from hot.fel_bitacora`;
   assert(n[0].n >= 6); assertEquals(n[0].fuga, false); assert(!todas.includes(CLAVE));
   const ops = await sql`select estado, count(*)::int n from hot.fel_operaciones group by 1 order by 1`;
-  assertEquals(ops.filter((o) => o.estado === "certificada").reduce((a, o) => a + o.n, 0), 7);   // 3 de las reservas de una factura + 3 de la estadía que paga por noches (H20) + 1 con WhatsApp (v640)
+  assertEquals(ops.filter((o) => o.estado === "certificada").reduce((a, o) => a + o.n, 0), 8);   // 3 de las reservas de una factura + 3 de la estadía que paga por noches (H20) + 1 del no show (v661) + 1 con WhatsApp (v640)
   await sql.end();
 });
 
