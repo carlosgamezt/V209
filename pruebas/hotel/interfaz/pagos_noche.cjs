@@ -26,7 +26,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
     if (A) { ok(/pp-p|pp-t/.test(A[0]) || A[1] === '', `${D}: la reservación con pago parcial lleva marca de pago`); ok(A[2].includes(`${ids[3]} de ${ids[4]} noches pagadas`), `${D}: el texto dice «${ids[3]} de ${ids[4]} noches pagadas»`); ok(A[4] && A[4] !== 'auto', `${D}: la barra conserva su columna (${A[4]})`); if (/pp-p/.test(A[0])) ok(A[3].includes('linear-gradient'), `${D}: parte verde y parte del color del estado`) } else ok(true, `${D}: reservación parcial fuera de la vista`);
     if (C) { ok(/pp-t/.test(C[0]), `${D}: pagada completa = toda verde`); ok(C[2].includes('pagada completa'), `${D}: el texto dice «pagada completa»`) }
     ok(!(await p.evaluate(s => [...document.querySelectorAll(`${s} .cal-b.r-tentativa`)].some(e => /pp-/.test(e.className)), sel)), `${D}: las tentativas no cambian`);
-    if (!movil) ok(await p.locator('.cal-ley .ley-pag').isVisible(), `${D}: la leyenda dice «Noche pagada»`);
+    if (!movil) ok(await p.locator('.cal-ley .ley-pag:visible').isVisible(), `${D}: la leyenda dice «Noche pagada»`);
     ok(!errs.length, `${D}: sin errores de JavaScript ${errs.join('|')}`);
     if (CAP) { await p.evaluate(s => document.querySelector(s).scrollIntoView(), sel); await p.screenshot({ path: path.join(CAP, `pagos-${movil ? 'cel' : 'pc'}.png`) }) }
     await ctx.close();
