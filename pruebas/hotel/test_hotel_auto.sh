@@ -128,6 +128,9 @@ S -d nexa -At -f $A/hotel_h22_demo_visitas.sql >/dev/null 2>$D/err.txt && ok "ho
 S -d nexa -At -f $A/hotel_h23_factura_whatsapp.sql >$D/h23.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h23_factura_whatsapp"; }
 grep -q '"envios": 0' $D/h23.txt && grep -q '"verificacion_ok": "true"' $D/h23.txt && ok "hotel_h23_factura_whatsapp: instalado con verificación (reservas y facturas sin cambios)" || { cat $D/h23.txt; fallo "verificación de hotel_h23"; }
 S -d nexa -At -f $A/hotel_h23_factura_whatsapp.sql >/dev/null 2>$D/err.txt && ok "hotel_h23_factura_whatsapp: repetirlo es seguro" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h23"; }
+S -d nexa -At -f $A/hotel_h24_auditoria_casos.sql >$D/h24.txt 2>$D/err.txt || { head -6 $D/err.txt; fallo "no se instala hotel_h24_auditoria_casos"; }
+grep -q '"verificacion_ok": "true"' $D/h24.txt && ok "hotel_h24_auditoria_casos: instalado con verificación (reservas y totales sin cambios)" || { cat $D/h24.txt; fallo "verificación de hotel_h24"; }
+S -d nexa -At -f $A/hotel_h24_auditoria_casos.sql >/dev/null 2>$D/err.txt && ok "hotel_h24_auditoria_casos: repetirlo es seguro" || { head -4 $D/err.txt; fallo "idempotencia de hotel_h24"; }
 # --- reversión (en orden inverso: H08 se aplica después de H09) ---
 for r in H23 H21 H20 H19 H18 H17 H16 H15 H14 H13 H12 H11 H10 H08 H09 H07 H06 H05 H04 H03 H02; do S -d nexa -f hotel/migraciones/${r}_reversion.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "reversión $r"; }; done
 ok "reversión H21→H02 sobre la réplica de producción (con respaldo)"
