@@ -63,9 +63,9 @@ function limpiar(d: any) {
   if (rec.fecha && !isDate(rec.fecha) && !/^[\p{L}\p{N} .,\/-]{1,40}$/u.test(String(rec.fecha))) throw new Err('La fecha del recibo provisional no es válida')
   return {
     den,
-    docs: filas(d.docs, MAX_DOCS, 'documentos de pago', ['tipo', 'no']),
-    caja: filas(d.caja, MAX_CAJA, 'caja chica', ['tipo', 'fecha']),
-    fact: filas(d.fact, MAX_FACT, 'facturas', ['no', 'fecha']),
+    docs: filas(d.docs, MAX_DOCS, 'depósitos y vouchers', ['tipo', 'no']),
+    caja: filas(d.caja, MAX_CAJA, 'gastos de fondo fijo', ['tipo', 'fecha']),
+    fact: filas(d.fact, MAX_FACT, 'ticket de venta', ['no', 'fecha']),
     recibo: { fecha: txt(rec.fecha, 40), ultimo: txt(rec.ultimo, 30), blanco: txt(rec.blanco, 30) },
     obs: String(d.obs == null ? '' : d.obs),
   }
