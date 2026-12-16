@@ -50,6 +50,12 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     { const v = await p.inputValue('#fFacF [name=ftel]'); ok(v === '5551 2345', `${D}: al escribir el teléfono queda «5551 2345» (${v})`) }
     await p.evaluate(() => { $('#fFacF [name=ftel]').value = '' }); await p.type('#fFacF [name=ftel]', '+50255512345');
     ok((await p.inputValue('#fFacF [name=ftel]')) === '+50255512345', `${D}: con código de país se deja como se escribe`);
+    // v664 · NIT ya guardado sin nombre: al abrir «Editar» se busca solo; si aún falta, se busca al guardar
+    await p.evaluate(id => { window.__MOCK.felHotel = true; const h = hues(D().reservas.find(x => x.id === id).huesped); h.nit = '4389174'; h.nitn = ''; fichaRes(id) }, rid); await p.waitForTimeout(300);
+    await p.evaluate(() => $('[data-act=facFEdit]').click()); await p.waitForTimeout(1300);
+    ok((await p.inputValue('#fFacF [name=fnn]')) === 'EMPRESA REAL, S.A.' && await p.locator('#fFacF .fac-fnom').isVisible(), `${D}: NIT guardado sin nombre: al abrir Editar trae el nombre de la SAT`);
+    await p.evaluate(() => { $('#fFacF [name=fnn]').value = ''; $('#fFacF [type=submit]').click() }); await p.waitForTimeout(600);
+    { const h = await p.evaluate(id => hues(D().reservas.find(x => x.id === id).huesped).nitn, rid); ok(h === 'EMPRESA REAL, S.A.', `${D}: al guardar sin nombre lo busca y lo guarda (${h})`) }
     await p.evaluate(() => { try { dlg.close() } catch (e) { } });
     // Caja → Facturas: lista de programadas
     await p.evaluate(() => { window.__db.fel_programadas.push({ id: 902, empresa_id: 'E1', hotel_id: hAct().dbid, reserva_id: resH()[0].id, cuando: new Date(Date.now() - 3600e3).toISOString(), manual: false, estado: 'certificada', error: null, resultado: { numero: '1234', serie: 'A1', whatsapp: { telefono: '+502 4226 5795' } }, telefono: null, whatsapp: null }); S.tab.caja = 'fel'; ir('caja') }); await p.waitForTimeout(600);
