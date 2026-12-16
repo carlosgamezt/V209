@@ -96,4 +96,20 @@ assert j['empresas']==1 and j['restaurante_vigente'] is True and j['modulos']==1
 S -d nexa -At -f $F6 >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | head -4; fallo "repetir R06"; }
 [ "$(Q -At -c "select count(*) from core.empresas where nombre_comercial = 'La Casa del Marisco'")" = 1 ] && [ "$(Q -At -c "select count(*) from res.productos p join core.empresas e on e.id = p.empresa_id where e.nombre_comercial = 'La Casa del Marisco'")" = 250 ] || fallo "repetir R06 duplicó"
 ok "R06: La Casa del Marisco creada como copia de Los Fratelli (solo el creador, 250 productos, 21 categorías, mesas, logo, factura de pruebas); repetir no duplica ni toca Los Fratelli"
+F11=$A/restaurante_r11_restaurante_mayor.sql
+M0=$(Q -At -c "select id from core.empresas where nombre_comercial = 'La Casa del Marisco'")
+O11=$(S -d nexa -At -f $F11 2>$D/err.txt) || { grep -v NOTICE $D/err.txt | head -4; fallo "no se instala R11"; }
+echo "$O11" | tail -1 | python3 -c "
+import sys,json; j=json.loads(sys.stdin.read()); print(j)
+assert j['mayor']==1 and j['marisco']==1 and j['marisco_vigente'] is True and j['marisco_miembros']==1 and j['marisco_productos']==250 and j['marisco_mesas']==2 and j['marisco_pagos']==0 and j['mayor_miembros']==1, j" || fallo "R11: resultado inesperado"
+[ "$(Q -At -c "select nombre_comercial from core.empresas where id = '$M0'")" = "Restaurante Mayor" ] || fallo "R11: la empresa actual debía conservar su id con el nombre nuevo"
+[ "$(Q -At -c "select count(*) from res.config where empresa_id = '$M0' and datos ? 'logo'")" = 0 ] || fallo "R11: Restaurante Mayor no debía llevar el logo del Marisco"
+[ "$(Q -At -c "select c.datos->>'logo' || '|' || (c.datos->>'propina') from res.config c join core.empresas e on e.id = c.empresa_id where e.nombre_comercial = 'La Casa del Marisco'")" = "logos/la-casa-del-marisco.png|12" ] || fallo "R11: config + logo de la nueva"
+[ "$(Q -At -c "select count(*) from core.membresia_roles mr join core.empresas e on e.id = mr.empresa_id where e.nombre_comercial = 'La Casa del Marisco' and mr.user_id = '$AID'")" = 1 ] || fallo "R11: el creador debía entrar con su rol"
+[ "$(Q -At -c "select count(*) from core.auditoria where empresa_id = '$M0' and accion = 'empresa_renombrada'")" = 1 ] || fallo "R11: auditoría del renombre"
+[ "$(Q -At -c "select count(*) from res.fel_habilitadas h join core.empresas e on e.id = h.empresa_id where e.nombre_comercial = 'La Casa del Marisco'")" = 1 ] || fallo "R11: factura de pruebas"
+S -d nexa -At -f $F11 >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | head -4; fallo "repetir R11"; }
+[ "$(Q -At -c "select count(*) from core.empresas where nombre_comercial in ('La Casa del Marisco','Restaurante Mayor')")" = 2 ] && [ "$(Q -At -c "select count(*) from res.productos p join core.empresas e on e.id = p.empresa_id where e.nombre_comercial = 'La Casa del Marisco'")" = 250 ] || fallo "repetir R11 duplicó"
+[ "$(Q -At -c "select count(*) from res.productos p join core.empresas e on e.id = p.empresa_id where e.nombre_comercial = 'Los Fratelli'")" = 1 ] || fallo "R11 tocó Los Fratelli"
+ok "R11: La Casa del Marisco actual pasa a Restaurante Mayor (mismo id, sin logo) y se crea una La Casa del Marisco nueva desde cero (solo el creador, 250 productos, mesas, logo, factura de pruebas); repetir no duplica"
 echo "NEXA MESA AUTO OK"
