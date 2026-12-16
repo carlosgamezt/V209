@@ -1,6 +1,6 @@
-/* Service worker de Nexa (v676).
+/* Service worker de Nexa (v677).
    Primero red y, si no hay internet, la copia guardada. También muestra los avisos push. No toca datos ni fotos. */
-const CACHE = 'pa-shell-nexacorp-v676';
+const CACHE = 'pa-shell-nexacorp-v677';
 const SHELL = ['./', './index.html', './config.js', './supabase.js', './manifest.webmanifest', './icon-192.png?v=424', './icon-512.png?v=424', './apple-touch-icon.png?v=424', './badge-96.png?v=424'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
@@ -15,6 +15,19 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   const u = new URL(req.url);
   if (u.pathname.endsWith('/version.json')) return;
+  /* v677 · «Actualizar» abre ?nxv=vNNN: siempre de la red (sin la espera de 2.5 s que podía mostrar la copia vieja) y la copia
+     guardada de la pantalla (./ e index.html, o la app) se reemplaza por la nueva, para que al volver a abrir no salga la anterior. */
+  if (u.searchParams.has('nxv')) {
+    e.respondWith(fetch(req).then(r => {
+      if (r && r.ok && r.type === 'basic') {
+        const plano = u.origin + u.pathname, raiz = /\/(index\.html)?$/.test(u.pathname);
+        const c1 = r.clone(), c2 = raiz ? r.clone() : null;
+        caches.open(CACHE).then(c => { c.put(raiz ? new URL('./', self.registration.scope).href : plano, c1); if (c2) c.put(new URL('./index.html', self.registration.scope).href, c2) });
+      }
+      return r;
+    }).catch(() => caches.match(u.origin + u.pathname).then(h => h || caches.match('./index.html'))));
+    return;
+  }
   if (FIJOS.test(u.pathname)) {
     e.respondWith(caches.match(req).then(hit => { const red = fetch(req).then(r => guardar(req, r)).catch(() => hit); return hit || red }));
     return;

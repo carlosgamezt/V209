@@ -9,6 +9,8 @@
   try { var ap = (location.pathname.match(/(hotel|restaurante|pisos|herreria)\.html$/) || [])[1]; if (ap && !/[?&]demo/.test(location.search) && !/demo/.test(location.hash)) localStorage.setItem('nx_ultima', ap + '.html') } catch (_) { }
   var V = null, K = 'nxv.ver';
   try { V = sessionStorage.getItem(K) } catch (_) { }
+  /* v677 · si la pantalla trae su versión sellada al publicar (<meta name="nx-ver">), se muestra esa: es la que de verdad está abierta */
+  var MV = document.querySelector('meta[name="nx-ver"]'); MV = MV && /^v\d+$/.test(MV.content) ? MV.content : null; if (MV) V = MV;
   var st = document.createElement('style');
   st.textContent = '.nxv{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 11px 0 7px;border-radius:16px;background:rgba(120,120,128,.14);color:inherit;text-decoration:none;font:inherit;font-size:14px;font-weight:600;line-height:1;white-space:nowrap;flex:none;-webkit-tap-highlight-color:transparent;transition:background .15s}'
     + '.nxv:hover{background:rgba(120,120,128,.22)}.nxv:active{transform:scale(.97)}.nxv:focus-visible{outline:2px solid #0071E3;outline-offset:2px}'
@@ -32,7 +34,7 @@
     if (window.MutationObserver) new MutationObserver(luego).observe(document.body, { childList: true, subtree: true });
   }
   if (document.body) iniciar(); else document.addEventListener('DOMContentLoaded', iniciar);
-  try {
+  if (!MV) try {
     fetch('version.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null }).then(function (j) {
       if (j && /^v\d+$/.test(j.v || '') && j.v !== V) { V = j.v; try { sessionStorage.setItem(K, V) } catch (_) { } if (document.body) pintar(true) }
     }).catch(function () { });
