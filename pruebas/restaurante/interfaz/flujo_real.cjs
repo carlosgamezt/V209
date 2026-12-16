@@ -38,7 +38,7 @@ const agrega = async (pg, n) => { /* los productos de la carta de ejemplo usados
   }
   const vis = (p, s) => p.locator(s).locator('visible=true').first();
   const admin = await persona('dueno@t.co', 1400, 900);
-  ok(await admin.locator('#nav .nav').count() === 8, 'administrador: ve las 8 secciones (v623: + Historial y Dashboard)');
+  ok(await admin.locator('#nav .nav').count() === 9, 'administrador: ve las 9 secciones (v623: + Historial y Dashboard; v670: + Inventario)');
   await vis(admin, '[data-go="gestion"]').click(); await admin.click('[data-act="ejemplo"]');
   await admin.waitForSelector('text=Carta y mesas de ejemplo cargadas', { timeout: 30000 });
   ok(await admin.locator('tr[data-pid]').count() === 22, 'administrador: carga la carta de ejemplo (21 productos + fila nueva)');
@@ -68,7 +68,7 @@ const agrega = async (pg, n) => { /* los productos de la carta de ejemplo usados
   await admin.reload(); await admin.waitForSelector('#main .top');
   ok(await admin.locator('#emplogo').isVisible() && (await admin.getAttribute('#emplogo', 'src')) === 'logos/la-casa-del-marisco.png' && await admin.evaluate(() => document.querySelector('#emplogo').naturalWidth > 0), 'el logo del restaurante se ve y sigue ahí después de guardar Ajustes');
   const caja = await persona('caja@t.co', 1400, 900);
-  ok((await caja.locator('#nav .nav').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Mesas,Caja,Historial,Dashboard', 'cajero: Mesas, Caja, Historial y Dashboard (reportes.ver del manifiesto)');
+  ok((await caja.locator('#nav .nav').allInnerTexts()).map(x => x.replace(/\d+$/, '').trim()).join(',') === 'Mesas,Caja,Historial,Dashboard,Inventario', 'cajero: Mesas, Caja, Historial, Dashboard e Inventario de solo consulta (reportes.ver del manifiesto)');
   await vis(caja, '[data-go="caja"]').click(); await caja.fill('#fondo', '500'); await caja.click('[data-act="turno"]'); await caja.waitForSelector('text=Turno abierto');
   const mesero = await persona('mesero@t.co', 390, 844);
   /* v630: la primera vez el usuario de inicio escribe su nombre (sale en «Atendió») */
@@ -215,6 +215,27 @@ const agrega = async (pg, n) => { /* los productos de la carta de ejemplo usados
     await cocina.evaluate(() => { ultimo = Date.now(); Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
     await cocina.waitForTimeout(1200);
     ok(reqs > 0, 'al desbloquear, la pantalla se pone al día sola en menos de 1.2 s (' + reqs + ' consultas)'); }
+  // v670 · Inventario (R12): insumo con presentación, compra en cajas, receta, ranking, conteo con nota y merma desde Cocina; todo por la RLS real
+  { await vis(admin, '[data-go="inventario"]').click(); await admin.waitForSelector('[data-ivt="insumos"]'); await admin.click('[data-ivt="insumos"]');
+    await admin.click('[data-iv="nuevo"]'); await admin.fill('#ivn', 'Carne de res'); await admin.fill('#ivcat', 'Carnes'); await admin.selectOption('#ivu', 'lb'); await admin.fill('#ivpr', 'caja');
+    await admin.fill('#ivfa', '20'); await admin.fill('#ivmi', '5'); await admin.fill('#ivco', '45'); await admin.click('#modal [data-ivsave]'); await admin.waitForSelector('tr[data-ivi]:has-text("Carne de res")');
+    ok(/0 lb/.test(await admin.locator('tr[data-ivi]:has-text("Carne de res")').innerText()), 'v670: insumo nuevo «Carne de res» (se cuenta en lb, se compra en caja de 20) empieza en 0');
+    await admin.click('[data-ivt="movs"]'); await admin.click('[data-iv="compra"]'); await admin.selectOption('[data-mfi="0"]', { label: 'Carne de res' });
+    await admin.selectOption('[data-mfm="0"]', '20'); await admin.fill('[data-mfc="0"]', '1'); await admin.fill('[data-mfp="0"]', '900'); await admin.click('#modal [data-msave]'); await admin.waitForSelector('text=Compra registrada');
+    await admin.waitForSelector('.xg td:has-text("+20 lb")'); ok(true, 'v670: compra de 1 caja = +20 lb (costo por lb Q45) en «Entradas y mermas»');
+    await admin.click('[data-ivt="recetas"]'); await admin.click('tr[data-ivr]:has-text("Churrasco")'); await admin.selectOption('#modal [data-rfi="0"]', { label: 'Carne de res (lb)' });
+    await admin.fill('#modal [data-rfc="0"]', '0.5'); await admin.click('#modal [data-rsave]'); await admin.waitForSelector('text=Receta guardada');
+    await admin.waitForFunction(() => [...document.querySelectorAll('tr[data-ivr]')].some(r => /Churrasco/.test(r.textContent) && /Q22\.50/.test(r.textContent)));
+    ok(true, 'v670: receta del Churrasco (0.5 lb) → costo Q22.50 y food cost en «Recetas y costo»');
+    await admin.click('[data-ivt="ventas"]'); await admin.click('[data-hper="i:hoy"]'); await admin.waitForSelector('.xg tbody tr:has-text("Churrasco")');
+    ok(true, 'v670: «Ventas por plato» muestra el ranking de hoy con los churrascos enviados');
+    await admin.click('[data-ivt="conteo"]'); await admin.fill('tr:has-text("Carne de res") [data-ivc]', '18'); await admin.click('[data-iv="conteo"]'); await admin.waitForSelector('text=escribe una nota');
+    await admin.fill('#iv-cnota', 'Conteo de prueba'); await admin.click('[data-iv="conteo"]'); await admin.waitForSelector('text=Conteo guardado');
+    ok(true, 'v670: el conteo que difiere más de 5 % pide nota y luego se guarda');
+    await cocina.click('[data-iv="merma"]'); await cocina.selectOption('#modal [data-mfi="0"]', { label: 'Carne de res' }); await cocina.fill('#modal [data-mfc="0"]', '0.5');
+    await cocina.fill('#ivdet', 'Se quemó'); await cocina.click('#modal [data-msave]'); await cocina.waitForSelector('text=Merma registrada');
+    ok(await cocina.locator('[data-go="inventario"]').count() === 0, 'v670: Cocina anota una merma desde su pantalla sin ver el Inventario');
+    ok(await mesero.locator('[data-go="inventario"]').count() === 0, 'v670: el mesero no ve Inventario'); }
   for (const [n, p] of [['admin', admin], ['caja', caja], ['mesero', mesero], ['cocina', cocina]]) ok(!p.errs.length, n + ': sin errores de JavaScript ' + p.errs.join(' | '));
   // v633 (Carlos, 12-dic): «Cerrar sesión» en el perfil (👤): borra la sesión guardada y vuelve a NEXA
   await mesero.click('#yo'); await mesero.waitForSelector('#modal [data-salir]'); ok(await mesero.locator('#modal [data-act=gusuarios]').count() === 0, 'v634: el mesero NO tiene «Usuarios del restaurante» en su perfil'); ok(/Cerrar sesión/.test(await mesero.locator('#modal [data-salir]').innerText()), 'v633: el perfil 👤 tiene «Cerrar sesión»');
