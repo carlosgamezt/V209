@@ -887,5 +887,6 @@ html body.v-res .cal-ley.cal-ley7{margin:0 2px 6px;font-size:11.5px}
 .prog-c.ok{background:#e8f6ee;border-color:#cbe8d6}.prog-c.ok>b{color:#16723d}
 .prog-c.mal{background:#ffebee;border-color:#f7cdd3}.prog-c.mal>b{color:#c4001a}
 .prog-acc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.prog-acc button.btn-chico.primary{background:var(--nexa-action-blue);border-color:var(--nexa-action-blue);color:#fff;-webkit-text-fill-color:#fff;font-weight:600}
 .prog-acc input{width:auto;flex:0 1 150px;min-width:0;min-height:36px;margin:0}
 .prog-tab td{white-space:nowrap}
