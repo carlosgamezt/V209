@@ -15,5 +15,14 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   ({ ctx } = await caso(() => { localStorage.setItem('sb-x-auth-token', '{}'); localStorage.setItem('nx_ultima', 'core.html') }, B, '/', 'solo apps permitidas (no CORE)')); await ctx.close();
   ({ ctx } = await caso(() => { conSesX(); function conSesX() { localStorage.setItem('sb-x-auth-token', '{}'); localStorage.setItem('nx_ultima', 'hotel.html'); localStorage.setItem('nx_salio', String(Date.now())) } }, B, '/', 'tras «Salir» olvida la última app'));
   ok(await ctx.pages()[0].evaluate(() => localStorage.getItem('nx_ultima') === null), 'y borra la marca'); await ctx.close();
+  /* v676 · en PC se perdía: abrir la app por cualquier camino la guarda (no solo el mosaico); la demo no */
+  for (const [url, esp, msg] of [['hotel.html', 'hotel.html', 'abrir Hotel directo la guarda como última app'], ['restaurante.html', 'restaurante.html', 'abrir Restaurantes directo la guarda'], ['hotel.html?demo', null, 'la demo de Hotel no se guarda']]) {
+    const ctx = await b.newContext(), p = await ctx.newPage(); await p.route(/supabase\.co|jsdelivr|fonts\.|config\.js|supabase\.js/, r => r.abort());
+    await p.goto(B + 'version.json').catch(() => { }); await p.evaluate(() => localStorage.removeItem('nx_ultima'));
+    await p.goto(B + url).catch(() => { }); await p.waitForTimeout(400); ok(await p.evaluate(() => localStorage.getItem('nx_ultima')) === esp, msg); await ctx.close() }
+  /* v676 · cierre por inactividad no la olvida; «Salir» sí (código de logout) */
+  const ix = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  ok(/function logout\(\)\{window\.__lo=1;[^]*?if\(!window\.__idle\)localStorage\.removeItem\('nx_ultima'\)/.test(ix), 'logout olvida la última app solo si no fue por inactividad');
+  ok(/lset\(100,'¡Listo!'\);window\.__lstop\(\);[^\n]*localStorage\.getItem\('nx_ultima'\)[^\n]*location\.replace\(u\)/.test(ix), 'al entrar con usuario y contraseña abre la última app');
   await b.close(); srv.close(); console.log(fallos ? `${fallos} FALLOS` : 'ÚLTIMA APP OK'); process.exit(fallos ? 1 : 0);
 })();
