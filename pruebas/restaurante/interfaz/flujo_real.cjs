@@ -137,6 +137,7 @@ const agrega = async (pg, n) => { /* los productos de la carta de ejemplo usados
   await caja.fill('#nit', '1234567-8'); await caja.waitForFunction(() => /CLIENTE DE PRUEBA/.test(document.querySelector('#nitn').value));
   await caja.click('[data-split="una"]'); await caja.click('[data-tip="10"]'); await caja.click('[data-pay="efectivo"]'); await caja.fill('#recv', '200');
   ok((await caja.locator('#chg').innerText()) === 'Q95.50', 'el cambio se calcula (200 − 104.50)');
+  ok(await caja.locator('#cwa').count() === 1, 'v667: «WhatsApp del cliente» está en el cobro, junto al NIT'); await caja.fill('#cwa', '4226 5795');
   await caja.click('[data-act="cobrar"]'); await caja.waitForSelector('text=Cuenta cerrada');
   // factura FEL: abre NEXA FEL con la precarga (sin la propina) y luego se anota serie y número
   await caja.waitForSelector('.sheet:has-text("¿Emitimos la factura FEL")'); await caja.fill('#fnit', '1234567-8'); await caja.fill('#fnom', 'Distribuidora La Ceiba');
@@ -151,6 +152,7 @@ const agrega = async (pg, n) => { /* los productos de la carta de ejemplo usados
   // factura de PRUEBAS (Digifact TEST) desde la caja: buscar NIT → certificar → ticket / WhatsApp
   await caja.click('[data-fel]'); await caja.waitForSelector('.sheet:has-text("Factura de prueba")'); await caja.fill('#fnom', ''); await caja.fill('#fnit', '1234567-8');
   await caja.waitForFunction(() => document.querySelector('#fnom').value === 'CLIENTE DE PRUEBA, S.A.'); ok(true, 'en la factura, el nombre del NIT aparece solo');
+  ok(await caja.inputValue('#fwa0') === '4226 5795', 'v667: el WhatsApp escrito en el cobro ya viene en la factura');
   await caja.fill('#fwa0', '5555 1234'); await caja.click('[data-fprueba]'); await caja.waitForSelector('.sheet:has-text("Factura de prueba certificada")');
   const em = global.__FN.find(x => x.accion === 'emitir');
   ok(em && em.confirmacion === 'CERTIFICAR-TEST' && em.receptor.tipoId === 'NIT' && em.receptor.id === '12345678' && em.receptor.nombre === 'CLIENTE DE PRUEBA, S.A.' && Number.isInteger(em.pago), 'certifica la factura de prueba con el NIT y el nombre confirmados: ' + JSON.stringify(em));

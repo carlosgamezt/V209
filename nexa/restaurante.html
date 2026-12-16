@@ -657,12 +657,13 @@ function vCaja(){
    <div class="seg">${[['una','Una cuenta'],['iguales','Partes iguales'],['producto','Por producto']].map(([k,n])=>`<button class="${S.split===k?'on':''}" data-split="${k}">${n}</button>`).join('')}</div>
    ${S.split==='iguales'?`<div class="row" style="margin-bottom:8px"><span>Faltan</span><button class="btn sm" data-n="-1">−</button><b style="min-width:22px;text-align:center">${S.partes[c.id]||S.n}</b><button class="btn sm" data-n="1">+</button><span style="color:var(--mut)">personas por pagar</span></div>`:''}
    ${ls.map(l=>{const pg=!!l.pago_id,an=l.estado==='anulado';return `<div class="cl ${pg||an?'pag':''}">${S.split==='producto'&&!pg&&!an?`<label><input type="checkbox" data-sel="${l.id}" ${S.sel[l.id]?'checked':''}><span>${l.cantidad} × ${esc(l.nombre)}</span></label>`:`<span style="flex:1">${l.cantidad} × ${esc(l.nombre)}${pg?' <span class="tag t-ok">Pagado</span>':''}${an?' <span class="tag t-bad">Anulado</span>':''}${l.modificadores?`<br><span style="color:var(--mut);font-size:12.5px">${esc(l.modificadores)}</span>`:''}</span>`}<span class="money" ${an?'style="text-decoration:line-through"':''}>${q(l.precio*l.cantidad)}</span></div>`}).join('')}
+   ${c?lineasDe(c.id).filter(l=>l.estado==='nuevo').map(l=>`<div class="cl pag"><span style="flex:1">${l.cantidad} × ${esc(l.nombre)} <span class="tag t-warn">Sin enviar</span></span><span class="money">${q(l.precio*l.cantidad)}</span></div>`).join(''):''}
    ${pagado(c.id)>0?`<div class="tot"><span>Ya pagado</span><span class="money">−${q(pagado(c.id))}</span></div>`:''}
    <div class="tot"><span><b>Saldo</b></span><span class="money"><b>${q(b.s)}</b></span></div>
    ${S.split==='producto'?'<p class="note">Marca lo que paga esta persona. Lo demás queda en la mesa para la siguiente cuenta.</p>':''}
    <button class="btn full" style="margin-top:8px" data-act="precuenta" data-cid="${c.id}">Imprimir precuenta (propina opcional)</button>
    ${puede('comanda.tomar')?`<button class="btn full" style="margin-top:8px" data-act="agregarmas">＋ Agregar productos a esta cuenta</button>`:''}
-   ${pendEnv?'<p class="note" style="color:var(--warn)">Hay productos sin enviar en esta mesa: el mesero debe enviarlos o quitarlos antes de cobrar.</p>':''}
+   ${pendEnv?'<p class="note" style="color:var(--warn)">Hay productos «Sin enviar» en esta cuenta: el mesero debe enviarlos o quitarlos antes de cobrar (no suman al saldo).</p>':''}
   </div>
   <div class="card pay"><h2>Cobro${S.split==='iguales'?' (1 de '+(S.partes[c.id]||S.n)+')':''}</h2>
    <div class="tot"><span>Consumo (IVA incluido)</span><span class="money">${q(b.sub)}</span></div>
@@ -677,6 +678,7 @@ function vCaja(){
    ${S.pay==='mixto'?['efectivo','tarjeta','transferencia'].map(k=>`<div class="fld"><label for="mx-${k}">${k[0].toUpperCase()+k.slice(1)}</label><input id="mx-${k}" data-mix="${k}" inputmode="decimal" placeholder="0.00" value="${esc(S.mix[k])}"></div>`).join('')+`<div class="tot"><span>Falta</span><span class="money" id="mxf">${q(b.tot-['efectivo','tarjeta','transferencia'].reduce((a,k)=>a+(+S.mix[k]||0),0))}</span></div>`:''}
    <div class="fld" style="margin-top:10px"><label for="nit">NIT o DPI del cliente</label><input id="nit" inputmode="text" autocomplete="off" placeholder="Vacío = CF · NIT o DPI" value="${esc(S.nit)}"><div class="pst" id="nit-st">${pstHtml(S.nitSt)}</div></div>
    <div class="fld"><label for="nitn">Nombre del cliente</label><textarea id="nitn" class="autoh ${S.nitSt&&S.nitSt.k==='ok'?'nmok':''}" rows="1" maxlength="120" placeholder="Opcional si es CF">${esc(S.nitName)}</textarea></div>
+    ${waAuto()?`<div class="fld"><label for="cwa">WhatsApp del cliente</label><input id="cwa" inputmode="tel" maxlength="20" placeholder="Opcional · la factura se envía sola al certificar" value="${esc(S.cwa||'')}"></div>`:''}
    <button class="btn pri full" data-act="cobrar" ${b.sub>0&&!pendEnv?'':'disabled'}>Cobrar ${q(b.tot)}</button>
    <p class="note">${felOn()?'Escribe el NIT o el DPI y el nombre aparece solo. Al cobrar puedes emitir la factura de prueba y enviarla por WhatsApp.':'Al cobrar puedes emitir la factura FEL: se abre NEXA FEL con este NIT y los productos ya llenos.'}</p>
   </div>`:'<div class="card"><div class="empty">Elige una cuenta.</div></div>'}
@@ -699,7 +701,7 @@ function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid)||S.felExtra[pi
    ${!S.demo&&!felOn()&&S.felT?`<div class="note" style="margin:0 0 10px;color:#b42318;background:#fef3f2;border-radius:10px;padding:8px 10px">Factura integrada no disponible: ${esc(S.felT.motivo||(S.felT.habilitado&&!S.felT.puedeCertificar?'tu rol no puede cobrar en caja.':'sin respuesta del servidor.'))} <button class="btn sm" data-freint="1">Reintentar</button></div>`:''}
    ${felOn()?'<p class="note" style="margin-top:0"><span class="tag t-warn">PRUEBAS</span> Factura de prueba (Digifact TEST): no tiene validez fiscal. Escribe el NIT o el DPI y el nombre aparece solo.</p>':'<p class="note" style="margin-top:0"><b>Se certifica de verdad ante la SAT.</b> Se abre NEXA FEL con el cliente y los productos ya llenos; ahí revisas, eliges si va por WhatsApp y tocas Certificar.</p>'}
    <div class="row"><div class="fld" style="flex:1"><label for="fnit">NIT o DPI</label><input id="fnit" placeholder="Vacío = CF · NIT o DPI" value="${esc(p.nit&&p.nit!=='CF'?p.nit:'')}"><div class="pst" id="fnit-st"></div></div></div><div class="fld"><label for="fnom">Nombre</label><textarea id="fnom" class="autoh" rows="1" maxlength="120" placeholder="Opcional si es CF">${esc(p.nombre||'')}</textarea></div>
-   ${waAuto()?'<div class="fld"><label for="fwa0">WhatsApp del cliente</label><div class="row" style="gap:8px;margin:0;flex-wrap:nowrap"><input id="fwa0" style="flex:1;min-width:0" inputmode="tel" placeholder="Opcional · la factura se envía sola al certificar"><div class="seg" style="margin:0;flex:none" id="fwa-fmt0"><button class="'+(S.waFmt!=='ticket'?'on':'')+'" data-wfmt="carta">Carta</button><button class="'+(S.waFmt==='ticket'?'on':'')+'" data-wfmt="ticket">Ticket</button></div></div></div>':''}
+   ${waAuto()?'<div class="fld"><label for="fwa0">WhatsApp del cliente</label><div class="row" style="gap:8px;margin:0;flex-wrap:nowrap"><input id="fwa0" style="flex:1;min-width:0" inputmode="tel" placeholder="Opcional · la factura se envía sola al certificar" value="'+esc(S.cwa||'')+'"><div class="seg" style="margin:0;flex:none" id="fwa-fmt0"><button class="'+(S.waFmt!=='ticket'?'on':'')+'" data-wfmt="carta">Carta</button><button class="'+(S.waFmt==='ticket'?'on':'')+'" data-wfmt="ticket">Ticket</button></div></div></div>':''}
    <div class="fld" style="margin-top:6px"><label>Detalle de la factura</label><div class="seg" style="margin:0" id="fdet"><button class="${S.felDet!=='consumo'?'on':''}" data-fdet="detalle">Detallado</button><button class="${S.felDet==='consumo'?'on':''}" data-fdet="consumo">Por consumo</button></div></div>
    ${S.felDet==='consumo'?`<div class="fld"><label for="ftxt">Texto de la factura (puedes agregarle algo)</label><textarea id="ftxt" class="autoh" rows="1" maxlength="300">${esc(S.felTxt||TXT_CONSUMO)}</textarea></div>`:''}
    <div id="flin">${it.map(l=>`<div class="tot"><span>${l.c} × ${esc(S.felDet==='consumo'&&l.d!=='Propina'?'Consumo':l.d)}</span><span class="money">${q(l.c*l.p)}</span></div>`).join('')}</div>
@@ -717,9 +719,11 @@ function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid)||S.felExtra[pi
     if(b.dataset.fbus){const nit=($('#fnit').value||'').trim().toUpperCase().replace(/[^0-9K]/g,'');const n=await nitBuscar(nit,b);if(n)$('#fnom').value=n;return}
     if(b.dataset.fprueba){const nit=($('#fnit').value||'CF').trim().toUpperCase().replace(/[^0-9KCF]/g,'')||'CF',nom=$('#fnom').value.trim();
       const tel=waAuto()&&$('#fwa0')?($('#fwa0').value||'').replace(/\D/g,''):'';if(tel&&tel.length<8)return toast('El WhatsApp lleva 8 dígitos (o déjalo vacío)',true);const rec=nit==='CF'?{tipoId:'CF',nombre:nom}:/^\d{13}$/.test(nit)?{tipoId:'CUI',id:nit,nombre:nom}:{tipoId:'NIT',id:nit,nombre:nom};if(rec.tipoId!=='CF'&&nom.length<2)return toast('Espera el nombre o escríbelo',true);
-      b.disabled=true;b.textContent='Certificando…';let pc=$('#fcert-st');if(!pc){pc=document.createElement('div');pc.className='pst';pc.id='fcert-st';b.closest('.row').after(pc)}pc.innerHTML=pstHtml({k:'busca',t:'Certificando con Digifact (pruebas)…'});try{const r=await felFn({accion:'emitir',pago:pid,receptor:rec,confirmacion:'CERTIFICAR-TEST',...(S.felDet==='consumo'?{detalle:'consumo',texto_consumo:(($('#ftxt')&&$('#ftxt').value)||TXT_CONSUMO).trim().slice(0,300)}:{})});
+      b.disabled=true;b.textContent='Certificando…';let pc=$('#fcert-st');if(!pc){pc=document.createElement('div');pc.className='pst';pc.id='fcert-st';b.closest('.row').after(pc)}pc.innerHTML=pstHtml({k:'busca',t:'Certificando con Digifact (pruebas)…'});/* v667: contador visible para que la espera de Digifact no parezca trabada */const t0=Date.now(),tic=setInterval(()=>{const x=$('#fcert-st');if(!x)return clearInterval(tic);x.innerHTML=pstHtml({k:'busca',t:'Certificando con Digifact (pruebas)… '+Math.round((Date.now()-t0)/1000)+' s'})},1000);try{const r=await felFn({accion:'emitir',pago:pid,receptor:rec,confirmacion:'CERTIFICAR-TEST',...(S.felDet==='consumo'?{detalle:'consumo',texto_consumo:(($('#ftxt')&&$('#ftxt').value)||TXT_CONSUMO).trim().slice(0,300)}:{})});
+        clearInterval(tic);
         if(!r.documento||r.documento.estadoFiscal!=='certificado'){toast(r.operacion==='desconocida'?'Digifact no respondió a tiempo. No la emitas de nuevo; revisa en unos minutos.':'No se certificó.',true);close();return}
-        try{await A.sync()}catch(_){}felHecha(pid,r.documento,tel)}catch(err){toast(err.message,true);const pc=$('#fcert-st');if(pc)pc.innerHTML=pstHtml({k:'mal',t:err.message});b.disabled=false;b.textContent='Certificar factura'}return}
+        /* v667: la hoja y el envío por WhatsApp salen al instante; la caja se pone al día por detrás (antes se esperaba la sincronización) */
+        felHecha(pid,r.documento,tel);Promise.resolve().then(()=>A.sync()).then(()=>{if(!$('#modal .sheet'))render()},()=>{})}catch(err){clearInterval(tic);toast(err.message,true);const pc=$('#fcert-st');if(pc)pc.innerHTML=pstHtml({k:'mal',t:err.message});b.disabled=false;b.textContent='Certificar factura'}return}
     if(b.dataset.abre){const nit=($('#fnit').value||'CF').trim().toUpperCase().replace(/[^0-9KCF]/g,'')||'CF',nom=$('#fnom').value.trim();if(S.demo){e.preventDefault();toast('En la demostración no se abre NEXA FEL');}else b.href=felLink(p,nit,nom);setTimeout(()=>anotarModal(pid),300);return}
     if(b.dataset.anota){e.preventDefault();return anotarModal(pid)}}}
 /* ===== factura de PRUEBAS (Digifact TEST) + NIT + WhatsApp: función restaurante-fel (R03). Solo si el servidor dice que este restaurante está habilitado. ===== */
@@ -752,7 +756,7 @@ function pdfImprimir(r){const bin=atob(r.base64),u8=new Uint8Array(bin.length);f
   if(movil){const w=window.open(url,'_blank');if(!w)pdfBajar(r);setTimeout(()=>URL.revokeObjectURL(url),120000);return}
   let fr=$('#prnpdf');if(fr)fr.remove();fr=document.createElement('iframe');fr.id='prnpdf';fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
   fr.onload=()=>{setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(_){pdfBajar(r)}},250)};fr.src=url;document.body.appendChild(fr);setTimeout(()=>URL.revokeObjectURL(url),300000)}
-function felHecha(pid,doc,tel,wenv){
+function felHecha(pid,doc,tel,wenv){if(tel)S.cwa='';
   modal(`<h2>Factura de prueba certificada</h2><div class="pst" style="margin:-2px 0 8px">${pstHtml({k:'ok',t:'Certificada'})}</div><div class="sub"><span class="tag t-warn">PRUEBAS · Digifact TEST</span> Sin validez fiscal</div>
    <div class="tot"><span>Serie</span><span class="money">${esc(doc.serie||'')}</span></div><div class="tot"><span>Número</span><span class="money">${esc(doc.numero||'')}</span></div>
    <div class="tot"><span>Cliente</span><span>${esc((doc.receptor&&doc.receptor.nombre)||'')}</span></div><div class="tot big"><span>Total</span><span class="money">${q(Number(doc.total))}</span></div>
@@ -1209,7 +1213,7 @@ document.addEventListener('click',async e=>{
   if(d.bump){const k=D.comandas.find(x=>x.id===+d.bump);if(!k)return;const to=d.to;return rapido(()=>DEMO.comandaEstado(k.id,to),()=>A.comandaEstado(k.id,to),to==='lista'?`${k.etiqueta}: ${k.estacion==='cocina'?'comida':'bebidas'} lista`:null)}
   if(d.line){const l=D.lineas.find(x=>x.id===+d.line);if(!l)return;const v=!l.hecho;return rapido(()=>DEMO.hecho(l.id,v),()=>A.hecho(l.id,v))}
   if(d.agot){const p=P_(+d.agot);if(!p)return;const v=!p.agotado;return rapido(()=>DEMO.agotado(p.id,v),()=>A.agotado(p.id,v),v?`${p.nombre} marcado agotado`:`${p.nombre} disponible otra vez`)}
-  if(d.caja){S.caja=+d.caja;S.sel={};S.recv='';return render()}
+  if(d.caja){S.caja=+d.caja;S.sel={};S.recv='';S.cwa='';return render()}
   if(d.split){S.split=d.split;S.sel={};return render()}
   if(d.n){S.partes[S.caja]=Math.min(30,Math.max(1,(S.partes[S.caja]||S.n)+ +d.n));return render()}
   if(d.tip!=null&&d.tip!==undefined&&b.matches('[data-tip]')){S.tip=+d.tip;return render()}
@@ -1240,7 +1244,7 @@ document.addEventListener('click',async e=>{
 document.addEventListener('input',e=>{const t=e.target;if((t.id==='nitn'||t.id==='fnom')&&t.classList.contains('nmok')){t.classList.remove('nmok');if(t.id==='nitn'&&S.nitSt)S.nitSt=null}if(t.classList&&t.classList.contains('autoh'))altoAuto();if((t.id==='nit'||t.id==='fnit')&&felOn())autoNombre(t);
   if(t.id==='recv'){S.recv=t.value;const c=C_(S.caja);if(!c)return;const b=bill(c);const v=+String(S.recv).replace(',','.')-b.tot;$('#chg').textContent=+S.recv>0&&v>=0?q(v):'—'}
   if(t.id==='aut')S.aut=t.value;if(t.id==='ftxt')S.felTxt=t.value;
-  if(t.id==='nit')S.nit=t.value;if(t.id==='nitn')S.nitName=t.value;
+  if(t.id==='nit')S.nit=t.value;if(t.id==='cwa'||t.id==='fwa0')S.cwa=t.value;if(t.id==='nitn')S.nitName=t.value;
   if(t.dataset&&t.dataset.mix){S.mix[t.dataset.mix]=t.value;const c=C_(S.caja);if(!c)return;const b=bill(c);$('#mxf').textContent=q(b.tot-['efectivo','tarjeta','transferencia'].reduce((a,k)=>a+(+String(S.mix[k]).replace(',','.')||0),0))}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('autoh'))e.preventDefault()},true);
