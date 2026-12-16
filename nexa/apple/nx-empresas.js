@@ -347,7 +347,7 @@
       o.sb.schema('api').rpc('prefijos_libres', { p_empresa: emp.id, p_prefijos: cand }).then(function (r) {
         if (v !== vPre) return;
         if (r.error) { libre = true; return pinta() }   /* si no se pudo revisar, el servidor vuelve a comprobarlo al crear */
-        var l = r.data || []; libre = l.indexOf(pre) >= 0; sug = l.filter(function (x) { return x !== pre }).slice(0, 3); pinta();
+        var l = r.data; if (!Array.isArray(l)) { libre = true; return pinta() } libre = l.indexOf(pre) >= 0; sug = l.filter(function (x) { return x !== pre }).slice(0, 3); pinta();
       }, function () { if (v === vPre) { libre = true; pinta() } });
     };
     var nombres = function () { var out = []; pl.forEach(function (p) { var d = desde[pre + p.k] || 0; for (var i = 1; i <= p.c; i++) out.push({ u: pre + p.k + (d + i), base: pre + p.k, rol: p.rol, rn: p.rn }) }); return out };
