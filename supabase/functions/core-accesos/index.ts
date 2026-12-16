@@ -17,6 +17,7 @@ const deps: Deps = {
   async borrarCuenta(id) { await admin.auth.admin.deleteUser(id); },
   async otorgar(actor, empresa, user, roles, nueva) { await sql`select core.acceso_otorgar(${actor}::uuid, ${empresa}::uuid, ${user}::uuid, ${sql.json(roles as unknown as postgres.JSONValue)}::jsonb, ${nueva})`; },
   async restablecer(actor, empresa, user) { await sql`select core.acceso_restablecer(${actor}::uuid, ${empresa}::uuid, ${user}::uuid)`; },
+  async prefijoOcupado(usuario, empresa) { const r = await sql`select core.prefijo_de(${usuario}) as p, core.prefijo_ocupado(core.prefijo_de(${usuario}), ${empresa}::uuid) as o`; return r[0]?.o ? String(r[0].p) : null; },
   async ponerClave(id, clave) { const { error } = await admin.auth.admin.updateUserById(id, { password: clave }); if (error) throw new Error("No se pudo guardar la contraseña."); },
   async claveCambiada(id) { await sql`select core.clave_cambiada(${id}::uuid)`; },
   async validarGerente(jwt, empresa, roles) { const { data, error } = await comoQuien(jwt).schema("api").rpc("gerente_acceso_validar", { p_empresa: empresa, p_roles: roles }); if (error) throw new Error(error.message); return String(data); },

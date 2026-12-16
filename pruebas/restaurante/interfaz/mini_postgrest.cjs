@@ -46,7 +46,7 @@ http.createServer((req, res) => {
       const p = u.pathname.replace('/rest/v1/', ''); let sql;
       if (p.startsWith('rpc/')) {
         const fn = ident(p.slice(4)), a = b ? JSON.parse(b) : {};
-        sql = `select to_json(${schema}.${fn}(${Object.entries(a).map(([k, v]) => `${ident(k)} := ${lit(v)}`).join(', ')}))`;
+        sql = `select to_json(${schema}.${fn}(${Object.entries(a).map(([k, v]) => `${ident(k)} := ${k === 'p_prefijos' && Array.isArray(v) ? `array[${v.map(x => lit(String(x))).join(',')}]::text[]` /* C29: text[] */ : lit(v)}`).join(', ')}))`;
       } else {
         const t = `${schema}.${ident(p)}`, lim = u.searchParams.get('limit');
         if (req.method === 'GET') sql = `select ${one ? 'row_to_json(x)' : "coalesce(json_agg(x), '[]')"} from (select ${cols(u)} from ${t}${where(u)}${order(u)}${lim ? ' limit ' + (+lim) : ''}) x`;
