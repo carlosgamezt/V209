@@ -28,6 +28,7 @@ Q -f supabase/auto/core_accesos_gerente.sql >/dev/null 2>$D/err.txt || { head -3
 Q -f supabase/auto/core_accesos_encargado.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; echo "FALLO: no carga C27"; exit 1; }
 Q -f supabase/auto/core_accesos_encargado_limite.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; echo "FALLO: no carga C28"; exit 1; }
 Q -f supabase/auto/core_mi_nombre.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; echo "FALLO: no carga C25 core_mi_nombre"; exit 1; }
+Q -f supabase/auto/restaurante_r12_inventario.sql >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | head -3; echo "FALLO: no carga R12"; exit 1; }
 # v630: dueño, cocina y caja ya tienen nombre; el mesero entra con su usuario (nombre = usuario) y escribe el suyo en la pantalla
 Q -c "update core.perfiles p set nombre = v.n from (values ('dueno@t.co','Dueño Portal'),('cocina@t.co','Cocina Uno'),('caja@t.co','Ana Caja')) v(e,n), auth.users u where u.email = v.e and p.user_id = u.id" >/dev/null
 Q -c "insert into res.config (empresa_id, datos) select id, '{\"propina\":10,\"cocina\":[10,15],\"barra\":[4,7],\"logo\":\"logos/la-casa-del-marisco.png\"}' from core.empresas where nombre_comercial = 'Restaurante El Portal' on conflict (empresa_id) do update set datos = excluded.datos" >/dev/null
@@ -38,4 +39,6 @@ sleep 1.5
 node pruebas/restaurante/interfaz/flujo_real.cjs http://localhost:$WEB http://localhost:$API || { cp $D/api.log /tmp/claude-0/-home-user/4830596a-3f77-583a-b29a-1bd17fb8bf24/scratchpad/ui/api.log; grep -v " ok$" $D/api.log | head -8; echo "FALLO interfaz de NEXA Mesa"; exit 1; }
 N=$(Q -At -c "select count(*)||' pagos, '||(select count(*) from res.cuentas where estado='cerrada')||' cuenta cerrada, '||(select count(*) from res.turnos where cerrado_en is not null)||' turno cerrado' from res.pagos")
 echo "OK    en la base local: $N"
+INV=$(Q -At -c "select (select existencia from res.insumos where nombre='Carne de res')||'|'||(select string_agg(tipo,',' order by id) from res.inv_movimientos)||'|'||(select count(*) from res.recetas)")
+[ "$INV" = "17.500|compra,ajuste,merma|1" ] && echo "OK    v670 inventario en la base: 20 lb comprados, conteo 18, merma 0.5 → 17.5 lb ($INV)" || { echo "FALLO inventario en la base: $INV"; exit 1; }
 echo "NEXA MESA INTERFAZ OK"

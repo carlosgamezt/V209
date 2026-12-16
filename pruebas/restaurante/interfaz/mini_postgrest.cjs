@@ -51,7 +51,7 @@ http.createServer((req, res) => {
         const t = `${schema}.${ident(p)}`, lim = u.searchParams.get('limit');
         if (req.method === 'GET') sql = `select ${one ? 'row_to_json(x)' : "coalesce(json_agg(x), '[]')"} from (select ${cols(u)} from ${t}${where(u)}${order(u)}${lim ? ' limit ' + (+lim) : ''}) x`;
         else if (req.method === 'POST') { const rows = [].concat(JSON.parse(b)); const ks = Object.keys(rows[0]).map(ident);
-          const ins = `insert into ${t} (${ks.join(',')}) values ${rows.map(r => '(' + ks.map(k => lit(r[k])).join(',') + ')').join(',')} returning ${u.searchParams.get('select') ? cols(u) : 'id'}`;
+          const ins = `insert into ${t} (${ks.join(',')}) values ${rows.map(r => '(' + ks.map(k => lit(r[k])).join(',') + ')').join(',')} returning ${u.searchParams.get('select') ? cols(u) : '1'}`;
           sql = [`with x as (${ins})`, `select ${one ? 'row_to_json(x)' : "coalesce(json_agg(x), '[]')"} from x`] }
         else if (req.method === 'PATCH') { const o = JSON.parse(b); sql = [`with x as (update ${t} set ${Object.entries(o).map(([k, v]) => `${ident(k)} = ${lit(v)}`).join(', ')}${where(u)} returning ${u.searchParams.get('select') ? cols(u) : '1'})`, u.searchParams.get('select') ? "select coalesce(json_agg(x), '[]') from x" : 'select count(*) from x'] }
         else if (req.method === 'DELETE') sql = [`with x as (delete from ${t}${where(u)} returning 1)`, 'select count(*) from x'];
