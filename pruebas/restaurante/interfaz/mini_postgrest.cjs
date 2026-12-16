@@ -53,11 +53,12 @@ http.createServer((req, res) => {
         else if (req.method === 'POST') { const rows = [].concat(JSON.parse(b)); const ks = Object.keys(rows[0]).map(ident);
           const ins = `insert into ${t} (${ks.join(',')}) values ${rows.map(r => '(' + ks.map(k => lit(r[k])).join(',') + ')').join(',')} returning ${u.searchParams.get('select') ? cols(u) : 'id'}`;
           sql = [`with x as (${ins})`, `select ${one ? 'row_to_json(x)' : "coalesce(json_agg(x), '[]')"} from x`] }
-        else if (req.method === 'PATCH') { const o = JSON.parse(b); sql = [`with x as (update ${t} set ${Object.entries(o).map(([k, v]) => `${ident(k)} = ${lit(v)}`).join(', ')}${where(u)} returning 1)`, 'select count(*) from x'] }
+        else if (req.method === 'PATCH') { const o = JSON.parse(b); sql = [`with x as (update ${t} set ${Object.entries(o).map(([k, v]) => `${ident(k)} = ${lit(v)}`).join(', ')}${where(u)} returning ${u.searchParams.get('select') ? cols(u) : '1'})`, u.searchParams.get('select') ? "select coalesce(json_agg(x), '[]') from x" : 'select count(*) from x'] }
         else if (req.method === 'DELETE') sql = [`with x as (delete from ${t}${where(u)} returning 1)`, 'select count(*) from x'];
       }
       const r = run(email, sql); console.log(req.method, u.pathname + u.search, r.ok ? 'ok' : r.code + ' ' + r.message);
       if (!r.ok) return send(r.code === '42501' ? 403 : 400, JSON.stringify({ code: r.code, message: r.message, details: null, hint: null }));
+      if (req.method === 'PATCH' && u.searchParams.get('select')) return send(200, r.body);   /* .update().select(): devuelve las filas cambiadas, como PostgREST */
       if (req.method === 'PATCH' || req.method === 'DELETE') { res.writeHead(204, H); return res.end() }
       if (req.method === 'POST' && !p.startsWith('rpc/') && !u.searchParams.get('select')) { res.writeHead(201, { ...H, 'Content-Length': '0' }); return res.end() }
       if (one && r.body === 'null' && !p.startsWith('rpc/')) return send(406, JSON.stringify({ code: 'PGRST116', message: 'sin filas' }));
