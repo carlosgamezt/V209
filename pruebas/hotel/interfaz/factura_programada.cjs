@@ -38,9 +38,12 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     if (CAP) await p.screenshot({ path: `${CAP}/${K}-ficha.png` });
     ok((await p.locator('[data-act=progGuardar]').innerText()).trim() === 'Guardar', `${D}: el botón dice «Guardar»`);
     ok(await p.locator('#progF option').first().innerText().then(t => /^Hoy · /.test(t)) && await p.locator('#progF option', { hasText: '(salida)' }).count() === 1, `${D}: el día se elige de una lista (Hoy… y la salida marcada)`);
+    ok((await p.inputValue('#progF')) === await p.evaluate(() => ymdL(new Date())), `${D}: el día empieza en hoy`);
     await p.selectOption('#progF', await p.evaluate(() => ymdL(new Date()))); await p.selectOption('#progHr', '5'); await p.selectOption('#progMi', '40'); await p.selectOption('#progAp', '1'); await p.evaluate(() => $('[data-act=progGuardar]').click()); await p.waitForTimeout(400);
     const row = await p.evaluate(() => window.__db.fel_programadas[0]);
     ok(row.manual === true && new Date(row.cuando).getHours() === 17 && new Date(row.cuando).getMinutes() === 40, `${D}: «Cambiar» guarda la nueva hora (5:40 p. m.) como manual`);
+    ok(await p.locator('#facProg .prog-c.guardado').count() === 1 && /✓ Guardado/.test(await p.locator('#facProg').innerText()) && (await p.locator('[data-act=progGuardar]').innerText()).trim() === 'Guardado ✓', `${D}: al guardar se pone verde con «✓ Guardado»`);
+    if (CAP) await p.screenshot({ path: `${CAP}/${K}-guardado.png` });
     const tx = await p.locator('#facProg').innerText(); ok(/5:40 p\. m\./.test(tx), `${D}: la ficha muestra la hora nueva (${tx.split('\n')[0]})`);
     await p.evaluate(() => $('[data-act=progQuitar]').click()); await p.waitForTimeout(400);
     ok((await p.evaluate(() => window.__db.fel_programadas[0].estado)) === 'quitada' && /Sin factura programada/.test(await p.locator('#facProg').innerText()), `${D}: «Quitar» la deja sin programar`);
