@@ -2,7 +2,7 @@
 <html lang="es"><head><meta charset="utf-8"><script src="apple/tema.js?v=588" data-oscuro="apple/oscuro-hotel.css"></script><script src="apple/nx-carga.js?v=652"></script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f5f5f7">
 <link rel="icon" href="icon-192.png?v=424"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>NEXA Hotel</title>
-<link rel="stylesheet" href="apple/nexa-apple-v48.css?v=1"><link rel="stylesheet" href="apple/hotel.css?v=47"><link rel="stylesheet" href="apple/nexa-apple-fijo.css?v=1">
+<link rel="stylesheet" href="apple/nexa-apple-v48.css?v=1"><link rel="stylesheet" href="apple/hotel.css?v=48"><link rel="stylesheet" href="apple/nexa-apple-fijo.css?v=1">
 <style>/* v614 · el botón «‹ NEXA» ya lleva la versión */.cab-izq [data-nxv]:not(:empty)~.cab-ver{display:none!important}@media(max-width:650px){.cab-izq [data-nxv]:not(:empty)~#cabNexa{display:none!important}}</style>
 </head><body>
 <div class="shell"><aside><div class="brand" id="brandNexa"><span class="logo">N</span>Nexa</div><img id="brandHotel" class="brand-hotel" alt="" hidden><nav id="nav" aria-label="Secciones de Hotel"></nav><div class="nexa-firma" id="nxFirma" hidden><span class="logo">N</span>Nexa</div><div class="account" id="cuenta">—</div></aside>
@@ -1121,6 +1121,11 @@ const progSalida=r=>new Date(`${salida(r)}T${D().config.checkout||'12:00'}:00`);
 async function progCargar(r){const p=$('#facProg');if(!p||!progOn()||['cancelada','no_show','tentativa'].includes(r.estado))return;
   const{data,error}=await S.sb.schema('hot').from('fel_programadas').select(PROG_COLS).eq('reserva_id',r.id).limit(1);
   if(error){if(/fel_programadas/.test(error.message||''))S.real.sinH26=true;return}S.prog={r:r.id,row:(data||[])[0]||null};progPinta(r)}
+/* v666 · selector propio de día y hora (el reloj de Android se cortaba en algunos teléfonos, Carlos 15-dic): listas nativas sencillas que siempre caben */
+function progSel(d,r){const hoy=new Date();hoy.setHours(0,0,0,0);const ini=new Date(Math.min(hoy,new Date(d.getFullYear(),d.getMonth(),d.getDate()))),sal=progSalida(r),fin=new Date(Math.max(sal,d,hoy));fin.setDate(fin.getDate()+7);
+  const dias=[];for(const x=new Date(ini);x<=fin;x.setDate(x.getDate()+1)){const v=ymdL(x),df=Math.round((x-hoy)/864e5);dias.push(`<option value="${v}" ${v===ymdL(d)?'selected':''}>${df===0?'Hoy · ':df===1?'Mañana · ':''}${DIAC[x.getDay()]} ${x.getDate()} ${MES[x.getMonth()]}${v===ymdL(sal)?' (salida)':''}</option>`)}
+  const h=d.getHours(),h12=(h%12)||12,mi=d.getMinutes(),o=(n,sel,t)=>`<option value="${n}" ${n===sel?'selected':''}>${t}</option>`;
+  return `<select id="progF" aria-label="Día de la factura">${dias.join('')}</select><span class="prog-hora"><select id="progHr" aria-label="Hora">${[12,1,2,3,4,5,6,7,8,9,10,11].map(n=>o(n,h12,n)).join('')}</select><b>:</b><select id="progMi" aria-label="Minutos">${Array.from({length:60},(_,n)=>o(n,mi,String(n).padStart(2,'0'))).join('')}</select><select id="progAp" aria-label="a. m. o p. m.">${o(0,h<12?0:1,'a. m.')}${o(1,h<12?0:1,'p. m.')}</select></span>`}
 function progPinta(r){const p=$('#facProg');if(!p)return;const x=S.prog&&S.prog.r===r.id?S.prog.row:null,h=hues(r.huesped)||{},wa=D().config.progWa!==false&&facWa(r)&&h.tel,ed=(puede('reservas')||puede('caja'))&&!['cancelada','no_show'].includes(r.estado);
   let t,sub='',k='';
   if(!x||x.estado==='quitada'){t='Sin factura programada';sub=x&&x.error?x.error+'.':'Se factura con «Facturar», como siempre.'}
@@ -1131,7 +1136,7 @@ function progPinta(r){const p=$('#facProg');if(!p)return;const x=S.prog&&S.prog.
   else if(x.estado==='ya_facturada'){t='Ya estaba facturada ✓';k='ok';sub='Se facturó antes de la hora programada; no se duplicó.'}
   else{t='Revisar la factura programada';k='mal';sub=x.error||''}
   const edita=ed&&(!x||['programada','quitada','revisar'].includes(x.estado)),d=x&&x.estado==='programada'?new Date(x.cuando):progSalida(r);
-  p.innerHTML=`<div class="prog-c ${k}"><b>${esc(t)}</b>${sub?`<small>${esc(sub)}</small>`:''}${edita?`<div class="prog-acc"><input type="date" id="progF" value="${ymdL(d)}" aria-label="Fecha de la factura"><input type="time" id="progH" value="${hmL(d)}" aria-label="Hora de la factura"><button type="button" class="btn-chico primary" data-act="progGuardar" data-id="${r.id}">Guardar</button>${x&&x.estado==='programada'?`<button type="button" class="btn-chico action-danger" data-act="progQuitar" data-id="${r.id}">Quitar</button>`:''}</div>`:''}</div>`;p.hidden=false}
+  p.innerHTML=`<div class="prog-c ${k}"><b>${esc(t)}</b>${sub?`<small>${esc(sub)}</small>`:''}${edita?`<div class="prog-acc">${progSel(d,r)}<button type="button" class="btn-chico primary" data-act="progGuardar" data-id="${r.id}">Guardar</button>${x&&x.estado==='programada'?`<button type="button" class="btn-chico action-danger" data-act="progQuitar" data-id="${r.id}">Quitar</button>`:''}</div>`:''}</div>`;p.hidden=false}
 async function progLista(){const el=$('#progLista');if(!el||!progOn())return;const h=hAct();
   const{data,error}=await S.sb.schema('hot').from('fel_programadas').select('reserva_id,'+PROG_COLS).eq('hotel_id',h.dbid).neq('estado','quitada').order('cuando',{ascending:false}).limit(60);
   const e2=$('#progLista');if(!e2)return;if(error){if(/fel_programadas/.test(error.message||''))S.real.sinH26=true;return}const l=data||[];if(!l.length)return;
@@ -1141,7 +1146,7 @@ async function progLista(){const el=$('#progLista');if(!el||!progOn())return;con
   e2.outerHTML=`<div class="people-summary">${l.length} factura${l.length===1?'':'s'} programada${l.length===1?'':'s'} · se certifican solas</div><div class="card tablewrap people prog-tab" style="padding:0;margin-bottom:14px"><table><thead><tr><th>Cuándo</th><th>Reserva</th><th>Huésped</th><th>Estado</th></tr></thead><tbody>${l.map(x=>{const r=D().reservas.find(y=>y.id===x.reserva_id);return `<tr class="person-row" tabindex="0" data-act="progAbrir" data-id="${x.reserva_id}"><td>${esc(fhTxt(x.cuando))}</td><td>${esc(r?r.codigo:'#'+x.reserva_id)}</td><td>${esc(r?nomRes(r):'')}</td><td>${est(x)}</td></tr>`}).join('')}</tbody></table></div>`}
 Object.assign(ACT,{
   progAbrir:b=>{const id=Number(b.dataset.id);if(D().reservas.some(x=>x.id===id))fichaRes(id)},
-  progGuardar:async b=>{const r=D().reservas.find(x=>x.id===Number(b.dataset.id));if(!r)return;const f=($('#progF')||{}).value,hh=($('#progH')||{}).value;if(!f||!hh)return aviso('Elige la fecha y la hora de la factura.','mal');
+  progGuardar:async b=>{const r=D().reservas.find(x=>x.id===Number(b.dataset.id));if(!r)return;const f=($('#progF')||{}).value,hr=Number(($('#progHr')||{}).value),mi=Number(($('#progMi')||{}).value),ap=Number(($('#progAp')||{}).value),hh=hr?`${String(hr%12+(ap?12:0)).padStart(2,'0')}:${String(mi||0).padStart(2,'0')}`:'';if(!f||!hh)return aviso('Elige la fecha y la hora de la factura.','mal');
     const cuando=new Date(`${f}T${hh}:00`),x=S.prog&&S.prog.r===r.id?S.prog.row:null,ho=hAct(),t=S.sb.schema('hot').from('fel_programadas');b.disabled=true;
     const q=x?t.update({cuando:cuando.toISOString(),manual:true,estado:'programada'}).eq('id',x.id):t.insert({empresa_id:ho.empresa,hotel_id:ho.dbid,reserva_id:r.id,cuando:cuando.toISOString(),manual:true});
     const{data,error}=await q.select(PROG_COLS).single();b.disabled=false;if(error)return aviso(msgErr(error),'mal');S.prog={r:r.id,row:data};progPinta(r);aviso('Factura programada para el '+fhTxt(data.cuando)+'.')},

@@ -888,5 +888,7 @@ html body.v-res .cal-ley.cal-ley7{margin:0 2px 6px;font-size:11.5px}
 .prog-c.mal{background:#ffebee;border-color:#f7cdd3}.prog-c.mal>b{color:#c4001a}
 .prog-acc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
 .prog-acc button.btn-chico.primary{background:var(--nexa-action-blue);border-color:var(--nexa-action-blue);color:#fff;-webkit-text-fill-color:#fff;font-weight:600}
+.prog-acc select{width:auto;min-height:36px;margin:0;padding:4px 8px;font-size:16px}
+.prog-hora{display:inline-flex;align-items:center;gap:4px}
 .prog-acc input{width:auto;flex:0 1 150px;min-width:0;min-height:36px;margin:0}
 .prog-tab td{white-space:nowrap}
