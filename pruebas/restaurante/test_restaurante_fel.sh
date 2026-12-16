@@ -81,6 +81,9 @@ echo "$O9" | grep -q '"cajero_anula": true' || fallo "R09: $O9"
 Q -At -f supabase/auto/restaurante_r09_cajero_anula.sql >/dev/null 2>$D/err.txt || fallo "R09 no es idempotente"
 [ "$(Q -At -c "select count(*) from core.rol_permisos rp join core.roles r on r.id = rp.rol_id where r.empresa_id is null and r.modulo = 'restaurante' and r.codigo = 'cajero' and rp.permiso_codigo = 'comanda.anular'")" = "1" ] || fallo "R09 duplicó el permiso"
 ok "R09: el rol Cajero recibe comanda.anular, idempotente ($O9)"
+Q -At -f supabase/auto/restaurante_r10_historial_nit_factura.sql >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | head -4; fallo "no carga R10"; }
+Q -At -f supabase/auto/restaurante_r10_historial_nit_factura.sql >/dev/null 2>$D/err.txt || fallo "R10 no es idempotente"
+ok "R10 carga y es idempotente"
 cd pruebas/restaurante && RES_FEL_PG="postgres://postgres@127.0.0.1:$PORT/r" "$DENO" test -A restaurante_fel_test.ts
 cd ../..
 # --- R08 en la base: recibo al cobrar, anular cobro (permiso, motivo, una vez), cobro inmutable, cierre con arqueo, historial y tablero ---
@@ -119,4 +122,24 @@ end $$;
 SQL
 Q -f $D/r8.sql >/dev/null 2>$D/err.txt || { grep -E "ERROR|FALLO" $D/err.txt | head -5; fallo "R08 en la base"; }
 ok "R08 en la base: R-5 al cobrar; anular cobro: el mesero no, el cajero sí (R09), con motivo, una vez y con devolución; factura vigente no se reemplaza; historial, tablero y cierre (750 esperado, nota obligatoria si difiere)"
+# --- R10: el Historial muestra NIT y nombre de la factura vigente, no los del cobro ---
+cat > $D/r10.sql <<'SQL'
+\set ON_ERROR_STOP 1
+do $$ declare e1 uuid := (select id::uuid from t.res_ids where clave = 'e1'); h jsonb; n int; pid bigint; begin
+  select d.pago_id into pid from res.fel_documentos d join res.pagos p on p.id = d.pago_id where p.empresa_id = e1 and d.estado_fiscal = 'certificado' order by d.creado_en desc limit 1;
+  if pid is null then raise exception 'FALLO: R10 necesita un cobro con factura certificada'; end if;
+  set local session_replication_role = replica;   -- solo la prueba: el documento certificado es inmutable; simula una factura a NIT de un cobro hecho como CF
+  update res.fel_documentos set receptor = '{"id":"4389174","nombre":"EMPRESA DE PRUEBA S.A.","tipoId":"NIT"}' where pago_id = pid and estado_fiscal = 'certificado';
+  update res.pagos set nit = 'CF', nombre = null where id = pid;
+  set local session_replication_role = origin;
+  perform t.como('caja@t.co'); h := res.historial(e1, now() - interval '1 day', now() + interval '1 minute');
+  select count(*) into n from jsonb_array_elements(h) x where (x->>'id')::bigint = pid and x->>'nit' = '4389174' and x->>'nombre' = 'EMPRESA DE PRUEBA S.A.';
+  if n <> 1 then raise exception 'FALLO: R10 historial no tomó el NIT de la factura %', (select x from jsonb_array_elements(h) x where (x->>'id')::bigint = pid); end if;
+  select count(*) into n from jsonb_array_elements(h) x join res.pagos p on p.id = (x->>'id')::bigint
+    where not exists (select 1 from res.fel_documentos d where d.pago_id = p.id and d.estado_fiscal = 'certificado') and x->>'nit' is distinct from p.nit;
+  if n <> 0 then raise exception 'FALLO: R10 sin factura debía quedar el NIT del cobro'; end if;
+end $$;
+SQL
+Q -f $D/r10.sql >/dev/null 2>$D/err.txt || { grep -E "ERROR|FALLO" $D/err.txt | head -5; fallo "R10 en la base"; }
+ok "R10: el Historial muestra NIT y nombre de la factura certificada; sin factura, los del cobro"
 echo "NEXA RESTAURANTES FEL + R08 OK"
