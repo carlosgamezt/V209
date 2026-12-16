@@ -4082,7 +4082,7 @@ function arqList(){const sc=me.role==='sucursal',all=sc?arqLatestSuc():arqLatest
  +arqFFCard()}
 /* v672 · lista de arqueos tipo Excel (DESIGN.md §4.9, como el Historial de Restaurantes): filas de 22 px, encabezado fijo y ordenable, pie de totales */
 function arqXL(rows,sc,adm){const o=ARQ.ord||{k:'',d:1},cal=r=>r.totales||aqCalc(r.data,r.fondo);
- const cols=[['folio','Folio'],['fecha','Fecha'],...(sc?[]:[['branch','Sucursal']]),['sup','Supervisor'],...(sc?[]:[['ff','Enc. fondo fijo']]),['vff','Ventas + F. fijo',1],['efd','Efectivo + dep. y vouchers',1],['res','Resultado',1],['est','Estado']];
+ const cols=[['folio','Folio'],['fecha','Fecha'],...(sc?[]:[['branch','Sucursal']]),['sup','Supervisor'],...(sc?[]:[['ff','Encargado FF']]),['vff','Ventas + F. fijo',1],['efd','Efectivo + dep. y vouchers',1],['res','Resultado',1],['est','Estado']];
  const val={folio:r=>r.folio+'·'+String(r.version).padStart(3,'0'),fecha:r=>String(r.fecha||''),branch:r=>String(r.branch||''),sup:r=>String(r.supervisor_name||''),ff:r=>String(r.ff_name||''),vff:r=>cal(r).ventasFF,efd:r=>cal(r).efDocs,res:r=>cal(r).resultado,est:r=>(AQ_EST[r.estado]||[''])[0]};
  const L=o.k&&val[o.k]?rows.slice().sort((a,b)=>{const x=val[o.k](a),y=val[o.k](b);return(typeof x==='number'?x-y:String(x).localeCompare(String(y),'es',{numeric:true}))*o.d}):rows;
  const tv=L.reduce((t,r)=>{const c=cal(r);t.v+=c.ventasFF;t.e+=c.efDocs;t.r+=c.resultado;return t},{v:0,e:0,r:0}),nc=cols.length+(adm?1:0);
