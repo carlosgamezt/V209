@@ -36,6 +36,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     ok(/Se certifica sola y se envía por WhatsApp al 4226 5795/.test(t), `${D}: y que se envía por WhatsApp al 4226 5795`);
     ok(/4226 5795/.test(await p.locator('#facFicha .fac-ftab').innerText()), `${D}: el Tel. WhatsApp se muestra con espacio`);
     if (CAP) await p.screenshot({ path: `${CAP}/${K}-ficha.png` });
+    ok((await p.locator('[data-act=progGuardar]').innerText()).trim() === 'Guardar', `${D}: el botón dice «Guardar»`);
     await p.fill('#progH', '17:40'); await p.evaluate(() => $('[data-act=progGuardar]').click()); await p.waitForTimeout(400);
     const row = await p.evaluate(() => window.__db.fel_programadas[0]);
     ok(row.manual === true && new Date(row.cuando).getHours() === 17 && new Date(row.cuando).getMinutes() === 40, `${D}: «Cambiar» guarda la nueva hora (5:40 p. m.) como manual`);

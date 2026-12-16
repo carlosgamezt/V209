@@ -2,7 +2,7 @@
 <html lang="es"><head><meta charset="utf-8"><script src="apple/tema.js?v=588" data-oscuro="apple/oscuro-hotel.css"></script><script src="apple/nx-carga.js?v=652"></script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f5f5f7">
 <link rel="icon" href="icon-192.png?v=424"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>NEXA Hotel</title>
-<link rel="stylesheet" href="apple/nexa-apple-v48.css?v=1"><link rel="stylesheet" href="apple/hotel.css?v=46"><link rel="stylesheet" href="apple/nexa-apple-fijo.css?v=1">
+<link rel="stylesheet" href="apple/nexa-apple-v48.css?v=1"><link rel="stylesheet" href="apple/hotel.css?v=47"><link rel="stylesheet" href="apple/nexa-apple-fijo.css?v=1">
 <style>/* v614 · el botón «‹ NEXA» ya lleva la versión */.cab-izq [data-nxv]:not(:empty)~.cab-ver{display:none!important}@media(max-width:650px){.cab-izq [data-nxv]:not(:empty)~#cabNexa{display:none!important}}</style>
 </head><body>
 <div class="shell"><aside><div class="brand" id="brandNexa"><span class="logo">N</span>Nexa</div><img id="brandHotel" class="brand-hotel" alt="" hidden><nav id="nav" aria-label="Secciones de Hotel"></nav><div class="nexa-firma" id="nxFirma" hidden><span class="logo">N</span>Nexa</div><div class="account" id="cuenta">—</div></aside>
@@ -1131,7 +1131,7 @@ function progPinta(r){const p=$('#facProg');if(!p)return;const x=S.prog&&S.prog.
   else if(x.estado==='ya_facturada'){t='Ya estaba facturada ✓';k='ok';sub='Se facturó antes de la hora programada; no se duplicó.'}
   else{t='Revisar la factura programada';k='mal';sub=x.error||''}
   const edita=ed&&(!x||['programada','quitada','revisar'].includes(x.estado)),d=x&&x.estado==='programada'?new Date(x.cuando):progSalida(r);
-  p.innerHTML=`<div class="prog-c ${k}"><b>${esc(t)}</b>${sub?`<small>${esc(sub)}</small>`:''}${edita?`<div class="prog-acc"><input type="date" id="progF" value="${ymdL(d)}" aria-label="Fecha de la factura"><input type="time" id="progH" value="${hmL(d)}" aria-label="Hora de la factura"><button type="button" class="btn-chico" data-act="progGuardar" data-id="${r.id}">${x&&x.estado==='programada'?'Cambiar':'Programar'}</button>${x&&x.estado==='programada'?`<button type="button" class="btn-chico action-danger" data-act="progQuitar" data-id="${r.id}">Quitar</button>`:''}</div>`:''}</div>`;p.hidden=false}
+  p.innerHTML=`<div class="prog-c ${k}"><b>${esc(t)}</b>${sub?`<small>${esc(sub)}</small>`:''}${edita?`<div class="prog-acc"><input type="date" id="progF" value="${ymdL(d)}" aria-label="Fecha de la factura"><input type="time" id="progH" value="${hmL(d)}" aria-label="Hora de la factura"><button type="button" class="btn-chico primary" data-act="progGuardar" data-id="${r.id}">Guardar</button>${x&&x.estado==='programada'?`<button type="button" class="btn-chico action-danger" data-act="progQuitar" data-id="${r.id}">Quitar</button>`:''}</div>`:''}</div>`;p.hidden=false}
 async function progLista(){const el=$('#progLista');if(!el||!progOn())return;const h=hAct();
   const{data,error}=await S.sb.schema('hot').from('fel_programadas').select('reserva_id,'+PROG_COLS).eq('hotel_id',h.dbid).neq('estado','quitada').order('cuando',{ascending:false}).limit(60);
   const e2=$('#progLista');if(!e2)return;if(error){if(/fel_programadas/.test(error.message||''))S.real.sinH26=true;return}const l=data||[];if(!l.length)return;
