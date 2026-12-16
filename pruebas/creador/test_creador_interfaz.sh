@@ -25,6 +25,13 @@ SQL
 # el PostgREST mínimo usa psql como «postgres» por el socket local
 # v630 (C25): las cuentas de prueba ya tienen nombre propio (si no, Restaurantes pide «¿Cómo te llamas?» antes de entrar)
 Q -f supabase/auto/core_mi_nombre.sql >/dev/null
+# C29 · nombre corto único: «prueba» ya lo usa otra cuenta (sin la empresa El Trigal)
+Q -f supabase/auto/core_prefijo_unico.sql >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; echo "FALLO: no carga C29"; exit 1; }
+Q -c "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000c9','pruebamesero1@planes.sistegua.com')" >/dev/null
+E2=$(Q -At -c "select id from core.empresas where nombre_comercial='Pizzería El Trigal'"); C29=$(Q -At -c "begin; select t.como('plat@t.co','aal2'); select array_to_string(api.prefijos_libres('$E2'::uuid, array['prueba','trigal','PRUEBA2','x','trigal']),','); rollback;" | tail -1)
+[ "$C29" = "trigal,prueba2" ] && echo "OK    C29: «prueba» ocupado (lo usa otra cuenta), «trigal» y «prueba2» libres, «x» no válido, sin repetidos" || { echo "FALLO C29 prefijos_libres: $C29"; exit 1; }
+C29B=$(Q -At -c "begin; set local role anon; select api.prefijos_libres(null, array['a1']); rollback;" 2>&1 | grep -c "permission denied" || true)
+[ "$C29B" = "1" ] && echo "OK    C29: anon no puede preguntar" || { echo "FALLO C29 anon"; exit 1; }
 Q -c "update core.perfiles p set nombre = initcap(split_part(u.email, '@', 1)) || ' Prueba' from auth.users u where u.id = p.user_id" >/dev/null
 MP_LOG=1 node pruebas/restaurante/interfaz/mini_postgrest.cjs $API $PORT r >$D/api.log 2>&1 & PIDS="$PIDS $!"
 (cd nexa && python3 -m http.server $WEB >/dev/null 2>&1) & PIDS="$PIDS $!"

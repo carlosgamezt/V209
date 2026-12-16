@@ -44,6 +44,11 @@ let fallos = 0; const ok = (c, m) => { console.log((c ? 'OK    ' : 'FALLO ') + m
   ok(llamadas.some(x => /plat@t.co creador_entrar/.test(x)), 'creador: tocar El Trigal llama creador_entrar (entra como creador)');
   ok(await cel.locator('.nxe-chip', { hasText: 'Pizzería El Trigal' }).count() === 1, 'creador: arriba aparece el botón «Pizzería El Trigal ▾»');
   ok(/trigalmesero1/.test(await cel.locator('.nxe').innerText()), 'usuarios de inicio: propone trigalmesero1… (empresa sin usuarios)');
+  await cel.waitForSelector('.nxe [data-nxe=lib]:has-text("Libre en Nexa")'); ok(true, 'C29: «trigal» aparece «✓ Libre en Nexa»');
+  await cel.fill('.nxe [data-nxe=pre]', 'prueba'); await cel.waitForSelector('.nxe [data-nxe=lib]:has-text("lo usa otra empresa")');
+  ok(await cel.locator('.nxe [data-nxe=crear]').isDisabled() && /Elige otro nombre corto/.test(await cel.locator('.nxe [data-nxe=crear]').innerText()) && await cel.locator('.nxe [data-nxe=sug]').count() > 0, 'C29: «prueba» lo usa otra empresa: no deja crear y ofrece otras opciones');
+  await shot(cel, '2b-cel-prefijo-ocupado');
+  await cel.fill('.nxe [data-nxe=pre]', 'trigal'); await cel.waitForSelector('.nxe [data-nxe=lib]:has-text("Libre en Nexa")');
   ok((await cel.locator('.nxe [data-nxe=crear]').innerText()) === 'Crear 7 usuarios', 'usuarios de inicio: 7 por omisión (meseros ×2, cocina, barra, caja, encargado, gerente)');
   await shot(cel, '2-cel-usuarios-de-inicio');
   await cel.click('.nxe [data-nxe=crear]');

@@ -34,6 +34,16 @@
   function oscuro() { var d = document.documentElement; return d.getAttribute('data-tema') === 'oscuro' || d.getAttribute('data-theme') === 'dark' }
   function tinte(id) { var h = 0, s = String(id); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; var t = TINT[h % TINT.length]; /* v630: variables CSS (no background/color en línea) para que tema.js no las traduzca otra vez y las iniciales se lean en oscuro */ return oscuro() ? '--nxa:' + t[2] + ';--nxb:' + t[3] : '--nxa:' + t[0] + ';--nxb:' + t[1] }
   function msg(e) { var m = String((e && e.message) || e || ''); if (/PLATAFORMA_REQUERIDA/.test(m)) return 'Solo el creador puede hacer esto.'; if (/EMPRESA_INACTIVA/.test(m)) return 'La empresa está suspendida.'; if (/MODULO_NO_VIGENTE/.test(m)) return 'La app no está activa en esa empresa.'; if (/MFA/.test(m)) return 'Falta la verificación de seguridad.'; if (/fetch|network|Failed/i.test(m)) return 'Sin conexión. Intenta de nuevo.'; var t = m.replace(/^CORE_[A-Z_]+:?\s*/, ''); return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'No se pudo completar.' }
+  function palabras(n) {
+    return String(n || '').normalize('NFD').replace(/[\u0300-\u036f'\u2019]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(function (x) { return x && !/^(el|la|los|las|de|del|y|sa|hotel|hoteles|hostal|restaurante|restaurantes|pizzeria|cafe|cafeteria|comedor|pisos|ceramica|ceramicas|tienda|ferreteria|herreria|distribuidora|comercial|inversiones|grupo|corporacion)$/.test(x) });
+  }
+  /* C29 · otras opciones si el nombre corto lo usa otra empresa: segunda palabra, las dos juntas, iniciales + palabra, con número */
+  function opciones(n, pre) {
+    var w = palabras(n), c = [pre], add = function (x) { x = String(x || '').slice(0, 14); if (/^[a-z0-9][a-z0-9_-]{1,13}$/.test(x) && c.indexOf(x) < 0) c.push(x) }; add(prefijo(n));
+    if (w[1]) { add(w[1]); add(w[0] + w[1]); add(w[0].charAt(0) + w[1]); add(w[1] + w[0]) } else if (w[0]) { add(w[0] + 'gt'); add(w[0].slice(0, 6) + 'nx') }
+    for (var i = 2; c.length < 6 && i < 9; i++) add(pre.slice(0, 13) + i);
+    return c.slice(0, 6);
+  }
   function prefijo(n) {
     var w = String(n || '').normalize('NFD').replace(/[\u0300-\u036f'\u2019]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(function (x) { return x && !/^(el|la|los|las|de|del|y|sa|hotel|hoteles|hostal|restaurante|restaurantes|pizzeria|cafe|cafeteria|comedor|pisos|ceramica|ceramicas|tienda|ferreteria|herreria|distribuidora|comercial|inversiones|grupo|corporacion)$/.test(x) });
     var p = (w[0] || 'empresa').slice(0, 14); return p.length < 2 ? (p + 'nx') : p
@@ -330,19 +340,31 @@
     var pl = PL[o.modulo].filter(function (p) { return !o.gerente || p[2] !== 'administrador' }).map(function (p) { return { k: p[0], n: p[1], rol: p[2], rn: p[3], c: p[4] } }), pre = prefijo(emp.nombre);
     /* v630: correlativo. Empieza después del número más alto que ya tiene la empresa (lista «Ya creados») y, si un nombre ya existe en Nexa, crearLote pasa solo al siguiente. */
     var desde = {};
+    /* C29 · el nombre corto es único en todo Nexa: se pregunta al servidor (una llamada con el nombre y hasta 5 opciones). libre: null = revisando */
+    var libre = null, sug = [], tPre = 0, prePropio = false, vPre = 0;
+    var revisar = function () {
+      var v = ++vPre, cand = opciones(emp.nombre, pre); libre = /^[a-z0-9][a-z0-9_-]{1,13}$/.test(pre) ? null : false; sug = []; pinta(); if (libre === false) return;
+      o.sb.schema('api').rpc('prefijos_libres', { p_empresa: emp.id, p_prefijos: cand }).then(function (r) {
+        if (v !== vPre) return;
+        if (r.error) { libre = true; return pinta() }   /* si no se pudo revisar, el servidor vuelve a comprobarlo al crear */
+        var l = r.data; if (!Array.isArray(l)) { libre = true; return pinta() } libre = l.indexOf(pre) >= 0; sug = l.filter(function (x) { return x !== pre }).slice(0, 3); pinta();
+      }, function () { if (v === vPre) { libre = true; pinta() } });
+    };
     var nombres = function () { var out = []; pl.forEach(function (p) { var d = desde[pre + p.k] || 0; for (var i = 1; i <= p.c; i++) out.push({ u: pre + p.k + (d + i), base: pre + p.k, rol: p.rol, rn: p.rn }) }); return out };
     var el = abrir('<div class="grab"></div><div class="hd"><h2>Usuarios de inicio<small>' + esc(emp.nombre) + ' · ' + esc(o.app) + '</small></h2><button class="x" data-nxe="x" aria-label="Cerrar">✕</button></div><div class="bd">'
       + '<p class="tx">Cada usuario lleva delante el nombre corto de la empresa, porque un usuario no se repite en todo Nexa. Cada uno recibe una contraseña de 6 números (del 1 al 6 en desorden) que ves al crearlos; cada persona puede cambiarla dentro de la app (toca su nombre arriba).</p>'
-      + '<div class="g">Nombre corto</div><label class="pf"><input class="mono" data-nxe="pre" value="' + esc(pre) + '" maxlength="14" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Nombre corto"><span data-nxe="ej"></span></label>'
+      + '<div class="g">Nombre corto</div><label class="pf"><input class="mono" data-nxe="pre" value="' + esc(pre) + '" maxlength="14" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Nombre corto"><span data-nxe="ej"></span></label><div data-nxe="lib" style="margin:-8px 18px 12px;font-size:13px"></div>'
       + '<div class="g">Cuántos de cada uno</div><div class="l" data-nxe="pl"></div><div class="err" hidden></div>'
       + '<div class="g">Ya creados</div><div data-nxe="selbar" hidden style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><button class="b2" data-nxe="todos" style="width:auto;margin:0;padding:6px 10px;font-size:13px">Seleccionar todos</button><button class="b2" data-nxe="ncv" disabled style="flex:1;margin:0;padding:6px 10px;font-size:13px">Nueva contraseña a 0</button></div><div class="l" data-nxe="ya"><div class="i" style="cursor:default"><div class="t"><small>Cargando…</small></div></div></div></div><button class="b1" data-nxe="crear"></button>', true);
-    var ePl = el.querySelector('[data-nxe=pl]'), ePre = el.querySelector('[data-nxe=pre]'), eEj = el.querySelector('[data-nxe=ej]'), bt = el.querySelector('[data-nxe=crear]'), err = el.querySelector('.err');
+    var ePl = el.querySelector('[data-nxe=pl]'), ePre = el.querySelector('[data-nxe=pre]'), eEj = el.querySelector('[data-nxe=ej]'), eLib = el.querySelector('[data-nxe=lib]'), bt = el.querySelector('[data-nxe=crear]'), err = el.querySelector('.err');
     var pinta = function () {
       ePl.innerHTML = pl.map(function (p, i) { var ej = [], d0 = desde[pre + p.k] || 0; for (var j = 1; j <= Math.min(p.c, 2); j++) ej.push(pre + p.k + (d0 + j)); return '<div class="i" style="cursor:default"><div class="t">' + esc(p.n) + '<small class="mono">' + esc(ej.join(', ') || 'ninguno') + (p.c > 2 ? '…' : '') + '</small></div><div class="st"><button data-nxe="m" data-i="' + i + '" aria-label="Menos">−</button><b>' + p.c + '</b><button data-nxe="p" data-i="' + i + '" aria-label="Más">+</button></div></div>' }).join('');
       var n = nombres().length, okp = /^[a-z0-9][a-z0-9_-]{1,13}$/.test(pre); eEj.textContent = okp ? pre + pl[0].k + ((desde[pre + pl[0].k] || 0) + 1) : 'solo letras y números';
-      bt.textContent = n ? 'Crear ' + n + (n === 1 ? ' usuario' : ' usuarios') : 'Elige al menos uno'; bt.disabled = !n || !okp;
+      eLib.innerHTML = !okp ? '' : libre === null ? '<span style="color:var(--m)">Revisando si está libre…</span>' : libre ? '<span style="color:var(--ok)">✓ Libre en Nexa' + (prePropio ? ' (es el de esta empresa)' : '') + '</span>'
+        : '<span style="color:#d70015">«' + esc(pre) + '» lo usa otra empresa en Nexa. Elige otro.</span>' + (sug.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + sug.map(function (x) { return '<button class="b2 mono" data-nxe="sug" data-v="' + esc(x) + '" style="width:auto;margin:0;padding:5px 10px;font-size:13px">' + esc(x) + '</button>' }).join('') + '</div>' : '');
+      bt.textContent = n ? (okp && libre === false ? 'Elige otro nombre corto' : 'Crear ' + n + (n === 1 ? ' usuario' : ' usuarios')) : 'Elige al menos uno'; bt.disabled = !n || !okp || libre !== true;
     };
-    pinta();
+    pinta(); revisar();
     /* v629 · «Ya creados»: lista las personas de la empresa con su usuario y rol, y «Nueva contraseña» (core-accesos restablecer). Una sola consulta al abrir. */
     var eYa = el.querySelector('[data-nxe=ya]'), rn = {}, ya = [], tocado = false;
     pl.forEach(function (p) { rn[o.modulo + '.' + p.rol] = p.rn }); rn['core.propietario'] = 'Propietario';
@@ -363,6 +385,9 @@
       ya = (r.data || []).filter(function (m) { return m.estado !== 'baja' });
       ya.sort(function (x, y) { var a = orden(x), b = orden(y); return a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0) });
       ya.forEach(function (m) { var mm = usrDe(m.email).match(/^([a-z0-9_-]*?[a-z_-])(\d+)$/); if (mm) desde[mm[1]] = Math.max(desde[mm[1]] || 0, +mm[2]) });
+      /* C29 · si la empresa ya tiene usuarios de inicio, su nombre corto es el que ya usa (p. ej. Restaurante Mayor sigue con «casa») */
+      if (!tPre) { var cu = {}, mejor = ''; ya.forEach(function (m) { var u = usrDe(m.email), k = pl.map(function (p) { return p.k }).join('|'), mm = u.match(new RegExp('^([a-z0-9][a-z0-9_-]{1,13}?)(' + k + ')\\d+$')); if (mm) { cu[mm[1]] = (cu[mm[1]] || 0) + 1; if (!mejor || cu[mm[1]] > cu[mejor]) mejor = mm[1] } });
+        if (mejor) { prePropio = true; if (mejor !== pre) { pre = mejor; ePre.value = pre; revisar() } } }
       /* si la empresa ya tiene usuarios de inicio, los contadores empiezan en 0: solo se crean los que se pidan (no se duplica la plantilla) */
       if (ya.some(function (m) { return orden(m)[0] < 999 }) && !tocado) pl.forEach(function (p) { p.c = 0 });
       pinta();
@@ -370,10 +395,11 @@
       var nSel = ya.filter(reiniciable).length; eBar.hidden = !nSel;
       eYa.innerHTML = ya.map(function (m, i) { return '<div class="i" style="cursor:default">' + (reiniciable(m) ? '<input type="checkbox" data-nxe="sel" data-i="' + i + '" aria-label="Seleccionar" style="width:22px;height:22px;margin:0 10px 0 0;flex:none">' : '<span style="width:32px;flex:none"></span>') + '<div class="t mono">' + esc(usrDe(m.email)) + '<small style="white-space:normal">' + esc(rolesDe(m) || 'Sin rol') + (m.estado === 'activa' ? '' : ' · ' + esc(m.estado)) + '</small></div><button class="b2" style="width:auto;margin:0;padding:6px 10px;font-size:13px" data-nxe="nc" data-i="' + i + '">Nueva contraseña</button></div>' }).join('');
     }, function (e) { nada(msg(e), 1) });
-    ePre.addEventListener('input', function () { pre = ePre.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''); if (pre !== ePre.value) ePre.value = pre; pinta() });
+    ePre.addEventListener('input', function () { pre = ePre.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''); if (pre !== ePre.value) ePre.value = pre; tPre = 1; prePropio = false; libre = null; pinta(); clearTimeout(revisar.t); revisar.t = setTimeout(revisar, 350) });
     el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-nxe]'); if (!b) return; var k = b.dataset.nxe;
       if (k === 'x') return cerrar();
+      if (k === 'sug') { pre = b.dataset.v; ePre.value = pre; tPre = 1; prePropio = false; return revisar() }
       if (k === 'm' || k === 'p') { tocado = true; var p = pl[+b.dataset.i]; p.c = Math.max(0, p.c + (k === 'p' ? 1 : -1))  /* v634: sin tope (Carlos: «si quiero crear 15 de un solo, que se cree») */; return pinta() }
       if (k === 'todos') { var cs = el.querySelectorAll('[data-nxe=sel]'), todas = Array.prototype.every.call(cs, function (c) { return c.checked }); cs.forEach(function (c) { c.checked = !todas }); b.textContent = todas ? 'Seleccionar todos' : 'Quitar selección'; return cuenta() }
       if (k === 'ncv') { var sel = Array.prototype.map.call(el.querySelectorAll('[data-nxe=sel]:checked'), function (c) { return ya[+c.dataset.i] }).filter(Boolean); if (!sel.length) return;

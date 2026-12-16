@@ -15,6 +15,8 @@ export interface Deps {
   validarGerente(jwt: string, empresa: string, roles: Rol[] | null): Promise<string>;
   otorgarGerente(actor: string, empresa: string, user: string, roles: Rol[]): Promise<void>;
   restablecerGerente(actor: string, empresa: string, user: string): Promise<void>;
+  // C29 · nombre corto único en todo Nexa: true si <prefijo><rol><n> ya lo usa OTRA empresa (core.prefijo_ocupado)
+  prefijoOcupado(usuario: string, empresa: string): Promise<string | null>;
   ponerClave(id: string, clave: string): Promise<void>;
   claveCambiada(id: string): Promise<void>;
   azar(n: number): Uint32Array;
@@ -37,6 +39,8 @@ export function normalizarUsuario(u: unknown): { correo: string; usuario: string
   return USUARIO.test(l) ? { correo: l + DOMINIO, usuario: l } : null;
 }
 const mal = (status: number, error: string): Salida => ({ status, json: { ok: false, error } });
+// C29 (Carlos 16-dic): el mensaje NO dice «ya existe» para que la hoja no salte al siguiente número: hay que elegir otro nombre corto.
+const prefijoMal = (p: string) => mal(409, "El nombre corto «" + p + "» lo usa otra empresa en Nexa. Elige otro.");
 const codigo = (e: unknown) => (String((e as Error)?.message ?? e).match(/CORE_[A-Z_]+/) || ["CORE_ERROR"])[0];
 const rolesValidos = (r: unknown): Rol[] | null => Array.isArray(r) && r.length >= 1 && r.length <= 4 && r.every((x) => x && COD.test(String(x.modulo)) && COD.test(String(x.codigo)))
   ? r.map((x) => ({ modulo: String(x.modulo), codigo: String(x.codigo) })) : null;
@@ -72,6 +76,7 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
   let actor: string; try { actor = await d.validar(jwt, empresa, roles); } catch (e) { return mal(403, codigo(e)); }
   const ex = await d.buscar(n.correo);
   // «Usuarios de inicio» (C23, 11-dic-2026): con nuevo = true solo se crean cuentas nuevas; si el usuario ya existe NO se le da acceso a esta empresa.
+  if (b.nuevo === true) { const p = await d.prefijoOcupado(n.usuario, empresa); if (p) return prefijoMal(p); }
   if (ex && b.nuevo === true) return mal(409, "El usuario " + n.usuario + " ya existe en Nexa. Usa otro nombre corto.");
   if (ex) {
     try { await d.otorgar(actor, empresa, ex.id, roles, false); } catch (e) { return mal(400, codigo(e)); }
@@ -97,6 +102,7 @@ async function gerente(accion: string, empresa: string, jwt: string, b: Record<s
   const roles = rolesValidos(b.roles); if (!roles) return mal(400, "Elige un rol.");
   const n = normalizarUsuario(b.usuario); if (!n || String(b.usuario).includes("@")) return mal(400, "Escribe un usuario (3 a 40 letras o números).");
   let actor: string; try { actor = await d.validarGerente(jwt, empresa, roles); } catch (e) { return mal(403, mensaje(e)); }
+  { const p = await d.prefijoOcupado(n.usuario, empresa); if (p) return prefijoMal(p); }
   if (await d.buscar(n.correo)) return mal(409, "El usuario " + n.usuario + " ya existe en Nexa. Usa otro nombre corto.");
   let id: string;
   const clave = claveReinicio(d);
