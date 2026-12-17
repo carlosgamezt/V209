@@ -97,6 +97,16 @@ const abrirRut=async p=>{await p.evaluate(()=>go('rut'));await p.clock.runFor(80
  await p.locator('[data-l="0"]').click();await p.click('#okD');await p.clock.runFor(100);
  T(await p.evaluate(()=>RUT.x.filas[0].d[17]==='act'&&RUT.sucio),'marca el día desde el teléfono');await shot(p,'7-cel-cambios');
  T(!p.__errs.length,'sin errores de JavaScript (teléfono) '+p.__errs.join(' | '));await p.context().close();
+ // borrador al cerrar la página (teléfono: Home / PC: cerrar la pestaña)
+ p=await abrir(b,port,SUP,false);await abrirRut(p);await p.fill('input[data-obs="0"]','Llevar formatos');await p.press('input[data-obs="0"]','Tab');await p.clock.runFor(500);
+ await p.evaluate(()=>{window.onbeforeunload=null;dispatchEvent(new Event('pagehide'))});
+ T(await p.evaluate(()=>!!localStorage.getItem('nx_rut_bor_'+me.id+'_2026-12')),'al cerrar la página con cambios queda el borrador en el equipo');
+ p.on('dialog',d=>d.accept());await p.reload();await p.waitForFunction(()=>typeof me!=='undefined'&&me&&db,null,{timeout:60000});await p.clock.runFor(3000);await abrirRut(p);
+ T(await p.evaluate(()=>RUT.root.querySelector('#velo').classList.contains('on')&&/Quedaron cambios sin guardar/.test(RUT.root.querySelector('#hoja').textContent)),'al volver a Rutas y gastos pregunta «¿Guardar los cambios?»');
+ await shot(p,'10-pc-borrador');
+ const w0=await net(p,'update');await p.click('#bbSi');await p.clock.runFor(500);await p.waitForTimeout(100);await p.clock.runFor(200);
+ T(await net(p,'update')===w0+1&&STORE.rows[0].filas[0].obs==='Llevar formatos'&&await p.evaluate(()=>!localStorage.getItem('nx_rut_bor_'+me.id+'_2026-12')&&!RUT.sucio),'«Guardar» sube el borrador y lo borra del equipo');
+ await p.context().close();
  // interruptor
  p=await abrir(b,port,SUP,false);await p.evaluate(()=>localStorage.setItem('nx_rut','0'));T(await p.evaluate(()=>!PERMS.supervisor.views.includes('rut')),'interruptor nx_rut=0 quita la pantalla');await p.context().close();
  if(SHOTS){p=await abrir(b,port,SUP,false,'oscuro');await abrirRut(p);await shot(p,'8-pc-oscuro');await p.context().close();
