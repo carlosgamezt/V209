@@ -53,7 +53,9 @@ const abrirRut=async p=>{await p.evaluate(()=>go('rut'));await p.clock.runFor(80
  T(await p.evaluate(()=>!Object.keys(RUT.x.filas[1].d).length),'pasar el cursor sin presionar no pinta');
  await p.click('[data-p="vac"]');[x1,y1]=await cel(1,21);await p.mouse.click(x1,y1);await p.clock.runFor(50);
  T(await p.evaluate(()=>RUT.x.filas[1].d[21]==='vac'),'otro tipo (Vacaciones) con un clic');
- await p.fill('input[data-w="1"]','2,500');await p.press('input[data-w="1"]','Tab');await p.clock.runFor(50);
+ T(await p.evaluate(()=>{const i=RUT.root.querySelector('input[data-w="1"]');return i.closest("td").colSpan===4&&RUT.root.querySelectorAll('tr.monto td.w0').length>=8}),'el monto de la semana va solo en días hábiles (1–4 dic); sábados y domingos sin ruta en gris '+await p.evaluate(()=>{const i=RUT.root.querySelector('input[data-w="1"]');return i.closest('td').colSpan+'/'+RUT.root.querySelectorAll('tr.monto td.w0').length}));
+ await p.click('input[data-w="1"]');await p.keyboard.type('2500');await p.clock.runFor(50);
+ T(await p.evaluate(()=>RUT.x.montos[1]===2500&&/2,500/.test(RUT.root.querySelector('#rTot').textContent)&&RUT.root.activeElement&&RUT.root.activeElement.dataset.w==='1'&&!!RUT.root.querySelector('#bGuardar')),'el monto suma en tiempo real al escribir, sin Enter y sin perder el cursor');
  await p.fill('input[data-w="7"]','3000');await p.press('input[data-w="7"]','Tab');await p.clock.runFor(50);
  T(await p.evaluate(()=>RUT.x.montos[1]===2500&&RUT.x.montos[7]===3000),'monto por semana (lunes a domingo)');
  T(await p.evaluate(()=>RUT.sucio&&!!RUT.root.querySelector('#bGuardar')),'con cambios aparece «Guardar» (no hay autoguardado)');

@@ -160,3 +160,4 @@ table.xg{border-collapse:separate;border-spacing:0;font-size:12.5px;font-variant
 .vacio{padding:18px;text-align:center;color:var(--nx-texto-2)}
 .err{background:#ffebee;color:#b42318;border-radius:12px;padding:10px 12px;font-size:13.5px;margin-bottom:12px}
 :host([data-tema=oscuro]) .err{background:#3a1416;color:#ff8179}
+.xg tr.monto td.w0{background:var(--xg-fin)}
