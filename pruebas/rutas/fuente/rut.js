@@ -277,3 +277,5 @@ function rutPdf(){const x=RUT.x,[y,m]=RUT.mes.split('-').map(Number),n=new Date(
 /* botón ATRÁS del teléfono: primero cierra el PDF o la hoja abierta */
 function rutAtras(){const o=document.getElementById('rutPdf');if(o&&o.classList.contains('on')){o.classList.remove('on');document.body.classList.remove('rut-imp');return true}
  if(RUT.root&&rutR('#velo').classList.contains('on')){rutCerrar();return true}return false}
+/* v687 · ESC en el teclado cierra la vista del PDF (y la hoja abierta) */
+addEventListener('keydown',e=>{if(e.key!=='Escape'||typeof view==='undefined'||view!=='rut')return;if(rutAtras()){e.preventDefault();e.stopPropagation()}},true);
