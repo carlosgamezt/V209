@@ -38,26 +38,43 @@ function rutStats(x){const dias=new Set(),lug=new Set();if(!x)return{dias:0,lug:
  return{dias:dias.size,lug:lug.size,monto:Object.values(x.montos||{}).reduce((a,b)=>a+(+b||0),0)}}
 function rutAbrir(k){RUT.mes=k;const r=RUT.rows[k];RUT.x=r?JSON.parse(JSON.stringify({id:r.id,region:r.region,filas:r.filas||[],montos:r.montos||{}})):{id:null,region:null,filas:[],montos:{}};
  RUT.x.filas.forEach(f=>{f.d=f.d||{};f.obs=f.obs||''});RUT.base=JSON.stringify(RUT.x);RUT.sucio=false}
-const rutCambio=()=>{RUT.sucio=true};
+/* v689 · borrador en este equipo: si se cierra la página o se sale con Home, los cambios sin guardar quedan aquí y al volver pregunta */
+const rutBorK=k=>'nx_rut_bor_'+(me&&me.id)+'_'+k;
+function rutBorGuardar(){try{if(RUT.sucio&&RUT.x&&RUT.mes)localStorage.setItem(rutBorK(RUT.mes),JSON.stringify({x:RUT.x,t:Date.now()}))}catch(e){}}
+function rutBorQuitar(k){try{localStorage.removeItem(rutBorK(k||RUT.mes))}catch(e){}}
+function rutBorLeer(k){try{const v=JSON.parse(localStorage.getItem(rutBorK(k))||'null');return v&&v.x?v:null}catch(e){return null}}
+function rutBorMeses(){const p='nx_rut_bor_'+(me&&me.id)+'_',L=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(p))L.push(k.slice(p.length))}}catch(e){}return L.sort()}
+const rutCambio=()=>{RUT.sucio=true;clearTimeout(RUT._bt);RUT._bt=setTimeout(rutBorGuardar,300)};
+addEventListener('pagehide',rutBorGuardar);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')rutBorGuardar()});
+/* al entrar: si hay borrador de algún mes, pregunta si se guardan los cambios */
+function rutBorPreguntar(){if(RUT.sucio||RUT._preg||!RUT.root)return;const ms=rutBorMeses().filter(k=>k>=rutMin()&&k<=rutMax());
+ const k=ms.includes(RUT.mes)?RUT.mes:ms[0];if(!k)return;const b=rutBorLeer(k);if(!b){rutBorQuitar(k);return}
+ const r=RUT.rows[k],igual=JSON.stringify({f:b.x.filas,m:b.x.montos})===JSON.stringify({f:(r&&r.filas)||[],m:(r&&r.montos)||{}});if(igual){rutBorQuitar(k);return rutBorPreguntar()}
+ RUT._preg=1;const cu=new Date(b.t);
+ rutHoja(`<h3>¿Guardar los cambios?</h3><div class="sub">Quedaron cambios sin guardar en ${rutNombreMes(k).toLowerCase()}${r?'':' (mes nuevo)'} el ${cu.toLocaleDateString('es-GT')} a las ${cu.toLocaleTimeString('es-GT',{hour:'numeric',minute:'2-digit'})}, cuando se cerró la página.</div><div class="pie" style="flex-wrap:wrap"><button class="btn" id="bbNo" style="color:var(--nx-rojo)">Descartar</button><button class="btn" id="bbVer">Revisar</button><button class="btn pri" id="bbSi">Guardar</button></div>`);
+ const usar=()=>{RUT._preg=0;rutAbrir(k);RUT.x=JSON.parse(JSON.stringify(b.x));RUT.x.id=r?r.id:null;RUT.x.region=r?r.region:(b.x.region||null);RUT.sucio=true;rutCerrar()};
+ rutR('#bbNo').onclick=()=>{rutBorQuitar(k);rutCerrar();RUT._preg=0;rutPinta();toast('Borrador descartado');setTimeout(rutBorPreguntar,50)};
+ rutR('#bbVer').onclick=()=>{usar();rutPinta();toast('Cambios recuperados: revisa y toca Guardar')};
+ rutR('#bbSi').onclick=async()=>{usar();rutPinta();if(await rutGuardar())setTimeout(rutBorPreguntar,50)}}
 async function rutLoad(){RUT.loading=true;RUT.err='';
  try{const{data,error}=await Supa.sb.from('pa_rutas').select(RUT_COLS).gte('mes',rutMin()).order('mes').limit(40);if(error)throw error;
   RUT.rows={};(data||[]).forEach(r=>RUT.rows[r.mes]=r);RUT.loaded=true;if(!RUT.sucio)rutAbrir(RUT.mes||rutKey(rutHoy()))}
  catch(e){const m=String(e&&e.message||e);RUT.err=/does not exist|relation|schema cache/i.test(m)?'Falta crear la tabla de Rutas y gastos en Supabase (rutas_supervisores.sql).':m;RUT.loaded=true;if(!RUT.x)rutAbrir(RUT.mes||rutKey(rutHoy()))}
- RUT.loading=false;if(view==='rut')rutPinta()}
+ RUT.loading=false;if(view==='rut'){rutPinta();rutBorPreguntar()}}
 async function rutGuardar(){if(RUT.busy)return false;const x=RUT.x;
  if(!rutRegion()){toast('Elige tu región antes de guardar');return false}
  RUT.busy=true;rutPinta();
  try{const body={filas:x.filas.map(f=>({l:f.l,d:f.d,obs:f.obs||''})),montos:x.montos};const q=Supa.sb.from('pa_rutas');
   const{data,error}=x.id?await q.update(body).eq('id',x.id).select(RUT_COLS):await q.insert({...body,mes:RUT.mes,region:rutRegion()}).select(RUT_COLS);
   if(error)throw error;const r=(data||[])[0];if(!r)throw new Error('No se pudo guardar (sin permiso)');
-  RUT.rows[r.mes]=r;rutAbrir(r.mes);RUT.busy=false;rutPinta();toast('✓ Cambios guardados');return true}
+  RUT.rows[r.mes]=r;rutBorQuitar(r.mes);rutAbrir(r.mes);RUT.busy=false;rutPinta();toast('✓ Cambios guardados');return true}
  catch(e){RUT.busy=false;rutPinta();toast('No se guardó: '+String(e&&e.message||e).replace(/^.*?ERROR:\s*/,''));return false}}
-function rutDescartar(){rutAbrir(RUT.mes);rutPinta()}
+function rutDescartar(){rutBorQuitar();rutAbrir(RUT.mes);rutPinta()}
 /* pregunta antes de salir con cambios (mes, pantalla, cerrar pestaña) */
 function rutSalir(accion,destino){if(!RUT.sucio)return accion();
  rutHoja(`<h3>¿Guardar los cambios?</h3><div class="sub">Tienes cambios sin guardar en ${rutNombreMes(RUT.mes).toLowerCase()}${destino?'. Vas a salir a '+esc(destino):''}.</div><div class="pie" style="flex-wrap:wrap"><button class="btn" data-cerrar>Cancelar</button><button class="btn" id="sNo" style="color:var(--nx-rojo)">No guardar</button><button class="btn pri" id="sSi">Guardar</button></div>`);
  rutR('#sSi').onclick=async()=>{rutCerrar();if(await rutGuardar())accion()};
- rutR('#sNo').onclick=()=>{rutAbrir(RUT.mes);rutCerrar();accion()}}
+ rutR('#sNo').onclick=()=>{rutBorQuitar();rutAbrir(RUT.mes);rutCerrar();accion()}}
 function rutGuard(v){if(view!=='rut'||v==='rut'||!RUT.sucio||!RUT.root)return false;rutSalir(()=>go(v),VIEWS[v]||v);return true}
 addEventListener('beforeunload',e=>{if(typeof view!=='undefined'&&view==='rut'&&RUT.sucio){e.preventDefault();e.returnValue=''}});
 const rutR=s=>RUT.root.querySelector(s),rutRR=s=>RUT.root.querySelectorAll(s);
@@ -82,7 +99,7 @@ function rutMount(){const ph=document.getElementById('rutHost');if(!ph)return;
  if(!RUT.host){RUT.host=document.createElement('div');RUT.host.className='rut-host';RUT.root=RUT.host.attachShadow({mode:'open'});
   RUT.root.innerHTML='<style>'+RUT_CSS+'</style><div id="w"></div><div class="velo" id="velo"><div class="hoja" id="hoja"></div></div>';
   rutR('#velo').onclick=e=>{if(e.target.id==='velo')rutCerrar()}}
- ph.replaceWith(RUT.host);rutTema();rutPinta()}
+ ph.replaceWith(RUT.host);rutTema();rutPinta();if(RUT.loaded)rutBorPreguntar()}
 function rutPinta(){if(!RUT.root||!RUT.host.isConnected)return;const w=rutR('#w');
  if(!RUT.loaded){w.innerHTML='<div class="card vacio">Cargando…</div>';return}
  w.innerHTML=(RUT.err?`<div class="err">${esc(RUT.err)}</div>`:'')+rutSup();rutEnlaza()}
