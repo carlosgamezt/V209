@@ -26,7 +26,8 @@ rep("  if(view==='aus'&&document.querySelector('.aov')){ausCerrar();done();retur
     "  if(view==='aus'&&document.querySelector('.aov')){ausCerrar();done();return}\n  if(view==='rut'&&typeof rutAtras==='function'&&rutAtras()){done();return}")
 s = re.sub(r"const APP_VER='v\d+'", f"const APP_VER='{VER}'", s)
 s = re.sub(r"<title>Nexa v\d+</title>", f"<title>Nexa {VER}</title>", s)
-nota = f"/* {VER} · Rutas y gastos: cada supervisor (y el administrador que supervisa una región) arma su programación mensual de rutas tipo Excel (lugares × días por tipo) y el monto de acreditación por semana; «Quitar gastos» deja solo las rutas; PDF y Excel carta horizontal «MMAA RUTAS MES R#». Tabla pa_rutas, cada quien solo lo suyo (rutas_supervisores.sql). Interruptor: localStorage nx_rut=0. */\n"
+NOTAS = {'v685': "/* v685 · Rutas y gastos: el monto por semana suma en tiempo real al escribir (sin Enter, como el arqueo) y solo se escribe en días hábiles (lunes a viernes) o en días con ruta; el administrador sin región toma la región de sus meses guardados. */\n"}
+nota = NOTAS.get(VER) or f"/* {VER} · Rutas y gastos: cada supervisor (y el administrador que supervisa una región) arma su programación mensual de rutas tipo Excel (lugares × días por tipo) y el monto de acreditación por semana; «Quitar gastos» deja solo las rutas; PDF y Excel carta horizontal «MMAA RUTAS MES R#». Tabla pa_rutas, cada quien solo lo suyo (rutas_supervisores.sql). Interruptor: localStorage nx_rut=0. */\n"
 if nota not in s: s = s.replace(f"const APP_VER='{VER}'", nota + f"const APP_VER='{VER}'", 1)
 H.write_text(s, encoding='utf-8')
 for f in ['nexa/sw.js', 'nexa/manifest.webmanifest']:

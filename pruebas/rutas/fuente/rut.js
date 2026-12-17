@@ -27,8 +27,11 @@ const rutNombreMes=k=>{const[y,m]=k.split('-').map(Number);return rutCap(RUT_MES
 const rutMin=()=>rutMover(rutKey(rutHoy()),-12),rutMax=()=>rutMover(rutKey(rutHoy()),1);
 function rutSemanas(k){const[y,m]=k.split('-').map(Number),n=new Date(y,m,0).getDate(),r=[];let i=1;
  while(i<=n){const dw=new Date(y,m-1,i).getDay();const f=Math.min(n,i+((7-dw)%7));r.push({ini:i,fin:f});i=f+1}return r}
+/* v684 · el monto de cada semana va solo en días hábiles (lunes a viernes) y en los días con ruta (también sábado o domingo) */
+function rutTramos(x,y,m,ws){const ok=d=>{const dw=new Date(y,m-1,d).getDay();return(dw>0&&dw<6)||(x.filas||[]).some(r=>r.d&&r.d[d])};
+ return ws.map(w=>{let a=null,b=null;for(let d=w.ini;d<=w.fin;d++)if(ok(d)){if(a==null)a=d;b=d}return{...w,a,b}})}
 const rutGastos=()=>{try{return localStorage.getItem('nx_rut_gastos_'+(me&&me.id))!=='0'}catch(e){return true}};
-const rutRegion=()=>{const r=RUT.x&&RUT.x.region||me.region;if(r)return String(r);try{return localStorage.getItem('nx_rut_reg_'+me.id)||''}catch(e){return ''}};
+const rutRegion=()=>{const r=RUT.x&&RUT.x.region||me.region||(Object.values(RUT.rows).find(z=>z.region)||{}).region;if(r)return String(r);try{return localStorage.getItem('nx_rut_reg_'+me.id)||''}catch(e){return ''}};
 const rutSucs=()=>{const r=rutRegion();return[...new Set((db.users||[]).filter(u=>u.role==='sucursal'&&String(u.region)===r&&u.branch).map(u=>u.branch))].sort((a,b)=>a.localeCompare(b,'es'))};
 function rutStats(x){const dias=new Set(),lug=new Set();if(!x)return{dias:0,lug:0,monto:0};
  for(const r of x.filas||[])for(const[d,t]of Object.entries(r.d||{}))if(t==='act'){dias.add(d);lug.add(r.l)}
@@ -84,29 +87,33 @@ function rutPinta(){if(!RUT.root||!RUT.host.isConnected)return;const w=rutR('#w'
  if(!RUT.loaded){w.innerHTML='<div class="card vacio">Cargando…</div>';return}
  w.innerHTML=(RUT.err?`<div class="err">${esc(RUT.err)}</div>`:'')+rutSup();rutEnlaza()}
 function rutSup(){const x=RUT.x,st=rutStats(x),[y,m]=RUT.mes.split('-').map(Number),n=new Date(y,m,0).getDate(),ws=rutSemanas(RUT.mes),g=rutGastos();
- const prev=Object.keys(RUT.rows).filter(k=>k<RUT.mes&&+RUT.rows[k].total>0).sort().slice(-12),prom=prev.length?prev.reduce((a,k)=>a+(+RUT.rows[k].total||0),0)/prev.length:0,dif=st.monto-prom;
- const pm=RUT_MESES[+rutMover(RUT.mes,-1).slice(5)-1],sinReg=!me.region,regs=sinReg?[...new Set([...(db.regions||[]).map(r=>String(r.id)),...(db.users||[]).map(u=>u.region).filter(Boolean).map(String)])].sort((a,b)=>a-b):[];
- let h=`<div class="kpis cp">${g?`<div class="kpi"><span>Monto solicitado</span><b>${rutQ(st.monto)}</b></div>`:''}
- <div class="kpi"><span>Días en ruta</span><b>${st.dias}</b></div>
- <div class="kpi"><span>Lugares a visitar</span><b>${st.lug}</b></div>
- ${g?`<div class="kpi"><span>Promedio mes</span><b>${rutQ(prom)}</b></div>`:`<div class="kpi"><span>Filas</span><b>${x.filas.length}</b></div>`}</div>
- <div class="barra">${RUT.sucio?'<span class="dot c-wr" style="margin-right:4px">Cambios sin guardar</span>':''}
- ${sinReg&&!x.id?`<select class="regsel" id="rReg" title="Tu región"><option value="">Región…</option>${regs.map(r=>`<option value="${esc(r)}" ${r===rutRegion()?'selected':''}>Región ${esc(r)}</option>`).join('')}</select>`:''}
- <span class="mes"><button id="mAnt" aria-label="Mes anterior" ${RUT.mes<=rutMin()?'disabled':''}>‹</button><b>${rutNombreMes(RUT.mes)}</b><button id="mSig" aria-label="Mes siguiente">›</button></span>
- ${!x.filas.length&&RUT.rows[rutMover(RUT.mes,-1)]?`<button class="btn sec" id="bCopiar">${rutIc(RUT_I.copy)}Copiar ${pm}</button>`:''}
- <button class="btn sec" id="bGas" title="${g?'Ocultar montos: solo la programación de rutas':'Volver a mostrar los montos'}">${rutIc(RUT_I.q)}${g?'Quitar gastos':'Mostrar gastos'}</button>
- <button class="btn sec" id="bPdf"><span class="i-pdf">${rutIc(RUT_I.pdf)}</span>PDF</button><button class="btn sec" id="bXls"><span class="i-xls">${rutIc(RUT_I.xls)}</span>Excel</button>
- ${RUT.sucio||RUT.busy?`<button class="btn sec" id="bDescartar" style="color:var(--nx-rojo)" ${RUT.busy?'disabled':''}>Descartar</button><button class="btn pri" id="bGuardar" ${RUT.busy?'disabled':''}>${rutIc(RUT_I.save)}${RUT.busy?'Guardando…':'Guardar'}</button>`:x.id?`<span class="dot c-ok" style="padding:0 6px">Guardado</span>`:''}</div>`;
+ const pm=RUT_MESES[+rutMover(RUT.mes,-1).slice(5)-1];
+ let h=`<div class="kpis cp">${rutKpis()}</div><div class="barra">${rutBarra()}</div>`;
  if(!x.filas.length)h+=`<div class="aviso az">Aún no hay programación para ${rutNombreMes(RUT.mes).toLowerCase()}.${RUT.rows[rutMover(RUT.mes,-1)]?` Toca <b>Copiar ${pm}</b> para partir de los mismos lugares, o`:''} agrega lugares abajo.</div>`;
- h+=`<div class="card"><h2>Programación del mes</h2><div class="ayuda"><span class="solo-pc">Elige el tipo y toca o arrastra los días. Los lugares funcionan como Excel: clic y escribe, doble clic o F2 para corregir, Enter baja; arrastra los puntitos para mover la fila. </span><span class="solo-cel">Toca un día para asignar lugar y tipo. </span>${g?'El monto se escribe por semana, igual que en el Excel.':''}</div>
+ h+=`<div class="card"><h2>Programación del mes</h2><div class="ayuda"><span class="solo-pc">Elige el tipo y toca o arrastra los días. Los lugares funcionan como Excel: clic y escribe, doble clic o F2 para corregir, Enter baja; arrastra los puntitos para mover la fila. </span><span class="solo-cel">Toca un día para asignar lugar y tipo. </span>${g?'El monto se escribe por semana en los días hábiles o con ruta; el total se suma al escribir.':''}</div>
  <div class="brush solo-pc">${RUT_TIPOS.map(([k,t])=>`<button data-p="${k}" title="${t}" class="${RUT.pincel===k?'on':''}"><i style="background:var(--t-${k})"></i>${RUT_CORTO[k]}</button>`).join('')}<button data-p="borrar" class="goma ${RUT.pincel==='borrar'?'on':''}"><i></i>Borrar</button></div>
  <div class="solo-cel" style="margin-bottom:10px"><span class="seg"><button data-c="sem" class="${RUT.cel==='sem'?'on':''}">Por semana</button><button data-c="cal" class="${RUT.cel==='cal'?'on':''}">Calendario</button></span></div>
  <div class="${RUT.cel==='sem'?'solo-pc':''}">${rutTabla(x,y,m,n,ws,g)}</div>
  ${RUT.cel==='sem'?`<div class="solo-cel">${rutSemCel(x,y,m,ws,g)}</div>`:''}
  <div class="leyenda solo-cel">${RUT_TIPOS.map(([k,t])=>`<span><i style="background:var(--t-${k})"></i>${t}</span>`).join('')}<span>· Sábado y domingo en gris</span></div></div>`;
  return h+rutResumen(g)}
+function rutKpis(){const x=RUT.x,st=rutStats(x),g=rutGastos();
+ const prev=Object.keys(RUT.rows).filter(k=>k<RUT.mes&&+RUT.rows[k].total>0).sort().slice(-12),prom=prev.length?prev.reduce((a,k)=>a+(+RUT.rows[k].total||0),0)/prev.length:0;
+ return`${g?`<div class="kpi"><span>Monto solicitado</span><b>${rutQ(st.monto)}</b></div>`:''}
+ <div class="kpi"><span>Días en ruta</span><b>${st.dias}</b></div>
+ <div class="kpi"><span>Lugares a visitar</span><b>${st.lug}</b></div>
+ ${g?`<div class="kpi"><span>Promedio mes</span><b>${rutQ(prom)}</b></div>`:`<div class="kpi"><span>Filas</span><b>${x.filas.length}</b></div>`}`}
+function rutBarra(){const x=RUT.x,g=rutGastos(),pm=RUT_MESES[+rutMover(RUT.mes,-1).slice(5)-1],sinReg=!me.region,regs=sinReg?[...new Set([...(db.regions||[]).map(r=>String(r.id)),...(db.users||[]).map(u=>u.region).filter(Boolean).map(String)])].sort((a,b)=>a-b):[];
+ return`${RUT.sucio?'<span class="dot c-wr" style="margin-right:4px">Cambios sin guardar</span>':''}
+ ${sinReg&&!x.id?`<select class="regsel" id="rReg" title="Tu región"><option value="">Región…</option>${regs.map(r=>`<option value="${esc(r)}" ${r===rutRegion()?'selected':''}>Región ${esc(r)}</option>`).join('')}</select>`:''}
+ <span class="mes"><button id="mAnt" aria-label="Mes anterior" ${RUT.mes<=rutMin()?'disabled':''}>‹</button><b>${rutNombreMes(RUT.mes)}</b><button id="mSig" aria-label="Mes siguiente">›</button></span>
+ ${!x.filas.length&&RUT.rows[rutMover(RUT.mes,-1)]?`<button class="btn sec" id="bCopiar">${rutIc(RUT_I.copy)}Copiar ${pm}</button>`:''}
+ <button class="btn sec" id="bGas" title="${g?'Ocultar montos: solo la programación de rutas':'Volver a mostrar los montos'}">${rutIc(RUT_I.q)}${g?'Quitar gastos':'Mostrar gastos'}</button>
+ <button class="btn sec" id="bPdf"><span class="i-pdf">${rutIc(RUT_I.pdf)}</span>PDF</button><button class="btn sec" id="bXls"><span class="i-xls">${rutIc(RUT_I.xls)}</span>Excel</button>
+ ${RUT.sucio||RUT.busy?`<button class="btn sec" id="bDescartar" style="color:var(--nx-rojo)" ${RUT.busy?'disabled':''}>Descartar</button><button class="btn pri" id="bGuardar" ${RUT.busy?'disabled':''}>${rutIc(RUT_I.save)}${RUT.busy?'Guardando…':'Guardar'}</button>`:x.id?`<span class="dot c-ok" style="padding:0 6px">Guardado</span>`:''}`}
 function rutTabla(x,y,m,n,ws,g){const hoy=rutHoy();let h=`<div class="xgw"><table class="xg cal" id="xg"><colgroup><col class="cl">${'<col>'.repeat(n)}<col class="co"></colgroup><thead>`;
- if(g)h+=`<tr class="monto"><th class="lug">Monto solicitado</th>${ws.map(w=>`<td class="w" colspan="${w.fin-w.ini+1}"><input inputmode="decimal" data-w="${w.ini}" value="${x.montos[w.ini]?Number(x.montos[w.ini]).toLocaleString('en-US'):''}" placeholder="—"></td>`).join('')}<th class="tot">${rutQ(rutStats(x).monto)}</th></tr>`;
+ if(g){const vac=(a,b)=>{let z='';for(let d=a;d<=b;d++)z+='<td class="w0"></td>';return z};
+  h+=`<tr class="monto"><th class="lug">Monto solicitado</th>${rutTramos(x,y,m,ws).map(w=>w.a==null?vac(w.ini,w.fin):vac(w.ini,w.a-1)+`<td class="w" colspan="${w.b-w.a+1}"><input inputmode="decimal" data-w="${w.ini}" value="${x.montos[w.ini]?Number(x.montos[w.ini]).toLocaleString('en-US'):''}" placeholder="—"></td>`+vac(w.b+1,w.fin)).join('')}<th class="tot" id="rTot">${rutQ(rutStats(x).monto)}</th></tr>`}
  const tp=g?' style="top:22px"':'';
  h+=`<tr><th class="lug"${tp}>Lugar o sucursal</th>`;
  for(let d=1;d<=n;d++){const dw=new Date(y,m-1,d).getDay(),hy=hoy.getFullYear()===y&&hoy.getMonth()===m-1&&hoy.getDate()===d;h+=`<th class="d ${dw%6===0?'fin':''} ${hy?'hoy':''}"${tp}><small>${RUT_DL[dw]}</small><span>${d}</span></th>`}
@@ -118,8 +125,8 @@ function rutTabla(x,y,m,n,ws,g){const hoy=rutHoy();let h=`<div class="xgw"><tabl
  h+=`<tr class="nueva"><td class="lug"><input id="filaNueva" list="dlSuc" placeholder="＋ Agregar sucursal" autocomplete="off" maxlength="80"></td>`;for(let d=1;d<=n;d++){const dw=new Date(y,m-1,d).getDay();h+=`<td class="d0 ${dw%6===0?'fin':''}"></td>`}h+=`<td class="obs"></td></tr>`;
  h+=`<datalist id="dlSuc">${rutSucs().filter(z=>!x.filas.some(r=>r.l===z)).map(z=>`<option value="${esc(z)}">`).join('')}</datalist>`;
  return h+`</tbody></table></div>`}
-function rutSemCel(x,y,m,ws,g){return ws.map((w,j)=>{let h=`<div class="sem"><div class="sh"><b>Semana ${j+1}</b><span class="c-gr">${w.ini}–${w.fin} ${RUT_MESES[m-1].slice(0,3)}</span>
- ${g?`<label>Q<input inputmode="decimal" data-w="${w.ini}" value="${x.montos[w.ini]?Number(x.montos[w.ini]).toLocaleString('en-US'):''}" placeholder="0"></label>`:''}</div>`;
+function rutSemCel(x,y,m,ws,g){const tr=rutTramos(x,y,m,ws);return ws.map((w,j)=>{let h=`<div class="sem"><div class="sh"><b>Semana ${j+1}</b><span class="c-gr">${w.ini}–${w.fin} ${RUT_MESES[m-1].slice(0,3)}</span>
+ ${g&&tr[j].a!=null?`<label>Q<input inputmode="decimal" data-w="${w.ini}" value="${x.montos[w.ini]?Number(x.montos[w.ini]).toLocaleString('en-US'):''}" placeholder="0"></label>`:''}</div>`;
  for(let d=w.ini;d<=w.fin;d++){const dw=new Date(y,m-1,d).getDay(),it=x.filas.filter(r=>r.d[d]).map(r=>`<span class="tg" style="--c:var(--t-${r.d[d]})"><i></i>${esc(r.l)}${r.d[d]!=='act'?' · '+RUT_TN[r.d[d]]:''}</span>`).join('');
   if(dw%6===0&&!it)continue;
   h+=`<div class="dia ${dw%6===0?'fin':''}" data-dia="${d}"><span class="n"><b>${d}</b>${RUT_DN[dw].slice(0,3)}</span><span class="l">${it||'<span class="vac">Sin ruta</span>'}</span><span class="ch">›</span></div>`}
@@ -133,19 +140,16 @@ function rutResumen(g){const ks=[];let k=rutMin();while(k<=rutMax()){ks.push(k);
 /* ---------- eventos ---------- */
 const RUT_ARR={on:false,ult:null},RUT_MV={from:-1,to:-1,tr:null};
 function rutEnlaza(){const x=RUT.x,ir2=k=>{if(k>rutMax())return toast('Solo se programa hasta el mes siguiente');if(k<rutMin())return;rutSalir(()=>{rutAbrir(k);rutPinta()},rutNombreMes(k).toLowerCase())};
- rutR('#mAnt').onclick=()=>ir2(rutMover(RUT.mes,-1));rutR('#mSig').onclick=()=>ir2(rutMover(RUT.mes,1));
- const rg=rutR('#rReg');if(rg)rg.onchange=()=>{try{localStorage.setItem('nx_rut_reg_'+me.id,rg.value)}catch(e){}rutPinta()};
- const bd=rutR('#bDescartar');if(bd)bd.onclick=()=>{rutDescartar();toast('Cambios descartados')};
- const bg=rutR('#bGuardar');if(bg)bg.onclick=()=>rutGuardar();
- rutR('#bGas').onclick=()=>{const g=rutGastos();try{localStorage.setItem('nx_rut_gastos_'+me.id,g?'0':'1')}catch(e){}render();toast(g?'Montos ocultos: solo la programación de rutas':'Montos visibles')};
+ rutBarraEv();
  rutRR('[data-mes]').forEach(r=>r.onclick=()=>{if(r.dataset.mes!==RUT.mes)ir2(r.dataset.mes)});
  rutRR('[data-p]').forEach(b=>b.onclick=()=>{RUT.pincel=b.dataset.p;rutRR('[data-p]').forEach(z=>z.classList.toggle('on',z===b))});
  rutRR('[data-c]').forEach(b=>b.onclick=()=>{RUT.cel=b.dataset.c;rutPinta()});
- rutRR('input[data-w]').forEach(i=>i.onchange=()=>{const v=Math.round((parseFloat(i.value.replace(/[^\d.]/g,''))||0)*100)/100;rutCambio();if(v>0)x.montos[i.dataset.w]=Math.min(v,1000000);else delete x.montos[i.dataset.w];rutPinta()});
+ /* v684 · monto en tiempo real (como el arqueo): suma al escribir, sin Enter */
+ rutRR('input[data-w]').forEach(i=>{i.oninput=()=>{const v=Math.round((parseFloat(i.value.replace(/[^\d.]/g,''))||0)*100)/100,k=i.dataset.w,ant=x.montos[k]||0;if(v>0)x.montos[k]=Math.min(v,1000000);else delete x.montos[k];if((x.montos[k]||0)!==ant){rutCambio();rutRR(`input[data-w="${k}"]`).forEach(o=>{if(o!==i)o.value=i.value});rutVivo()}};
+  i.onblur=()=>{const v=x.montos[i.dataset.w];i.value=v?Number(v).toLocaleString('en-US'):''};
+  i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}}});
  rutRR('input[data-obs]').forEach(i=>i.onchange=()=>{rutCambio();x.filas[i.dataset.obs].obs=i.value.slice(0,200);rutPinta()});
  rutRR('[data-del]').forEach(b=>b.onclick=e=>{e.stopPropagation();rutQuitar(+b.dataset.del)});
- const bc=rutR('#bCopiar');if(bc)bc.onclick=()=>{const p=RUT.rows[rutMover(RUT.mes,-1)];if(!p)return;rutCambio();x.filas=(p.filas||[]).map(r=>({l:r.l,d:{},obs:''}));rutPinta();toast('Lugares copiados: marca los días')};
- rutR('#bXls').onclick=rutExcel;rutR('#bPdf').onclick=rutPdf;
  const fn=rutR('#filaNueva');if(fn){const add=()=>{const v=fn.value.trim().slice(0,80);if(!v)return;rutCambio();x.filas.push({l:v,d:{},obs:''});rutPinta();const n2=rutR('#filaNueva');if(n2)n2.focus({preventScroll:true})};fn.addEventListener('change',add);fn.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();fn.blur()}})}
  const al=rutR('#addLug2');if(al)al.onclick=()=>rutHojaLugar();
  rutRR('.dia[data-dia]').forEach(e=>e.onclick=()=>rutHojaDia(+e.dataset.dia));
@@ -154,6 +158,16 @@ function rutEnlaza(){const x=RUT.x,ir2=k=>{if(k>rutMax())return toast('Solo se p
   if(p==='borrar'||(first&&r.d[d]===p))delete r.d[d];else r.d[d]=p;const tt=r.d[d];c.classList.remove('t','ini','fin2');if(tt){c.classList.add('t','ini','fin2');c.style.setProperty('--c',`var(--t-${tt})`)}};
  t.addEventListener('pointerdown',e=>{if(e.button!==0)return;const c=e.target.closest('td.d');if(!c)return;RUT_ARR.on=true;RUT_ARR.ult=c;ap(c,true);e.preventDefault()});
  t.addEventListener('pointerover',e=>{if(!RUT_ARR.on)return;if(!(e.buttons&1)){rutFinArr();return}const c=e.target.closest('td.d');if(c&&c!==RUT_ARR.ult&&c.dataset.r===RUT_ARR.ult.dataset.r){RUT_ARR.ult=c;ap(c,false)}})}
+function rutBarraEv(){const ir2=k=>{if(k>rutMax())return toast('Solo se programa hasta el mes siguiente');if(k<rutMin())return;rutSalir(()=>{rutAbrir(k);rutPinta()},rutNombreMes(k).toLowerCase())};
+ rutR('#mAnt').onclick=()=>ir2(rutMover(RUT.mes,-1));rutR('#mSig').onclick=()=>ir2(rutMover(RUT.mes,1));
+ const rg=rutR('#rReg');if(rg)rg.onchange=()=>{try{localStorage.setItem('nx_rut_reg_'+me.id,rg.value)}catch(e){}rutPinta()};
+ const bd=rutR('#bDescartar');if(bd)bd.onclick=()=>{rutDescartar();toast('Cambios descartados')};
+ const bg=rutR('#bGuardar');if(bg)bg.onclick=()=>rutGuardar();
+ const bc=rutR('#bCopiar');if(bc)bc.onclick=()=>{const p=RUT.rows[rutMover(RUT.mes,-1)];if(!p)return;rutCambio();RUT.x.filas=(p.filas||[]).map(r=>({l:r.l,d:{},obs:''}));rutPinta();toast('Lugares copiados: marca los días')};
+ rutR('#bXls').onclick=rutExcel;rutR('#bPdf').onclick=rutPdf;
+ rutR('#bGas').onclick=()=>{const g=rutGastos();try{localStorage.setItem('nx_rut_gastos_'+me.id,g?'0':'1')}catch(e){}render();toast(g?'Montos ocultos: solo la programación de rutas':'Montos visibles')}}
+/* refresca total, tarjetas y barra sin redibujar la tabla (no se pierde el cursor) */
+function rutVivo(){const t=rutR('#rTot');if(t)t.textContent=rutQ(rutStats(RUT.x).monto);const k=rutR('.kpis');if(k)k.innerHTML=rutKpis();const b=rutR('.barra');if(b){b.innerHTML=rutBarra();rutBarraEv()}}
 const rutFinArr=()=>{if(RUT_ARR.on){RUT_ARR.on=false;rutCambio();rutPinta()}};
 addEventListener('pointerup',rutFinArr);addEventListener('pointercancel',rutFinArr);addEventListener('blur',rutFinArr);
 function rutQuitar(i,foco){const x=RUT.x,r=x.filas[i];if(!r)return;rutHoja(`<h3>¿Quitar ${esc(r.l)}?</h3><div class="sub">Se quita la fila y sus días marcados de este mes.</div><div class="pie"><button class="btn" data-cerrar>Cancelar</button><button class="btn" id="okQ" style="background:#ffebee;color:#d70015">Quitar</button></div>`);
@@ -214,7 +228,7 @@ function rutExcel(){const x=RUT.x,[y,m]=RUT.mes.split('-').map(Number),n=new Dat
  for(const h of [0,1]){const ley=h?[]:[[0,'ASIGNACIÓN',1]],ts=RUT_TIPOS.slice(h*3,h*3+3);ts.forEach(([k,t],j)=>{ley.push([1+j*10,'',TF[k]],[2+j*10,t,0])});r=row(ley);ts.forEach((_,j)=>span(r,2+j*10,10+j*10))}
  row([]);
  r=row([[0,'FECHAS DE RUTA',10],...Array.from({length:L-1},(_,i)=>[i+1,'',10])]);span(r,0,L-1);
- if(g){const c=[[0,'MONTO ACREDITACIÓN SOLICITADO',11]];ws.forEach(w=>{c.push([w.ini,x.montos[w.ini]?+x.montos[w.ini]:'',13]);for(let d=w.ini+1;d<=w.fin;d++)c.push([d,'',13])});c.push([L-1,rutStats(x).monto,14]);r=row(c,18);ws.forEach(w=>span(r,w.ini,w.fin))}
+ if(g){const tr=rutTramos(x,y,m,ws),c=[[0,'MONTO ACREDITACIÓN SOLICITADO',11]];tr.forEach(w=>{for(let d=w.ini;d<=w.fin;d++)c.push([d,d===w.a?(x.montos[w.ini]?+x.montos[w.ini]:''):'',w.a!=null&&d>=w.a&&d<=w.b?13:3])});c.push([L-1,rutStats(x).monto,14]);r=row(c,18);tr.forEach(w=>{if(w.a!=null)span(r,w.a,w.b)})}
  row([[0,'',3],...Array.from({length:n},(_,i)=>{const dw=new Date(y,m-1,i+1).getDay();return[i+1,RUT_DL[dw],dw%6===0?12:15]}),[L-1,'',3]]);
  row([[0,'LUGARES DE VISITA O SUCURSAL',10],...Array.from({length:n},(_,i)=>[i+1,i+1,10]),[L-1,'OBSERVACIONES',10]]);
  for(const f of x.filas)row([[0,f.l.toUpperCase(),3],...Array.from({length:n},(_,i)=>[i+1,'',f.d[i+1]?TF[f.d[i+1]]:3]),[L-1,f.obs||'',3]]);
@@ -250,7 +264,7 @@ const RUT_PCSS=`#rutPdf{position:fixed;inset:0;background:rgba(0,0,0,.55);z-inde
 function rutPdf(){const x=RUT.x,[y,m]=RUT.mes.split('-').map(Number),n=new Date(y,m,0).getDate(),ws=rutSemanas(RUT.mes),st=rutStats(x),g=rutGastos(),C=k=>'#'+RUT_XC[k];
  if(!document.getElementById('rutPcss')){const s=document.createElement('style');s.id='rutPcss';s.textContent=RUT_PCSS;document.head.appendChild(s)}
  let o=document.getElementById('rutPdf');if(!o){o=document.createElement('div');o.id='rutPdf';document.body.appendChild(o)}
- const t=`<table><colgroup><col style="width:165px">${'<col>'.repeat(n)}<col style="width:90px"></colgroup>${g?`<tr><td><b>Monto acreditación solicitado</b></td>${ws.map(w=>`<td colspan="${w.fin-w.ini+1}" class="pm">${x.montos[w.ini]?rutQ(x.montos[w.ini]):''}</td>`).join('')}<td class="pm" style="background:#e7e6e6">${rutQ(st.monto)}</td></tr>`:''}
+ const t=`<table><colgroup><col style="width:165px">${'<col>'.repeat(n)}<col style="width:90px"></colgroup>${g?`<tr><td><b>Monto acreditación solicitado</b></td>${rutTramos(x,y,m,ws).map(w=>{const v=(a,b)=>'<td></td>'.repeat(Math.max(0,b-a+1));return w.a==null?v(w.ini,w.fin):v(w.ini,w.a-1)+`<td colspan="${w.b-w.a+1}" class="pm">${x.montos[w.ini]?rutQ(x.montos[w.ini]):''}</td>`+v(w.b+1,w.fin)}).join('')}<td class="pm" style="background:#e7e6e6">${rutQ(st.monto)}</td></tr>`:''}
  <tr><td></td>${Array.from({length:n},(_,i)=>{const dw=new Date(y,m-1,i+1).getDay();return`<td class="pd" style="background:${dw%6===0?'#fff':'#ffff00'}">${RUT_DL[dw]}</td>`}).join('')}<td class="pd"></td></tr>
  <tr><td class="pa"><b>Lugares de visita o sucursal</b></td>${Array.from({length:n},(_,i)=>`<td class="pd pa">${i+1}</td>`).join('')}<td class="pd pa">Observaciones</td></tr>
  ${x.filas.map(r=>`<tr><td>${esc(r.l.toUpperCase())}</td>${Array.from({length:n},(_,i)=>`<td ${r.d[i+1]?`style="background:${C(r.d[i+1])}"`:''}></td>`).join('')}<td>${esc(r.obs)}</td></tr>`).join('')}</table>`;
