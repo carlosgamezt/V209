@@ -120,6 +120,10 @@ print("" if "fel_api" in s else ", ".join(s + ["fel_api"]))' <<< "$cfg") || fall
     ejecutar pagina;;
   pagina) guardas_destino; preparar_copia; HOST=$(pagina_host) || return 1
     (cd "$COPIA/fel/demo-facturacion" && deno run -A nube/construir_pagina_test.ts >/dev/null) || fallo "no se construyó la página"
+    # producción: la pestaña y la app instalada NO dicen «Demostración (SIMULADO)» antes de entrar (Carlos, 16-dic-2026); la pantalla ya lo resuelve al saber el ambiente
+    PG="$COPIA/fel/dist/hospedado/pagina"; sed -i 's|<title>NEXA FEL · Demostración (SIMULADO)</title>|<title>NEXA FEL · Facturación electrónica</title>|' "$PG/index.html"
+    sed -i 's|"name": "NEXA FEL · Facturación electrónica (demostración)"|"name": "NEXA FEL · Facturación electrónica"|' "$PG/manifest.webmanifest"
+    grep -q '<title>NEXA FEL · Facturación electrónica</title>' "$PG/index.html" || fallo "el título de producción no quedó en la página"; ok "título de producción: NEXA FEL · Facturación electrónica"
     read -r -a WR <<< "${WRANGLER_CMD:-npx --yes wrangler@4}"; export CLOUDFLARE_ACCOUNT_ID="$FEL_PROD_CF_ACCOUNT_ID" CLOUDFLARE_API_TOKEN="$FEL_PROD_CF_API_TOKEN"
     PUB="https://$FEL_PROD_REF.supabase.co"
     printf '%s' "$PUB/functions/v1/nexa-api" | "${WR[@]}" pages secret put FUNCION_URL --project-name "$PAGES_PROD" >/dev/null 2>&1 || fallo "no se fijó FUNCION_URL en Pages"

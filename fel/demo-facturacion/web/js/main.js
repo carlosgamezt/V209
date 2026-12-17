@@ -184,7 +184,7 @@ async function iniciar(estadoInicial) {
         cuentaWrap),
       h("div", { class: "banda-simulado", role: "status" }, icono("lock"), h("strong", {}, "SIMULADO - SIN VALOR FISCAL"), h("span", { class: "tag-demo" }, estado.persistente ? "DEMO · datos persistentes de prueba" : "DEMO · datos NO persistentes"), h("span", { class: "banda-det" }, "No se conecta a SAT ni a ningún certificador; nada de lo que ves se emite de verdad.")));
     // ambiente de pruebas con Digifact TEST: el rótulo lo dice así («TEST · SIN VALOR FISCAL»); sin Digifact TEST sigue siendo «SIMULADO»
-    { const dgP = api.digifactEstado(); iniciarAlEntrar(dgP, ctx.tiene); dgP.then((dg) => { if (dg?.habilitado) globalThis.__felAmbienteDigifact = dg.ambiente; if (dg?.habilitado && dg.ambiente === "PRODUCCION") { cab.querySelector(".banda-simulado")?.remove(); const pie = document.querySelector(".pie-demo"); if (pie?.firstChild?.nodeType === 3) pie.firstChild.textContent = "Nexa FEL · facturación electrónica"; return; } if (dg?.habilitado) { const b = cab.querySelector(".banda-simulado strong"); if (b) b.textContent = "TEST · SIN VALOR FISCAL"; const det = cab.querySelector(".banda-simulado .banda-det"); if (det) det.textContent = "Conectado a Digifact TEST (ambiente de pruebas): certifica de verdad en TEST; no es una factura real ni se envía a SAT."; const tg = cab.querySelector(".banda-simulado .tag-demo"); if (tg) tg.textContent = "TEST · datos de prueba"; } }).catch(() => {}); }
+    { const dgP = api.digifactEstado(); iniciarAlEntrar(dgP, ctx.tiene); dgP.then((dg) => { if (dg?.habilitado) globalThis.__felAmbienteDigifact = dg.ambiente; if (dg?.habilitado && dg.ambiente === "PRODUCCION") { if (!maestro) document.title = "NEXA FEL · Facturación electrónica"; cab.querySelector(".banda-simulado")?.remove(); const pie = document.querySelector(".pie-demo"); if (pie?.firstChild?.nodeType === 3) pie.firstChild.textContent = "Nexa FEL · facturación electrónica"; return; } if (dg?.habilitado) { const b = cab.querySelector(".banda-simulado strong"); if (b) b.textContent = "TEST · SIN VALOR FISCAL"; const det = cab.querySelector(".banda-simulado .banda-det"); if (det) det.textContent = "Conectado a Digifact TEST (ambiente de pruebas): certifica de verdad en TEST; no es una factura real ni se envía a SAT."; const tg = cab.querySelector(".banda-simulado .tag-demo"); if (tg) tg.textContent = "TEST · datos de prueba"; } }).catch(() => {}); }
   }
   let estadoViejo = false, catalogosP = null;
   globalThis.__felCtx = null;   // el estado general (catálogos) solo se vuelve a pedir si algo lo dejó desactualizado Y se entra a una pantalla que lo usa
@@ -195,7 +195,7 @@ async function iniciar(estadoInicial) {
     let vista;
     if (maestro) {
       if (ruta.startsWith("/empresa/")) vista = perezosa("pantallaEmpresa", ctx, ruta.split("/")[2]); else if (ruta === "/planes") vista = perezosa("pantallaPlanes", ctx); else if (ruta === "/bolson") vista = perezosa("pantallaBolson", ctx); else vista = perezosa("pantallaEmpresas", ctx);
-      poner(contenido, vista); pintarMenu(); document.title = "NEXA FEL · Plataforma (SIMULADO)"; return;
+      poner(contenido, vista); pintarMenu(); document.title = tAmb("NEXA FEL · Plataforma (SIMULADO)", "NEXA FEL · Plataforma"); return;
     }
     if (ruta === "/nueva") vista = perezosa("pantallaFactura", ctx, null);
     else if (ruta.startsWith("/f/")) vista = perezosa("pantallaFactura", ctx, ruta.split("/")[2]);
@@ -211,7 +211,7 @@ async function iniciar(estadoInicial) {
     else vista = pantallaLista(ctx);
     poner(contenido, vista); pintarMenu(); precargarPantallas();
     if (!marcasArranque.operativoMs) { marcasArranque.operativoMs = Math.round(performance.now()); marcasArranque.primerPintadoMs = Math.round(performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0); marcarBytes(); }
-    document.title = `NEXA FEL · Demostración (SIMULADO)`;
+    document.title = tAmb("NEXA FEL · Demostración (SIMULADO)", "NEXA FEL · Facturación electrónica");   // producción: sin «SIMULADO» en la pestaña (Carlos, 16-dic-2026)
   }
   async function pintarTodo() { pintarCab(); pintar(); }
   pintarCab();
