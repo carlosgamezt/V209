@@ -76,6 +76,29 @@ main{overflow:auto;padding:22px max(3vw,16px) 40px}
 .tag.R{background:var(--prib);color:var(--prit)}
 .tag.M{background:var(--okb);color:var(--ok)}
 .mut{color:var(--mut)}.small{font-size:13px}
+/* v678 · historial de facturas tipo Excel (como Historial de Restaurantes) */
+.hbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px}.hbar .chips{margin:0}.hbar input[type=search]{flex:1;min-width:200px;min-height:36px;padding:7px 10px;font-size:15px}
+.hbar input[type=date]{width:auto;min-height:34px;padding:5px 8px;font-size:14px}
+.hres{font-size:13px;color:var(--mut);margin:0 0 6px}.hres a{color:var(--prit)}
+.xl{overflow:auto;max-height:calc(100vh - 260px);border:1px solid var(--line);border-radius:8px;background:var(--card)}
+table.xg{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+.xg th,.xg td{border:1px solid var(--line);padding:0 6px;height:24px;line-height:22px;white-space:nowrap;text-align:left}
+.xg td.n,.xg th.n{text-align:right}
+.xg thead th{position:sticky;top:0;background:var(--soft);z-index:1;padding:0;font-weight:600}
+.xg thead th button{all:unset;display:flex;gap:4px;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;padding:0 6px;height:24px;cursor:pointer}
+.xg thead th.n button{justify-content:flex-end}.xg thead th i{font-style:normal;color:var(--mut);font-size:10px}.xg thead th.fon{background:var(--prib)}.xg thead th.fon i{color:var(--prit)}
+.xg tfoot td{position:sticky;bottom:0;background:var(--soft);font-weight:700}
+.xg tbody tr{cursor:pointer}.xg tbody tr:hover td{background:var(--prib)}.xg tr.an td{color:var(--mut);text-decoration:line-through}.xg tr.an td .tag{text-decoration:none}
+.xg .tag{font-size:11px;padding:0 6px;line-height:17px}.xg .tag.ok{background:var(--okb);color:var(--ok)}.xg .tag.bad{background:var(--badb,var(--soft));color:var(--bad)}.xg .tag.warn{color:var(--warn)}
+.xg td.acc{padding:0 3px}.xg td.acc button{all:unset;cursor:pointer;color:var(--bad);font-weight:600;font-size:12px;padding:0 6px}
+.hvac{color:var(--mut);text-align:center;padding:18px!important}
+#hpop{position:fixed;z-index:70;width:270px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:8px;font-size:13px}
+#hpop .hp-o{all:unset;display:block;width:100%;box-sizing:border-box;padding:5px 6px;border-radius:6px;cursor:pointer}#hpop .hp-o:hover{background:var(--prib)}
+#hpop input[type=search]{margin:6px 0;padding:5px 8px;font-size:14px;min-height:32px}#hpop label{display:flex;gap:6px;align-items:center;padding:2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hpop label[hidden]{display:none!important}#hpop .hp-ls{max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:2px}#hpop input[type=checkbox]{width:18px;height:18px}
+#hpop .hp-pie{display:flex;gap:8px;margin-top:8px}#hpop .hp-pie .btn:last-child{margin-left:auto}
+.hcols{display:grid;grid-template-columns:1fr 1fr;gap:6px}.hcols label{display:flex;gap:8px;align-items:center}.hcols label{font-size:15px;padding:4px 0;text-transform:none;letter-spacing:0;color:var(--ink)}
+
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
 .kpi{border:0;text-align:left}
 .kpis.kpis3{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -287,7 +310,7 @@ body.sin-app .app,body.sin-app .tabbar{display:none}
 <div id="modal"></div>
 <script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-volver.js?v=676"></script><script src="apple/nx-tel.js?v=663"></script>
 <script>
-/* NEXA · Herrería (R01, v600, 9-dic-2026; R02 historial de facturas de NEXA FEL, v625, 11-dic-2026). Pedidos de estantes, cobros con recibo, venta rápida con existencia, caja y clientes.
+/* NEXA · Herrería (R01, v600, 9-dic-2026; R02 historial de facturas de NEXA FEL, v625, 11-dic-2026; tipo Excel con Anular, v678, 16-dic-2026). Pedidos de estantes, cobros con recibo, venta rápida con existencia, caja y clientes.
    Datos en Supabase de CORE por funciones api.her_* (el servidor autoriza: dueño o ayudante del negocio; el ayudante no ve precios ni dinero).
    La factura FEL la certifica NEXA FEL (producción): aquí se abre ya llena y luego se anota su serie y número. */
 const I={
@@ -333,7 +356,7 @@ function navFor(){return S.rol==='ayu'?NAV.filter(n=>['inicio','trabajos','catal
 function renderNav(){
  const cnt={trabajos:D.tra.filter(t=>t.est!=='ent').length};
  document.getElementById('nav').innerHTML=navFor().map(([k,l,i])=>`<button class="nav ${S.v===k||(S.v==='trabajo'&&k==='trabajos')?'on':''}" onclick="go('${k}')">${ic(i)}${l}<span class="n">${cnt[k]||''}</span></button>`).join('');
- const tb=S.rol==='ayu'?[['inicio','Inicio','home'],['trabajos','Pedidos','job'],['catalogo','Estantes','box']]:[['inicio','Inicio','home'],['trabajos','Pedidos','job'],['+','',''],['catalogo','Estantes','box'],['caja','Caja','cash']];
+ const tb=S.rol==='ayu'?[['inicio','Inicio','home'],['trabajos','Pedidos','job'],['catalogo','Estantes','box']]:[['inicio','Inicio','home'],['trabajos','Pedidos','job'],['+','',''],['facturas','Facturas','doc'],['catalogo','Estantes','box'],['caja','Caja','cash']];
  document.getElementById('tabbar').style.gridTemplateColumns=`repeat(${tb.length},1fr)`;
  document.getElementById('tabbar').innerHTML=tb.map(([k,l,i])=>k==='+'?`<button onclick="nuevoMenu()" aria-label="Nuevo"><span class="plus">${ic('plus')}</span></button>`:`<button class="${S.v===k||(S.v==='trabajo'&&k==='trabajos')?'on':''}" onclick="go('${k}')">${ic(i)}${l}</button>`).join('');
 }
@@ -532,7 +555,7 @@ function verFactura(k,i){const x=getX(k,i);if(!x)return;const T=x.it.reduce((a,l
  <div class="ft"><button class="btn" onclick="cerrar()">Cerrar</button><a class="btn wa" target="_blank" rel="noopener" href="${(facDe(f.serie,f.num)||{}).id?felDoc(facDe(f.serie,f.num).id):FEL_URL}">${ic('doc')}Ver en NEXA FEL</a></div>`)}
 
 /* ---------- historial de facturas (R02, v625): se lee de NEXA FEL al abrir la pestaña; una consulta, sin sondeo ---------- */
-let FAC=null,FACC=false,FQ='';
+let FAC=null,FACC=false;
 async function cargarFac(forzar){if(FACC||(FAC&&!forzar))return FAC;FACC=true;
  try{const r=await sb.schema('api').rpc('her_facturas');if(r.error)throw r.error;FAC=r.data||{enlazada:false,facturas:[]}}
  catch(e){FAC=FAC||{error:msgDe(e),facturas:[]}}finally{FACC=false}
@@ -542,24 +565,74 @@ const facNum=f=>`${esc(f.serie||'')}-${esc(f.numero||'')}`;
 const facEst=f=>f.estado==='anulado'?['Anulada','c-bad']:f.estado==='anulacion_solicitada'?['Anulación en proceso','c-warn']:['Vigente','c-ok'];
 const facTipo={FPEQ:'Factura',FACT:'Factura',NCRE:'Nota de crédito',NDEB:'Nota de débito',RECI:'Recibo'};
 function facDe(se,nu){return FAC&&FAC.facturas?FAC.facturas.find(f=>(f.serie||'').toUpperCase()===String(se||'').toUpperCase()&&f.numero===String(nu||'')):null}
+/* v678 · Facturas tipo Excel: filtros por encabezado (ordenar, buscar, marcar valores), columnas a elegir, periodo, sumas que cuadran (las anuladas no suman). Todo sobre lo ya leído de NEXA FEL: 0 consultas extra. */
+const FD=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
+const facEstTxt=f=>f.estado==='anulado'?'Anulada':f.estado==='anulacion_solicitada'?'Anulación en proceso':'Vigente';
+const FCOLS=[['fecha','Fecha',f=>FD(f.fecha)],['tipo','Tipo',f=>facTipo[f.tipo]||f.tipo||''],['serie','Serie',f=>f.serie||''],['numero','Número',f=>f.numero||''],['nit','NIT',f=>f.nit||'CF'],['nombre','Cliente',f=>f.nombre||''],
+ ['origen','Origen',f=>f.pedido?'P-'+pad(f.pedido):f.venta?'Venta rápida':'NEXA FEL'],['detalle','Detalle',f=>(f.lineas||[]).map(l=>(+l.c)+' × '+l.d).join(', ')],['estado','Estado',facEstTxt],
+ ['anulada','Anulada el',f=>FD(f.anulada)],['motivo','Motivo',f=>f.motivo||''],['autorizacion','Autorización',f=>f.autorizacion||''],['total','Total',f=>fin(+f.total||0),1]];
+let fOcul=['tipo','autorizacion','motivo'];try{const g=JSON.parse(localStorage.getItem('nexa.her.fcols')||'null');if(Array.isArray(g))fOcul=g}catch(_){}
+const FH={per:'todo',d1:'',d2:'',q:'',f:{},ocultas:new Set(fOcul),orden:null};
+const FPER=[['todo','Todo'],['hoy','Hoy'],['semana','Esta semana'],['mes','Este mes'],['anio','Este año'],['pers','Personalizado']];
+function fRango(){const h=hoy(),d=new Date(h+'T12:00'),y=x=>x.toISOString().slice(0,10);
+ if(FH.per==='hoy')return[h,h];if(FH.per==='semana'){const a=new Date(d);a.setDate(a.getDate()-((d.getDay()+6)%7));return[y(a),h]}
+ if(FH.per==='mes')return[h.slice(0,8)+'01',h];if(FH.per==='anio')return[h.slice(0,5)+'01-01',h];if(FH.per==='pers')return[FH.d1||h,FH.d2||h];return['0000-00-00','9999-99-99']}
+function fFiltradas(){const[a,b]=fRango();let rs=(FAC&&FAC.facturas||[]).filter(f=>f.fecha>=a&&f.fecha<=b);const qq=FH.q.trim().toLowerCase();
+ if(qq)rs=rs.filter(f=>FCOLS.some(c=>String(c[2](f)).toLowerCase().includes(qq)));
+ for(const k in FH.f){const set=FH.f[k],c=FCOLS.find(x=>x[0]===k);if(set&&c)rs=rs.filter(f=>set.has(String(c[2](f))))}
+ if(FH.orden){const c=FCOLS.find(x=>x[0]===FH.orden.k),val=f=>c[0]==='total'?+f.total:c[0]==='fecha'?f.orden:c[0]==='numero'?+f.numero:String(c[2](f)).toLowerCase();rs=rs.slice().sort((x,y)=>{const p=val(x),q=val(y);return(p>q?1:p<q?-1:0)*FH.orden.d})}
+ return rs}
+const fVig=f=>f.estado!=='anulado'&&f.tipo!=='NCRE';
+const fTag=f=>{const t=facEstTxt(f);return`<span class="tag ${t==='Vigente'?'ok':t==='Anulada'?'bad':'warn'}">${t}</span>`};
 V.facturas=()=>{
  if(!FAC){cargarFac();return`<div class="top"><h1>Facturas</h1></div><div class="card"><div class="empty">Cargando el historial de NEXA FEL…</div></div>`}
- const top=`<div class="top"><h1>Facturas</h1><div class="sub">Historial real de NEXA FEL: todo lo certificado de ${esc(NEG.nombre||'tu negocio')}, también lo emitido directo en NEXA FEL.</div><div class="right"><button class="btn" onclick="FAC=null;render()">Actualizar</button><a class="btn pri" target="_blank" rel="noopener" href="${FEL_URL}">${ic('doc')}Abrir NEXA FEL</a></div></div>`;
+ const top=`<div class="top"><h1>Facturas</h1><div class="right"><button class="btn sm" onclick="fColumnas()">Columnas</button><button class="btn sm" onclick="FAC=null;render()">Actualizar</button></div><div class="sub">Historial real de NEXA FEL: todo lo certificado de ${esc(NEG.nombre||'tu negocio')}, también lo emitido directo en NEXA FEL. Toca una fila para ver o anular.</div></div>`;
  if(FAC.error)return top+`<div class="card"><div class="empty">No se pudo leer el historial: ${esc(FAC.error)}</div></div>`;
  if(!FAC.enlazada)return top+`<div class="card"><div class="empty">${FAC.motivo==='sin_nit'?'Este negocio todavía no tiene NIT de NEXA FEL enlazado.':'No se encontró la empresa de este negocio en NEXA FEL.'}</div></div>`;
- const q=FQ.trim().toLowerCase();const L=FAC.facturas.filter(f=>!q||[f.serie,f.numero,f.nombre,f.nit,f.pedido?'P-'+pad(f.pedido):''].join(' ').toLowerCase().includes(q));
- const vig=FAC.facturas.filter(f=>f.estado==='certificado'&&f.tipo!=='NCRE'),anu=FAC.facturas.filter(f=>f.estado==='anulado');
- return top+`<div class="kpis"><div class="card kpi"><div class="l">Vigentes</div><div class="v">${vig.length}</div></div><div class="card kpi"><div class="l">Total vigente</div><div class="v money">${fin(vig.reduce((a,f)=>a+(+f.total||0),0))}</div></div><div class="card kpi"><div class="l">Anuladas</div><div class="v">${anu.length}</div></div></div>
- <div class="field" style="margin:0 0 12px"><input id="fq" type="search" placeholder="Buscar por número, cliente, NIT o pedido" value="${esc(FQ)}" oninput="FQ=this.value;const p=this.selectionStart;render();const e=document.getElementById('fq');e.focus();e.setSelectionRange(p,p)"></div>
- <div class="card"><div class="rows">${L.map(f=>{const[el,ec]=facEst(f);return`<button class="row" onclick="verFel('${esc(f.id)}')"><div><div class="t">${facTipo[f.tipo]||esc(f.tipo)} ${facNum(f)}</div><div class="s">${fdate(f.fecha)} · ${esc(f.nombre)}${f.nit&&f.nit!=='CF'?' · NIT '+esc(f.nit):''}${f.pedido?' · P-'+pad(f.pedido):f.venta?' · venta rápida':''}</div></div><div class="e"><span class="money ${f.estado==='anulado'?'c-mut':''}" style="${f.estado==='anulado'?'text-decoration:line-through':''}">${fin(+f.total||0)}</span><span class="small ${ec}">${el}</span></div></button>`}).join('')||`<div class="empty">${q?'Nada coincide con la búsqueda':'Todavía no hay facturas certificadas'}</div>`}</div></div>`};
+ const cols=FCOLS.filter(c=>!FH.ocultas.has(c[0])),rs=fFiltradas(),vig=rs.filter(fVig),an=rs.filter(f=>f.estado==='anulado').length,fil=Object.keys(FH.f).length,h=hoy();
+ return top+`<div class="hbar"><div class="chips">${FPER.map(([k,n])=>`<button class="chip ${FH.per===k?'on':''}" onclick="FH.per='${k}';render()">${n}</button>`).join('')}</div>${FH.per==='pers'?`<span><input type="date" value="${esc(FH.d1||h)}" onchange="FH.d1=this.value;render()"> al <input type="date" value="${esc(FH.d2||h)}" onchange="FH.d2=this.value;render()"></span>`:''}
+ <input id="fq" type="search" placeholder="Buscar número, cliente, NIT o pedido" value="${esc(FH.q)}" oninput="FH.q=this.value;const p=this.selectionStart;render();const e=document.getElementById('fq');e.focus();e.setSelectionRange(p,p)"></div>
+ <div class="hres">${rs.length} documento${rs.length===1?'':'s'}${an?` · ${an} anulada${an>1?'s':''} (no suman)`:''} · total vigente <b>${fin(vig.reduce((a,f)=>a+(+f.total||0),0))}</b>${fil?` · <a href="#" onclick="FH.f={};render();return false">Quitar ${fil} filtro${fil>1?'s':''}</a>`:''}</div>
+ <div class="xl"><table class="xg"><thead><tr>${cols.map(c=>`<th class="${c[3]?'n':''}${FH.f[c[0]]?' fon':''}"><button onclick="event.stopPropagation();fFiltro('${c[0]}',this)">${esc(c[1])}<i>${FH.orden&&FH.orden.k===c[0]?(FH.orden.d>0?'▲':'▼'):'▾'}</i></button></th>`).join('')}<th></th></tr></thead>
+ <tbody>${rs.map(f=>`<tr class="${f.estado==='anulado'?'an':''}" onclick="verFel('${esc(f.id)}')">${cols.map(c=>`<td class="${c[3]?'n':''}">${c[0]==='estado'?fTag(f):esc(c[2](f))}</td>`).join('')}<td class="acc">${f.estado==='certificado'?`<button onclick="event.stopPropagation();anularFel('${esc(f.id)}')">Anular</button>`:''}</td></tr>`).join('')||`<tr><td colspan="${cols.length+1}" class="hvac">${FH.q||fil||FH.per!=='todo'?'Nada coincide con el periodo o los filtros':'Todavía no hay facturas certificadas'}</td></tr>`}</tbody>
+ <tfoot><tr>${cols.map((c,i)=>`<td class="${c[3]?'n':''}">${c[0]==='total'?fin(vig.reduce((a,f)=>a+(+f.total||0),0)):i===0?'Suma':''}</td>`).join('')}<td></td></tr></tfoot></table></div>`};
+function fCerrarPop(){const p=document.getElementById('hpop');if(p)p.remove()}
+document.addEventListener('click',e=>{const p=document.getElementById('hpop');if(p&&!p.contains(e.target))fCerrarPop()});
+function fFiltro(k,btn){fCerrarPop();const c=FCOLS.find(x=>x[0]===k);if(!c)return;const nv=x=>parseFloat(String(x).replace(/[^\d.-]/g,''))||0;
+ const vals=[...new Set((FAC&&FAC.facturas||[]).map(f=>String(c[2](f))))].sort((a,b)=>c[3]?nv(a)-nv(b):a.localeCompare(b,'es',{numeric:true}));const sel=new Set(FH.f[k]||vals);
+ const pop=document.createElement('div');pop.id='hpop';document.body.appendChild(pop);const r=btn.getBoundingClientRect();pop.style.left=Math.max(8,Math.min(r.left,innerWidth-280))+'px';pop.style.top=Math.max(8,Math.min(r.bottom+4,innerHeight-380))+'px';
+ pop.innerHTML=`<button class="hp-o" data-po="1">↑ Ordenar de menor a mayor (A→Z)</button><button class="hp-o" data-po="-1">↓ Ordenar de mayor a menor (Z→A)</button>
+  <input type="search" id="hp-q" placeholder="Buscar en ${esc(c[1])}"><label><input type="checkbox" data-pall="1"> (Seleccionar todo)</label>
+  <div class="hp-ls">${vals.slice(0,500).map((v,i)=>`<label data-pi="${i}"><input type="checkbox" ${sel.has(v)?'checked':''}> ${esc(v||'(vacío)')}</label>`).join('')||'<div class="hvac">Sin datos</div>'}</div>
+  <div class="hp-pie"><button class="btn sm" data-pc="1">Quitar filtro</button><button class="btn sm pri" data-pok="1">Aceptar</button></div>`;
+ const vis=()=>[...pop.querySelectorAll('.hp-ls label')].filter(l=>!l.hidden),allChk=()=>{const v=vis();pop.querySelector('[data-pall]').checked=v.length>0&&v.every(l=>l.querySelector('input').checked)};allChk();
+ pop.querySelector('#hp-q').oninput=e=>{const t=e.target.value.trim().toLowerCase();pop.querySelectorAll('.hp-ls label').forEach(l=>{l.hidden=!!t&&!vals[+l.dataset.pi].toLowerCase().includes(t)});allChk()};
+ pop.onchange=e=>{if(e.target.dataset.pall)vis().forEach(l=>l.querySelector('input').checked=e.target.checked);else allChk()};
+ pop.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.po){FH.orden={k,d:+b.dataset.po};fCerrarPop();return render()}
+  if(b.dataset.pc){delete FH.f[k];fCerrarPop();return render()}
+  if(b.dataset.pok){const t=pop.querySelector('#hp-q').value.trim(),ls=t?vis():[...pop.querySelectorAll('.hp-ls label')];const st=new Set(ls.filter(l=>l.querySelector('input').checked).map(l=>vals[+l.dataset.pi]));
+   if(st.size===vals.length)delete FH.f[k];else FH.f[k]=st;fCerrarPop();return render()}};
+ setTimeout(()=>{const qi=pop.querySelector('#hp-q');if(qi&&!matchMedia('(pointer:coarse)').matches)qi.focus()},30)}
+function fColumnas(){modal(`<div class="hd"><h2>Columnas</h2>${xb()}</div><p class="small mut">Elige qué columnas ver. Se recuerda en este dispositivo.</p><div class="hcols">${FCOLS.map(c=>`<label><input type="checkbox" ${FH.ocultas.has(c[0])?'':'checked'} onchange="fCol('${c[0]}',this.checked)"> ${esc(c[1])}</label>`).join('')}</div><div class="ft"><button class="btn pri" onclick="cerrar()">Listo</button></div>`)}
+function fCol(k,on){if(on)FH.ocultas.delete(k);else FH.ocultas.add(k);try{localStorage.setItem('nexa.her.fcols',JSON.stringify([...FH.ocultas]))}catch(_){}render()}
 function verFel(id){const f=FAC&&FAC.facturas.find(x=>x.id===id);if(!f)return;const[el,ec]=facEst(f);const t=f.pedido?D.tra.find(x=>x.num==='P-'+pad(f.pedido)):null;
  modal(`<div class="hd"><h2>${facTipo[f.tipo]||esc(f.tipo)} ${facNum(f)}</h2>${xb()}</div>
- <div class="card" style="box-shadow:0 0 0 1px var(--line)"><div class="tot"><span>Estado</span><span class="${ec}"><b>${el}</b></span></div><div class="tot"><span>Fecha</span><span>${fdate(f.fecha)}</span></div><div class="tot"><span>Cliente</span><span>NIT ${esc(f.nit)} · ${esc(f.nombre)}</span></div>${f.autorizacion?`<div class="tot"><span>Autorización</span><span class="small" style="word-break:break-all">${esc(f.autorizacion)}</span></div>`:''}
- ${f.estado==='anulado'?`<div class="tot"><span>Anulada</span><span>${fdate(f.anulada)}${f.motivo?' · '+esc(f.motivo):''}</span></div>`:''}</div>
+ <div class="card" style="box-shadow:0 0 0 1px var(--line)"><div class="tot"><span>Estado</span><span class="${ec}"><b>${el}</b></span></div><div class="tot"><span>Fecha</span><span>${FD(f.fecha)}</span></div><div class="tot"><span>Cliente</span><span>NIT ${esc(f.nit)} · ${esc(f.nombre)}</span></div>${f.autorizacion?`<div class="tot"><span>Autorización</span><span class="small" style="word-break:break-all">${esc(f.autorizacion)}</span></div>`:''}
+ ${f.estado==='anulado'?`<div class="tot"><span>Anulada</span><span>${FD(f.anulada)}${f.motivo?' · '+esc(f.motivo):''}</span></div>`:''}</div>
  <table class="items"><tbody>${(f.lineas||[]).map(l=>`<tr><td>${+l.c} × ${esc(l.d)}</td><td class="n">${fin((+l.c)*(+l.p))}</td></tr>`).join('')}</tbody></table>
  <div class="tot big"><span>Total</span><span class="money">${fin(+f.total||0)}</span></div>
- <p class="small mut">El PDF oficial, el reenvío por WhatsApp y la anulación ante la SAT se hacen en NEXA FEL. Como pequeño contribuyente no se emiten notas de crédito: para corregir, se anula y se emite de nuevo.</p>
- <div class="ft"><button class="btn" onclick="cerrar()">Cerrar</button>${t?`<button class="btn" onclick="cerrar();go('trabajo','${t.id}')">Ver ${t.num}</button>`:''}<a class="btn ok" target="_blank" rel="noopener" href="${felDoc(f.id)}">${ic('doc')}Abrir en NEXA FEL</a></div>`)}
+ <p class="small mut">Como pequeño contribuyente no se emiten notas de crédito: para corregir, se anula y se emite de nuevo.</p>
+ <div class="ft"><button class="btn" onclick="cerrar()">Cerrar</button>${t?`<button class="btn" onclick="cerrar();go('trabajo','${t.id}')">Ver ${t.num}</button>`:''}${f.estado==='certificado'?`<button class="btn" style="color:var(--bad)" onclick="anularFel('${esc(f.id)}')">Anular factura</button>`:''}<a class="btn ok" target="_blank" rel="noopener" href="${felDoc(f.id)}">${ic('doc')}PDF y WhatsApp</a></div>`)}
+/* Anular: la anulación REAL ante la SAT la hace el motor de NEXA FEL (sin CORS por diseño): se abre la factura ahí, con «Anular documento». Al volver, la lista se actualiza sola. */
+function anularFel(id){const f=FAC&&FAC.facturas.find(x=>x.id===id);if(!f)return;
+ modal(`<div class="hd"><h2>Anular factura ${facNum(f)}</h2>${xb()}</div>
+ <div class="banner">${ic('info')}<div><b>Es definitiva ante la SAT</b>Se abre esta factura en NEXA FEL. Toca «Anular documento», escribe el motivo y la palabra ANULAR. Solo el propietario puede anular y debe ser dentro del plazo de la SAT.</div></div>
+ <div class="card" style="box-shadow:0 0 0 1px var(--line)"><div class="tot"><span>Cliente</span><span>NIT ${esc(f.nit)} · ${esc(f.nombre)}</span></div><div class="tot"><span>Fecha</span><span>${FD(f.fecha)}</span></div><div class="tot big"><span>Total</span><span class="money">${fin(+f.total||0)}</span></div></div>
+ <p class="small mut">Para corregirla, después de anular emite una nueva desde el pedido o desde NEXA FEL.</p>
+ <div class="ft"><button class="btn" onclick="cerrar()">Cancelar</button><a class="btn" style="background:var(--bad);color:#fff" target="_blank" rel="noopener" href="${felDoc(f.id)}" onclick="FANU=true;setTimeout(cerrar,200)">Anular en NEXA FEL</a></div>`)}
+let FANU=false;
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&uid&&(FANU||S.v==='facturas')&&FAC&&!FACC){FANU=false;cargarFac(true)}});
 
 /* ---------- venta rápida ---------- */
 let VR=null;
