@@ -80,7 +80,7 @@ const abrirRut=async p=>{await p.evaluate(()=>go('rut'));await p.clock.runFor(80
  await shot(p,'4-pc-pdf');
  await p.evaluate(()=>{document.body.classList.add('rut-imp')});await p.emulateMedia({media:'print'});await p.pdf({path:'/tmp/rut-prueba.pdf',format:'Letter',landscape:true,printBackground:true});await p.emulateMedia({media:'screen'});
  if(SHOTS)fs.copyFileSync('/tmp/rut-prueba.pdf',SHOTS+'/1226 RUTAS DICIEMBRE.pdf');
- await p.click('#rpCer');
+ await p.keyboard.press('Escape');await p.clock.runFor(50);T(await p.evaluate(()=>!document.getElementById('rutPdf').classList.contains('on')),'ESC cierra la vista del PDF');
  await p.click('#bGas');await p.clock.runFor(800);await p.waitForTimeout(100);await p.clock.runFor(200);
  T(await p.evaluate(()=>!RUT.root.querySelector('tr.monto')&&!/Monto solicitado/.test(RUT.root.querySelector('.kpis').textContent)&&/Mostrar gastos/.test(RUT.root.querySelector('#bGas').textContent)),'«Quitar gastos» deja solo la programación de rutas');
  await shot(p,'5-pc-sin-gastos');
