@@ -10,7 +10,7 @@ const RUT_TN=Object.fromEntries(RUT_TIPOS),RUT_CORTO={act:'Visita',vac:'Vacacion
 const RUT_XC={act:'00B050',vac:'92D050',asu:'00B0F0',res:'262626',liq:'D9F2D0',pre:'7030A0'};
 const RUT_MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const RUT_DL=['d','l','m','m','j','v','s'],RUT_DN=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
-const RUT_COLS='id,mes,region,filas,montos,total,updated_at';
+const RUT_COLS='id,mes,region,filas,montos,total,updated_at,borrador,borrador_at';
 const RUT_CSS=`/*__RUT_CSS__*/`;
 const RUT={rows:{},loaded:false,loading:false,err:'',mes:'',x:null,base:'',sucio:false,pincel:'act',cel:'sem',host:null,root:null,busy:false,sel:{i:null,foco:false}};
 const rutOn=()=>{try{return localStorage.getItem('nx_rut')!=='0'}catch(e){return true}};
@@ -41,18 +41,27 @@ function rutAbrir(k){RUT.mes=k;const r=RUT.rows[k];RUT.x=r?JSON.parse(JSON.strin
 /* v689 · borrador en este equipo: si se cierra la página o se sale con Home, los cambios sin guardar quedan aquí y al volver pregunta */
 const rutBorK=k=>'nx_rut_bor_'+(me&&me.id)+'_'+k;
 function rutBorGuardar(){try{if(RUT.sucio&&RUT.x&&RUT.mes)localStorage.setItem(rutBorK(RUT.mes),JSON.stringify({x:RUT.x,t:Date.now()}))}catch(e){}}
-function rutBorQuitar(k){try{localStorage.removeItem(rutBorK(k||RUT.mes))}catch(e){}}
+/* v691 · el borrador también va a la nube (columna borrador de su fila) para verlo en cualquier dispositivo: una escritura cada pocos segundos mientras se edita */
+function rutBorNube(){RUT._np=rutBorNube2().finally(()=>{RUT._np=null});return RUT._np}
+async function rutBorNube2(){clearTimeout(RUT._nt);if(!RUT.sucio||!RUT.x||!RUT.mes||RUT.busy||!Supa.on)return;const k=RUT.mes,x=RUT.x,b={filas:x.filas.map(f=>({l:f.l,d:f.d,obs:f.obs||''})),montos:x.montos},j=JSON.stringify(b);if(RUT._nj===k+j)return;RUT._nj=k+j;
+ try{const q=Supa.sb.from('pa_rutas'),now=new Date().toISOString();let r;
+  if(x.id){const{data,error}=await q.update({borrador:b,borrador_at:now}).eq('id',x.id).select(RUT_COLS);if(error)throw error;r=(data||[])[0]}
+  else{if(!rutRegion())return;const{data,error}=await q.insert({mes:k,region:rutRegion(),filas:[],montos:{},borrador:b,borrador_at:now}).select(RUT_COLS);if(error)throw error;r=(data||[])[0];if(r&&RUT.mes===k&&RUT.x===x){x.id=r.id;x.region=r.region}}
+  if(r)RUT.rows[r.mes]=r}catch(e){RUT._nj=''}}
+async function rutBorNubeQuitar(k){const r=RUT.rows[k];if(!r||!r.borrador||!Supa.on)return;try{const{data}=await Supa.sb.from('pa_rutas').update({borrador:null,borrador_at:null}).eq('id',r.id).select(RUT_COLS);if(data&&data[0])RUT.rows[k]=data[0]}catch(e){}}
+function rutBorQuitar(k,nube){k=k||RUT.mes;try{localStorage.removeItem(rutBorK(k))}catch(e){}RUT._nj='';clearTimeout(RUT._nt);if(nube!==false)rutBorNubeQuitar(k)}
 function rutBorLeer(k){try{const v=JSON.parse(localStorage.getItem(rutBorK(k))||'null');return v&&v.x?v:null}catch(e){return null}}
 function rutBorMeses(){const p='nx_rut_bor_'+(me&&me.id)+'_',L=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(p))L.push(k.slice(p.length))}}catch(e){}return L.sort()}
-const rutCambio=()=>{RUT.sucio=true;clearTimeout(RUT._bt);RUT._bt=setTimeout(rutBorGuardar,300)};
-addEventListener('pagehide',rutBorGuardar);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')rutBorGuardar()});
+const rutCambio=()=>{RUT.sucio=true;clearTimeout(RUT._bt);RUT._bt=setTimeout(rutBorGuardar,300);clearTimeout(RUT._nt);RUT._nt=setTimeout(rutBorNube,3000)};
+addEventListener('pagehide',()=>{rutBorGuardar();rutBorNube()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){rutBorGuardar();rutBorNube()}});
 /* al entrar: si hay borrador de algún mes, pregunta si se guardan los cambios */
-function rutBorPreguntar(){if(RUT.sucio||RUT._preg||!RUT.root)return;const ms=rutBorMeses().filter(k=>k>=rutMin()&&k<=rutMax());
- const k=ms.includes(RUT.mes)?RUT.mes:ms[0];if(!k)return;const b=rutBorLeer(k);if(!b){rutBorQuitar(k);return}
- const r=RUT.rows[k],igual=JSON.stringify({f:b.x.filas,m:b.x.montos})===JSON.stringify({f:(r&&r.filas)||[],m:(r&&r.montos)||{}});if(igual){rutBorQuitar(k);return rutBorPreguntar()}
+function rutBorDe(k){const l=rutBorLeer(k),r=RUT.rows[k],n=r&&r.borrador?{x:{filas:r.borrador.filas||[],montos:r.borrador.montos||{}},t:Date.parse(r.borrador_at)||0}:null;return!l?n:!n?l:(n.t>l.t?n:l)}
+function rutBorPreguntar(){if(RUT.sucio||RUT._preg||!RUT.root)return;const ms=[...new Set([...rutBorMeses(),...Object.keys(RUT.rows).filter(k=>RUT.rows[k].borrador)])].filter(k=>k>=rutMin()&&k<=rutMax()).sort();
+ const k=ms.includes(RUT.mes)?RUT.mes:ms[0];if(!k)return;const b=rutBorDe(k);if(!b){rutBorQuitar(k);return}
+ const r=RUT.rows[k],nf=a=>(a||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''})),igual=JSON.stringify({f:nf(b.x.filas),m:b.x.montos||{}})===JSON.stringify({f:nf(r&&r.filas),m:(r&&r.montos)||{}});if(igual){rutBorQuitar(k);return rutBorPreguntar()}
  RUT._preg=1;const cu=new Date(b.t);
- rutHoja(`<h3>¿Guardar los cambios?</h3><div class="sub">Quedaron cambios sin guardar en ${rutNombreMes(k).toLowerCase()}${r?'':' (mes nuevo)'} el ${cu.toLocaleDateString('es-GT')} a las ${cu.toLocaleTimeString('es-GT',{hour:'numeric',minute:'2-digit'})}, cuando se cerró la página.</div><div class="pie" style="flex-wrap:wrap"><button class="btn" id="bbNo" style="color:var(--nx-rojo)">Descartar</button><button class="btn" id="bbVer">Revisar</button><button class="btn pri" id="bbSi">Guardar</button></div>`);
- const usar=()=>{RUT._preg=0;rutAbrir(k);RUT.x=JSON.parse(JSON.stringify(b.x));RUT.x.id=r?r.id:null;RUT.x.region=r?r.region:(b.x.region||null);RUT.sucio=true;rutCerrar()};
+ rutHoja(`<h3>¿Guardar los cambios?</h3><div class="sub">Quedaron cambios sin guardar en ${rutNombreMes(k).toLowerCase()}${r&&(r.filas||[]).length?'':' (mes nuevo)'} el ${cu.toLocaleDateString('es-GT')} a las ${cu.toLocaleTimeString('es-GT',{hour:'numeric',minute:'2-digit'})}, cuando se cerró la página o se salió de Rutas y gastos.</div><div class="pie" style="flex-wrap:wrap"><button class="btn" id="bbNo" style="color:var(--nx-rojo)">Descartar</button><button class="btn" id="bbVer">Revisar</button><button class="btn pri" id="bbSi">Guardar</button></div>`);
+ const usar=()=>{RUT._preg=0;rutAbrir(k);const z=JSON.parse(JSON.stringify(b.x));RUT.x.filas=(z.filas||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''}));RUT.x.montos=z.montos||{};RUT.sucio=true;rutCerrar()};
  rutR('#bbNo').onclick=()=>{rutBorQuitar(k);rutCerrar();RUT._preg=0;rutPinta();toast('Borrador descartado');setTimeout(rutBorPreguntar,50)};
  rutR('#bbVer').onclick=()=>{usar();rutPinta();toast('Cambios recuperados: revisa y toca Guardar')};
  rutR('#bbSi').onclick=async()=>{usar();rutPinta();if(await rutGuardar())setTimeout(rutBorPreguntar,50)}}
@@ -63,11 +72,11 @@ async function rutLoad(){RUT.loading=true;RUT.err='';
  RUT.loading=false;if(view==='rut'){rutPinta();rutBorPreguntar()}}
 async function rutGuardar(){if(RUT.busy)return false;const x=RUT.x;
  if(!rutRegion()){toast('Elige tu región antes de guardar');return false}
- RUT.busy=true;rutPinta();
- try{const body={filas:x.filas.map(f=>({l:f.l,d:f.d,obs:f.obs||''})),montos:x.montos};const q=Supa.sb.from('pa_rutas');
+ RUT.busy=true;rutPinta();clearTimeout(RUT._nt);if(RUT._np)await RUT._np.catch(()=>{});
+ try{clearTimeout(RUT._nt);const body={filas:x.filas.map(f=>({l:f.l,d:f.d,obs:f.obs||''})),montos:x.montos,borrador:null,borrador_at:null};const q=Supa.sb.from('pa_rutas');
   const{data,error}=x.id?await q.update(body).eq('id',x.id).select(RUT_COLS):await q.insert({...body,mes:RUT.mes,region:rutRegion()}).select(RUT_COLS);
   if(error)throw error;const r=(data||[])[0];if(!r)throw new Error('No se pudo guardar (sin permiso)');
-  RUT.rows[r.mes]=r;rutBorQuitar(r.mes);rutAbrir(r.mes);RUT.busy=false;rutPinta();toast('✓ Cambios guardados');return true}
+  RUT.rows[r.mes]=r;rutBorQuitar(r.mes,false);rutAbrir(r.mes);RUT.busy=false;rutPinta();toast('✓ Cambios guardados');return true}
  catch(e){RUT.busy=false;rutPinta();toast('No se guardó: '+String(e&&e.message||e).replace(/^.*?ERROR:\s*/,''));return false}}
 function rutDescartar(){rutBorQuitar();rutAbrir(RUT.mes);rutPinta()}
 /* pregunta antes de salir con cambios (mes, pantalla, cerrar pestaña) */
@@ -127,7 +136,7 @@ function rutBarra(){const x=RUT.x,g=rutGastos(),pm=RUT_MESES[+rutMover(RUT.mes,-
  ${!x.filas.length&&RUT.rows[rutMover(RUT.mes,-1)]?`<button class="btn sec" id="bCopiar">${rutIc(RUT_I.copy)}Copiar ${pm}</button>`:''}
  <button class="btn sec" id="bGas" title="${g?'Ocultar montos: solo la programación de rutas':'Volver a mostrar los montos'}">${rutIc(RUT_I.q)}${g?'Quitar gastos':'Mostrar gastos'}</button>
  <button class="btn sec" id="bPdf"><span class="i-pdf">${rutIc(RUT_I.pdf)}</span>PDF</button><button class="btn sec" id="bXls"><span class="i-xls">${rutIc(RUT_I.xls)}</span>Excel</button>
- ${RUT.sucio||RUT.busy?`<button class="btn sec" id="bDescartar" style="color:var(--nx-rojo)" ${RUT.busy?'disabled':''}>Descartar</button><button class="btn pri" id="bGuardar" ${RUT.busy?'disabled':''}>${rutIc(RUT_I.save)}${RUT.busy?'Guardando…':'Guardar'}</button>`:x.id?`<span class="dot c-ok" style="padding:0 6px">Guardado</span>`:''}`}
+ ${RUT.sucio||RUT.busy?`<button class="btn sec" id="bDescartar" style="color:var(--nx-rojo)" ${RUT.busy?'disabled':''}>Descartar</button><button class="btn pri" id="bGuardar" ${RUT.busy?'disabled':''}>${rutIc(RUT_I.save)}${RUT.busy?'Guardando…':'Guardar'}</button>`:x.id&&((RUT.rows[RUT.mes]||{}).filas||[]).length?`<span class="dot c-ok" style="padding:0 6px">Guardado</span>`:''}`}
 function rutTabla(x,y,m,n,ws,g){const hoy=rutHoy();let h=`<div class="xgw"><table class="xg cal" id="xg"><colgroup><col class="cl">${'<col>'.repeat(n)}<col class="co"></colgroup><thead>`;
  if(g){const vac=(a,b)=>{let z='';for(let d=a;d<=b;d++)z+='<td class="w0"></td>';return z};
   h+=`<tr class="monto"><th class="lug">Monto solicitado</th>${rutTramos(x,y,m,ws).map(w=>w.a==null?vac(w.ini,w.fin):vac(w.ini,w.a-1)+`<td class="w" colspan="${w.b-w.a+1}"><input inputmode="decimal" data-w="${w.ini}" value="${x.montos[w.ini]?Number(x.montos[w.ini]).toLocaleString('en-US'):''}" placeholder="—"></td>`+vac(w.b+1,w.fin)).join('')}<th class="tot" id="rTot">${rutQ(rutStats(x).monto)}</th></tr>`}

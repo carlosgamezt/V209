@@ -107,6 +107,18 @@ const abrirRut=async p=>{await p.evaluate(()=>go('rut'));await p.clock.runFor(80
  const w0=await net(p,'update');await p.click('#bbSi');await p.clock.runFor(500);await p.waitForTimeout(100);await p.clock.runFor(200);
  T(await net(p,'update')===w0+1&&STORE.rows[0].filas[0].obs==='Llevar formatos'&&await p.evaluate(()=>!localStorage.getItem('nx_rut_bor_'+me.id+'_2026-12')&&!RUT.sucio),'«Guardar» sube el borrador y lo borra del equipo');
  await p.context().close();
+ // borrador en la nube: se ve en otro dispositivo
+ p=await abrir(b,port,SUP,false);await abrirRut(p);await p.fill('input[data-obs="1"]','Inventario');await p.press('input[data-obs="1"]','Tab');await p.clock.runFor(3500);await p.waitForTimeout(200);await p.clock.runFor(200);
+ T(STORE.rows[0].borrador&&STORE.rows[0].borrador.filas[1].obs==='Inventario'&&STORE.rows[0].filas[1].obs!=='Inventario','mientras edita, el borrador sube a la nube sin cambiar lo guardado');
+ await p.context().close();
+ p=await abrir(b,port,SUP,true);await abrirRut(p);
+ T(await p.evaluate(()=>RUT.root.querySelector('#velo').classList.contains('on')&&/Quedaron cambios sin guardar/.test(RUT.root.querySelector('#hoja').textContent)),'en otro dispositivo (teléfono) también pregunta «¿Guardar los cambios?»');
+ await shot(p,'11-cel-borrador-otro-equipo');
+ await p.click('#bbVer');await p.clock.runFor(200);
+ T(await p.evaluate(()=>RUT.sucio&&RUT.x.filas[1].obs==='Inventario'),'«Revisar» carga los cambios del borrador');
+ await p.evaluate(()=>{RUT.root.querySelector('#bDescartar')||rutPinta()});await p.evaluate(()=>rutDescartar());await p.clock.runFor(500);await p.waitForTimeout(100);await p.clock.runFor(200);
+ T(!STORE.rows[0].borrador,'«Descartar» borra el borrador de la nube');
+ T(!p.__errs.length,'sin errores de JavaScript (borrador) '+p.__errs.join(' | '));await p.context().close();
  // interruptor
  p=await abrir(b,port,SUP,false);await p.evaluate(()=>localStorage.setItem('nx_rut','0'));T(await p.evaluate(()=>!PERMS.supervisor.views.includes('rut')),'interruptor nx_rut=0 quita la pantalla');await p.context().close();
  if(SHOTS){p=await abrir(b,port,SUP,false,'oscuro');await abrirRut(p);await shot(p,'8-pc-oscuro');await p.context().close();
