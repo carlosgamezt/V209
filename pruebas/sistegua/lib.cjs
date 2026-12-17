@@ -1,5 +1,5 @@
 const http=require('http'),fs=require('fs'),path=require('path'),{chromium}=require('playwright');
-const ROOT='/home/user/V209/nexa',EG='/home/user/V209/pruebas/egress/';
+const ROOT=process.env.NX_ROOT||'/home/user/V209/nexa',EG='/home/user/V209/pruebas/egress/';
 const DATA={maxPlans:30,acts:4,thumbs:8,notifs:60,arqueos:30,descargas:30,mensual:30,caps:{}};
 const EXTRA_DIR=process.env.EXTRA_DIR||ROOT+'/apple';
 const srv=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';if(p==='/version.json'){r.writeHead(200);const _m=fs.readFileSync(path.join(ROOT,'index.html'),'utf8').match(/APP_VER='(v\d+)'/);return r.end(JSON.stringify({v:_m?_m[1]:'v0'}))}let f=path.join(ROOT,p);if(p.startsWith('/proto/'))f=path.join(EXTRA_DIR,p.slice(7));if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':p.endsWith('.js')?'text/javascript':p.endsWith('.html')?'text/html':p.endsWith('.css')?'text/css':p.endsWith('.woff2')?'font/woff2':'application/octet-stream'});r.end(fs.readFileSync(f))});
