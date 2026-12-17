@@ -2416,7 +2416,7 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v594 · Vacaciones STG: programación de vacaciones del personal por sucursal (15 días hábiles sin domingos ni asuetos, goce + cobro, quién cubre con comodines sin choques, propuesta de la sucursal → supervisor programa → RR. HH. confirma). Tablas pa_vac_col y pa_vac (vacaciones_stg.sql). Interruptor: localStorage nx_vac=0. */
 /* v602 · Ausencias STG: la sucursal reporta o solicita ausencias por código de colaborador (personal de Vacaciones STG), el supervisor autoriza/rechaza y corrige con historial, «No se ha presentado» espera motivo, consolidado MENSUAL con Excel y correo por Outlook (Excel adjunto). Tablas pa_aus, pa_aus_foto y pa_aus_cfg (ausencias_stg.sql). Interruptor: localStorage nx_aus=0. */
 /* v603 · Teléfono: barra inferior estilo Apps (Inicio, Planes, Nuevo, Evidencias, Apps, Perfil); «Más» pasa a la pantalla Apps con un mosaico por sección (compacto, 4 por fila). PC sin cambios. Cero consultas nuevas. */
-const APP_VER='v678';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+const APP_VER='v679';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
@@ -4527,20 +4527,34 @@ const IDLE_MIN={admin:120,supervisor:120,def:30},UPD_CHECK_MIN=0.25,UPD_IDLE_SEG
  const busy=()=>{try{return !!(Up&&Up.pending&&Up.pending.size)}catch(e){return false}};
  const lim=()=>{const r=me&&me.role;const m=IDLE_MIN[r]!==undefined?IDLE_MIN[r]:IDLE_MIN.def;return m*60000};
  const box=(html)=>{const d=document.createElement('div');d.className='nxbox';d.setAttribute('role','status');d.innerHTML=html;document.body.appendChild(d);return d};
- async function applyUpdate(){try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}const rg=await navigator.serviceWorker.getRegistrations();await Promise.all(rg.map(r=>r.update().catch(()=>{})))}catch(e){}try{if(me)sessionStorage.setItem('pa_resume',JSON.stringify({v:view,c:cur,t:Date.now()}))}catch(e){}location.reload()}
+ /* v677 · «Actualizar» lleva siempre a la ÚLTIMA versión publicada (aunque haya muchas en medio) y el aviso no vuelve con la misma:
+    antes de recargar se confirma que el servidor ya entrega esa versión (version.json puede ir adelante del index.html unos segundos tras publicar)
+    y se abre ?nxv=vNNN, una dirección que ninguna caché (service worker, navegador o Cloudflare) tiene guardada. Sin consultas a Supabase. */
+ const vn=v=>parseInt(String(v||'').replace(/\D/g,''),10)||0;
+ try{const q=new URL(location.href);if(q.searchParams.has('nxv')){q.searchParams.delete('nxv');history.replaceState(history.state,'',q.pathname+q.search+q.hash)}}catch(e){}
+ async function ultimaVer(){try{const r=await fetch(new URL('version.json',location.href).href+'?_='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&/^v\d+$/.test(j.v))return j.v}}catch(e){}return null}
+ async function verServidor(v){try{const u=new URL(location.pathname,location.href);u.searchParams.set('nxv',v);const r=await fetch(u.href,{cache:'reload'});if(!r.ok)return null;const m=(await r.text()).match(/APP_VER='(v\d+)'/);return m?m[1]:null}catch(e){return null}}
+ let aplicando=false,autoNo=0;
+ async function applyUpdate(auto){if(aplicando||(auto&&Date.now()<autoNo))return;aplicando=true;const bt=updBox&&updBox.querySelector('#__upd');if(bt){bt.disabled=true;bt.textContent='Actualizando…'}
+  const meta=(await ultimaVer())||newVer;let got=null;
+  for(let i=0;i<(auto?1:5);i++){if(i)await new Promise(r=>setTimeout(r,i*3000));got=await verServidor(meta);if(got&&vn(got)>=vn(meta))break;got=null}
+  if(!got){aplicando=false;autoNo=Date.now()+180000;if(bt){bt.disabled=false;bt.textContent='Actualizar ahora'}if(!auto)toast('La versión '+VER_LBL(meta)+' todavía se está publicando. Intenta de nuevo en un minuto.');return}
+  try{const rg=await navigator.serviceWorker.getRegistration();if(rg)rg.update().catch(()=>{})}catch(e){}
+  try{if(me)sessionStorage.setItem('pa_resume',JSON.stringify({v:view,c:cur,t:Date.now()}))}catch(e){}
+  const u=new URL(location.href);u.searchParams.set('nxv',got);location.replace(u.href)}
  function tick(){
   if(busy())last=Date.now();
   const idle=Date.now()-last;
   if(me&&Supa.on){const L=lim();if(L>0){
     if(idle>=L&&!busy()){if(warn){warn.__fin=1;warn.remove();warn=null}LOGIN_ERR='Tu sesión se cerró por inactividad. Entra de nuevo.';nxLog('cierre por inactividad');window.__idle=1;logout();last=Date.now();return}
     if(idle>=L-60000&&!warn&&!busy()){warn=box('<div class="nxb-t">Sesión por cerrarse</div><div class="nxb-d">Tu sesión se cerrará en 1 minuto por inactividad.</div><div class="nxb-a"><button class="nxb-pri" id="__keep">Seguir conectado</button></div>');warn.querySelector('#__keep').onclick=act}}}
-  if(newVer&&idle>=UPD_IDLE_SEG*1000&&!busy()){applyUpdate()}
+  if(newVer&&idle>=UPD_IDLE_SEG*1000&&!busy()){applyUpdate(true)}
  }
  let updBox=null;
- async function chk(manual){if(document.hidden&&!manual)return;try{try{const rg=await navigator.serviceWorker.getRegistration();if(rg)rg.update().catch(()=>{})}catch(e){}let rv=null;try{const r0=await fetch(new URL('version.json',location.href).href+'?_='+Date.now(),{cache:'no-store'});if(r0.ok){const j=await r0.json();if(j&&/^v\d+$/.test(j.v))rv=j.v}}catch(e){}
+ async function chk(manual){if((document.hidden&&!manual)||aplicando)return;try{try{const rg=await navigator.serviceWorker.getRegistration();if(rg)rg.update().catch(()=>{})}catch(e){}let rv=await ultimaVer();
   if(!rv){const r=await fetch(new URL('index.html',location.href).href+'?_='+Date.now(),{cache:'no-store'});if(!r.ok){if(manual)toast('No se pudo revisar la versión. Intenta de nuevo.');return}const t=await r.text(),m0=t.match(/APP_VER='(v\d+)'/);if(!m0){if(manual)toast('No se pudo leer la versión nueva.');return}rv=m0[1]}
   const m=[0,rv];
-  if(m[1]===APP_VER){if(manual)toast('Ya tienes la última versión ('+VER_LBL(APP_VER)+')');return}
+  if(vn(m[1])<=vn(APP_VER)){if(manual)toast('Ya tienes la última versión ('+VER_LBL(APP_VER)+')');return}
   if(newVer===m[1]&&updBox&&updBox.isConnected&&!manual)return;if(updBox)updBox.remove();newVer=m[1];
   const b=box('<div class="nxb-t">Nueva versión disponible</div><div class="nxb-d">Nexa '+VER_LBL(newVer)+' está lista. Se actualizará sola cuando dejes de usar la app.</div><div class="nxb-a"><button class="nxb-ghost" id="__later">Más tarde</button><button class="nxb-pri" id="__upd">Actualizar ahora</button></div>');updBox=b;b.querySelector('#__later').onclick=()=>b.remove();b.querySelector('#__upd').onclick=()=>{if(busy()&&!confirm('Se están subiendo fotos. ¿Actualizar de todos modos?'))return;applyUpdate()}}catch(e){try{nxLog('revisión de versión: '+(e&&e.message||e))}catch(_){}if(manual)toast('No se pudo revisar la versión. Revisa tu conexión.')}}
  window.nxCheckUpdate=chk;

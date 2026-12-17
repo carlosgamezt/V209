@@ -22,6 +22,9 @@ jobs:
           V=$(grep -o "APP_VER='v[0-9]*'" nexa/index.html | grep -o "v[0-9]*")
           echo "{\"v\":\"$V\"}" > nexa/version.json
           cat nexa/version.json
+          # v677 · sella la misma versión en las apps que tienen <meta name="nx-ver"> (aviso «Nueva versión» de cada app)
+          sed -i "s/<meta name=\"nx-ver\" content=\"[^\"]*\">/<meta name=\"nx-ver\" content=\"$V\">/" nexa/*.html
+          grep -l "name=\"nx-ver\" content=\"$V\"" nexa/*.html
       - name: Publicar carpeta nexa/ en el proyecto nexacorp
         uses: cloudflare/wrangler-action@v3
         with:
