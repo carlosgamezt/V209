@@ -40,6 +40,11 @@ for bad in '[{"l":"","d":{}}]' '[{"l":"X","d":{"32":"act"}}]' '[{"l":"X","d":{"3
 for bad in '{"1":"x"}' '{"1":-5}' '{"40":10}'; do r=$(AS sup1 "update public.pa_rutas set montos='$bad' where mes='2026-12'"); [[ "$r" == ERR* ]] || fallo "aceptó montos $bad"; done; ok "rechaza montos no numéricos, negativos o semanas inválidas"
 r=$(AS sup1 "insert into public.pa_rutas (mes,filas,montos) values ('2026-13','[]','{}')"); [[ "$r" == ERR* ]] && ok "rechaza meses inválidos" || fallo "mes: $r"
 r=$(AS sup1 "delete from public.pa_rutas where user_id='sup1'"); [[ "$r" == ERR* || -z "$r" ]] && [ "$(Q -c "select count(*) from public.pa_rutas")" = 3 ] && ok "nadie puede borrar" || fallo "delete: $r"
+Q -f supabase/auto/rutas_borrador.sql >/dev/null 2>&1 && Q -f supabase/auto/rutas_borrador.sql >/dev/null 2>&1 && ok "rutas_borrador.sql se aplica dos veces sin error"
+r=$(AS sup1 "update public.pa_rutas set borrador='{\"filas\":[],\"montos\":{\"1\":5}}', borrador_at=now() where mes='2026-12' returning total||'|'||(borrador->'montos'->>'1')"); [ "$r" = "3000.00|5" ] && ok "el supervisor guarda su borrador sin cambiar lo guardado ($r)" || fallo "borrador: $r"
+r=$(AS supx "update public.pa_rutas set borrador='{}' where user_id='sup1' returning id"); [ -z "$r" ] && ok "nadie toca el borrador de otro" || fallo "borrador ajeno: $r"
+[ "$(AS supx "select count(*) from public.pa_rutas where borrador is not null")" = 0 ] && ok "nadie ve el borrador de otro"
+r=$(AS sup1 "update public.pa_rutas set borrador='[1]' where mes='2026-12'"); [[ "$r" == ERR* ]] && ok "rechaza borradores que no son objeto" || fallo "borrador lista: $r"
 Q -f supabase/propuestas/rutas/reversion_rutas.sql >/dev/null 2>&1
 [ "$(Q -c "select count(*) from pg_class where relname = 'pa_rutas'")" = 0 ] && [ "$(Q -c "select count(*) from pg_class where relname like 'pa_rutas_respaldo_%'")" = 1 ] && ok "la reversión quita la tabla y deja el respaldo"
 T=$(Q -c "select relname from pg_class where relname like 'pa_rutas_respaldo_%'"); [ "$(Q -c "select count(*) from public.$T")" = 3 ] && ok "el respaldo conserva las 3 proyecciones"
