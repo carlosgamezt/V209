@@ -10,6 +10,7 @@ do $$ declare f text := to_char(now(), 'YYYYMMDD_HH24MI'); t text; begin
   end loop;
 end $$;
 drop view if exists public.he_resumen;
+drop view if exists public.he_dias_v;
 drop table if exists public.he_dias;
 drop table if exists public.he_consolidado;
 drop table if exists public.he_periodos;
@@ -22,3 +23,6 @@ drop function if exists public.he_tramo(time, time);
 drop function if exists public.he_ve(text, text);
 drop function if exists public.he_edita(text, text);
 drop function if exists public.he_es_revisor();
+drop function if exists public.he_llenar_almuerzo(bigint, time, time);
+drop function if exists public.he_asueto(date);
+drop function if exists public.he_pascua(int);

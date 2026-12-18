@@ -9,7 +9,9 @@
 --   he_periodos    un registro por sucursal y mes con su estado: borrador → enviado → en_revision → aprobado (o devuelto).
 --   he_dias        una fila por colaborador y día: tramos madrugada / almuerzo / nocturna, justificación y categorías.
 --   he_consolidado un registro por región y mes: quién y cuándo revisó el supervisor y quién y cuándo revisó Operaciones.
+--   he_dias_v      vista (security_invoker): cada día con su ausencia/permiso/vacaciones del mismo día (0 horas si es día completo).
 --   he_resumen     vista (security_invoker) con reportadas, descontadas, autorizadas y factor por colaborador.
+--   he_llenar_almuerzo(periodo): pone 13:00–13:30 de lunes a viernes a cada colaborador activo de la sucursal (sin asuetos).
 --
 -- Seguridad en el servidor:
 --   · RLS como pa_epp: la sucursal solo lo suyo; el supervisor su región (o la que tenga en «editar»); admin todo;
@@ -230,17 +232,100 @@ end $$;
 drop trigger if exists he_consolidado_guard_t on public.he_consolidado;
 create trigger he_consolidado_guard_t before insert or update on public.he_consolidado for each row execute function public.he_consolidado_guard();
 
--- ===== Resumen por colaborador (cálculo en PostgreSQL) =====
+-- ===== Asuetos nacionales (sin almuerzo automático) =====
+create or replace function public.he_pascua(y int) returns date
+language plpgsql immutable set search_path = public as $$
+declare a int := y % 19; b int := y / 100; c int := y % 100; d int := b / 4; e int := b % 4; f int := (b + 8) / 25;
+        g int := (b - f + 1) / 3; h int := (19 * a + b - d - g + 15) % 30; i int := c / 4; k int := c % 4;
+        l int := (32 + 2 * e + 2 * i - h - k) % 7; m int := (a + 11 * h + 22 * l) / 451;
+begin
+  return make_date(y, (h + l - 7 * m + 114) / 31, ((h + l - 7 * m + 114) % 31) + 1);
+end $$;
+create or replace function public.he_asueto(f date) returns text
+language sql immutable set search_path = public as $$
+  select case
+    when to_char(f, 'MM-DD') = '01-01' then 'Año Nuevo'
+    when f = he_pascua(extract(year from f)::int) - 3 then 'Jueves Santo'
+    when f = he_pascua(extract(year from f)::int) - 2 then 'Viernes Santo'
+    when to_char(f, 'MM-DD') = '05-01' then 'Día del Trabajo'
+    when to_char(f, 'MM-DD') = '06-30' then 'Día del Ejército'
+    when to_char(f, 'MM-DD') = '09-15' then 'Independencia'
+    when to_char(f, 'MM-DD') = '10-20' then 'Revolución'
+    when to_char(f, 'MM-DD') = '11-01' then 'Todos los Santos'
+    when to_char(f, 'MM-DD') = '12-24' then '½ día Nochebuena'
+    when to_char(f, 'MM-DD') = '12-25' then 'Navidad'
+    when to_char(f, 'MM-DD') = '12-31' then '½ día Fin de año'
+  end
+$$;
+
+-- ===== Almuerzo automático (lunes a viernes del mes, cada colaborador activo de la sucursal) =====
+-- Una sola llamada al abrir el mes (o al agregar a alguien). No pisa lo que ya existe. Respeta RLS y el disparador:
+-- solo funciona en borrador/devuelto y para la sucursal de quien llama. Desde el ingreso del colaborador.
+create or replace function public.he_llenar_almuerzo(p_periodo bigint, p_desde time default '13:00', p_hasta time default '13:30')
+returns int language plpgsql security invoker set search_path = public as $$
+declare p record; n int;
+begin
+  select * into p from public.he_periodos where id = p_periodo;
+  if not found then raise exception 'Periodo no encontrado' using errcode = '42501'; end if;
+  insert into public.he_dias (periodo_id, region, branch, col_id, codigo, nombre, puesto, fecha, alm_desde, alm_hasta)
+  select p.id, p.region, p.branch, c.id, c.codigo, c.nombre, c.puesto, f::date, p_desde, p_hasta
+  from public.pa_vac_col c
+  cross join generate_series(make_date(p.anio, p.mes, 1), make_date(p.anio, p.mes, 1) + interval '1 month' - interval '1 day', interval '1 day') f
+  where c.region = p.region and c.branch = p.branch and c.activo
+    and extract(isodow from f) between 1 and 5
+    and he_asueto(f::date) is null
+    and (c.ingreso is null or c.ingreso <= f::date)
+  on conflict (periodo_id, codigo, fecha) do nothing;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- ===== Días con ausencia (Ausencias STG y Vacaciones STG) =====
+-- Un día con ausencia o permiso de DÍA COMPLETO (reportado, autorizado o esperando motivo) o con vacaciones
+-- programadas/confirmadas cuenta 0 horas y lleva la observación. Medio día u horas: solo la observación.
+-- No se toca pa_aus ni pa_vac: se cruzan al leer.
+create or replace view public.he_dias_v with (security_invoker = true) as
+select d.*,
+       a.k as aus_k, a.t as aus_t,
+       case
+         when v.id is not null then 'Vacaciones'
+         when a.id is not null then
+           (case a.k when 'P' then 'Permiso' when 'OT' then 'Permiso' when 'IGSS' then 'Cita IGSS' when 'PAT' then 'Nacimiento de hijo'
+                     when 'M' then 'Matrimonio' when 'NP' then 'No se ha presentado' when 'E' then 'Enfermedad' when 'SUS' then 'Suspensión IGSS'
+                     when 'AI' then 'Ausencia injustificada' when 'R' then 'Retraso' when 'SR' then 'Suspensión RR. HH.' end)
+           || case when a.t = 'm' then ' (medio día)' when a.t = 'h' then ' (' || coalesce(a.h, 'horas') || ')' else '' end
+           || case when coalesce(nullif(trim(a.j), ''), nullif(trim(a.mot), '')) is not null
+                   then ': ' || left(coalesce(nullif(trim(a.mot), ''), a.j), 120) else '' end
+       end as aus_obs,
+       (v.id is not null or (a.id is not null and a.t = 'd' and a.k <> 'R')) as ausente,
+       case when v.id is not null or (a.id is not null and a.t = 'd' and a.k <> 'R') then 0 else d.horas end as horas_ef,
+       case when v.id is not null or (a.id is not null and a.t = 'd' and a.k <> 'R') then 0 else d.h_mad end as h_mad_ef,
+       case when v.id is not null or (a.id is not null and a.t = 'd' and a.k <> 'R') then 0 else d.h_alm end as h_alm_ef,
+       case when v.id is not null or (a.id is not null and a.t = 'd' and a.k <> 'R') then 0 else d.h_noc end as h_noc_ef
+from public.he_dias d
+left join lateral (
+  select x.* from public.pa_aus x
+  where x.col_id = d.col_id and d.fecha between x.ini and x.fin and x.estado in ('rep','aut','cst')
+  order by (x.t = 'd') desc, x.id desc limit 1
+) a on true
+left join lateral (
+  select y.id from public.pa_vac y
+  where y.col_id = d.col_id and y.estado in ('pro','con') and y.goce > 0 and d.fecha between y.ini and y.fin limit 1
+) v on true;
+
+-- ===== Resumen por colaborador (cálculo en PostgreSQL, ya sin los días ausentes) =====
 create or replace view public.he_resumen with (security_invoker = true) as
 select d.periodo_id, d.region, d.branch, p.anio, p.mes, p.estado, d.codigo,
        max(d.nombre) as nombre, max(d.puesto) as puesto,
-       sum(d.horas) as h_reportadas, sum(d.h_mad) as h_madrugada, sum(d.h_alm) as h_almuerzo, sum(d.h_noc) as h_nocturna,
+       sum(d.horas_ef) as h_reportadas, sum(d.h_mad_ef) as h_madrugada, sum(d.h_alm_ef) as h_almuerzo, sum(d.h_noc_ef) as h_nocturna,
        sum(cardinality(d.categorias)) as n_categorias,
-       least(sum(cardinality(d.categorias)) * 0.5, sum(d.horas)) as h_descontadas,
-       sum(d.horas) - least(sum(cardinality(d.categorias)) * 0.5, sum(d.horas)) as h_autorizadas,
-       case when sum(d.horas) > 0 then round((sum(d.horas) - least(sum(cardinality(d.categorias)) * 0.5, sum(d.horas))) / sum(d.horas), 4) else 1 end as factor,
+       least(sum(cardinality(d.categorias)) * 0.5, sum(d.horas_ef)) as h_descontadas,
+       sum(d.horas_ef) - least(sum(cardinality(d.categorias)) * 0.5, sum(d.horas_ef)) as h_autorizadas,
+       case when sum(d.horas_ef) > 0 then round((sum(d.horas_ef) - least(sum(cardinality(d.categorias)) * 0.5, sum(d.horas_ef))) / sum(d.horas_ef), 4) else 1 end as factor,
+       count(*) filter (where d.ausente) as dias_ausente,
+       string_agg(to_char(d.fecha, 'DD') || ' ' || d.aus_obs, ' | ' order by d.fecha) filter (where d.aus_obs is not null) as ausencias,
        bool_or(d.programado) as tiene_programado
-from public.he_dias d join public.he_periodos p on p.id = d.periodo_id
+from public.he_dias_v d join public.he_periodos p on p.id = d.periodo_id
 group by d.periodo_id, d.region, d.branch, p.anio, p.mes, p.estado, d.codigo;
 
 -- ===== RLS =====
@@ -249,16 +334,17 @@ alter table public.he_revisores   enable row level security;
 alter table public.he_periodos    enable row level security;
 alter table public.he_dias        enable row level security;
 alter table public.he_consolidado enable row level security;
-revoke all on public.he_categorias, public.he_revisores, public.he_periodos, public.he_dias, public.he_consolidado, public.he_resumen from public, anon, authenticated;
+revoke all on public.he_categorias, public.he_revisores, public.he_periodos, public.he_dias, public.he_consolidado, public.he_resumen, public.he_dias_v from public, anon, authenticated;
 
 -- Supabase (cambio del 30-oct-2026): toda tabla nueva necesita GRANT explícito en el mismo SQL.
 grant select, insert, update on public.he_categorias, public.he_revisores, public.he_periodos, public.he_consolidado to authenticated;
 grant select, insert, update, delete on public.he_dias to authenticated;
-grant select on public.he_resumen to authenticated;
+grant select on public.he_resumen, public.he_dias_v to authenticated;
 grant all on public.he_categorias, public.he_revisores, public.he_periodos, public.he_dias, public.he_consolidado to service_role;
-grant select on public.he_resumen to service_role;
+grant select on public.he_resumen, public.he_dias_v to service_role;
 grant usage, select on sequence public.he_periodos_id_seq, public.he_dias_id_seq, public.he_consolidado_id_seq to authenticated, service_role;
-grant execute on function public.he_es_revisor(), public.he_tramo(time, time) to authenticated, service_role;
+grant execute on function public.he_es_revisor(), public.he_tramo(time, time), public.he_pascua(int), public.he_asueto(date), public.he_llenar_almuerzo(bigint, time, time) to authenticated, service_role;
+revoke execute on function public.he_llenar_almuerzo(bigint, time, time) from public, anon;
 
 -- quién ve (mismo alcance que pa_epp)
 create or replace function public.he_ve(p_region text, p_branch text) returns boolean
