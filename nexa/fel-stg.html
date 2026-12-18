@@ -318,6 +318,23 @@ async function fxIni(){if(FX.fn)return FX;const cfg=window.PA_CONFIG;if(!cfg||!w
 async function fxConsultar(tipo,num){await fxIni();const body=tipo==='NIT'?{accion:'nit',empresa:FX.emp,nit:num}:{accion:'cui',empresa:FX.emp,cui:num};
   const r=await FX.sb.functions.invoke(FX.fn,{body});if(r.error){let m='No se pudo consultar. Intenta de nuevo.';try{const j=await r.error.context.json();if(j&&j.error)m=j.error}catch(_){}throw new Error(m)}
   if(r.data&&r.data.ok===false)throw new Error(r.data.error||'No se pudo consultar.');return (r.data&&r.data.nombre)||''}
+/* v695 · Factura de PRUEBAS real (Digifact TEST) y WhatsApp real (API de Meta) con la función «stg-fel» (datos propios, aparte de Pisos).
+   Usa una empresa de Pisos con factura de pruebas activa donde el usuario cobra. Si no hay sesión o empresa, la app sigue en demostración. */
+const FXE={};
+async function fxStg(body){const r=await FX.sb.functions.invoke('stg-fel',{body:Object.assign({empresa:FXE.emp},body)});if(r.error){let m='No se pudo completar. Intenta de nuevo.';try{const j=await r.error.context.json();if(j&&j.error)m=j.error}catch(_){}throw new Error(m)}
+  if(r.data&&r.data.ok===false)throw new Error(r.data.error||'No se pudo completar.');return r.data}
+async function fxEmisor(){if(FXE.emp)return FXE;if(FXE.p)return FXE.p;
+  FXE.p=(async()=>{try{await fxIni()}catch(e){if(!FX.sb)throw e}
+    const cfg=window.PA_CONFIG;if(!FX.sb){if(!cfg||!window.supabase)throw new Error('No se pudo cargar la conexión.');FX.sb=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}})}
+    const r=await FX.sb.schema('api').rpc('mi_contexto');if(r.error)throw new Error('Entra a NEXA con tu usuario para certificar en pruebas.');
+    const l=((r.data&&r.data.empresas)||[]).filter(e=>(e.modulos||[]).some(x=>x&&x.modulo==='pisos')&&(e.roles||[]).some(x=>String(x).startsWith('pisos.')));
+    let pref=null;try{pref=localStorage.getItem('pisos.emp')}catch(_){}
+    for(const e of l.sort((a,b)=>(b.id===pref)-(a.id===pref))){FXE.emp=e.id;try{const q=await fxStg({accion:'estado'});if(q.habilitado){FXE.wa=!!q.whatsapp;FXE.motivoWa=q.motivoWhatsapp||'';return FXE}}catch(_){}}
+    FXE.emp=null;throw new Error('Tu usuario no tiene una empresa de Pisos con factura de pruebas activa.')})();
+  try{return await FXE.p}finally{if(!FXE.emp)FXE.p=null}}
+function fxRef(){const a=new Uint8Array(12);crypto.getRandomValues(a);return 'stg-'+Array.from(a,x=>x.toString(16).padStart(2,'0')).join('')}
+function fxPdf(b){const bin=atob(b.base64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);const url=URL.createObjectURL(new Blob([u8],{type:'application/pdf'}));
+  const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.download=b.nombre||'factura.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 </script>
 <script>
 {
@@ -418,7 +435,7 @@ function ir(v){S.vista=v;if(v==='nueva'&&!S.v)S.v=nueva();render();$('#cuerpo').
 function inicio(){
  const hoy=S.fac.reduce((a,f)=>a+f.tot,0),pg=S.fac.filter(f=>f.est!=='grabada').length;
  return `<h1>Buenos días</h1>
- <div class="card" style="background:var(--sazul);box-shadow:none;color:var(--azul);font-size:13.5px;font-weight:500">Demostración con datos de ejemplo. No se conecta a Diamante ni certifica ante la SAT. La consulta de NIT y DPI sí es real (Digifact de pruebas).</div>
+ <div class="card" style="background:var(--sazul);box-shadow:none;color:var(--azul);font-size:13.5px;font-weight:500">Demostración con datos de ejemplo. No se conecta a Diamante ni certifica ante la SAT. La consulta de NIT y DPI, la factura y el WhatsApp sí son reales en PRUEBAS (Digifact TEST y API de Meta).</div>
  <div class="kpis"><div class="kpi"><span>Facturado hoy</span><b class="num">${Q(hoy)}</b></div><div class="kpi"><span>Facturas</span><b class="num">${S.fac.length}</b></div></div>
  <div class="card"><div class="fila2"><button class="btn" data-go="nueva">Nueva factura</button><button class="btn sec" data-nc>Nueva cotización</button></div></div>
  <div class="card"><h2>Conexiones</h2><ul class="lst">
@@ -476,24 +493,24 @@ function qr(seed){
 function papel(f,cot){
  const v=f.v;
  return `<div class="papel"><h4>Sistemas Técnicos de Guatemala, S.A.</h4><div class="c">Sucursal 017 · Santa Elena, Petén<br>NIT emisor: (de la empresa)</div><hr>
- <div class="c"><b>${cot?'COTIZACIÓN COT-'+f.n:'FACTURA ELECTRÓNICA'}</b>${cot?'<br>Válida 8 días':`<br>Serie QM · Número ${f.n}<br>Autorización:<br>${f.uuid}`}</div><hr>
+ <div class="c"><b>${cot?'COTIZACIÓN COT-'+f.n:'FACTURA ELECTRÓNICA'}</b>${cot?'<br>Válida 8 días':(f.real?`<br>Serie ${esc(f.real.serie)} · Número ${esc(f.real.numero)}<br>Autorización:<br>${esc(f.real.autorizacion)}`:`<br>Serie QM · Número ${f.n}<br>Autorización:<br>${f.uuid}`)}</div><hr>
  <div>Fecha: 18/12/2026 ${f.h}<br>NIT: ${esc(v.nit)}<br>Nombre: ${esc(v.nit==='CF'&&v.nom==='Consumidor final'?'CONSUMIDOR FINAL':v.nom.toUpperCase())}${!cot?`<br>Pago: ${v.pago}`:''}</div><hr>
  ${v.lin.filter(l=>cot||l.q>0).map(l=>{const p=P(l.c),{u}=pu(v,p);return `<div>${esc(p.n)}</div><div class="r">${l.q===0?`<span>Precio unitario</span><span>${Q(u)}</span>`:`<span>${l.q} × ${Q(u)}</span><span>${Q(u*l.q)}</span>`}</div>`}).join('')}<hr>
  ${f.desc?`<div class="r"><span>Descuento aplicado</span><span>−${Q(f.desc)}</span></div>`:''}
  <div class="r"><b>TOTAL</b><b>${Q(f.tot)}</b></div><div class="r"><span>IVA incluido</span><span>${Q(f.iva)}</span></div>
- ${cot?'':`${f.est==='contingencia'?'<hr><div class="c"><b>Documento en contingencia</b><br>Se certificará al restablecer la conexión</div>':`${qr(f.uuid)}<div class="c">Frases y régimen según el XML certificado<br>Certificador: (el que usa STG)</div>`}`}
- <hr><div class="c" style="color:#888">Documento de ejemplo · prototipo</div></div>`;
+ ${cot?'':`${f.est==='contingencia'?'<hr><div class="c"><b>Documento en contingencia</b><br>Se certificará al restablecer la conexión</div>':`${qr(f.real?f.real.autorizacion:f.uuid)}<div class="c">Frases y régimen según el XML certificado<br>Certificador: (el que usa STG)</div>`}`}
+ <hr><div class="c" style="color:#888">${f.real?'Factura de PRUEBAS (Digifact TEST) · sin validez fiscal':'Documento de ejemplo · prototipo'}</div></div>`;
 }
 function resultado(){
  const f=S.ver,cot=f.cot,cont=f.est==='contingencia';
- return `<div class="grande"><div class="ic ${cont?'a':''}">${cont?'!':'✓'}</div><b>${cot?'Cotización guardada':cont?'Emitida en contingencia':'Factura certificada'}</b><small style="display:block;color:var(--naranja);font-weight:600">Demostración: no se envió a la SAT</small><small>${cot?'COT-'+f.n+' · '+esc(f.v.nom):cont?'Se certificará sola al volver la señal':'Serie QM · '+f.n+' · '+Q(f.tot)}</small></div>
+ return `<div class="grande"><div class="ic ${cont?'a':''}">${cont?'!':'✓'}</div><b>${cot?'Cotización guardada':cont?'Emitida en contingencia':'Factura certificada'}</b><small style="display:block;color:${f.real?'var(--verde)':'var(--naranja)'};font-weight:600">${f.real?'PRUEBAS · certificada en Digifact TEST (sin validez fiscal)':'Demostración: no se envió a la SAT'+(f.demo?' · '+esc(f.demo):'')}</small><small>${cot?'COT-'+f.n+' · '+esc(f.v.nom):cont?'Se certificará sola al volver la señal':f.real?'Serie '+esc(f.real.serie)+' · No. '+esc(f.real.numero)+' · '+Q(+f.real.total):'Serie QM · '+f.n+' · '+Q(f.tot)}</small></div>
  <div class="card"><h2>Enviar por WhatsApp <small>máx. 5 por número</small></h2>
   ${f.v.tels.length?f.v.tels.map(t=>{const n=(f.env||{})[t]||0;return `<div class="sw"><div><b class="num">${esc(t)}</b><small style="${n>=5?'color:var(--rojo)':''}">${n>=5?'Límite de 5 envíos alcanzado':n?`Enviado ${n} de 5`:'Sin enviar'}</small></div><button class="btn ok" style="width:auto" data-wa="${esc(t)}" ${n>=5?'disabled':''}>${n?'Reenviar':'Enviar'}</button></div>`}).join(''):'<p class="mut" style="margin:0 0 6px">El cliente no tiene teléfono guardado.</p>'}
   ${(f.log||[]).length?`<label class="e">Envíos registrados</label><ul class="lst">${f.log.slice().reverse().map(x=>`<li><div class="t"><b class="num">${esc(x.t)}</b><small>${esc(x.h)} · vendedor1</small></div><span class="chip v">Enviado</span></li>`).join('')}</ul>`:''}
   <div style="display:flex;gap:8px;margin-top:8px"><input class="campo" id="wtel" inputmode="tel" placeholder="Otro número (8 dígitos)" autocomplete="off"><button class="btn sec" style="width:auto" data-wanew>Enviar</button></div>
  </div>
  ${papel(f,cot)}
- <div class="card"><div class="fila2"><button class="btn sec" data-toast="Imprimiendo en la impresora Bluetooth (simulado)">Imprimir ticket</button><button class="btn sec" data-toast="PDF listo para compartir (simulado)">Compartir PDF</button></div>
+ <div class="card"><div class="fila2"><button class="btn sec" data-toast="Imprimiendo en la impresora Bluetooth (simulado)">Imprimir ticket</button>${f.real?'<button class="btn sec" data-fxpdf>Ver PDF</button>':'<button class="btn sec" data-toast="PDF listo para compartir (simulado)">Compartir PDF</button>'}</div>
  ${cot?`<button class="btn" style="margin-top:10px" data-facturar="${f.n}">Convertir en factura</button>`:`<button class="btn sec" style="margin-top:10px" data-acot>Copiar productos a una cotización</button>`}
  ${f.v.pedido?`<p class="mut" style="margin:10px 0 0">Pedido autorizado por ${esc(f.v.pedido.por)} (${esc(f.v.pedido.h)}): ${esc(f.v.pedido.m)}. La existencia quedó en negativo y se repone con la compra.</p>`:''}</div>
  <button class="btn" data-go="nueva" data-limpia>Nueva venta</button>`;
@@ -576,6 +593,14 @@ function hojaDx(){
  <p id="dxe" style="color:var(--rojo);font-size:13px;margin:6px 0 0"></p>
  <button class="btn" style="margin-top:12px" data-dxok>Autorizar</button>`);
 }
+function fxLineas(v){return v.lin.filter(l=>l.q>0).map(l=>{const p=P(l.c),{u}=pu(v,p);return{descripcion:p.n,cantidad:String(l.q),precio:u.toFixed(2),descuento:'0'}})}
+function fxReceptor(v){const id=String(v.nit||'').toUpperCase().replace(/[\s.-]/g,''),nom=String(v.nom||'').trim();
+ if(!id||id==='CF')return{tipoId:'CF',nombre:/^consumidor final$/i.test(nom)?'':nom};if(/^\d{13}$/.test(id))return{tipoId:'CUI',id,nombre:nom};return{tipoId:'NIT',id,nombre:nom}}
+async function fxEmitir(v){try{await fxEmisor()}catch(e){e.demo=true;throw e}
+ v.ref=v.ref||fxRef();const r=await fxStg({accion:'emitir',ref:v.ref,receptor:fxReceptor(v),lineas:fxLineas(v),confirmacion:'CERTIFICAR-TEST'});const d=r.documento;
+ if(d&&d.estadoFiscal==='certificado')return d;
+ throw new Error(r.operacion==='desconocida'?'Digifact no confirmó la respuesta. No se reenvía para no duplicar: toca «Reintentar» en unos minutos.':'Digifact no certificó la factura.')}
+function hojaErrFel(m){hoja(`<h2>No se pudo certificar</h2><p style="margin:0 0 12px;color:var(--rojo);font-weight:500">${esc(m)}</p><p class="mut" style="margin:0 0 12px">La venta sigue abierta; no se cobró nada.</p><button class="btn" data-fin>Reintentar</button><button class="btn sec" style="margin-top:8px" data-cierra>Volver a la venta</button>`)}
 function procesar(){
  const v=S.v,k=calc(v);
  if(v.tipo==='C'){const c={...k,v,n:S.sigc++,h:hora(),cot:true};S.cot.push(c);S.ver=c;S.v=null;hoja('');ir('ok');return}
@@ -585,7 +610,9 @@ function procesar(){
  $('#capa .velo').removeAttribute('data-cierra');
  let i=0;const paso=()=>{if(i>0){const e=$('#p'+(i-1));e.className='paso ok';e.querySelector('i').textContent='✓'}
   if(i<pasos.length){$('#p'+i).className='paso go';i++;setTimeout(paso,550)}
-  else setTimeout(()=>{const f={...k,v,n:S.sig++,h:hora(),est:cont?'contingencia':'porgrabar',uuid:uuid()};for(const l of v.lin)P(l.c).e=+(P(l.c).e-l.q).toFixed(3);S.fac.push(f);S.ver=f;S.v=null;hoja('');ir('ok')},300)};
+  else Promise.resolve(real).then(fin=>setTimeout(()=>fin(),300))};
+ const listo=(x)=>{const f={...k,v,n:S.sig++,h:hora(),est:cont?'contingencia':'porgrabar',uuid:uuid(),...x};for(const l of v.lin)P(l.c).e=+(P(l.c).e-l.q).toFixed(3);S.fac.push(f);S.ver=f;S.v=null;hoja('');ir('ok')};
+ const real=cont?()=>listo({}):fxEmitir(v).then(d=>()=>listo({real:d,ref:v.ref})).catch(e=>()=>{if(e.demo)return listo({demo:e.message});hojaErrFel(e.message)});
  paso();
 }
 function hora(){const d=new Date();let h=d.getHours(),m=String(d.getMinutes()).padStart(2,'0');const ap=h<12?'a. m.':'p. m.';h=h%12||12;return `${h}:${m} ${ap}`}
@@ -612,6 +639,9 @@ document.addEventListener('click',e=>{
  else if(d.wa||'wanew' in d){const f=S.ver;f.env=f.env||{};let t=d.wa;
   if(!t){const n=$('#wtel').value.replace(/\D/g,'');if(n.length!==8){toast('El número debe tener 8 dígitos');return}t=n.slice(0,4)+' '+n.slice(4);if(!f.v.tels.includes(t))f.v.tels.push(t);const cc=C(f.v.cli);if(cc&&!cc.cf){cc.tel=cc.tel||[];if(!cc.tel.includes(t))cc.tel.push(t)}}
   const k=f.env[t]||0;if(k>=5){toast('Límite de 5 envíos a '+t+' para este documento');render();return}
+  if(f.real){if(b.disabled)return;b.disabled=true;b.textContent='Enviando…';
+   fxStg({accion:'whatsapp',ref:f.ref,telefono:t}).then(r=>{f.env[t]=r.envios||k+1;(f.log=f.log||[]).push({t,h:hora()});render();toast('Enviado por WhatsApp a '+t+' · '+f.env[t]+' de 5')})
+   .catch(e=>{render();toast(e.message)});return}
   f.env[t]=k+1;(f.log=f.log||[]).push({t,h:hora()});render();toast(f.env[t]>=5?'Enviado (simulado). Llegaste al límite de 5 envíos a '+t:'Enviado por WhatsApp a '+t+' (simulado) · '+f.env[t]+' de 5')}
  else if(d.idq){if(b.disabled)return;const n=norm($('#bcli').value).toUpperCase(),esN=d.idq==='NIT',nit=esN?n.slice(0,-1)+'-'+n.slice(-1):n,t0=b.textContent;b.disabled=true;b.textContent=esN?'Consultando NIT en SAT…':'Consultando DPI en RENAP…';
   const er=$('#idqe');if(er)er.remove();
@@ -620,6 +650,7 @@ document.addEventListener('click',e=>{
  else if(d.cfn!==undefined||'cfn2' in d){const nom=(d.cfn??$('#cfnom').value).trim();if(!nom){$('#cfnom').focus();return}Object.assign(S.v,{cli:'CF017',nit:'CF',nom,verif:''});hoja('');render();subir()}
  else if('dxok' in d){const p=parseFloat($('#dxp').value),pin=$('#dxpin').value;if(!(p>0&&p<=15)){$('#dxe').textContent='Máximo 15 % para este rol.';return}if(!/^\d{4,6}$/.test(pin)){$('#dxe').textContent='PIN de supervisor requerido.';return}S.v.dx=p;hoja('');render();toast('Descuento autorizado y registrado')}
  else if('fin' in d){if(S.v.tipo==='F'&&S.v.lin.some(l=>l.q===0)){hojaCero();return}if(S.v.tipo==='F'&&!S.v.pedido&&faltan(S.v).length){hojaFalta();return}if(S.v.tipo==='F'&&S.v.pago==='Efectivo'){const k=calc(S.v),r=parseFloat(String(S.v.rec).replace(/[^\d.]/g,''));if(!isNaN(r)&&r<k.tot){toast('El efectivo recibido no cubre el total');return}}if(S.v.tipo==='F'&&S.v.nit==='CF'&&calc(S.v).tot>=2500){toast('Desde Q2,500 la SAT pide NIT o DPI del cliente. Toca «Cambiar».');return}procesar()}
+ else if('fxpdf' in d){const f=S.ver;if(!f||!f.real)return;b.disabled=true;fxStg({accion:'descargar',ref:f.ref,tipo:'ticket'}).then(fxPdf).catch(e=>toast(e.message)).finally(()=>{b.disabled=false})}
  else if(d.verf){S.ver=S.fac.find(f=>f.n===+d.verf);ir('ok')}
  else if(d.verc){S.ver=S.cot.find(c=>c.n===+d.verc);ir('ok')}
  else if(d.facturar){const c=S.cot.find(x=>x.n===+d.facturar);S.v={...structuredClone(c.v),tipo:'F',q:'',pedido:null};ir('nueva');if(faltan(S.v).length)hojaFalta(c.n)}
