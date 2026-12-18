@@ -39,5 +39,8 @@ verify_jwt = true
 [functions.pisos-fel]
 verify_jwt = true
 
+[functions.stg-fel]
+verify_jwt = true
+
 [functions.hotel-demo]
 verify_jwt = false
