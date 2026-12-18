@@ -22,9 +22,9 @@ H0=$(Q -c "select md5(string_agg(col||id||data::text, '' order by col, id)) from
 Q -f $S/horas_extras.sql >/dev/null 2>&1 && Q -f $S/horas_extras.sql >/dev/null 2>&1 && ok "horas_extras.sql se aplica dos veces sin error (idempotente)"
 [ "$(Q -c "select md5(string_agg(col||id||data::text, '' order by col, id)) from public.pa_docs")" = "$H0" ] && ok "no modifica pa_docs"
 [ "$(Q -c "select count(*) from pg_policies where tablename = 'pa_docs'")" = 8 ] && ok "las 8 políticas de pa_docs siguen iguales"
-[ "$(Q -c "select count(*) from pg_proc where proname like 'he\_%' and prosecdef")" = 0 ] && ok "todas las funciones nuevas son SECURITY INVOKER"
-[ "$(Q -c "select count(*) from pg_class where relname in ('he_categorias','he_revisores','he_periodos','he_dias','he_consolidado') and relrowsecurity")" = 5 ] && ok "RLS activa en las 5 tablas"
-[ "$(Q -c "select count(*) from information_schema.role_table_grants where table_name like 'he\_%' and grantee in ('anon','PUBLIC')")" = 0 ] && ok "anon sin privilegios"
+[ "$(Q -c "select count(*) from pg_proc where (proname like 'he\_%' or proname like 'pa\_mov%' or proname like 'pa\_suc%') and prosecdef")" = 0 ] && ok "todas las funciones nuevas son SECURITY INVOKER"
+[ "$(Q -c "select count(*) from pg_class where relname in ('he_categorias','he_revisores','he_periodos','he_dias','he_consolidado','pa_suc_pref','pa_mov') and relrowsecurity")" = 7 ] && ok "RLS activa en las 7 tablas"
+[ "$(Q -c "select count(*) from information_schema.role_table_grants where (table_name like 'he\_%' or table_name in ('pa_mov','pa_suc_pref')) and grantee in ('anon','PUBLIC')")" = 0 ] && ok "anon sin privilegios"
 [ "$(Q -c "select count(distinct table_name) from information_schema.role_table_grants where table_name in ('he_categorias','he_revisores','he_periodos','he_dias','he_consolidado','he_resumen','he_dias_v') and grantee = 'authenticated' and privilege_type = 'SELECT'")" = 7 ] && ok "GRANT de lectura explícito en las 7 (tablas y vistas)"
 [ "$(Q -c "select count(*) from information_schema.role_table_grants where table_name like 'he\_%' and grantee = 'authenticated' and privilege_type = 'DELETE'")" = 1 ] && ok "solo he_dias admite borrar (y solo en borrador)"
 [ "$(Q -c "select count(*) from pg_class where relname in ('he_resumen','he_dias_v') and reloptions::text = '{security_invoker=true}'")" = 2 ] && ok "las vistas he_resumen y he_dias_v son security_invoker"
@@ -105,8 +105,43 @@ Q -c "insert into public.pa_vac (col_id,region,branch,anio,estado,ini,fin,goce,c
 r=$(AS suc11 "select string_agg(extract(day from fecha)||'='||horas_ef||':'||coalesce(aus_obs,'-'), ' ; ' order by fecha) from public.he_dias_v where periodo_id=$PJ and codigo='A1' and fecha in ('2027-01-05','2027-01-07','2027-01-08','2027-01-11','2027-01-25')")
 [ "$r" = "5=0:Permiso: Cita médica ; 7=0:Ausencia injustificada ; 8=0.50:Enfermedad (medio día): Dolor de cabeza ; 11=0.50:- ; 25=0:Vacaciones" ] && ok "permiso y ausencia de día completo y vacaciones = 0 h con observación; medio día solo observación; rechazado no cuenta" || fallo "ausencias: $r"
 r=$(AS suc11 "select h_almuerzo||'|'||dias_ausente from public.he_resumen where periodo_id=$PJ and codigo='A1'"); [ "$r" = "6.50|7" ] && ok "resumen de A1: 20 días − 7 ausentes (permiso, AI, 5 de vacaciones) = 13 × 0.5 = 6.5 h ($r)" || fallo "resumen aus: $r"
-[ "$(AS sup1 "select count(*) from public.he_dias_v where periodo_id=$PJ and aus_obs is not null")" = 4 ] && ok "el supervisor ve las mismas observaciones"
+[ "$(AS sup1 "select count(*) from public.he_dias_v where periodo_id=$PJ and aus_obs is not null")" = 8 ] && ok "el supervisor ve las mismas 8 observaciones (permiso, AI, medio día y 5 de vacaciones)" || fallo "sup obs"
 [ "$(AS suc21 "select count(*) from public.he_dias_v")" = 0 ] && ok "otra sucursal no ve nada en la vista"
+# altas, bajas y código temporal
+r=$(AS suc11 "insert into public.pa_suc_pref (region,branch,prefijo) values ('1','b11','SJ')"); [[ "$r" == ERR* ]] && ok "la sucursal no define el prefijo" || fallo "suc pref: $r"
+AS sup1 "insert into public.pa_suc_pref (region,branch,prefijo) values ('1','b11','sj')" >/dev/null
+[ "$(Q -c "select prefijo from public.pa_suc_pref where branch='b11'")" = "SJ" ] && ok "el supervisor define el prefijo (SJ, en mayúsculas)"
+r=$(AS suc11 "insert into public.pa_mov (tipo,region,branch,nombre,puesto,fecha,estado) values ('alta','1','b11','Nuevo Uno','AUXILIAR',current_date,'val') returning estado||'|'||coalesce(cod_tmp,'-')||'|'||coalesce(col_id::text,'-')"); [ "$r" = "sol|-|-" ] && ok "la sucursal solo SOLICITA el alta (sin código ni colaborador todavía)" || fallo "suc alta: $r"
+r=$(AS suc11 "insert into public.pa_mov (tipo,region,branch,nombre,fecha) values ('alta','1','b12','Otra Suc',current_date)"); [[ "$r" == ERR* ]] && ok "la sucursal no solicita altas de otra sucursal" || fallo "alta otra: $r"
+M1=$(Q -c "select id from public.pa_mov where nombre='Nuevo Uno'")
+r=$(AS suc11 "update public.pa_mov set estado='val' where id=$M1 returning 1"); [ -z "$r" ] || [[ "$r" == ERR* ]] && ok "la sucursal no se valida a sí misma"
+r=$(AS sup1 "update public.pa_mov set estado='val' where id=$M1 returning estado||'|'||cod_tmp||'|'||(vence = (fecha + interval '2 months')::date)||'|'||validado_por"); [ "$r" = "val|SJ1|true|sup1" ] && ok "el supervisor valida: código temporal SJ1, vence en 2 meses ($r)" || fallo "validar: $r"
+N1=$(Q -c "select col_id from public.pa_mov where id=$M1"); [ "$(Q -c "select codigo||'|'||nombre||'|'||activo from public.pa_vac_col where id=$N1")" = "SJ1|Nuevo Uno|true" ] && ok "queda creado en el personal (pa_vac_col) con SJ1" || fallo "pa_vac_col SJ1"
+r=$(AS sup1 "insert into public.pa_mov (tipo,region,branch,nombre,fecha) values ('alta','1','b11','Nuevo Dos',current_date) returning estado||'|'||cod_tmp"); [ "$r" = "val|SJ2" ] && ok "el supervisor registra directo sin pedir autorización (SJ2 correlativo)" || fallo "sup alta: $r"
+r=$(AS sup1 "insert into public.pa_mov (tipo,region,branch,nombre,fecha) values ('alta','1','b12','Sin Prefijo',current_date)"); [[ "$r" == *"Falta el prefijo"* ]] && ok "sin prefijo de la sucursal no se da de alta" || fallo "sin pref: $r"
+AS suc11 "insert into public.pa_mov (tipo,region,branch,nombre,fecha) values ('alta','1','b11','Rechazable',current_date)" >/dev/null; MR=$(Q -c "select id from public.pa_mov where nombre='Rechazable'")
+r=$(AS sup1 "update public.pa_mov set estado='rch' where id=$MR"); [[ "$r" == *"motivo"* ]] && ok "rechazar necesita motivo" || fallo "rch: $r"
+r=$(AS sup1 "update public.pa_mov set estado='rch', motivo_rch='Duplicado' where id=$MR returning estado"); [ "$r" = "rch" ] && ok "el supervisor rechaza con motivo"
+# código oficial: horas extras siguen al colaborador
+AS suc11 "insert into public.he_periodos (region,branch,anio,mes) values ('1','b11',2027,2)" >/dev/null; PF=$(Q -c "select id from public.he_periodos where anio=2027 and mes=2")
+AS suc11 "insert into public.he_dias (periodo_id,region,branch,col_id,codigo,nombre,fecha,alm_desde,alm_hasta) values ($PF,'1','b11',$N1,'x','xx','2027-02-01','13:00','13:30')" >/dev/null
+r=$(AS sup1 "update public.pa_mov set cod_ofi=' 10999 ' where id=$M1 returning cod_ofi||'|'||cod_tmp||'|'||ofi_por"); [ "$r" = "10999|SJ1|sup1" ] && ok "el supervisor escribe el código oficial; el temporal queda guardado ($r)" || fallo "ofi: $r"
+[ "$(Q -c "select codigo from public.pa_vac_col where id=$N1")" = 10999 ] && ok "el código cambia en el personal"
+AS suc11 "insert into public.he_dias (periodo_id,region,branch,col_id,codigo,nombre,fecha,alm_desde,alm_hasta) values ($PF,'1','b11',$N1,'x','xx','2027-02-02','13:00','13:30')" >/dev/null
+r=$(AS suc11 "select count(*)||'|'||max(codigo)||'|'||max(h_reportadas) from public.he_resumen where periodo_id=$PF and col_id=$N1"); [ "$r" = "1|10999|1.00" ] && ok "el resumen del mes no se parte al cambiar de código ($r)" || fallo "resumen cod: $r"
+r=$(AS sup1 "update public.pa_mov set cod_ofi='11000' where id=$M1"); [[ "$r" == *"ya fue asignado"* ]] && ok "el código oficial se escribe una sola vez" || fallo "ofi 2: $r"
+r=$(AS sup1 "update public.pa_mov set nombre='Cambiado' where id=$M1 returning nombre"); [ "$r" = "Nuevo Uno" ] && ok "validada, no se cambian sus datos"
+# baja
+r=$(AS suc11 "insert into public.pa_mov (tipo,region,branch,col_id,nombre,fecha,motivo) values ('baja','1','b11',$A,'x','2027-01-20','Reestructuración') returning estado||'|'||nombre"); [ "$r" = "sol|Ana Uno" ] && ok "la sucursal solicita una baja por Reestructuración ($r)" || fallo "baja: $r"
+r=$(AS suc11 "insert into public.pa_mov (tipo,region,branch,col_id,nombre,fecha,motivo) values ('baja','1','b11',$A,'x','2027-01-20','Inventado')"); [[ "$r" == ERR* ]] && ok "motivo de baja fuera de la lista se rechaza"
+r=$(AS suc11 "insert into public.pa_mov (tipo,region,branch,col_id,nombre,fecha,motivo) values ('baja','1','b11',$C,'x','2027-01-20','Renuncia')"); [[ "$r" == ERR* ]] && ok "la sucursal no da de baja a alguien de otra sucursal" || fallo "baja otra: $r"
+MB=$(Q -c "select id from public.pa_mov where tipo='baja'")
+r=$(AS sup1 "update public.pa_mov set estado='val' where id=$MB returning estado"); [ "$r" = "val" ] && [ "$(Q -c "select activo from public.pa_vac_col where id=$A")" = f ] && ok "el supervisor valida la baja: el colaborador queda inactivo"
+r=$(AS sup1 "insert into public.pa_mov (tipo,region,branch,col_id,nombre,fecha,motivo) values ('baja','1','b11',$A,'x','2027-01-21','Renuncia')"); [[ "$r" == *"ya está de baja"* ]] && ok "no se da de baja dos veces"
+Q -c "delete from public.he_dias where periodo_id=$PJ and col_id=$A" >/dev/null
+r=$(AS suc11 "select public.he_llenar_almuerzo($PJ)"); [ "$(AS suc11 "select max(fecha) from public.he_dias where periodo_id=$PJ and col_id=$A")" = "2027-01-20" ] && ok "con baja el 20 de enero, el almuerzo automático llega hasta el 20" || fallo "baja almuerzo: $r"
+[ "$(AS suc21 "select count(*) from public.pa_mov")" = 0 ] && [ "$(AS vis2 "select count(*) from public.pa_mov")" = 4 ] && ok "otra sucursal no ve movimientos; visualizador ve todo"
+r=$(AS vis2 "update public.pa_mov set obs='x' returning 1"); [ -z "$r" ] || [[ "$r" == ERR* ]] && ok "el visualizador no cambia movimientos"
 # reversión
 ND=$(Q -c "select count(*) from public.he_dias")
 Q -f $S/reversion_horas_extras.sql >/dev/null 2>&1

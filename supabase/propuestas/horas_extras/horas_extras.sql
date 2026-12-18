@@ -11,6 +11,8 @@
 --   he_consolidado un registro por región y mes: quién y cuándo revisó el supervisor y quién y cuándo revisó Operaciones.
 --   he_dias_v      vista (security_invoker): cada día con su ausencia/permiso/vacaciones del mismo día (0 horas si es día completo).
 --   he_resumen     vista (security_invoker) con reportadas, descontadas, autorizadas y factor por colaborador.
+--   pa_suc_pref    prefijo del código temporal por sucursal (SJ → SJ1, SJ2…).
+--   pa_mov         altas y bajas: la sucursal solicita, el supervisor valida (o registra directo); código temporal 2 meses.
 --   he_llenar_almuerzo(periodo): pone 13:00–13:30 de lunes a viernes a cada colaborador activo de la sucursal (sin asuetos).
 --
 -- Seguridad en el servidor:
@@ -258,6 +260,138 @@ language sql immutable set search_path = public as $$
   end
 $$;
 
+-- ===== Altas, bajas y código temporal (2 meses) =====
+-- Prefijo de cada sucursal para el código temporal (San Juan = SJ → SJ1, SJ2…). Lo define el supervisor o el administrador.
+create table if not exists public.pa_suc_pref (
+  region      text not null,
+  branch      text not null,
+  prefijo     text not null check (prefijo ~ '^[A-Z]{1,4}$'),
+  siguiente   int  not null default 1 check (siguiente >= 1),
+  updated_por text,
+  updated_at  timestamptz not null default now(),
+  primary key (region, branch),
+  constraint pa_suc_pref_uk unique (region, prefijo)
+);
+-- Movimientos de personal: una fila por alta o baja.
+--   La sucursal SOLICITA (estado sol) y el supervisor VALIDA (val) o rechaza (rch, con motivo).
+--   El supervisor o el administrador registran directo (queda val sin pedir autorización).
+--   Al validar un alta se crea el colaborador en pa_vac_col con el código temporal (prefijo + correlativo).
+--   El código temporal dura 2 meses desde el ingreso (vence = ingreso + 2 meses). Al escribir el código oficial
+--   se cambia en pa_vac_col; como Horas extras, Vacaciones y Ausencias usan col_id, todo queda con el código nuevo.
+--   Al validar una baja el colaborador queda inactivo; desde el día siguiente no se le llena almuerzo.
+create table if not exists public.pa_mov (
+  id             bigint generated always as identity primary key,
+  tipo           text not null check (tipo in ('alta','baja')),
+  estado         text not null default 'sol' check (estado in ('sol','val','rch')),
+  region         text not null,
+  branch         text not null,
+  col_id         bigint references public.pa_vac_col (id),
+  nombre         text not null,
+  puesto         text,
+  fecha          date not null,                    -- alta: fecha de ingreso · baja: último día laborado
+  motivo         text check (motivo is null or motivo in ('Renuncia','Despido','Abandono de labores','No pasó periodo de prueba','Traslado','Reestructuración','Otro')),
+  obs            text check (obs is null or length(obs) <= 300),
+  cod_tmp        text,
+  vence          date,
+  cod_ofi        text,
+  ofi_por        text, ofi_at timestamptz,
+  motivo_rch     text check (motivo_rch is null or length(motivo_rch) <= 300),
+  solicitado_por text,
+  validado_por   text, validado_at timestamptz,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  constraint pa_mov_nom_chk check (length(trim(nombre)) between 3 and 120),
+  constraint pa_mov_baja_chk check (tipo = 'alta' or (col_id is not null and motivo is not null))
+);
+create index if not exists pa_mov_reg_idx on public.pa_mov (region, branch, fecha);
+create index if not exists pa_mov_col_idx on public.pa_mov (col_id);
+create index if not exists pa_mov_upd_idx on public.pa_mov (updated_at);
+
+create or replace function public.pa_suc_pref_guard() returns trigger
+language plpgsql security invoker set search_path = public as $$
+begin
+  new.prefijo := upper(trim(new.prefijo)); new.updated_por := coalesce(pa_uid(), new.updated_por); new.updated_at := now();
+  if tg_op = 'UPDATE' then new.region := old.region; new.branch := old.branch; end if;
+  return new;
+end $$;
+drop trigger if exists pa_suc_pref_guard_t on public.pa_suc_pref;
+create trigger pa_suc_pref_guard_t before insert or update on public.pa_suc_pref for each row execute function public.pa_suc_pref_guard();
+
+create or replace function public.pa_mov_aplicar(m public.pa_mov) returns public.pa_mov
+language plpgsql security invoker set search_path = public as $$
+declare pf record; nid bigint;
+begin
+  if m.tipo = 'alta' then
+    select * into pf from public.pa_suc_pref where region = m.region and branch = m.branch for update;
+    if not found then raise exception 'Falta el prefijo de la sucursal % para el código temporal', m.branch using errcode = '22023'; end if;
+    m.cod_tmp := pf.prefijo || pf.siguiente;
+    update public.pa_suc_pref set siguiente = siguiente + 1 where region = m.region and branch = m.branch;
+    insert into public.pa_vac_col (region, branch, codigo, nombre, puesto, ingreso)
+      values (m.region, m.branch, m.cod_tmp, m.nombre, m.puesto, m.fecha) returning id into nid;
+    m.col_id := nid; m.vence := (m.fecha + interval '2 months')::date;
+  else
+    update public.pa_vac_col set activo = false where id = m.col_id;
+    if not found then raise exception 'No se pudo dar de baja al colaborador' using errcode = '42501'; end if;
+  end if;
+  m.estado := 'val'; m.validado_por := pa_uid(); m.validado_at := now();
+  return m;
+end $$;
+
+create or replace function public.pa_mov_guard() returns trigger
+language plpgsql security invoker set search_path = public as $$
+declare r text := pa_role(); u text := pa_uid(); c record;
+begin
+  new.updated_at := now();
+  if tg_op = 'INSERT' then
+    new.solicitado_por := coalesce(u, new.solicitado_por); new.created_at := now();
+    new.cod_tmp := null; new.vence := null; new.cod_ofi := null; new.ofi_por := null; new.ofi_at := null;
+    new.validado_por := null; new.validado_at := null; new.motivo_rch := null;
+    if new.tipo = 'baja' then
+      select region, branch, nombre, puesto, activo into c from public.pa_vac_col where id = new.col_id;
+      if not found then raise exception 'Colaborador no encontrado' using errcode = '42501'; end if;
+      if not c.activo then raise exception 'El colaborador ya está de baja' using errcode = '22023'; end if;
+      new.region := c.region; new.branch := c.branch; new.nombre := c.nombre; new.puesto := c.puesto;
+    else
+      new.col_id := null;
+      if new.fecha < current_date - 90 then raise exception 'La fecha de ingreso es muy antigua' using errcode = '22023'; end if;
+    end if;
+    if r = 'sucursal' then new.estado := 'sol'; return new; end if;
+    if r in ('admin','supervisor') then new.estado := 'sol'; return pa_mov_aplicar(new); end if;
+    if r is null then return new; end if;
+    raise exception 'Sin permiso' using errcode = '42501';
+  end if;
+  -- UPDATE: lo que nunca cambia
+  new.id := old.id; new.tipo := old.tipo; new.region := old.region; new.branch := old.branch; new.col_id := old.col_id;
+  new.solicitado_por := old.solicitado_por; new.created_at := old.created_at; new.cod_tmp := old.cod_tmp; new.vence := old.vence;
+  new.validado_por := old.validado_por; new.validado_at := old.validado_at; new.ofi_por := old.ofi_por; new.ofi_at := old.ofi_at;
+  if r is null then return new; end if;
+  if r not in ('admin','supervisor') then raise exception 'Solo el supervisor valida' using errcode = '42501'; end if;
+  if old.estado = 'rch' then raise exception 'La solicitud fue rechazada' using errcode = '42501'; end if;
+  if old.estado = 'sol' then
+    if new.estado = 'val' then
+      new.cod_ofi := null; new.motivo_rch := null; return pa_mov_aplicar(new);
+    elsif new.estado = 'rch' then
+      if length(trim(coalesce(new.motivo_rch, ''))) < 3 then raise exception 'El rechazo necesita un motivo' using errcode = '22023'; end if;
+      new.cod_ofi := null; return new;
+    end if;
+    new.cod_ofi := null; return new;                -- sigue pendiente (corrige nombre, puesto, fecha o motivo)
+  end if;
+  -- validada: solo se escribe el código oficial (una vez) en un alta
+  new.estado := 'val'; new.nombre := old.nombre; new.puesto := old.puesto; new.fecha := old.fecha; new.motivo := old.motivo;
+  new.obs := old.obs; new.motivo_rch := old.motivo_rch;
+  if new.cod_ofi is distinct from old.cod_ofi then
+    if old.tipo <> 'alta' or old.cod_ofi is not null then raise exception 'El código oficial ya fue asignado' using errcode = '42501'; end if;
+    new.cod_ofi := trim(new.cod_ofi);
+    if new.cod_ofi !~ '^[0-9A-Za-z-]{1,20}$' then raise exception 'Código oficial no válido' using errcode = '22023'; end if;
+    update public.pa_vac_col set codigo = new.cod_ofi where id = old.col_id;
+    if not found then raise exception 'No se pudo cambiar el código' using errcode = '42501'; end if;
+    new.ofi_por := u; new.ofi_at := now();
+  end if;
+  return new;
+end $$;
+drop trigger if exists pa_mov_guard_t on public.pa_mov;
+create trigger pa_mov_guard_t before insert or update on public.pa_mov for each row execute function public.pa_mov_guard();
+
 -- ===== Almuerzo automático (lunes a viernes del mes, cada colaborador activo de la sucursal) =====
 -- Una sola llamada al abrir el mes (o al agregar a alguien). No pisa lo que ya existe. Respeta RLS y el disparador:
 -- solo funciona en borrador/devuelto y para la sucursal de quien llama. Desde el ingreso del colaborador.
@@ -271,7 +405,9 @@ begin
   select p.id, p.region, p.branch, c.id, c.codigo, c.nombre, c.puesto, f::date, p_desde, p_hasta
   from public.pa_vac_col c
   cross join generate_series(make_date(p.anio, p.mes, 1), make_date(p.anio, p.mes, 1) + interval '1 month' - interval '1 day', interval '1 day') f
-  where c.region = p.region and c.branch = p.branch and c.activo
+  where c.region = p.region and c.branch = p.branch
+    and (c.activo or exists (select 1 from public.pa_mov m where m.col_id = c.id and m.tipo = 'baja' and m.estado = 'val'))
+    and not exists (select 1 from public.pa_mov m where m.col_id = c.id and m.tipo = 'baja' and m.estado = 'val' and m.fecha < f::date)
     and extract(isodow from f) between 1 and 5
     and he_asueto(f::date) is null
     and (c.ingreso is null or c.ingreso <= f::date)
@@ -315,8 +451,8 @@ left join lateral (
 
 -- ===== Resumen por colaborador (cálculo en PostgreSQL, ya sin los días ausentes) =====
 create or replace view public.he_resumen with (security_invoker = true) as
-select d.periodo_id, d.region, d.branch, p.anio, p.mes, p.estado, d.codigo,
-       max(d.nombre) as nombre, max(d.puesto) as puesto,
+select d.periodo_id, d.region, d.branch, p.anio, p.mes, p.estado, d.col_id,
+       coalesce(max(c.codigo), max(d.codigo)) as codigo, coalesce(max(c.nombre), max(d.nombre)) as nombre, max(d.puesto) as puesto,
        sum(d.horas_ef) as h_reportadas, sum(d.h_mad_ef) as h_madrugada, sum(d.h_alm_ef) as h_almuerzo, sum(d.h_noc_ef) as h_nocturna,
        sum(cardinality(d.categorias)) as n_categorias,
        least(sum(cardinality(d.categorias)) * 0.5, sum(d.horas_ef)) as h_descontadas,
@@ -326,7 +462,8 @@ select d.periodo_id, d.region, d.branch, p.anio, p.mes, p.estado, d.codigo,
        string_agg(to_char(d.fecha, 'DD') || ' ' || d.aus_obs, ' | ' order by d.fecha) filter (where d.aus_obs is not null) as ausencias,
        bool_or(d.programado) as tiene_programado
 from public.he_dias_v d join public.he_periodos p on p.id = d.periodo_id
-group by d.periodo_id, d.region, d.branch, p.anio, p.mes, p.estado, d.codigo;
+left join public.pa_vac_col c on c.id = d.col_id
+group by d.periodo_id, d.region, d.branch, p.anio, p.mes, p.estado, d.col_id, case when d.col_id is null then d.codigo end;
 
 -- ===== RLS =====
 alter table public.he_categorias  enable row level security;
@@ -334,11 +471,17 @@ alter table public.he_revisores   enable row level security;
 alter table public.he_periodos    enable row level security;
 alter table public.he_dias        enable row level security;
 alter table public.he_consolidado enable row level security;
+alter table public.pa_suc_pref    enable row level security;
+alter table public.pa_mov         enable row level security;
+revoke all on public.pa_suc_pref, public.pa_mov from public, anon, authenticated;
 revoke all on public.he_categorias, public.he_revisores, public.he_periodos, public.he_dias, public.he_consolidado, public.he_resumen, public.he_dias_v from public, anon, authenticated;
 
 -- Supabase (cambio del 30-oct-2026): toda tabla nueva necesita GRANT explícito en el mismo SQL.
 grant select, insert, update on public.he_categorias, public.he_revisores, public.he_periodos, public.he_consolidado to authenticated;
 grant select, insert, update, delete on public.he_dias to authenticated;
+grant select, insert, update on public.pa_suc_pref, public.pa_mov to authenticated;
+grant all on public.pa_suc_pref, public.pa_mov to service_role;
+grant usage, select on sequence public.pa_mov_id_seq to authenticated, service_role;
 grant select on public.he_resumen, public.he_dias_v to authenticated;
 grant all on public.he_categorias, public.he_revisores, public.he_periodos, public.he_dias, public.he_consolidado to service_role;
 grant select on public.he_resumen, public.he_dias_v to service_role;
@@ -406,4 +549,18 @@ drop policy if exists he_con_upd on public.he_consolidado;
 create policy he_con_upd on public.he_consolidado for update to authenticated
 using (pa_role() = 'admin' or (pa_role() = 'supervisor' and (region = pa_region() or pa_xmode(region) = 'editar')) or he_es_revisor())
 with check (pa_role() = 'admin' or (pa_role() = 'supervisor' and (region = pa_region() or pa_xmode(region) = 'editar')) or he_es_revisor());
--- (sin DELETE en periodos, consolidado, categorías ni revisores: nada de eso se borra)
+drop policy if exists pa_pref_sel on public.pa_suc_pref;
+create policy pa_pref_sel on public.pa_suc_pref for select to authenticated using (he_ve(region, branch));
+drop policy if exists pa_pref_ins on public.pa_suc_pref;
+create policy pa_pref_ins on public.pa_suc_pref for insert to authenticated with check (pa_role() <> 'sucursal' and he_edita(region, branch));
+drop policy if exists pa_pref_upd on public.pa_suc_pref;
+create policy pa_pref_upd on public.pa_suc_pref for update to authenticated using (pa_role() <> 'sucursal' and he_edita(region, branch)) with check (pa_role() <> 'sucursal' and he_edita(region, branch));
+
+drop policy if exists pa_mov_sel on public.pa_mov;
+create policy pa_mov_sel on public.pa_mov for select to authenticated using (he_ve(region, branch));
+drop policy if exists pa_mov_ins on public.pa_mov;
+create policy pa_mov_ins on public.pa_mov for insert to authenticated with check (he_edita(region, branch));
+drop policy if exists pa_mov_upd on public.pa_mov;
+create policy pa_mov_upd on public.pa_mov for update to authenticated using (pa_role() <> 'sucursal' and he_edita(region, branch)) with check (pa_role() <> 'sucursal' and he_edita(region, branch));
+
+-- (sin DELETE en movimientos, prefijos, periodos, consolidado, categorías ni revisores: nada de eso se borra)
