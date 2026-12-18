@@ -16,7 +16,7 @@ window.PA_CONFIG = {
   /* v578 · C22: verificación en dos pasos EN PAUSA (Carlos 8-dic-2026); se reemplazará por un PIN de 4 dígitos. Reactivar: 'admin'. */
   mfaUi: false
 };
-</script><title>Nexa v692</title>
+</script><title>Nexa v693</title>
 <style>
 :root{--nexa-primary:#4654F5;--nexa-secondary:#747CF5;--nexa-background:#EDEEF9;--nexa-neutral:#D0D2DC;--nexa-surface:#FFFFFF;--nexa-text:#19191D;--nexa-text-secondary:#8B8D9B;--nexa-success:#79ED91;--nexa-danger:#FF5967;--nexa-logo-background:#C1FF72;--nexa-logo-symbol:#000000;--ink:#19191D;--mut:#8B8D9B;--line:#E7E8F3;--pri:#4654F5;--soft:#E8EAFF;--ok:#16a34a;--bad:#ef233c;--warn:#f59e0b}
 *{box-sizing:border-box}button,input,select,textarea{font-family:inherit}body{margin:0;font:14px/1.5 'Plus Jakarta Sans',Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(135deg,#f9fbff,#f1f6fd);color:var(--ink);letter-spacing:-.01em}
@@ -1675,11 +1675,12 @@ html[data-tema=oscuro] .nxgh{color:#98989d}
 html[data-tema=oscuro] body.nxbar #app aside .nv.nxpfn .nxav3{background:#1c3a5e;color:#409cff}
 html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn{background:rgba(10,132,255,.18)!important;color:#409cff!important}html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn .lb{background:none!important;color:#409cff!important}
 html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn svg,html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn svg *{stroke:#409cff!important}
-</style><script id="nx-apps-js">/* v603 · barra inferior (teléfono): Inicio · Planes · Nuevo · Evidencias · Apps · Perfil, como la referencia; «Más» pasa a ser la pantalla Apps con un mosaico por sección (Vacaciones, EPP, Ausencias, Arqueos…) además de las otras apps. Solo datos ya cargados, cero consultas. v601 · mosaico Demos (solo el creador): qué vio cada cliente en el enlace de demostración de Hotel (demos.html, H22). v600 · mosaico Herrería (solo el creador; Damián entra directo a herreria.html). v578 · el botón ATRÁS del teléfono cierra Apps y Mi cuenta (estilo en línea que reconoce el manejador v387). v575 · Apps estilo lanzador + menú Perfil. Usa solo datos ya cargados (window.__HOTEL/__PLAT de mi_contexto, navCount): sin consultas nuevas. */
+</style><script id="nx-apps-js">/* v693 · mosaico FEL STG (solo el creador): demostración de facturación desde el teléfono para STG con datos de ejemplo (fel-stg.html, sin consultas). v603 · barra inferior (teléfono): Inicio · Planes · Nuevo · Evidencias · Apps · Perfil, como la referencia; «Más» pasa a ser la pantalla Apps con un mosaico por sección (Vacaciones, EPP, Ausencias, Arqueos…) además de las otras apps. Solo datos ya cargados, cero consultas. v601 · mosaico Demos (solo el creador): qué vio cada cliente en el enlace de demostración de Hotel (demos.html, H22). v600 · mosaico Herrería (solo el creador; Damián entra directo a herreria.html). v578 · el botón ATRÁS del teléfono cierra Apps y Mi cuenta (estilo en línea que reconoce el manejador v387). v575 · Apps estilo lanzador + menú Perfil. Usa solo datos ya cargados (window.__HOTEL/__PLAT de mi_contexto, navCount): sin consultas nuevas. */
 (function(){
 const IC={
 sg:'<svg viewBox="0 0 48 48"><rect x="10" y="8" width="28" height="34" rx="6" fill="var(--nxb2)"/><rect x="17" y="5" width="14" height="7" rx="3.5" fill="var(--nxb1)"/><path d="M17 26l5 5 9-10" fill="none" stroke="var(--nxb1)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 ht:'<svg viewBox="0 0 48 48"><rect x="5" y="22" width="38" height="13" rx="4" fill="var(--nxi2)"/><rect x="5" y="10" width="5" height="30" rx="2.5" fill="var(--nxi1)"/><circle cx="17" cy="18" r="5" fill="var(--nxi1)"/><path d="M24 22v-5a4 4 0 0 1 4-4h9a6 6 0 0 1 6 6v3z" fill="var(--nxi1)"/><rect x="38" y="33" width="5" height="7" rx="2.5" fill="var(--nxi1)"/></svg>',
+fs:'<svg viewBox="0 0 48 48"><rect x="13" y="3" width="22" height="42" rx="6" fill="var(--nxi2)"/><rect x="17" y="10" width="14" height="3.5" rx="1.75" fill="var(--nxi1)"/><rect x="17" y="17" width="14" height="3.5" rx="1.75" fill="var(--nxi1)"/><rect x="17" y="24" width="9" height="3.5" rx="1.75" fill="var(--nxi1)"/><circle cx="24" cy="37" r="3" fill="var(--nxi1)"/></svg>',
 hr:'<svg viewBox="0 0 48 48"><rect x="8" y="5" width="5" height="38" rx="2.5" fill="var(--nxt1)"/><rect x="35" y="5" width="5" height="38" rx="2.5" fill="var(--nxt1)"/><rect x="11" y="10" width="26" height="6" rx="2" fill="var(--nxt2)"/><rect x="11" y="21" width="26" height="6" rx="2" fill="var(--nxt2)"/><rect x="11" y="32" width="26" height="6" rx="2" fill="var(--nxt2)"/></svg>',
 ga:'<svg viewBox="0 0 48 48"><rect x="6" y="13" width="36" height="27" rx="7" fill="var(--nxg2)"/><path d="M10 14l20-7a3 3 0 0 1 3.8 1.9L35.5 13z" fill="var(--nxg1)"/><rect x="28" y="22" width="14" height="10" rx="5" fill="var(--nxg1)"/><circle cx="33" cy="27" r="2" fill="var(--nxg2)"/></svg>',
 dm:'<svg viewBox="0 0 48 48"><rect x="5" y="8" width="38" height="26" rx="6" fill="var(--nxi2)"/><path d="M12 27l7-7 6 5 10-10" fill="none" stroke="var(--nxi1)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="16" y="37" width="16" height="4" rx="2" fill="var(--nxi1)"/></svg>',
@@ -1694,7 +1695,7 @@ function lista(){const L=[];let b=0;try{if(typeof navCount==='function')b=+navCo
  if(window.__HOTEL)L.push({k:'ht',n:'Hotel',u:'hotel.html'});
  if(window.__MESA||window.__PLAT)L.push({k:'rs',n:'Restaurantes',u:'restaurante.html'});
  if(window.__PISOS||window.__PLAT)L.push({k:'pi',n:'Pisos',u:'pisos.html'});
- if(window.__PLAT){L.push({k:'hr',n:'Herrería',u:'herreria.html'});L.push({k:'ga',n:'Gastos',u:'gastos.html',lk:1});L.push({k:'dm',n:'Demos',u:'demos.html',lk:1});L.push({k:'ac',n:'Dar acceso',u:'core.html#/acceso'});L.push({k:'co',n:'Panel CORE',u:'core.html'})}
+ if(window.__PLAT){L.push({k:'hr',n:'Herrería',u:'herreria.html'});L.push({k:'fs',n:'FEL STG',u:'fel-stg.html'});L.push({k:'ga',n:'Gastos',u:'gastos.html',lk:1});L.push({k:'dm',n:'Demos',u:'demos.html',lk:1});L.push({k:'ac',n:'Dar acceso',u:'core.html#/acceso'});L.push({k:'co',n:'Panel CORE',u:'core.html'})}
  return L}
 window.nxAppsVarias=()=>!!(window.__HOTEL||window.__MESA||window.__PISOS||window.__PLAT);
 const MOV=()=>matchMedia('(max-width:760px)').matches;
@@ -2423,7 +2424,7 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v687 · Rutas y gastos: la tecla ESC cierra la vista del PDF y las hojas abiertas. */
 /* v689 · Rutas y gastos: si se cierra la página o se sale con Home con cambios sin guardar, quedan como borrador en este equipo (localStorage, sin consultas extra) y al volver a Rutas y gastos pregunta «¿Guardar los cambios?» (Descartar / Revisar / Guardar). */
 /* v691 · Rutas y gastos: el borrador de cambios sin guardar también se guarda en la nube (columna borrador de pa_rutas, una escritura cada pocos segundos mientras se edita) y la pregunta «¿Guardar los cambios?» sale en cualquier dispositivo. */
-const APP_VER='v692';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+const APP_VER='v693';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
