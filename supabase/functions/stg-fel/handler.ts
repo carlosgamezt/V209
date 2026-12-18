@@ -120,7 +120,7 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
     const pdfDe = (doc: DocFila, fmt: FormatoPdf) => {
       const em = (canal as Canal).emisor.emisor, netos = doc.lineas.map((l) => centavos(l.cantidad, l.precioUnitario, l.descuento));
       return pdfDemo({ formato: fmt, modo: "prueba", empresa: em.establecimiento.nombre || em.nombre, nit: em.nit, receptor: doc.receptor.nombre, receptorId: doc.receptor.tipoId === "CF" ? "CF" : doc.receptor.tipoId === "CUI" ? "CUI" : `${doc.receptor.tipoId} ${doc.receptor.id}`,
-        fecha: String(doc.fecha_certificacion ?? "").slice(0, 10).split("-").reverse().join("/") || "—", numeroBorrador: "FEL STG", estado: "Certificado en PRUEBAS (Digifact TEST)", serie: doc.serie, numero: doc.numero, autorizacion: doc.autorizacion,
+        fecha: String(doc.fecha_certificacion ?? "").slice(0, 10).split("-").reverse().join("/") || "—", numeroBorrador: "FEL STG", estado: "Certificado en PRUEBAS", serie: doc.serie, numero: doc.numero, autorizacion: doc.autorizacion,
         lineas: doc.lineas.map((l, i) => ({ descripcion: l.descripcion, cantidad: l.cantidad, precio: l.precioUnitario, neto: netos[i] })), subtotal: doc.total, descuento: "0", base: doc.total, iva: ivaIncluidoPdf(netos), total: doc.total });
     };
     if (accion === "descargar") {

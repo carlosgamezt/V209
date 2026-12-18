@@ -284,7 +284,7 @@ ALTER USER 'fel_lectura'@'IP_DEL_PUENTE' WITH MAX_USER_CONNECTIONS 3;</pre></div
   <li>¿Diamante es un programa de escritorio con base MySQL, MariaDB o SQL Server? ¿Qué versión? (La captura parece de escritorio; puede haber una parte web en Laravel.)</li>
   <li>¿Dónde está el servidor de la base: en la tienda o en una oficina central? ¿Tiene UPS o planta? Esto decide si basta consultar en vivo o si hace falta la copia de precios.</li>
   <li>¿Pueden crear el usuario de solo lectura sobre vistas, limitado a una sola IP?</li>
-  <li>¿Qué certificador FEL usan (Digifact, Infile u otro)? ¿Nos permiten una serie aparte para el teléfono?</li>
+  <li>¿Qué certificador FEL usan? ¿Nos permiten una serie aparte para el teléfono?</li>
   <li>¿Cómo prefieren que la venta entre a Diamante: tabla de entrada, API del proveedor o reporte diario?</li>
   <li>¿Cuántos vendedores y teléfonos al inicio? ¿Imprimen ticket (impresora Bluetooth) o basta con WhatsApp y PDF?</li>
   <li>¿Los descuentos son por cliente y por categoría, o también por producto o por volumen?</li>
@@ -316,13 +316,14 @@ async function fxIni(){if(FX.fn)return FX;const cfg=window.PA_CONFIG;if(!cfg||!w
     try{const q=await FX.sb.functions.invoke(fn,{body:{accion:'estado',empresa:e.id}});if(!q.error&&q.data&&q.data.habilitado!==false&&q.data.puedeCertificar!==false){FX.fn=fn;FX.emp=e.id;FX.nom=e.nombre||e.nombre_comercial||'';return FX}}catch(_){}}
   throw new Error('Tu usuario no tiene una empresa con facturación de pruebas activa (Pisos o Restaurantes) para hacer la consulta.')}
 async function fxConsultar(tipo,num){await fxIni();const body=tipo==='NIT'?{accion:'nit',empresa:FX.emp,nit:num}:{accion:'cui',empresa:FX.emp,cui:num};
-  const r=await FX.sb.functions.invoke(FX.fn,{body});if(r.error){let m='No se pudo consultar. Intenta de nuevo.';try{const j=await r.error.context.json();if(j&&j.error)m=j.error}catch(_){}throw new Error(m)}
-  if(r.data&&r.data.ok===false)throw new Error(r.data.error||'No se pudo consultar.');return (r.data&&r.data.nombre)||''}
+  const r=await FX.sb.functions.invoke(FX.fn,{body});if(r.error){let m='No se pudo consultar. Intenta de nuevo.';try{const j=await r.error.context.json();if(j&&j.error)m=j.error}catch(_){}throw new Error(sinMarca(m))}
+  if(r.data&&r.data.ok===false)throw new Error(sinMarca(r.data.error||'No se pudo consultar.'));return (r.data&&r.data.nombre)||''}
 /* v695 · Factura de PRUEBAS real (Digifact TEST) y WhatsApp real (API de Meta) con la función «stg-fel» (datos propios, aparte de Pisos).
    Usa una empresa de Pisos con factura de pruebas activa donde el usuario cobra. Si no hay sesión o empresa, la app sigue en demostración. */
 const FXE={};
-async function fxStg(body){const r=await FX.sb.functions.invoke('stg-fel',{body:Object.assign({empresa:FXE.emp},body)});if(r.error){let m='No se pudo completar. Intenta de nuevo.';try{const j=await r.error.context.json();if(j&&j.error)m=j.error}catch(_){}throw new Error(m)}
-  if(r.data&&r.data.ok===false)throw new Error(r.data.error||'No se pudo completar.');return r.data}
+const sinMarca=m=>String(m||'').replace(/digifact( test)?/gi,'el certificador');
+async function fxStg(body){const r=await FX.sb.functions.invoke('stg-fel',{body:Object.assign({empresa:FXE.emp},body)});if(r.error){let m='No se pudo completar. Intenta de nuevo.';try{const j=await r.error.context.json();if(j&&j.error)m=j.error}catch(_){}throw new Error(sinMarca(m))}
+  if(r.data&&r.data.ok===false)throw new Error(sinMarca(r.data.error||'No se pudo completar.'));return r.data}
 async function fxEmisor(){if(FXE.emp)return FXE;if(FXE.p)return FXE.p;
   FXE.p=(async()=>{try{await fxIni()}catch(e){if(!FX.sb)throw e}
     const cfg=window.PA_CONFIG;if(!FX.sb){if(!cfg||!window.supabase)throw new Error('No se pudo cargar la conexión.');FX.sb=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}})}
@@ -435,7 +436,7 @@ function ir(v){S.vista=v;if(v==='nueva'&&!S.v)S.v=nueva();render();$('#cuerpo').
 function inicio(){
  const hoy=S.fac.reduce((a,f)=>a+f.tot,0),pg=S.fac.filter(f=>f.est!=='grabada').length;
  return `<h1>Buenos días</h1>
- <div class="card" style="background:var(--sazul);box-shadow:none;color:var(--azul);font-size:13.5px;font-weight:500">Demostración con datos de ejemplo. No se conecta a Diamante ni certifica ante la SAT. La consulta de NIT y DPI, la factura y el WhatsApp sí son reales en PRUEBAS (Digifact TEST y API de Meta).</div>
+ <div class="card" style="background:var(--sazul);box-shadow:none;color:var(--azul);font-size:13.5px;font-weight:500">Demostración con datos de ejemplo. No se conecta a Diamante ni certifica ante la SAT. La consulta de NIT y DPI, la factura y el WhatsApp sí son reales, en ambiente de PRUEBAS.</div>
  <div class="kpis"><div class="kpi"><span>Facturado hoy</span><b class="num">${Q(hoy)}</b></div><div class="kpi"><span>Facturas</span><b class="num">${S.fac.length}</b></div></div>
  <div class="card"><div class="fila2"><button class="btn" data-go="nueva">Nueva factura</button><button class="btn sec" data-nc>Nueva cotización</button></div></div>
  <div class="card"><h2>Conexiones</h2><ul class="lst">
@@ -499,11 +500,11 @@ function papel(f,cot){
  ${f.desc?`<div class="r"><span>Descuento aplicado</span><span>−${Q(f.desc)}</span></div>`:''}
  <div class="r"><b>TOTAL</b><b>${Q(f.tot)}</b></div><div class="r"><span>IVA incluido</span><span>${Q(f.iva)}</span></div>
  ${cot?'':`${f.est==='contingencia'?'<hr><div class="c"><b>Documento en contingencia</b><br>Se certificará al restablecer la conexión</div>':`${qr(f.real?f.real.autorizacion:f.uuid)}<div class="c">Frases y régimen según el XML certificado<br>Certificador: (el que usa STG)</div>`}`}
- <hr><div class="c" style="color:#888">${f.real?'Factura de PRUEBAS (Digifact TEST) · sin validez fiscal':'Documento de ejemplo · prototipo'}</div></div>`;
+ <hr><div class="c" style="color:#888">${f.real?'Factura de PRUEBAS · sin validez fiscal':'Documento de ejemplo · prototipo'}</div></div>`;
 }
 function resultado(){
  const f=S.ver,cot=f.cot,cont=f.est==='contingencia';
- return `<div class="grande"><div class="ic ${cont?'a':''}">${cont?'!':'✓'}</div><b>${cot?'Cotización guardada':cont?'Emitida en contingencia':'Factura certificada'}</b><small style="display:block;color:${f.real?'var(--verde)':'var(--naranja)'};font-weight:600">${f.real?'PRUEBAS · certificada en Digifact TEST (sin validez fiscal)':'Demostración: no se envió a la SAT'+(f.demo?' · '+esc(f.demo):'')}</small><small>${cot?'COT-'+f.n+' · '+esc(f.v.nom):cont?'Se certificará sola al volver la señal':f.real?'Serie '+esc(f.real.serie)+' · No. '+esc(f.real.numero)+' · '+Q(+f.real.total):'Serie QM · '+f.n+' · '+Q(f.tot)}</small></div>
+ return `<div class="grande"><div class="ic ${cont?'a':''}">${cont?'!':'✓'}</div><b>${cot?'Cotización guardada':cont?'Emitida en contingencia':'Factura certificada'}</b><small style="display:block;color:${f.real?'var(--verde)':'var(--naranja)'};font-weight:600">${f.real?'PRUEBAS · certificada en ambiente de pruebas (sin validez fiscal)':'Demostración: no se envió a la SAT'+(f.demo?' · '+esc(f.demo):'')}</small><small>${cot?'COT-'+f.n+' · '+esc(f.v.nom):cont?'Se certificará sola al volver la señal':f.real?'Serie '+esc(f.real.serie)+' · No. '+esc(f.real.numero)+' · '+Q(+f.real.total):'Serie QM · '+f.n+' · '+Q(f.tot)}</small></div>
  <div class="card"><h2>Enviar por WhatsApp <small>máx. 5 por número</small></h2>
   ${f.v.tels.length?f.v.tels.map(t=>{const n=(f.env||{})[t]||0;return `<div class="sw"><div><b class="num">${esc(t)}</b><small style="${n>=5?'color:var(--rojo)':''}">${n>=5?'Límite de 5 envíos alcanzado':n?`Enviado ${n} de 5`:'Sin enviar'}</small></div><button class="btn ok" style="width:auto" data-wa="${esc(t)}" ${n>=5?'disabled':''}>${n?'Reenviar':'Enviar'}</button></div>`}).join(''):'<p class="mut" style="margin:0 0 6px">El cliente no tiene teléfono guardado.</p>'}
   ${(f.log||[]).length?`<label class="e">Envíos registrados</label><ul class="lst">${f.log.slice().reverse().map(x=>`<li><div class="t"><b class="num">${esc(x.t)}</b><small>${esc(x.h)} · vendedor1</small></div><span class="chip v">Enviado</span></li>`).join('')}</ul>`:''}
@@ -599,7 +600,7 @@ function fxReceptor(v){const id=String(v.nit||'').toUpperCase().replace(/[\s.-]/
 async function fxEmitir(v){try{await fxEmisor()}catch(e){e.demo=true;throw e}
  v.ref=v.ref||fxRef();const r=await fxStg({accion:'emitir',ref:v.ref,receptor:fxReceptor(v),lineas:fxLineas(v),confirmacion:'CERTIFICAR-TEST'});const d=r.documento;
  if(d&&d.estadoFiscal==='certificado')return d;
- throw new Error(r.operacion==='desconocida'?'Digifact no confirmó la respuesta. No se reenvía para no duplicar: toca «Reintentar» en unos minutos.':'Digifact no certificó la factura.')}
+ throw new Error(r.operacion==='desconocida'?'El certificador no confirmó la respuesta. No se reenvía para no duplicar: toca «Reintentar» en unos minutos.':'El certificador no certificó la factura.')}
 function hojaErrFel(m){hoja(`<h2>No se pudo certificar</h2><p style="margin:0 0 12px;color:var(--rojo);font-weight:500">${esc(m)}</p><p class="mut" style="margin:0 0 12px">La venta sigue abierta; no se cobró nada.</p><button class="btn" data-fin>Reintentar</button><button class="btn sec" style="margin-top:8px" data-cierra>Volver a la venta</button>`)}
 function procesar(){
  const v=S.v,k=calc(v);
