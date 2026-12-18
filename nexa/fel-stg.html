@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><script src="apple/tema.js?v=588"></script><script src="apple/nx-volver.js?v=676"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f5f5f7">
+<link rel="icon" href="icon-192.png?v=424"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>FEL STG · Nexa</title>
+<!-- v693 · FEL STG: demostración de facturación desde el teléfono (datos de ejemplo; no se conecta a Diamante ni certifica). Sin Supabase, cero consultas. -->
+<style>
+@font-face{font-family:"InterVariable";src:url("apple/InterVariable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light;
+--fondo:light-dark(#f5f5f7,#000);--tarjeta:light-dark(#fff,#1c1c1e);--campo:light-dark(#f2f2f7,#2c2c2e);
+--texto:light-dark(#1d1d1f,#f5f5f7);--texto2:light-dark(#6e6e73,#98989d);--linea:light-dark(#e5e5ea,#38383a);
+--azul:light-dark(#0066cc,#5daeff);--azulb:#0071e3;--verde:light-dark(#1f7a35,#30d158);--verdeb:#1a7f45;
+--naranja:light-dark(#c93400,#ff9f0a);--rojo:light-dark(#d70015,#ff8179);
+--sazul:light-dark(#e8f1fc,#0d2a4a);--sverde:light-dark(#e8f6ee,#0f2e1a);--sambar:light-dark(#fff4e0,#3a2a08);--srojo:light-dark(#ffebee,#3d1114);
+--vidrio:light-dark(rgba(255,255,255,.78),rgba(22,22,24,.78))}
+:root[data-tema=claro]{color-scheme:light}:root[data-tema=oscuro]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--fondo);color:var(--texto);font:15px/1.45 InterVariable,Inter,-apple-system,system-ui,sans-serif;letter-spacing:-.011em;-webkit-font-smoothing:antialiased;overflow-x:clip}
+button,input,select{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:2px solid var(--azulb);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+pre,.scroll{overflow-x:auto}
+
+/* ---------- Distribución ---------- */
+.wrap{display:grid;grid-template-columns:420px minmax(0,1fr);gap:40px;max-width:1320px;margin:0 auto;padding:32px 24px}
+.lado{position:sticky;top:24px;align-self:start}
+.marco{width:400px;height:min(820px,calc(100vh - 110px));border-radius:46px;padding:10px;background:#1d1d1f;box-shadow:0 30px 60px rgba(0,0,0,.18)}
+.pant{position:relative;width:100%;height:100%;border-radius:37px;overflow:hidden;background:var(--fondo);display:flex;flex-direction:column}
+.simul{margin-top:14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--texto2)}
+.doc{max-width:760px}
+@media(max-width:980px){
+ .wrap{display:block;padding:0}.doc,.simul.pc{display:none}
+ .lado{position:static}.marco{width:auto;height:100dvh;border-radius:0;padding:0;background:none;box-shadow:none}
+ .pant{border-radius:0}
+}
+
+/* ---------- App ---------- */
+.top{padding:14px 16px 10px;background:var(--vidrio);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--linea);display:flex;align-items:center;gap:10px;z-index:3}
+.logo{width:30px;height:30px;border-radius:8px;background:var(--azulb);color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center;flex:none}
+.top b{font-size:16px;display:block;line-height:1.15}
+.top small{font-size:12px;color:var(--texto2)}
+.estado{margin-left:auto;font-size:11.5px;font-weight:600;padding:4px 9px;border-radius:99px;background:var(--sverde);color:var(--verde);white-space:nowrap}
+.estado.a{background:var(--sambar);color:var(--naranja)}.estado.r{background:var(--srojo);color:var(--rojo)}
+.aviso{font-size:12.5px;padding:8px 16px;background:var(--sambar);color:var(--naranja);font-weight:500}
+.aviso.r{background:var(--srojo);color:var(--rojo)}
+.cuerpo{flex:1;overflow-y:auto;padding:14px 14px 110px;-webkit-overflow-scrolling:touch}
+.barra{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;padding:6px 6px calc(10px + env(safe-area-inset-bottom));background:var(--vidrio);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--linea);z-index:4}
+.barra button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:600;color:var(--texto2);padding:4px 0;min-height:44px}
+.barra button.on{color:var(--azul)}
+.barra svg{width:22px;height:22px}
+.barra .mas{width:50px;height:50px;border-radius:50%;background:var(--azulb);color:#fff;font-size:28px;line-height:1;display:grid;place-items:center;margin:0 auto 2px;box-shadow:0 4px 12px rgba(0,113,227,.35)}
+h1{font-size:26px;letter-spacing:-.025em;margin:4px 2px 12px;line-height:1.1}
+h2{font-size:17px;letter-spacing:-.015em;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h2 small{font-size:13px;font-weight:500;color:var(--texto2)}
+.card{background:var(--tarjeta);border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 1px rgba(0,0,0,.05)}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.kpi{background:var(--tarjeta);border-radius:16px;padding:12px 14px;box-shadow:0 0 0 1px rgba(0,0,0,.05)}
+.kpi span{font-size:12.5px;color:var(--texto2);font-weight:500}
+.kpi b{display:block;font-size:22px;letter-spacing:-.025em;margin-top:2px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:11px 16px;border-radius:12px;background:var(--azulb);color:#fff;font-weight:600;width:100%;transition:transform .12s}
+.btn:active{transform:scale(.97)}.btn.sec{background:var(--campo);color:var(--texto)}.btn.ok{background:var(--verdeb)}
+.btn:disabled{opacity:.45}
+.fila2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lst{margin:0;padding:0;list-style:none}
+.lst li{display:flex;align-items:center;gap:10px;padding:10px 2px;border-top:1px solid var(--linea)}
+.lst li:first-child{border-top:0}
+.lst .t{flex:1;min-width:0}
+.lst .t b{display:block;font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lst .t small{font-size:12.5px;color:var(--texto2)}
+.chip{display:inline-block;font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--campo);color:var(--texto2);white-space:nowrap}
+.chip.v{background:var(--sverde);color:var(--verde)}.chip.a{background:var(--sambar);color:var(--naranja)}.chip.z{background:var(--sazul);color:var(--azul)}.chip.r{background:var(--srojo);color:var(--rojo)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--campo);border-radius:10px;padding:2px;margin-bottom:12px}
+.seg button{padding:8px;border-radius:8px;font-weight:600;font-size:14px;color:var(--texto2);min-height:36px}
+.seg button.on{background:var(--tarjeta);color:var(--texto);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.campo{width:100%;min-height:44px;padding:10px 12px;border-radius:11px;border:1px solid var(--linea);background:var(--tarjeta);font-size:16px}
+.campo:focus{border-color:var(--azulb);box-shadow:0 0 0 3px rgba(0,113,227,.2);outline:0}
+label.e{display:block;font-size:13px;font-weight:600;color:var(--texto2);margin:10px 0 5px}
+.cli{display:flex;gap:10px;align-items:center}
+.ava{width:40px;height:40px;border-radius:50%;background:var(--sazul);color:var(--azul);font-weight:700;display:grid;place-items:center;flex:none;font-size:14px}
+.link{color:var(--azul);font-weight:600;font-size:14px;padding:6px 4px;min-height:36px}
+.res{margin-top:6px;border-radius:12px;background:var(--tarjeta);box-shadow:0 8px 24px rgba(0,0,0,.12),0 0 0 1px rgba(0,0,0,.06);overflow:hidden}
+.res button{display:flex;width:100%;text-align:left;gap:10px;padding:10px 12px;border-top:1px solid var(--linea);align-items:center}
+.res button:first-child{border-top:0}
+.res .t{flex:1;min-width:0}.res .t b{display:block;font-size:14px;font-weight:600}.res .t small{color:var(--texto2);font-size:12px}
+.lin{display:grid;grid-template-columns:22px minmax(0,1fr) auto minmax(68px,auto);column-gap:8px;row-gap:3px;align-items:center;padding:7px 0;border-top:1px solid var(--linea)}
+.lin:first-of-type{border-top:0}
+.lin .nro{width:22px;height:22px;border-radius:50%;background:var(--sazul);color:var(--azul);font-size:11.5px;font-weight:700;display:grid;place-items:center;font-variant-numeric:tabular-nums;grid-row:1}
+.lin .ex{grid-column:4;grid-row:1;text-align:right;font-size:12px;font-weight:600;white-space:nowrap;align-self:start;padding-top:2px}
+.lin .nom{grid-column:2/4;font-size:13.5px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lin .b{grid-column:2;font-size:12.5px;color:var(--texto2);overflow:hidden;text-overflow:ellipsis}
+.lin .cant{grid-column:3}
+.lin.cero .nom{color:var(--rojo)}
+.lin .aviso0{grid-column:2/5;font-size:12px;font-weight:600;color:var(--rojo)}
+.lin .st{grid-column:4;text-align:right;font-size:14px}
+.tach{text-decoration:line-through;opacity:.7;margin-right:4px}
+.cant{display:flex;align-items:center;background:var(--campo);border-radius:10px}
+.cant button{width:32px;height:32px;font-size:18px;font-weight:600;color:var(--azul);display:grid;place-items:center}
+.cant button.bor{color:var(--rojo)}
+.cant input{width:36px;text-align:center;border:0;background:none;font-weight:600;font-size:16px;padding:0}
+.x{color:var(--rojo);font-size:13px;font-weight:600;padding:6px}
+.tot{display:flex;justify-content:space-between;padding:3px 0;font-size:14px}
+.tot.g{font-size:19px;font-weight:700;letter-spacing:-.02em;padding-top:8px;border-top:1px solid var(--linea);margin-top:6px}
+.pie{position:absolute;left:0;right:0;bottom:74px;padding:10px 14px;background:var(--vidrio);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--linea);display:flex;gap:10px;align-items:center;z-index:3}
+.pie .m{flex:none}.pie .m small{display:block;font-size:11.5px;color:var(--texto2)}.pie .m b{font-size:20px;letter-spacing:-.02em}
+.pie .btn{flex:1}
+.velo{position:absolute;inset:0;background:rgba(0,0,0,.35);z-index:8;display:flex;align-items:flex-end}
+.hoja{background:var(--tarjeta);width:100%;border-radius:20px 20px 0 0;padding:10px 16px calc(18px + env(safe-area-inset-bottom));max-height:88%;overflow-y:auto;animation:sube .22s ease-out}
+@keyframes sube{from{transform:translateY(40px);opacity:.4}}
+.hoja.fija{height:calc(100% - 24px);max-height:none}
+.asa{width:38px;height:5px;border-radius:3px;background:var(--linea);margin:2px auto 12px}
+.paso{display:flex;gap:10px;align-items:center;padding:9px 0;font-size:14.5px}
+.paso i{width:22px;height:22px;border-radius:50%;border:2px solid var(--linea);flex:none;display:grid;place-items:center;font-style:normal;font-size:12px;color:#fff}
+.paso.ok i{background:var(--verdeb);border-color:var(--verdeb)}
+.paso.go i{border-color:var(--azulb);border-top-color:transparent;animation:gira .7s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+.papel{background:#fff;color:#111;border-radius:6px;padding:16px 14px;font-size:12px;line-height:1.4;box-shadow:0 0 0 1px #e5e5ea;max-width:300px;margin:0 auto 12px}
+.papel h4{margin:0;text-align:center;font-size:13.5px}
+.papel .c{text-align:center}
+.papel hr{border:0;border-top:1px dashed #999;margin:8px 0}
+.papel .r{display:flex;justify-content:space-between;gap:6px}
+.papel svg{display:block;margin:8px auto;width:150px;height:150px}
+.grande{text-align:center;padding:8px 0 14px}
+.grande .ic{width:62px;height:62px;border-radius:50%;margin:0 auto 8px;display:grid;place-items:center;font-size:32px;color:#fff;background:var(--verdeb)}
+.grande .ic.a{background:#c97a00}
+.grande b{font-size:21px;letter-spacing:-.02em;display:block}
+.grande small{color:var(--texto2);font-size:13.5px}
+.toast{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);background:#1d1d1f;color:#fff;padding:10px 16px;border-radius:12px;font-size:13.5px;z-index:9;width:max-content;max-width:88%;text-align:center}
+.mut{color:var(--texto2);font-size:13px}
+.vacio{text-align:center;color:var(--texto2);padding:22px 10px;font-size:14px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--linea)}
+.sw:first-of-type{border-top:0}
+.sw small{display:block;color:var(--texto2);font-size:12.5px}
+
+/* ---------- Propuesta ---------- */
+.doc h1{font-size:clamp(30px,3.4vw,44px);line-height:1.06;margin:0 0 14px}
+.doc .lead{font-size:18px;line-height:1.5;color:var(--texto);margin:0 0 18px}
+.doc h3{font-size:22px;letter-spacing:-.02em;margin:38px 0 10px;line-height:1.2}
+.doc p,.doc li{font-size:16px;line-height:1.55}
+.doc .card{padding:18px 20px}
+.indice{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;margin-bottom:6px}
+.indice a{flex:none;font-size:13.5px;font-weight:600;color:var(--azul);text-decoration:none;background:var(--sazul);padding:6px 12px;border-radius:99px}
+.flujo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0}
+.nodo{background:var(--tarjeta);border-radius:14px;padding:12px;box-shadow:0 0 0 1px var(--linea);font-size:14px;position:relative}
+.nodo b{display:block;font-size:14.5px;margin-bottom:3px}
+.nodo small{color:var(--texto2);font-size:12.5px;line-height:1.4;display:block}
+.nodo.az{box-shadow:0 0 0 2px var(--azulb)}
+.nodo.vd{box-shadow:0 0 0 2px var(--verdeb)}
+.flecha{font-size:12.5px;color:var(--texto2);margin:2px 0 0}
+.esc{display:grid;gap:10px}
+.esc .card{margin:0;display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:start}
+.esc .card b{font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--linea);vertical-align:top}
+th{font-weight:600;color:var(--texto2);font-size:13px}
+.ctrl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ctrl div{background:var(--tarjeta);border-radius:14px;padding:12px 14px;box-shadow:0 0 0 1px var(--linea)}
+.ctrl b{display:block;font-size:15px;margin-bottom:2px}
+.ctrl span{font-size:14px;color:var(--texto2);line-height:1.45;display:block}
+pre{background:light-dark(#1d1d1f,#111);color:#f5f5f7;border-radius:12px;padding:14px;font-size:12.5px;line-height:1.5;margin:0}
+.cod{position:relative}
+.cod .cp{position:absolute;top:8px;right:8px;background:#3a3a3c;color:#fff;font-size:12px;font-weight:600;padding:5px 10px;border-radius:8px}
+.opc{display:grid;gap:10px}
+.opc .card{margin:0}
+.opc .rec{box-shadow:0 0 0 2px var(--azulb)}
+ol.q li{margin-bottom:8px}
+.pasos{display:grid;gap:8px}
+.pasos div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--linea)}
+.pasos b{font-size:14.5px}
+.nota{font-size:13px;color:var(--texto2)}
+@media(max-width:980px){
+ .docm{padding:0 2px}.docm h1{font-size:28px}.docm .flujo{grid-template-columns:1fr 1fr}
+ .docm .esc .card{grid-template-columns:1fr;gap:4px}.docm .ctrl{grid-template-columns:1fr}
+ .docm .pasos div{grid-template-columns:1fr;gap:2px}
+}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--linea)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--texto2);font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+ <div class="lado">
+  <div class="marco"><div class="pant" id="app">
+   <div class="top"><span data-nxv></span><div><b>FEL STG</b><small>Sucursal 017 · Demostración</small></div><span class="estado" id="est">En línea</span></div>
+   <div id="aviso"></div>
+   <div class="cuerpo" id="cuerpo"></div>
+   <div id="pie"></div>
+   <nav class="barra" id="barra"></nav>
+   <div id="capa"></div>
+  </div></div>
+  <div class="simul pc"><span>Simular:</span>
+   <div class="seg" style="margin:0;flex:1" id="simpc"></div>
+  </div>
+ </div>
+
+ <article class="doc" id="doc"></article>
+</div>
+
+<template id="tpldoc">
+ <h1>Facturar desde el teléfono, aunque se vaya la luz</h1>
+ <p class="lead">FEL STG es una app web para teléfono que consulta precios y descuentos de Diamante <b>solo en modo lectura</b>, certifica la factura con el certificador FEL por datos móviles y deja la venta lista para grabarse en Diamante. Diamante sigue siendo el sistema principal; nada se abre a internet.</p>
+ <nav class="indice scroll"><a href="#d-actual">Lo que hay hoy</a><a href="#d-como">Cómo funciona</a><a href="#d-luz">Sin luz</a><a href="#d-seg">Seguridad</a><a href="#d-sql">Usuario de lectura</a><a href="#d-graba">Regreso a Diamante</a><a href="#d-preg">Preguntas</a><a href="#d-plan">Piloto</a></nav>
+
+ <h3 id="d-actual">Lo que hay hoy en Diamante</h3>
+ <p>La pantalla «Facturas de contado» es un programa de escritorio de Windows (la ventana dice «No responde» en la captura). Depende de que la PC esté encendida y conectada a la red. Estos son los campos que el teléfono debe respetar:</p>
+ <div class="card scroll"><table class="stack"><thead><tr><th>Campo en Diamante</th><th>Ejemplo</th><th>En FEL STG</th></tr></thead><tbody>
+  <tr><td>Bodega</td><td>1</td><td>Fija por usuario y sucursal</td></tr>
+  <tr><td>Serie / Número</td><td>QN · 102782</td><td>Serie propia para el teléfono (p. ej. QM) para no chocar con la PC</td></tr>
+  <tr><td>Cliente</td><td>580 · Francisco Rosado</td><td>Búsqueda por código, nombre o NIT</td></tr>
+  <tr><td>NIT</td><td>CF</td><td>CF o NIT con nombre consultado</td></tr>
+  <tr><td>Vendedor</td><td>1 · Sala de Ventas</td><td>Sale del usuario que inicia sesión</td></tr>
+  <tr><td>Pago</td><td>Efectivo</td><td>Efectivo, tarjeta o transferencia, con cambio</td></tr>
+  <tr><td>Descto / Desc. Gl.</td><td>.00</td><td>Lista del cliente automática; descuento extra solo con PIN de supervisor</td></tr>
+  <tr><td>Producto, cantidad, precio</td><td>20.89 · 14 × 80.50</td><td>Búsqueda por código o nombre, con existencia</td></tr>
+  <tr><td>FEL / Contingencia</td><td>(vacío)</td><td>Autorización, serie y número del certificador; contingencia si no hay señal</td></tr>
+  <tr><td>OdeC, Lote, Ruta, Exención</td><td>(vacío)</td><td>Fuera del piloto; se agregan si se usan en contado</td></tr>
+ </tbody></table></div>
+ <p class="nota">Diamante ya tiene los campos FEL y Contingencia, así que ya trabaja con un certificador. FEL STG usaría el mismo certificador y el mismo NIT emisor, con una serie aparte.</p>
+
+ <h3 id="d-como">Cómo funciona</h3>
+ <div class="flujo">
+  <div class="nodo az"><b>Teléfono del vendedor</b><small>App web, usuario + PIN, teléfono autorizado</small></div>
+  <div class="nodo az"><b>Servidor FEL STG</b><small>Valida permisos, calcula precio, guarda bitácora</small></div>
+  <div class="nodo"><b>Puente de lectura</b><small>Pequeño programa dentro de la red de STG; solo sale, no abre puertos</small></div>
+  <div class="nodo vd"><b>Base de Diamante</b><small>Usuario de solo lectura, solo 4 vistas</small></div>
+ </div>
+ <p class="flecha">El teléfono nunca toca la base de datos. Pide al servidor; el servidor pregunta al puente; el puente lee las vistas autorizadas. Para certificar, el servidor habla con el certificador FEL con las credenciales que solo él guarda.</p>
+
+ <h3 id="d-luz">Qué pasa cuando se va la luz</h3>
+ <div class="esc">
+  <div class="card"><b>Solo la tienda sin luz</b><span>El servidor de Diamante sigue arriba (otra sede o con UPS). El teléfono consulta precios al momento y certifica por datos móviles. Todo normal.</span></div>
+  <div class="card"><b>Diamante también apagado</b><span>El teléfono usa la copia de precios y descuentos que bajó en la mañana (se renueva sola cada 15 min mientras hay conexión). Certifica normal por datos móviles. La venta queda «Por grabar» y entra a Diamante cuando vuelve la luz.</span></div>
+  <div class="card"><b>Sin señal de internet</b><span>Se emite en contingencia, como ya lo permite la SAT, y se certifica sola al volver la señal, dentro del plazo que fija la SAT (confirmarlo con el certificador).</span></div>
+ </div>
+ <p class="nota">Pruébalo en el teléfono de la izquierda con «Simular».</p>
+
+ <h3 id="d-seg">Seguridad: que no se filtre ni la información ni el acceso</h3>
+ <div class="ctrl">
+  <div><b>Cero puertos abiertos</b><span>La base de Diamante no se expone a internet. El puente hace una conexión saliente cifrada (túnel), como lo haría un navegador.</span></div>
+  <div><b>Solo lectura y solo lo necesario</b><span>Usuario de base de datos con permiso SELECT sobre 4 vistas: productos y precios, descuentos por cliente, clientes activos y existencias. Nada de costos, contabilidad ni planillas.</span></div>
+  <div><b>El teléfono no guarda secretos</b><span>Ni la clave de la base ni la del certificador viven en el teléfono. Solo un permiso temporal que vence.</span></div>
+  <div><b>Usuarios personales</b><span>Cada vendedor con su usuario y PIN; segundo factor para supervisores. Bloqueo a los 5 minutos sin uso.</span></div>
+  <div><b>Teléfonos autorizados</b><span>Gerencia aprueba cada teléfono y puede darlo de baja al instante si se pierde.</span></div>
+  <div><b>Permisos por rol</b><span>El vendedor no cambia precios. Un descuento fuera de la lista necesita el PIN del supervisor y queda registrado.</span></div>
+  <div><b>Bitácora completa</b><span>Quién consultó, facturó o anuló, cuándo y desde qué teléfono. Se puede revisar por día.</span></div>
+  <div><b>Límites de consulta</b><span>Un usuario no puede descargar la lista completa de clientes ni hacer miles de consultas; se bloquea y avisa.</span></div>
+ </div>
+
+ <h3 id="d-sql">El usuario de lectura que pediríamos</h3>
+ <p>Lo crea el encargado de Diamante, no nosotros. Así la empresa decide exactamente qué se ve. Ejemplo para MySQL o MariaDB (lo más común con Laravel); los nombres de tablas son de ejemplo y se ajustan a Diamante:</p>
+ <div class="cod"><button class="cp" data-cp="sql1">Copiar</button><pre id="sql1">-- 1. Vistas con solo lo necesario (sin costos)
+CREATE VIEW fel_productos AS
+  SELECT codigo, nombre, precio_venta, categoria, activo FROM productos WHERE activo = 1;
+CREATE VIEW fel_descuentos AS
+  SELECT cliente_codigo, categoria, porcentaje FROM listas_descuento;
+CREATE VIEW fel_clientes AS
+  SELECT codigo, nombre, nit, lista FROM clientes WHERE activo = 1;
+CREATE VIEW fel_existencias AS
+  SELECT bodega, producto_codigo, existencia FROM existencias;
+
+-- 2. Usuario que solo entra desde el puente y solo lee esas vistas
+CREATE USER 'fel_lectura'@'IP_DEL_PUENTE' IDENTIFIED BY '(clave larga que genera STG)';
+GRANT SELECT ON diamante.fel_productos   TO 'fel_lectura'@'IP_DEL_PUENTE';
+GRANT SELECT ON diamante.fel_descuentos  TO 'fel_lectura'@'IP_DEL_PUENTE';
+GRANT SELECT ON diamante.fel_clientes    TO 'fel_lectura'@'IP_DEL_PUENTE';
+GRANT SELECT ON diamante.fel_existencias TO 'fel_lectura'@'IP_DEL_PUENTE';
+ALTER USER 'fel_lectura'@'IP_DEL_PUENTE' WITH MAX_USER_CONNECTIONS 3;</pre></div>
+ <p class="nota">Si Diamante usa SQL Server, es lo mismo con CREATE LOGIN / CREATE USER y GRANT SELECT sobre las vistas. La clave nunca se manda por chat ni correo: se escribe directo en el puente.</p>
+
+ <h3 id="d-graba">Cómo regresa la venta a Diamante</h3>
+ <p>Con solo lectura no podemos escribir. La factura ya está certificada ante la SAT, pero Diamante la necesita para inventario, caja y cuentas. Tres caminos, de mejor a más sencillo:</p>
+ <div class="opc">
+  <div class="card rec"><b>Recomendado: tabla de entrada</b><p style="margin:4px 0 0">Una tabla nueva y aparte donde el usuario del puente solo puede insertar. Diamante (o un proceso nocturno) la lee y graba la factura con su serie. No toca ninguna tabla existente.</p></div>
+  <div class="card"><b>Si Diamante tiene API o importación</b><p style="margin:4px 0 0">El puente le entrega la venta por esa vía oficial. Ideal si el proveedor de Diamante la ofrece.</p></div>
+  <div class="card"><b>Mínimo para el piloto</b><p style="margin:4px 0 0">Reporte diario de ventas del teléfono (Excel) que caja ingresa en Diamante. Sin permisos de escritura.</p></div>
+ </div>
+
+ <h3 id="d-preg">Preguntas para la reunión</h3>
+ <ol class="q">
+  <li>¿Diamante es un programa de escritorio con base MySQL, MariaDB o SQL Server? ¿Qué versión? (La captura parece de escritorio; puede haber una parte web en Laravel.)</li>
+  <li>¿Dónde está el servidor de la base: en la tienda o en una oficina central? ¿Tiene UPS o planta? Esto decide si basta consultar en vivo o si hace falta la copia de precios.</li>
+  <li>¿Pueden crear el usuario de solo lectura sobre vistas, limitado a una sola IP?</li>
+  <li>¿Qué certificador FEL usan (Digifact, Infile u otro)? ¿Nos permiten una serie aparte para el teléfono?</li>
+  <li>¿Cómo prefieren que la venta entre a Diamante: tabla de entrada, API del proveedor o reporte diario?</li>
+  <li>¿Cuántos vendedores y teléfonos al inicio? ¿Imprimen ticket (impresora Bluetooth) o basta con WhatsApp y PDF?</li>
+  <li>¿Los descuentos son por cliente y por categoría, o también por producto o por volumen?</li>
+ </ol>
+
+ <h3 id="d-plan">Piloto propuesto</h3>
+ <div class="pasos">
+  <div><b>Semana 1</b><span>Vistas y usuario de lectura; instalar el puente en un equipo de la red de STG; revisión de seguridad con gerencia.</span></div>
+  <div><b>Semana 2</b><span>Precios y descuentos reales en el teléfono, facturando en el ambiente de pruebas del certificador.</span></div>
+  <div><b>Semana 3</b><span>Piloto real en Santa Elena con 2 teléfonos y serie propia; reporte diario a caja.</span></div>
+  <div><b>Semana 4</b><span>Grabado automático en Diamante (tabla de entrada) y cotizaciones.</span></div>
+ </div>
+ <p class="nota" style="margin-top:22px">Prototipo con datos de ejemplo tomados de la captura de Diamante. No se conecta a ningún sistema real ni certifica de verdad.</p>
+</template>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const Q=n=>'Q'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const CAT={PVC:'Cielo PVC',PER:'Perfilería',TOR:'Tornillería',TBY:'Tablayeso'};
+const PROD=[
+ ['20.89','Duela de PVC Fresno 5.95×0.25×7.5 mm (HM-3)',80.5,'PVC',342],
+ ['20.12','Duela de PVC Blanca 5.95 m',72,'PVC',410],
+ ['22.25','Cornisa Blanca PVC 8 mm × 5.95 m',40,'PVC',120],
+ ['22.10','Unión H PVC 5.95 m',32,'PVC',150],
+ ['13.28',"Canal Soporte de 12' (Cal. 22)",21.5,'PER',500],
+ ['13.9','Angular de Lámina 1" × 8\' (0.35)',7.5,'PER',860],
+ ['13.1',"Paral 3 5/8\" × 10' (Cal. 26)",28.5,'PER',640],
+ ['13.2',"Poste 3 5/8\" × 10' (Cal. 26)",31,'PER',590],
+ ['05.1.1','Ciento de Tornillo de 1/2" Punta Fina',9.5,'TOR',210],
+ ['05.3.4','Ciento de Tornillo 1" Punta Broca',14,'TOR',300],
+ ['05.12.12','Ciento de Tachuelón de 1"',23.5,'TOR',95],
+ ['11.1',"Tablayeso Regular 1/2\" 4'×8'",98,'TBY',260],
+ ['11.5',"Tablayeso Resistente a Humedad 1/2\" 4'×8'",135,'TBY',80],
+ ['15.2','Pasta para Tablayeso cubeta 4.5 gal',165,'TBY',44],
+ ['15.7',"Cinta de Papel 250'",34,'TBY',70]
+].map(([c,n,p,k,e])=>({c,n,p,k,e}));
+const CLI=[
+ {c:'CF017',n:'Consumidor final',nit:'CF',l:'General',d:{},cf:1},
+ {c:'580',n:'Francisco Rosado',nit:'CF',l:'General',d:{},tel:['5533 7788']},
+ {c:'214',n:'Constructora Las Flores, S.A.',nit:'8456721-3',l:'Contratista',d:{PVC:8,TBY:5},tel:['5521 4410','5400 1122']},
+ {c:'1032',n:'Ferretería El Remate',nit:'2931045-K',l:'Mayorista',d:{PVC:10,TOR:12,PER:6},tel:['5510 2030']},
+ {c:'771',n:'Instalaciones Petén',nit:'91023881',l:'Contratista',d:{PVC:5,PER:5}},
+ {c:'1188',n:'Comercial Santa Elena',nit:'580203-1',l:'General',d:{}},
+ {c:'1240',n:'María José Cú Chen',nit:'2548 71236 1701',l:'General',d:{},dpi:1}
+];
+const P=c=>PROD.find(p=>p.c===c), C=c=>CLI.find(x=>x.c===c);
+// Búsqueda integral: sin guiones, espacios, puntos ni tildes, mayúsculas iguales
+// Palabras sueltas en cualquier orden; tildes, ^, diéresis y mayúsculas no importan
+const palabras=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().split(/[^A-Z0-9Ñ.\/]+/).filter(Boolean);
+const coincide=(texto,q)=>{const t=palabras(texto).join(' '),w=palabras(q);return w.length>0&&w.every(x=>t.includes(x))};
+const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[\s\-.]/g,'');
+
+let S={vista:'inicio',modo:'normal',v:null,fac:[],cot:[],sig:102783,sigc:457,ver:null,docm:false};
+const nueva=(tipo='F')=>({tipo,cli:'CF017',nit:'CF',nom:'Consumidor final',lin:[],tels:[],pago:'Efectivo',rec:'',dx:0,q:''});
+// datos de ejemplo del día
+{
+ const mk=(h,cli,lin,pago,est)=>{const v=nueva();Object.assign(v,{cli,nit:C(cli).nit,nom:C(cli).n,lin,pago,tels:[...(C(cli).tel||[])]});return {...calc(v),v,h,n:S.sig++,est,uuid:uuid()}};
+ S.fac.push(mk('8:12 a. m.','1032',[{c:'05.1.1',q:20},{c:'13.9',q:40}],'Transferencia','grabada'));
+ S.fac.push(mk('9:40 a. m.','580',[{c:'20.89',q:14},{c:'22.25',q:3},{c:'13.28',q:2},{c:'13.9',q:8},{c:'05.1.1',q:5},{c:'05.12.12',q:1}],'Efectivo','grabada'));
+ S.fac.push(mk('10:05 a. m.','CF017',[{c:'15.7',q:2},{c:'15.2',q:1}],'Tarjeta','porgrabar'));
+ const c=nueva('C');Object.assign(c,{cli:'214',nit:C('214').nit,nom:C('214').n,tels:[...C('214').tel],lin:[{c:'20.89',q:120},{c:'22.25',q:30},{c:'13.28',q:40},{c:'15.2',q:60}]});
+ S.cot.push({...calc(c),v:c,n:S.sigc++,h:'Ayer 4:20 p. m.',cot:true});
+}
+function uuid(){const h=()=>Math.floor(Math.random()*65536).toString(16).toUpperCase().padStart(4,'0');return h()+h()+'-'+h()+'-'+h()+'-'+h()+'-'+h()+h()+h()}
+function pu(v,p){const d=(C(v.cli)?.d||{})[p.k]||0;return {d,u:+(p.p*(1-d/100)).toFixed(2)}}
+const enCarro=(v,c)=>v.lin.filter(l=>l.c===c).reduce((a,l)=>a+l.q,0);
+function faltan(v){return v.lin.map(l=>({l,p:P(l.c)})).filter(x=>x.l.q>x.p.e)}
+function calc(v){let bruto=0,tot=0;for(const l of v.lin){const p=P(l.c),{u}=pu(v,p);bruto+=p.p*l.q;tot+=u*l.q}
+ if(v.dx)tot=tot*(1-v.dx/100);tot=+tot.toFixed(2);return {bruto:+bruto.toFixed(2),tot,desc:+(bruto-tot).toFixed(2),iva:+(tot/1.12*.12).toFixed(2)}}
+
+// ---------- Íconos ----------
+const I={
+ inicio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+ fac:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
+ cot:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>',
+ mas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>'
+};
+
+// ---------- Render ----------
+function barra(){
+ const b=[['inicio','Inicio',I.inicio],['facturas','Facturas',I.fac],['nueva','',''],['cotiz','Cotizaciones',I.cot],['mas','Más',I.mas]];
+ $('#barra').innerHTML=b.map(([k,t,i])=>k==='nueva'?`<button data-go="nueva" aria-label="Nueva venta"><span class="mas">+</span></button>`:`<button data-go="${k}" class="${S.vista===k?'on':''}">${i}${t}</button>`).join('');
+}
+function estado(){
+ const e=$('#est'),a=$('#aviso');
+ if(S.modo==='normal'){e.className='estado';e.textContent='En línea';a.innerHTML=''}
+ if(S.modo==='sinluz'){e.className='estado a';e.textContent='Copia de precios';a.innerHTML='<div class="aviso">Diamante sin conexión. Precios y descuentos de la copia de hoy 6:00 a. m. Certificando por datos móviles.</div>'}
+ if(S.modo==='sinsenal'){e.className='estado r';e.textContent='Sin señal';a.innerHTML='<div class="aviso r">Sin internet. Las facturas se emiten en contingencia y se certifican solas al volver la señal.</div>'}
+ const segs=[['normal','Normal'],['sinluz','Sin luz'],['sinsenal','Sin señal']];
+ const h=segs.map(([k,t])=>`<button data-modo="${k}" class="${S.modo===k?'on':''}">${t}</button>`).join('');
+ $('#simpc').innerHTML=h;const m=$('#simm');if(m)m.innerHTML=h;
+}
+function render(){
+ barra();
+ const f={inicio,nueva:venta,ok:resultado,facturas,cotiz,mas}[S.vista],cu=$('#cuerpo'),st=cu.scrollTop;
+ cu.innerHTML=f();estado();
+ $('#pie').innerHTML=S.vista==='nueva'?pie():'';
+ espacio();cu.scrollTop=st;
+}
+// Espacio al final para que Productos pueda subir hasta arriba (la tarjeta del cliente sube, no se oculta)
+function espacio(){const sp=$('#esp'),p=$('#cprod'),cu=$('#cuerpo');if(!sp||!p)return;
+ const top=p.getBoundingClientRect().top-cu.getBoundingClientRect().top+cu.scrollTop-8;
+ sp.style.height=Math.max(0,cu.clientHeight-(cu.scrollHeight-top))+'px'}
+function subir(){const p=$('#cprod'),cu=$('#cuerpo');if(!p)return;
+ const top=p.getBoundingClientRect().top-cu.getBoundingClientRect().top+cu.scrollTop-8;
+ cu.scrollTo({top,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+function ir(v){S.vista=v;if(v==='nueva'&&!S.v)S.v=nueva();render();$('#cuerpo').scrollTop=0}
+
+function inicio(){
+ const hoy=S.fac.reduce((a,f)=>a+f.tot,0),pg=S.fac.filter(f=>f.est!=='grabada').length;
+ return `<h1>Buenos días</h1>
+ <div class="card" style="background:var(--sazul);box-shadow:none;color:var(--azul);font-size:13.5px;font-weight:500">Demostración con datos de ejemplo. No se conecta a Diamante ni certifica ante la SAT.</div>
+ <div class="kpis"><div class="kpi"><span>Facturado hoy</span><b class="num">${Q(hoy)}</b></div><div class="kpi"><span>Facturas</span><b class="num">${S.fac.length}</b></div></div>
+ <div class="card"><div class="fila2"><button class="btn" data-go="nueva">Nueva factura</button><button class="btn sec" data-nc>Nueva cotización</button></div></div>
+ <div class="card"><h2>Conexiones</h2><ul class="lst">
+  <li><div class="t"><b>Diamante (solo lectura)</b><small>${S.modo==='normal'?'Precios al momento':'Usando copia de 6:00 a. m.'}</small></div><span class="chip ${S.modo==='normal'?'v':'a'}">${S.modo==='normal'?'Conectado':'Copia'}</span></li>
+  <li><div class="t"><b>Certificador FEL</b><small>${S.modo==='sinsenal'?'Se certifica al volver la señal':'Por datos móviles'}</small></div><span class="chip ${S.modo==='sinsenal'?'r':'v'}">${S.modo==='sinsenal'?'Contingencia':'Listo'}</span></li>
+  <li><div class="t"><b>Por grabar en Diamante</b><small>Ventas del teléfono que aún no entran</small></div><span class="chip ${pg?'a':'v'}">${pg}</span></li>
+ </ul></div>
+ <div class="card"><h2>Últimas facturas <button class="link" data-go="facturas">Ver todas</button></h2><ul class="lst">${S.fac.slice(-3).reverse().map(filaF).join('')}</ul></div>`;
+}
+function filaF(f){
+ const ch=f.est==='grabada'?'<span class="chip v">Grabada</span>':f.est==='contingencia'?'<span class="chip r">Contingencia</span>':'<span class="chip a">Por grabar</span>';
+ return `<li><button class="t" style="text-align:left" data-verf="${f.n}"><b>${esc(f.v.nom)}${f.v.pedido?' <span class="chip a">Pedido</span>':''}</b><small>QM ${f.n} · ${f.h} · ${f.v.pago}</small></button><div style="text-align:right"><b class="num" style="font-size:14.5px">${Q(f.tot)}</b><br>${ch}</div></li>`;
+}
+function venta(){
+ const v=S.v,c=C(v.cli),k=calc(v),ds=Object.entries(c?.d||{});
+ const res=v.q.trim()?PROD.filter(p=>coincide(p.c+' '+p.n,v.q)).slice(0,6):[];
+ return `<div class="seg"><button data-tipo="F" class="${v.tipo==='F'?'on':''}">Factura</button><button data-tipo="C" class="${v.tipo==='C'?'on':''}">Cotización</button></div>
+ <div class="card"><h2>Cliente <button class="link" data-hoja="cli">Cambiar</button></h2>
+  <div class="cli"><div class="ava">${esc((v.nom||'?').split(/\s+/).filter(w=>/^[A-Za-zÁÉÍÓÚÑáéíóúñ]/.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?')}</div><div class="t" style="flex:1"><b style="display:block">${esc(v.nom)}</b><small class="mut">${c?'Código '+esc(c.c)+' · ':''}NIT ${esc(v.nit)}</small></div></div>
+  <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip z">Lista ${esc(c?.l||'General')}</span>${ds.map(([k2,p])=>`<span class="chip v">${CAT[k2]} −${p}%</span>`).join('')}</div>
+  ${c?.cf&&v.nit==='CF'?`<div class="fila2" style="margin-top:10px"><button class="btn sec" data-hoja="cli" data-foco="bcli">Poner NIT o DPI</button><button class="btn sec" data-hoja="cli" data-foco="cfnom">Solo nombre (CF)</button></div>`:''}
+  ${v.verif?`<div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--sambar);color:var(--naranja);font-size:13.5px;font-weight:500">Confirma con el cliente que el ${v.verif} y el nombre son correctos. Si no, toca «Cambiar».</div>`:''}
+  <label class="e" for="ntel">Teléfonos para WhatsApp</label>
+  ${v.tels.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${v.tels.map((t,i)=>`<span class="chip z" style="display:inline-flex;align-items:center;gap:4px;font-size:13px;padding:4px 4px 4px 10px">${esc(t)}<button data-qtel="${i}" aria-label="Quitar ${esc(t)}" style="width:26px;height:26px;border-radius:50%;color:var(--rojo);font-weight:700">×</button></span>`).join('')}</div>`:''}
+  <div style="display:flex;gap:8px"><input class="campo" id="ntel" inputmode="tel" placeholder="Agregar número (8 dígitos)" autocomplete="off"><button class="btn sec" style="width:auto" data-atel>Agregar</button></div>
+  <p class="mut" id="etel" style="margin:4px 0 0;color:var(--rojo)"></p>
+ </div>
+ <div class="card" id="cprod"><h2>Productos <small>${S.modo==='normal'?'<span style="color:var(--verde)">● Existencias en vivo</span> · ':'<span style="color:var(--naranja)">● Existencias de las 6:00 a. m.</span> · '}${v.lin.length} ${v.lin.length===1?'ítem':'ítems'}${v.lin.some(l=>l.q===0)?` <span style="color:var(--rojo)">(${v.lin.filter(l=>l.q===0).length} en 0)</span>`:''} · ${+v.lin.reduce((a,l)=>a+l.q,0).toFixed(3)} unid.</small></h2>
+  <input class="campo" id="bus" placeholder="Código o nombre, p. ej. 20.89 o duela" value="${esc(v.q)}" autocomplete="off" inputmode="search">
+  ${res.length?`<div class="res">${res.map(p=>{const {d,u}=pu(v,p);return `<button data-add="${p.c}"><div class="t"><b>${esc(p.n)}</b><small>${p.c} · ${(()=>{const r=+(p.e-enCarro(v,p.c)).toFixed(3);return `<span style="font-weight:600;color:${r<=0?'var(--rojo)':r<10?'var(--naranja)':'var(--verde)'}">${r<=0?'Sin existencia':r+' disponibles'}</span>`})()}${d?` · −${d}%`:''}</small></div><b class="num">${Q(u)}</b></button>`}).join('')}</div>`:''}
+  ${v.lin.length?v.lin.map((l,i)=>{const p=P(l.c),{d,u}=pu(v,p);const z=l.q===0;return `<div class="lin${z?' cero':''}"><span class="nro" ${z||l.q>p.e?'style="background:var(--srojo);color:var(--rojo)"':''}>${i+1}</span><b class="nom">${esc(p.n)}</b>${(()=>{const r=+(p.e-enCarro(v,p.c)).toFixed(3);return `<span class="ex num" style="color:${r<0?'var(--rojo)':r<10?'var(--naranja)':'var(--verde)'}">${r<0?'faltan '+(-r):'quedan '+r}</span>`})()}<span class="b num">${esc(p.c)} · ${d?`<span style="color:var(--verde);font-weight:600" title="Con descuento de ${d}%">${Q(u)}</span>`:Q(u)}</span><span class="cant"><button data-q="${i}" data-d="-1" aria-label="Menos" ${l.q<=0?'disabled style="opacity:.35"':''}>−</button><input class="num" data-qi="${i}" value="${l.q}" inputmode="decimal" aria-label="Cantidad ítem ${i+1}"><button data-q="${i}" data-d="1" aria-label="Más">+</button></span>${z?`<button class="x st" data-del="${i}">Quitar</button>`:`<b class="st num">${Q(u*l.q)}</b>`}${z?`<span class="aviso0">${v.tipo==='C'?'En 0: la cotización muestra solo el precio unitario':'En 0: no saldrá en la factura'}</span>`:''}</div>`}).join(''):`<div class="vacio">Busca por código o nombre, como en Diamante.</div>`}
+ </div>
+ ${v.lin.length?`<div class="card"><h2>${v.tipo==='F'?'Pago':'Resumen'}</h2>
+  ${v.tipo==='F'?`<div class="seg">${['Efectivo','Tarjeta','Transferencia'].map(x=>`<button data-pago="${x}" class="${v.pago===x?'on':''}">${x}</button>`).join('')}</div>
+  ${v.pago==='Efectivo'?`<label class="e" for="rec">Recibido</label><input class="campo num" id="rec" inputmode="decimal" placeholder="${Q(k.tot)}" value="${esc(v.rec)}"><div class="tot" style="margin-top:8px"><span>Cambio</span><b class="num" id="cambio">${cambio(v,k)}</b></div>`:v.pago==='Tarjeta'?`<p class="mut" style="margin:0">Cobrar en el POS de tarjeta y anotar los últimos 4 dígitos al grabar.</p>`:`<label class="e" for="bol">Número de boleta o referencia</label><input class="campo" id="bol" placeholder="Ej. 4587210">`}`:''}
+  <div style="margin-top:10px"><div class="tot"><span>Subtotal (precio de lista)</span><span class="num">${Q(k.bruto)}</span></div>
+  ${k.desc?`<div class="tot" style="color:var(--verde)"><span>Descuento del cliente${v.dx?` + ${v.dx}% autorizado`:''}</span><span class="num">−${Q(k.desc)}</span></div>`:''}
+  <div class="tot"><span class="mut">IVA incluido (12 %)</span><span class="num mut">${Q(k.iva)}</span></div>
+  <div class="tot g"><span>Total</span><span class="num">${Q(k.tot)}</span></div></div>
+  <button class="link" data-hoja="dx" style="margin-top:6px">Descuento adicional (requiere supervisor)</button>
+ </div>`:''}${v.pedido?`<div class="card" style="background:var(--sambar);box-shadow:none;color:var(--naranja);font-size:13.5px;font-weight:500">Pedido autorizado por ${esc(v.pedido.por)} a las ${esc(v.pedido.h)}. Se puede facturar aunque la existencia quede en negativo.</div>`:''}<div id="esp"></div>`;
+}
+function cambio(v,k){const r=parseFloat(String(v.rec).replace(/[^\d.]/g,''));return isNaN(r)?'—':r<k.tot?'Falta '+Q(k.tot-r):Q(r-k.tot)}
+function pie(){
+ const v=S.v,k=calc(v);
+ return `<div class="pie"><div class="m"><small>Total</small><b class="num">${Q(k.tot)}</b></div><button class="btn ${v.tipo==='F'?'':'ok'}" data-fin ${v.lin.some(l=>l.q>0)?'':'disabled'}>${v.tipo==='F'?(S.modo==='sinsenal'?'Emitir en contingencia':'Certificar factura'):'Guardar cotización'}</button></div>`;
+}
+function qr(seed){
+ let x=0;for(const ch of seed)x=(x*31+ch.charCodeAt(0))>>>0;const r=()=>(x=(x*1103515245+12345)>>>0)/4294967296;
+ const n=25,c=[];const fz=(i,j)=>(i<8&&j<8)||(i<8&&j>n-9)||(i>n-9&&j<8);
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(!fz(i,j)&&r()>.5)c.push(`<rect x="${j}" y="${i}" width="1" height="1"/>`);
+ const f=(a,b)=>`<rect x="${b}" y="${a}" width="7" height="7" fill="none" stroke="#000" stroke-width="1" transform="translate(.5 .5) scale(.857)"/><rect x="${b+2}" y="${a+2}" width="3" height="3"/>`;
+ return `<svg viewBox="-1 -1 27 27"><rect x="-1" y="-1" width="27" height="27" fill="#fff"/><g fill="#000">${c.join('')}<rect x="0" y="0" width="7" height="7"/><rect x="1" y="1" width="5" height="5" fill="#fff"/><rect x="2" y="2" width="3" height="3"/><rect x="18" y="0" width="7" height="7"/><rect x="19" y="1" width="5" height="5" fill="#fff"/><rect x="20" y="2" width="3" height="3"/><rect x="0" y="18" width="7" height="7"/><rect x="1" y="19" width="5" height="5" fill="#fff"/><rect x="2" y="20" width="3" height="3"/></g></svg>`;
+}
+function papel(f,cot){
+ const v=f.v;
+ return `<div class="papel"><h4>Sistemas Técnicos de Guatemala, S.A.</h4><div class="c">Sucursal 017 · Santa Elena, Petén<br>NIT emisor: (de la empresa)</div><hr>
+ <div class="c"><b>${cot?'COTIZACIÓN COT-'+f.n:'FACTURA ELECTRÓNICA'}</b>${cot?'<br>Válida 8 días':`<br>Serie QM · Número ${f.n}<br>Autorización:<br>${f.uuid}`}</div><hr>
+ <div>Fecha: 18/12/2026 ${f.h}<br>NIT: ${esc(v.nit)}<br>Nombre: ${esc(v.nit==='CF'&&v.nom==='Consumidor final'?'CONSUMIDOR FINAL':v.nom.toUpperCase())}${!cot?`<br>Pago: ${v.pago}`:''}</div><hr>
+ ${v.lin.filter(l=>cot||l.q>0).map(l=>{const p=P(l.c),{u}=pu(v,p);return `<div>${esc(p.n)}</div><div class="r">${l.q===0?`<span>Precio unitario</span><span>${Q(u)}</span>`:`<span>${l.q} × ${Q(u)}</span><span>${Q(u*l.q)}</span>`}</div>`}).join('')}<hr>
+ ${f.desc?`<div class="r"><span>Descuento aplicado</span><span>−${Q(f.desc)}</span></div>`:''}
+ <div class="r"><b>TOTAL</b><b>${Q(f.tot)}</b></div><div class="r"><span>IVA incluido</span><span>${Q(f.iva)}</span></div>
+ ${cot?'':`${f.est==='contingencia'?'<hr><div class="c"><b>Documento en contingencia</b><br>Se certificará al restablecer la conexión</div>':`${qr(f.uuid)}<div class="c">Frases y régimen según el XML certificado<br>Certificador: (el que usa STG)</div>`}`}
+ <hr><div class="c" style="color:#888">Documento de ejemplo · prototipo</div></div>`;
+}
+function resultado(){
+ const f=S.ver,cot=f.cot,cont=f.est==='contingencia';
+ return `<div class="grande"><div class="ic ${cont?'a':''}">${cont?'!':'✓'}</div><b>${cot?'Cotización guardada':cont?'Emitida en contingencia':'Factura certificada'}</b><small style="display:block;color:var(--naranja);font-weight:600">Demostración: no se envió a la SAT</small><small>${cot?'COT-'+f.n+' · '+esc(f.v.nom):cont?'Se certificará sola al volver la señal':'Serie QM · '+f.n+' · '+Q(f.tot)}</small></div>
+ <div class="card"><h2>Enviar por WhatsApp <small>máx. 5 por número</small></h2>
+  ${f.v.tels.length?f.v.tels.map(t=>{const n=(f.env||{})[t]||0;return `<div class="sw"><div><b class="num">${esc(t)}</b><small style="${n>=5?'color:var(--rojo)':''}">${n>=5?'Límite de 5 envíos alcanzado':n?`Enviado ${n} de 5`:'Sin enviar'}</small></div><button class="btn ok" style="width:auto" data-wa="${esc(t)}" ${n>=5?'disabled':''}>${n?'Reenviar':'Enviar'}</button></div>`}).join(''):'<p class="mut" style="margin:0 0 6px">El cliente no tiene teléfono guardado.</p>'}
+  ${(f.log||[]).length?`<label class="e">Envíos registrados</label><ul class="lst">${f.log.slice().reverse().map(x=>`<li><div class="t"><b class="num">${esc(x.t)}</b><small>${esc(x.h)} · vendedor1</small></div><span class="chip v">Enviado</span></li>`).join('')}</ul>`:''}
+  <div style="display:flex;gap:8px;margin-top:8px"><input class="campo" id="wtel" inputmode="tel" placeholder="Otro número (8 dígitos)" autocomplete="off"><button class="btn sec" style="width:auto" data-wanew>Enviar</button></div>
+ </div>
+ ${papel(f,cot)}
+ <div class="card"><div class="fila2"><button class="btn sec" data-toast="Imprimiendo en la impresora Bluetooth (simulado)">Imprimir ticket</button><button class="btn sec" data-toast="PDF listo para compartir (simulado)">Compartir PDF</button></div>
+ ${cot?`<button class="btn" style="margin-top:10px" data-facturar="${f.n}">Convertir en factura</button>`:`<button class="btn sec" style="margin-top:10px" data-acot>Copiar productos a una cotización</button>`}
+ ${f.v.pedido?`<p class="mut" style="margin:10px 0 0">Pedido autorizado por ${esc(f.v.pedido.por)} (${esc(f.v.pedido.h)}): ${esc(f.v.pedido.m)}. La existencia quedó en negativo y se repone con la compra.</p>`:''}</div>
+ <button class="btn" data-go="nueva" data-limpia>Nueva venta</button>`;
+}
+function facturas(){
+ const t=S.fac.reduce((a,f)=>a+f.tot,0),by=k=>S.fac.filter(f=>f.v.pago===k).reduce((a,f)=>a+f.tot,0);
+ return `<h1>Facturas de hoy</h1>
+ <div class="kpis"><div class="kpi"><span>Total</span><b class="num">${Q(t)}</b></div><div class="kpi"><span>Efectivo en caja</span><b class="num">${Q(by('Efectivo'))}</b></div></div>
+ <div class="card"><ul class="lst">${S.fac.slice().reverse().map(filaF).join('')}</ul></div>
+ <div class="card"><h2>Cierre de caja</h2><div class="tot"><span>Efectivo</span><span class="num">${Q(by('Efectivo'))}</span></div><div class="tot"><span>Tarjeta</span><span class="num">${Q(by('Tarjeta'))}</span></div><div class="tot"><span>Transferencia</span><span class="num">${Q(by('Transferencia'))}</span></div><button class="btn sec" style="margin-top:10px" data-toast="Reporte del día listo para caja (simulado)">Enviar reporte a caja</button></div>`;
+}
+function cotiz(){
+ return `<h1>Cotizaciones</h1>
+ <div class="card"><button class="btn" data-nc>Nueva cotización</button></div>
+ <div class="card"><ul class="lst">${S.cot.slice().reverse().map(c=>`<li><button class="t" style="text-align:left" data-verc="${c.n}"><b>${esc(c.v.nom)}</b><small>COT-${c.n} · ${c.h} · ${c.v.lin.length} líneas</small></button><div style="text-align:right"><b class="num">${Q(c.tot)}</b><br><button class="link" data-facturar="${c.n}">Facturar</button></div></li>`).join('')}</ul></div>`;
+}
+function mas(){
+ return `<h1>Más</h1>
+ <div class="card"><div class="cli"><div class="ava">V1</div><div><b>vendedor1</b><br><small class="mut">Vendedor · Sala de Ventas · Bodega 1</small></div></div></div>
+ <div class="card"><h2>Seguridad de esta cuenta</h2>
+  <div class="sw"><div><b>Este teléfono está autorizado</b><small>Aprobado por gerencia el 18/12/2026</small></div><span class="chip v">Activo</span></div>
+  <div class="sw"><div><b>Bloqueo automático</b><small>Pide el PIN tras 5 minutos sin uso</small></div><span class="chip">5 min</span></div>
+  <div class="sw"><div><b>Permisos</b><small>Facturar y cotizar. No cambia precios.</small></div><span class="chip z">Vendedor</span></div>
+  <div class="sw"><div><b>Copia de precios</b><small>Cifrada en el teléfono; se borra al cerrar sesión</small></div><span class="chip">6:00 a. m.</span></div>
+ </div>
+ <div class="card"><h2>Simular</h2><div class="seg" id="simm" style="margin:0"></div><p class="mut" style="margin:8px 0 0">Prueba cómo responde la app si se va la luz o la señal.</p></div>
+ <div class="card"><button class="btn sec" data-docm>${S.docm?'Ocultar':'Ver'} propuesta para gerencia</button></div>
+ ${S.docm?`<div class="docm doc">${$('#tpldoc').innerHTML}</div>`:''}
+ <button class="btn sec" style="color:var(--rojo)" data-toast="Sesión cerrada (simulado)">Cerrar sesión</button>`;
+}
+
+// ---------- Hojas ----------
+function hoja(h,cls=''){$('#capa').innerHTML=h?`<div class="velo" data-cierra><div class="hoja ${cls}" role="dialog"><div class="asa"></div>${h}</div></div>`:'';}
+function resCli(q=''){
+ const n=norm(q),l=n?CLI.filter(c=>coincide(c.c+' '+c.n,q)||norm(c.nit).includes(n)||norm(c.c+c.n).includes(n)):CLI;
+ const esDpi=/^\d{13}$/.test(n),esNit=!esDpi&&/^\d{3,11}[0-9K]$/.test(n),letras=/[A-Z]/.test(n.replace(/K$/,''));
+ let falta='';
+ if(n&&!l.length){
+  falta=`<div class="card" style="margin:8px 0 0;background:var(--campo);box-shadow:none"><b style="display:block">No está en Diamante</b><small class="mut">Se buscó «${esc(q)}» con y sin guion.</small>
+  ${esDpi?`<button class="btn" style="margin-top:10px" data-idq="DPI">Facturar con DPI ${esc(q)}</button>`:''}
+  ${esNit?`<button class="btn" style="margin-top:10px" data-idq="NIT">Facturar a NIT ${esc(n.slice(0,-1)+'-'+n.slice(-1))} · consultar SAT</button>`:''}
+  ${letras?`<button class="btn sec" style="margin-top:10px" data-cfn="${esc(q)}">CF a nombre de «${esc(q)}»</button>`:''}</div>`;
+ }
+ return `${l.length?`<ul class="lst" style="margin-top:6px" id="lcli">${l.map(c=>`<li><button class="t" style="text-align:left" data-cli="${c.c}"><b>${esc(c.n)}</b><small>${esc(c.c)} · ${c.dpi?'DPI':'NIT'} ${esc(c.nit)} · Lista ${esc(c.l)}</small></button></li>`).join('')}</ul>`:''}${falta}`;
+}
+function hojaCli(foco='bcli'){
+ hoja(`<h2>Cliente</h2><input class="campo" id="bcli" placeholder="Nombre, código, NIT o DPI (con o sin guion)" autocomplete="off">
+ <div id="rcli">${resCli('')}</div>
+ <label class="e" for="cfnom">CF a nombre del cliente</label><div style="display:flex;gap:8px"><input class="campo" id="cfnom" placeholder="Nombre que pide el cliente"><button class="btn" style="width:auto" data-cfn2>Usar CF</button></div>
+ <p class="mut" style="margin:6px 0 0">El código CF017 solo da la lista de precios de CF de la sucursal 017. Puedes poner NIT o DPI, o dejar CF y cambiar solo el nombre.</p>`,'fija');
+ setTimeout(()=>$('#'+foco)?.focus(),50);
+}
+function hojaFalta(cot){
+ const fl=faltan(S.v);
+ hoja(`<h2>${cot?'Cotización COT-'+cot+': ':''}sin existencia suficiente</h2><p class="mut" style="margin-top:0">Revisado en Diamante, bodega 1.</p>
+ <ul class="lst">${fl.map(({l,p})=>`<li><div class="t"><b>${esc(p.n)}</b><small>${esc(p.c)} · pide ${l.q}, hay ${Math.max(p.e,0)}</small></div><span class="chip r">Faltan ${+(l.q-Math.max(p.e,0)).toFixed(3)}</span></li>`).join('')}</ul>
+ <button class="btn sec" style="margin-top:12px" data-ajusta>Ajustar a lo disponible</button>
+ <button class="btn" style="margin-top:8px" data-pedir>Hacer pedido (pide autorización)</button>
+ <p class="mut" style="margin:8px 0 0">Con el pedido autorizado se factura completo y la existencia queda en negativo, como hoy en Diamante.</p>`);
+}
+function hojaPedido(){
+ hoja(`<h2>Pedido con autorización</h2>
+ <label class="e" for="pmot">Motivo</label><input class="campo" id="pmot" placeholder="Ej. llega mercadería el lunes">
+ <button class="btn" style="margin-top:12px" data-pedenv>Enviar al supervisor</button>
+ <label class="e" for="ppin" style="margin-top:16px">O autoriza aquí con PIN del supervisor</label><div style="display:flex;gap:8px"><input class="campo" id="ppin" type="password" inputmode="numeric" maxlength="6" placeholder="4 a 6 dígitos"><button class="btn sec" style="width:auto" data-pedpin>Autorizar</button></div>
+ <p id="perr" style="color:var(--rojo);font-size:13px;margin:6px 0 0"></p>`);
+ setTimeout(()=>$('#pmot')?.focus(),50);
+}
+function hojaCero(){
+ const z=S.v.lin.filter(l=>l.q===0);
+ hoja(`<h2>${z.length===1?'1 producto está en 0':z.length+' productos están en 0'}</h2><p class="mut" style="margin-top:0">La SAT no acepta líneas en 0, así que no saldrán en la factura.</p>
+ <ul class="lst">${z.map(l=>`<li><div class="t"><b>${esc(P(l.c).n)}</b><small>${esc(l.c)}</small></div><span class="chip r">0</span></li>`).join('')}</ul>
+ <button class="btn" style="margin-top:12px" data-quita0>Quitarlos y certificar</button>
+ <button class="btn sec" style="margin-top:8px" data-cierra0>Revisar cantidades</button>`);
+}
+function hojaDx(){
+ hoja(`<h2>Descuento adicional</h2><p class="mut" style="margin-top:0">Fuera de la lista del cliente. Queda en la bitácora con el nombre del supervisor.</p>
+ <label class="e" for="dxp">Porcentaje</label><input class="campo" id="dxp" inputmode="decimal" value="${S.v.dx||''}" placeholder="Ej. 3">
+ <label class="e" for="dxpin">PIN del supervisor</label><input class="campo" id="dxpin" type="password" inputmode="numeric" maxlength="6" placeholder="4 a 6 dígitos">
+ <p id="dxe" style="color:var(--rojo);font-size:13px;margin:6px 0 0"></p>
+ <button class="btn" style="margin-top:12px" data-dxok>Autorizar</button>`);
+}
+function procesar(){
+ const v=S.v,k=calc(v);
+ if(v.tipo==='C'){const c={...k,v,n:S.sigc++,h:hora(),cot:true};S.cot.push(c);S.ver=c;S.v=null;hoja('');ir('ok');return}
+ const cont=S.modo==='sinsenal';
+ const pasos=cont?['Guardando en el teléfono','Asignando número de contingencia','Preparando comprobante']:[S.modo==='sinluz'?'Validando precios con la copia de 6:00 a. m.':'Validando precios y descuentos con Diamante','Certificando con el certificador FEL','Dejando la venta lista para Diamante'];
+ hoja(`<h2>${cont?'Emitiendo en contingencia':'Certificando factura'}</h2>${pasos.map((p,i)=>`<div class="paso" id="p${i}"><i></i>${p}</div>`).join('')}`);
+ $('#capa .velo').removeAttribute('data-cierra');
+ let i=0;const paso=()=>{if(i>0){const e=$('#p'+(i-1));e.className='paso ok';e.querySelector('i').textContent='✓'}
+  if(i<pasos.length){$('#p'+i).className='paso go';i++;setTimeout(paso,550)}
+  else setTimeout(()=>{const f={...k,v,n:S.sig++,h:hora(),est:cont?'contingencia':'porgrabar',uuid:uuid()};for(const l of v.lin)P(l.c).e=+(P(l.c).e-l.q).toFixed(3);S.fac.push(f);S.ver=f;S.v=null;hoja('');ir('ok')},300)};
+ paso();
+}
+function hora(){const d=new Date();let h=d.getHours(),m=String(d.getMinutes()).padStart(2,'0');const ap=h<12?'a. m.':'p. m.';h=h%12||12;return `${h}:${m} ${ap}`}
+function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());const e=document.createElement('div');e.className='toast';e.textContent=t;$('#app').appendChild(e);setTimeout(()=>e.remove(),2200)}
+
+// ---------- Eventos ----------
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button,[data-cierra]');if(!b)return;const d=b.dataset;
+ if('cierra' in d&&e.target===b){hoja('');return}
+ if(d.go){if('limpia' in d)S.v=null;ir(d.go)}
+ else if('nc' in d){S.v=nueva('C');ir('nueva')}
+ else if(d.modo){S.modo=d.modo;render()}
+ else if(d.tipo){S.v.tipo=d.tipo;render()}
+ else if(d.add){const l=S.v.lin.find(x=>x.c===d.add);l?l.q++:S.v.lin.push({c:d.add,q:1});S.v.q='';render()}
+ else if(d.q){const l=S.v.lin[+d.q];l.q=Math.max(0,+(l.q+ +d.d).toFixed(3));render()}
+ else if(d.del){S.v.lin.splice(+d.del,1);render()}
+ else if(d.pago){S.v.pago=d.pago;render()}
+ else if(d.hoja==='cli')hojaCli(d.foco);
+ else if(d.hoja==='dx')hojaDx();
+ else if(d.cli){const c=C(d.cli);Object.assign(S.v,{cli:c.c,nit:c.nit,nom:c.n,tels:[...(c.tel||[])],verif:''});hoja('');render();subir()}
+ else if('atel' in d){const e=$('#ntel'),n=e.value.replace(/\D/g,'');if(n.length!==8){$('#etel').textContent='El número debe tener 8 dígitos.';e.focus();return}
+  const t=n.slice(0,4)+' '+n.slice(4);if(S.v.tels.includes(t)){$('#etel').textContent='Ese número ya está agregado.';return}S.v.tels.push(t);render()}
+ else if(d.qtel){S.v.tels.splice(+d.qtel,1);render()}
+ else if(d.wa||'wanew' in d){const f=S.ver;f.env=f.env||{};let t=d.wa;
+  if(!t){const n=$('#wtel').value.replace(/\D/g,'');if(n.length!==8){toast('El número debe tener 8 dígitos');return}t=n.slice(0,4)+' '+n.slice(4);if(!f.v.tels.includes(t))f.v.tels.push(t);const cc=C(f.v.cli);if(cc&&!cc.cf){cc.tel=cc.tel||[];if(!cc.tel.includes(t))cc.tel.push(t)}}
+  const k=f.env[t]||0;if(k>=5){toast('Límite de 5 envíos a '+t+' para este documento');render();return}
+  f.env[t]=k+1;(f.log=f.log||[]).push({t,h:hora()});render();toast(f.env[t]>=5?'Enviado (simulado). Llegaste al límite de 5 envíos a '+t:'Enviado por WhatsApp a '+t+' (simulado) · '+f.env[t]+' de 5')}
+ else if(d.idq){const n=norm($('#bcli').value),nit=d.idq==='NIT'?n.slice(0,-1)+'-'+n.slice(-1):$('#bcli').value.trim();b.textContent='Consultando…';
+  setTimeout(()=>{Object.assign(S.v,{cli:'CF017',nit,nom:(d.idq==='NIT'?'Nombre según SAT':'Nombre según RENAP')+' (ejemplo)',verif:d.idq});hoja('');render()},700)}
+ else if(d.cfn!==undefined||'cfn2' in d){const nom=(d.cfn??$('#cfnom').value).trim();if(!nom){$('#cfnom').focus();return}Object.assign(S.v,{cli:'CF017',nit:'CF',nom,verif:''});hoja('');render();subir()}
+ else if('dxok' in d){const p=parseFloat($('#dxp').value),pin=$('#dxpin').value;if(!(p>0&&p<=15)){$('#dxe').textContent='Máximo 15 % para este rol.';return}if(!/^\d{4,6}$/.test(pin)){$('#dxe').textContent='PIN de supervisor requerido.';return}S.v.dx=p;hoja('');render();toast('Descuento autorizado y registrado')}
+ else if('fin' in d){if(S.v.tipo==='F'&&S.v.lin.some(l=>l.q===0)){hojaCero();return}if(S.v.tipo==='F'&&!S.v.pedido&&faltan(S.v).length){hojaFalta();return}if(S.v.tipo==='F'&&S.v.pago==='Efectivo'){const k=calc(S.v),r=parseFloat(String(S.v.rec).replace(/[^\d.]/g,''));if(!isNaN(r)&&r<k.tot){toast('El efectivo recibido no cubre el total');return}}if(S.v.tipo==='F'&&S.v.nit==='CF'&&calc(S.v).tot>=2500){toast('Desde Q2,500 la SAT pide NIT o DPI del cliente. Toca «Cambiar».');return}procesar()}
+ else if(d.verf){S.ver=S.fac.find(f=>f.n===+d.verf);ir('ok')}
+ else if(d.verc){S.ver=S.cot.find(c=>c.n===+d.verc);ir('ok')}
+ else if(d.facturar){const c=S.cot.find(x=>x.n===+d.facturar);S.v={...structuredClone(c.v),tipo:'F',q:'',pedido:null};ir('nueva');if(faltan(S.v).length)hojaFalta(c.n)}
+ else if('acot' in d){const f=S.ver;S.v={...structuredClone(f.v),tipo:'C',q:'',pedido:null,rec:''};ir('nueva')}
+ else if('ajusta' in d){S.v.lin=S.v.lin.filter(l=>P(l.c).e>0);for(const l of S.v.lin){const e=P(l.c).e;if(l.q>e)l.q=e}hoja('');render()}
+ else if('pedir' in d){hojaPedido()}
+ else if('quita0' in d){S.v.lin=S.v.lin.filter(l=>l.q>0);hoja('');render();$('[data-fin]')?.click()}
+ else if('cierra0' in d){hoja('')}
+ else if('pedpin' in d){const pin=$('#ppin').value,m=$('#pmot').value.trim();if(!m){$('#perr').textContent='Escribe el motivo del pedido.';return}if(!/^\d{4,6}$/.test(pin)){$('#perr').textContent='PIN de supervisor requerido.';return}S.v.pedido={por:'supervisor1',h:hora(),m};hoja('');render()}
+ else if('pedenv' in d){const m=$('#pmot').value.trim();if(!m){$('#perr').textContent='Escribe el motivo del pedido.';return}b.disabled=true;b.textContent='Esperando autorización…';setTimeout(()=>{S.v.pedido={por:'supervisor1',h:hora(),m};hoja('');render()},1600)}
+ else if(d.toast)toast(d.toast);
+ else if('docm' in d){S.docm=!S.docm;render()}
+ else if(d.cp){const t=$('#'+d.cp).textContent;navigator.clipboard?.writeText(t).then(()=>{b.textContent='Copiado'},()=>{b.textContent='No se pudo'})}
+});
+document.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.id==='bus'){S.v.q=t.value;const pos=t.selectionStart;render();const n=$('#bus');n.focus();n.setSelectionRange(pos,pos)}
+ else if(t.id==='rec'){S.v.rec=t.value;$('#cambio').textContent=cambio(S.v,calc(S.v))}
+ else if(t.id==='bcli'){$('#rcli').innerHTML=resCli(t.value)}
+});
+document.addEventListener('change',e=>{
+ const t=e.target;if(t.dataset.qi){const q=parseFloat(t.value);if(q>=0)S.v.lin[+t.dataset.qi].q=q;render()}
+});
+document.addEventListener('focusin',e=>{if(e.target.id==='bus'){const p=$('#cprod'),cu=$('#cuerpo');if(p&&p.getBoundingClientRect().top-cu.getBoundingClientRect().top>20)subir()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='bus'){const f=document.querySelector('[data-add]');f&&f.click()}});
+
+if(!matchMedia('(max-width:980px)').matches)$('#doc').innerHTML=$('#tpldoc').innerHTML;
+render();
+}
+</script>
+</body>
+</html>
