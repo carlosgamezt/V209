@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="utf-8"><script src="apple/tema.js?v=588"></script><script src="apple/nx-volver.js?v=676"></script>
+<meta charset="utf-8"><script src="apple/tema.js?v=588"></script><script src="apple/nx-volver.js?v=676"></script><script src="config.js"></script><script src="supabase.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f5f5f7">
 <link rel="icon" href="icon-192.png?v=424"><link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -301,6 +301,25 @@ ALTER USER 'fel_lectura'@'IP_DEL_PUENTE' WITH MAX_USER_CONNECTIONS 3;</pre></div
 </template>
 
 <script>
+/* v694 · Consulta REAL de NIT (SAT) y DPI (RENAP) por Digifact de PRUEBAS, con la sesión de NEXA.
+   Usa la función de facturación de prueba ya publicada de Pisos o Restaurantes (la empresa debe tener FEL de pruebas activa).
+   No usa claves nuevas ni cambia permisos: el servidor valida la sesión, la empresa y el permiso de certificar. */
+const FX={};
+async function fxIni(){if(FX.fn)return FX;const cfg=window.PA_CONFIG;if(!cfg||!window.supabase)throw new Error('No se pudo cargar la conexión. Recarga la página.');
+  FX.sb=FX.sb||window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+  const{data:{session}}=await FX.sb.auth.getSession();if(!session)throw new Error('Para consultar el NIT real, entra primero a NEXA con tu usuario y vuelve aquí.');
+  let r=await FX.sb.schema('api').rpc('mi_contexto');if(r.error&&/CORE_SESION_NO_VIVA/.test(r.error.message||'')){await FX.sb.auth.refreshSession().catch(()=>{});r=await FX.sb.schema('api').rpc('mi_contexto')}
+  if(r.error)throw new Error('Tu sesión de NEXA se cerró. Entra de nuevo y vuelve aquí.');
+  const emps=(r.data&&r.data.empresas)||[],tiene=(e,m)=>(e.modulos||[]).some(x=>x&&x.modulo===m)&&(e.roles||[]).some(x=>String(x).startsWith(m+'.'));
+  const lee=k=>{try{return localStorage.getItem(k)}catch(_){return null}};
+  for(const[m,fn,k]of[['pisos','pisos-fel','pisos.emp'],['restaurante','restaurante-fel','mesa.emp']]){const l=emps.filter(e=>tiene(e,m));if(!l.length)continue;const pref=lee(k);const e=l.find(x=>x.id===pref)||l[0];
+    try{const q=await FX.sb.functions.invoke(fn,{body:{accion:'estado',empresa:e.id}});if(!q.error&&q.data&&q.data.habilitado!==false&&q.data.puedeCertificar!==false){FX.fn=fn;FX.emp=e.id;FX.nom=e.nombre||e.nombre_comercial||'';return FX}}catch(_){}}
+  throw new Error('Tu usuario no tiene una empresa con facturación de pruebas activa (Pisos o Restaurantes) para hacer la consulta.')}
+async function fxConsultar(tipo,num){await fxIni();const body=tipo==='NIT'?{accion:'nit',empresa:FX.emp,nit:num}:{accion:'cui',empresa:FX.emp,cui:num};
+  const r=await FX.sb.functions.invoke(FX.fn,{body});if(r.error){let m='No se pudo consultar. Intenta de nuevo.';try{const j=await r.error.context.json();if(j&&j.error)m=j.error}catch(_){}throw new Error(m)}
+  if(r.data&&r.data.ok===false)throw new Error(r.data.error||'No se pudo consultar.');return (r.data&&r.data.nombre)||''}
+</script>
+<script>
 {
 const $=s=>document.querySelector(s);
 const Q=n=>'Q'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -399,7 +418,7 @@ function ir(v){S.vista=v;if(v==='nueva'&&!S.v)S.v=nueva();render();$('#cuerpo').
 function inicio(){
  const hoy=S.fac.reduce((a,f)=>a+f.tot,0),pg=S.fac.filter(f=>f.est!=='grabada').length;
  return `<h1>Buenos días</h1>
- <div class="card" style="background:var(--sazul);box-shadow:none;color:var(--azul);font-size:13.5px;font-weight:500">Demostración con datos de ejemplo. No se conecta a Diamante ni certifica ante la SAT.</div>
+ <div class="card" style="background:var(--sazul);box-shadow:none;color:var(--azul);font-size:13.5px;font-weight:500">Demostración con datos de ejemplo. No se conecta a Diamante ni certifica ante la SAT. La consulta de NIT y DPI sí es real (Digifact de pruebas).</div>
  <div class="kpis"><div class="kpi"><span>Facturado hoy</span><b class="num">${Q(hoy)}</b></div><div class="kpi"><span>Facturas</span><b class="num">${S.fac.length}</b></div></div>
  <div class="card"><div class="fila2"><button class="btn" data-go="nueva">Nueva factura</button><button class="btn sec" data-nc>Nueva cotización</button></div></div>
  <div class="card"><h2>Conexiones</h2><ul class="lst">
@@ -594,8 +613,10 @@ document.addEventListener('click',e=>{
   if(!t){const n=$('#wtel').value.replace(/\D/g,'');if(n.length!==8){toast('El número debe tener 8 dígitos');return}t=n.slice(0,4)+' '+n.slice(4);if(!f.v.tels.includes(t))f.v.tels.push(t);const cc=C(f.v.cli);if(cc&&!cc.cf){cc.tel=cc.tel||[];if(!cc.tel.includes(t))cc.tel.push(t)}}
   const k=f.env[t]||0;if(k>=5){toast('Límite de 5 envíos a '+t+' para este documento');render();return}
   f.env[t]=k+1;(f.log=f.log||[]).push({t,h:hora()});render();toast(f.env[t]>=5?'Enviado (simulado). Llegaste al límite de 5 envíos a '+t:'Enviado por WhatsApp a '+t+' (simulado) · '+f.env[t]+' de 5')}
- else if(d.idq){const n=norm($('#bcli').value),nit=d.idq==='NIT'?n.slice(0,-1)+'-'+n.slice(-1):$('#bcli').value.trim();b.textContent='Consultando…';
-  setTimeout(()=>{Object.assign(S.v,{cli:'CF017',nit,nom:(d.idq==='NIT'?'Nombre según SAT':'Nombre según RENAP')+' (ejemplo)',verif:d.idq});hoja('');render()},700)}
+ else if(d.idq){if(b.disabled)return;const n=norm($('#bcli').value).toUpperCase(),esN=d.idq==='NIT',nit=esN?n.slice(0,-1)+'-'+n.slice(-1):n,t0=b.textContent;b.disabled=true;b.textContent=esN?'Consultando NIT en SAT…':'Consultando DPI en RENAP…';
+  const er=$('#idqe');if(er)er.remove();
+  fxConsultar(d.idq,n).then(nom=>{if(!nom)throw new Error((esN?'NIT':'DPI')+' no encontrado. Revisa el número o factura a CF con nombre.');Object.assign(S.v,{cli:'CF017',nit,nom,verif:d.idq});hoja('');render()})
+  .catch(e=>{b.disabled=false;b.textContent=t0;b.insertAdjacentHTML('afterend',`<div id="idqe" style="margin-top:8px;color:var(--rojo);font-size:13.5px;font-weight:500">${esc(e.message||'No se pudo consultar.')}</div>`)})}
  else if(d.cfn!==undefined||'cfn2' in d){const nom=(d.cfn??$('#cfnom').value).trim();if(!nom){$('#cfnom').focus();return}Object.assign(S.v,{cli:'CF017',nit:'CF',nom,verif:''});hoja('');render();subir()}
  else if('dxok' in d){const p=parseFloat($('#dxp').value),pin=$('#dxpin').value;if(!(p>0&&p<=15)){$('#dxe').textContent='Máximo 15 % para este rol.';return}if(!/^\d{4,6}$/.test(pin)){$('#dxe').textContent='PIN de supervisor requerido.';return}S.v.dx=p;hoja('');render();toast('Descuento autorizado y registrado')}
  else if('fin' in d){if(S.v.tipo==='F'&&S.v.lin.some(l=>l.q===0)){hojaCero();return}if(S.v.tipo==='F'&&!S.v.pedido&&faltan(S.v).length){hojaFalta();return}if(S.v.tipo==='F'&&S.v.pago==='Efectivo'){const k=calc(S.v),r=parseFloat(String(S.v.rec).replace(/[^\d.]/g,''));if(!isNaN(r)&&r<k.tot){toast('El efectivo recibido no cubre el total');return}}if(S.v.tipo==='F'&&S.v.nit==='CF'&&calc(S.v).tot>=2500){toast('Desde Q2,500 la SAT pide NIT o DPI del cliente. Toca «Cambiar».');return}procesar()}
