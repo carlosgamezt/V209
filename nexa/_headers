@@ -49,3 +49,5 @@
 /demos.html
   Cache-Control: no-cache
 
+/whatsapp-monitor.html
+  Cache-Control: no-cache

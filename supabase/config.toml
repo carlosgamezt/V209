@@ -44,3 +44,12 @@ verify_jwt = true
 
 [functions.hotel-demo]
 verify_jwt = false
+
+# W01 · Monitor de WhatsApp (solo el creador, api.wa_monitor_permitido): estado del número y plantillas en Meta, crear plantilla, enviar prueba y medir tiempos.
+[functions.wa-monitor]
+verify_jwt = true
+
+# W01 · Webhook PROPIO de WhatsApp: Meta lo llama solo si el monitor está conectado (override en el número). Sin JWT: la autenticación es la firma de Meta (FEL_WHATSAPP_APP_SECRET).
+# Reenvía todo, con la misma firma, al webhook de la app (NEXA FEL). Sin la clave de la app responde 503 y no hace nada.
+[functions.wa-webhook]
+verify_jwt = false
