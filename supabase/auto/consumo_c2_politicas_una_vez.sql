@@ -54,7 +54,10 @@ begin
   end loop;
 end $f$;
 select pg_temp.c2_fotografiar('antes'); select pg_temp.c2_crear('antes');
--- Cambio R1
+-- Cambio R1 (toma un bloqueo exclusivo breve de pa_docs: si no lo obtiene en 10 s, se deshace todo y no cambia nada)
+set local lock_timeout = '10s';
+lock table public.pa_docs in access exclusive mode;
+set local lock_timeout = 0;
 create table if not exists public.pa_rls_respaldo_r1 (policyname text primary key, cmd text, qual text, with_check text, guardado timestamptz default now());
 alter table public.pa_rls_respaldo_r1 enable row level security;
 revoke all on public.pa_rls_respaldo_r1 from public;
