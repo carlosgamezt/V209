@@ -1,0 +1,48 @@
+name: Consumo de Supabase (solo lectura, diario)
+
+# Monitoreo diario del consumo de NEXA/CORE («pa carlos»). SOLO LECTURA:
+# 1) supabase/consultas/consumo_diario.sql (fijo, con la misma barrera de palabras que «Consultar Supabase»);
+# 2) registros de Supabase de las últimas 24 h, agregados por ruta (sin parámetros, sin ids, sin IP, sin usuarios).
+# El repositorio es público: solo se imprimen conteos, bytes y rutas normalizadas. No escribe nada en producción.
+on:
+  schedule:
+    - cron: '20 13 * * *'   # 7:20 hora de Guatemala, todos los días
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  consumo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fotografía de la base (consumo_diario.sql)
+        run: |
+          f=supabase/consultas/consumo_diario.sql
+          if grep -Eiq '\b(insert|update|delete|drop|alter|truncate|create|grant|revoke|copy|call|do)\b' "$f"; then echo "Solo se permiten consultas SELECT"; exit 1; fi
+          jq -Rs '{query: .}' "$f" > /tmp/q.json
+          code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @/tmp/q.json)
+          echo "HTTP $code"; echo "RESULTADO:"; cat /tmp/out.json; echo
+          [ "$code" -lt 300 ]
+      - name: Solicitudes y bytes por ruta (registros de 24 h)
+        continue-on-error: true
+        run: |
+          fin=$(date -u +%Y-%m-%dT%H:%M:%SZ); ini=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          consulta() {  # $1 = nombre, $2 = SQL de registros (solo agregados)
+            code=$(curl -sS -G -o /tmp/l.json -w '%{http_code}' "https://api.supabase.com/v1/projects/$PROJECT_REF/analytics/endpoints/logs.all" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" --data-urlencode "sql=$2" \
+              --data-urlencode "iso_timestamp_start=$ini" --data-urlencode "iso_timestamp_end=$fin")
+            echo "REGISTROS $1 HTTP $code"
+            # Solo columnas agregadas; si la respuesta trae un error, se imprime solo su mensaje.
+            jq -c '.result // .error // .' /tmp/l.json | head -c 20000; echo
+          }
+          consulta api_por_ruta "select regexp_replace(regexp_replace(r.path, '/[0-9a-fA-F-]{8,}', '/:id'), '^(/storage/v1/object/[^/]+/[^/]+).*', '\\1') as ruta, r.method as metodo, count(*) as solicitudes, sum(safe_cast(h.content_length as int64)) as bytes from edge_logs cross join unnest(metadata) as m cross join unnest(m.request) as r cross join unnest(m.response) as resp cross join unnest(resp.headers) as h group by 1, 2 order by 4 desc limit 40"
+          consulta funciones "select f.function_id as funcion, count(*) as invocaciones, round(avg(f.execution_time_ms)) as ms_medio from function_edge_logs cross join unnest(metadata) as f group by 1 order by 2 desc limit 20"
+          consulta realtime "select count(*) as eventos from realtime_logs"
+          consulta auth "select regexp_replace(cast(m.path as string), '/[0-9a-fA-F-]{8,}', '/:id') as ruta, count(*) as solicitudes from auth_logs cross join unnest(metadata) as m group by 1 order by 2 desc limit 15"

@@ -205,6 +205,7 @@ async function enviar(a: any, avisos: any[]) {
 
 // Autenticación de las tareas programadas: el secreto vive solo en la base (tabla nexa_cron_secret) y se comprueba con nexa_cron_check; la función no lo lee ni lo registra.
 // (El CRON_SECRET del entorno ya no se usa: quedó anulado en la rotación.)
+const BADGE_MAX_SIN_CORRER_MS = 2 * 3600e3
 async function autorizado(req: Request) {
   const h = req.headers.get('x-cron-secret') || ''
   if (!h || h.length > 200) return false
@@ -220,6 +221,20 @@ Deno.serve(async (req) => {
     const dry = !!b.dry // prueba: muestra qué enviaría, sin enviar ni guardar nada
     const hoy = dry && /^\d{4}-\d{2}-\d{2}$/.test(b.today || '') ? b.today : hoyGT()
     const a = db()
+    // C1 (consumo): el aviso de pendientes solo recalcula si cambió algo que entra en el contador (huella barata en la base).
+    // Si nada cambió, los contadores serían idénticos: no se lee ni se reenvía. Una corrida completa al menos cada 2 h.
+    // Apagado con el secreto BADGE_OMITIR=no; si la huella no existe o falla, corrida completa como antes.
+    let huella = ''
+    if (mode === 'badge' && !dry && env('BADGE_OMITIR') !== 'no') {
+      try {
+        const h = await a.rpc('nexa_badge_huella')
+        if (!h.error && typeof h.data === 'string') {
+          huella = h.data
+          const { data: st } = await a.from('nexa_badge_estado').select('huella,corrida').eq('id', 1).maybeSingle()
+          if (st && st.huella === huella && Date.now() - Date.parse(st.corrida) < BADGE_MAX_SIN_CORRER_MS) return json({ ok: true, mode, omitido: true, motivo: 'sin cambios' })
+        }
+      } catch (_) { huella = '' }
+    }
     // Lectura mínima: PostgreSQL entrega solo los campos que usa esta función y solo los planes que pueden generar aviso o contador en este modo (nexa_recordatorios_planes).
     // Retroceso 1: vista ligera (pa_docs_lite); retroceso 2: tabla completa. En los tres casos el resultado es el mismo: aquí solo se usan fechas, estados y asignaciones.
     const modoLect = mode === 'badge' ? 'badge' : mode === 'unread' ? 'unread' : 'recordatorios'
@@ -272,6 +287,7 @@ Deno.serve(async (req) => {
           catch (e: any) { if (e && (e.statusCode === 404 || e.statusCode === 410)) await a.from('pa_push').delete().eq('endpoint', s.endpoint) }
         }))
       }
+      if (huella) { try { await a.from('nexa_badge_estado').upsert({ id: 1, huella, corrida: new Date().toISOString() }) } catch (_) { /* la próxima corrida será completa */ } }
       return json({ ok: true, mode, usuarios: lista.length, push: n, lectura })
     }
 
