@@ -15,8 +15,8 @@ create table public.pa_descargas (id bigint generated always as identity primary
 create table public.pa_push (user_id text, endpoint text primary key, sub jsonb);
 grant all on all tables in schema public to service_role;
 insert into public.pa_docs values ('plans','P1','{}'),('users','u1','{}'),('meta','cfg','{}'),('notifs','n1','{}');"
-Q -f $C/auto_c1_badge_huella.sql | grep -q '"anon_puede_ejecutar" : false, "authenticated_puede_ejecutar" : false, "authenticated_lee_estado" : false, "huella_ok" : true' && echo "OK    C1 aplicada: solo service_role ejecuta la huella y lee el estado"
-Q -f $C/auto_c1_badge_huella.sql >/dev/null && echo "OK    C1 idempotente (segunda aplicación sin error)"
+Q -f supabase/auto/consumo_c1_badge_huella.sql | grep -q '"anon_puede_ejecutar" : false, "authenticated_puede_ejecutar" : false, "authenticated_lee_estado" : false, "huella_ok" : true' && echo "OK    C1 aplicada: solo service_role ejecuta la huella y lee el estado"
+Q -f supabase/auto/consumo_c1_badge_huella.sql >/dev/null && echo "OK    C1 idempotente (segunda aplicación sin error)"
 h() { Q -c "set role service_role; select public.nexa_badge_huella()" | tail -1; }
 h0=$(h); [ "$(h)" = "$h0" ] && echo "OK    misma huella sin cambios"
 cambia() { local a=$(h); Q -c "$1"; local b=$(h); [ "$a" != "$b" ] && echo "OK    la huella cambia: $2" || { echo "FALLO no cambia: $2"; exit 1; }; }
@@ -30,8 +30,8 @@ cambia "insert into public.pa_push values ('u1','https://e/1','{}')" "equipo sus
 cambia "delete from public.pa_push" "suscripción eliminada"
 a=$(h); Q -c "insert into public.pa_docs values ('notifs','n2','{}')"; [ "$(h)" = "$a" ] && echo "OK    un aviso nuevo (notifs) no cambia la huella (no entra en el contador)"
 Q -c "set role authenticated; select public.nexa_badge_huella()" >/dev/null 2>&1 && { echo "FALLO authenticated ejecuta la huella"; exit 1; } || echo "OK    authenticated no puede ejecutar la huella"
-Q -f $C/auto_c3_indices.sql | grep -q '"membresia_roles_user_idx" : true, "pa_push_user_idx" : true' && echo "OK    C3 índices creados"
-Q -f $C/auto_c3_indices.sql >/dev/null && echo "OK    C3 idempotente"
+Q -f supabase/auto/consumo_c3_indices.sql | grep -q '"membresia_roles_user_idx" : true, "pa_push_user_idx" : true' && echo "OK    C3 índices creados"
+Q -f supabase/auto/consumo_c3_indices.sql >/dev/null && echo "OK    C3 idempotente"
 Q -f $C/C3_reversion.sql >/dev/null; Q -f $C/C1_reversion.sql >/dev/null
 [ "$(Q -c "select count(*) from pg_indexes where indexname in ('membresia_roles_user_idx','pa_push_user_idx')")" = 0 ] && [ -z "$(Q -c "select to_regclass('public.nexa_badge_estado')")" ] && echo "OK    reversión de C1 y C3 completa"
 echo "PRUEBAS C1 C3 OK"

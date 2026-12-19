@@ -8,4 +8,6 @@
 
 **Realtime (no se cambia ahora):** la consulta interna que más se repite (`wal`) es el sondeo del servidor de Realtime: su costo depende del tiempo con algún equipo conectado, no de cuántos ni de qué sucursal (filtrar por sucursal NO la reduce). Hoy son ~134 s de base al día con 5.6 ms cada vez. Para escala (cocina de restaurantes, cientos de equipos) la vía es cambiar a Broadcast por base de datos; se evalúa cuando el monitoreo lo pida.
 
+**PUBLICADO C1 + C3 (19-dic-2026, «públicalo» de Carlos):** `supabase/auto/consumo_c1_badge_huella.sql` y `consumo_c3_indices.sql` + función `recordatorios-de-nexa`. C2 va en un paso aparte.
+
 **Publicación (con autorización):** 1) mover `auto_c1_badge_huella.sql` y `auto_c3_indices.sql` a `supabase/auto/` y unir a `main` junto con la función (se despliega sola); 2) comprobar el informe del día siguiente (badge con `omitido`); 3) mover `auto_c2_r1_politicas.sql` a `supabase/auto/` en un paso aparte (si algún perfil real cambia, se deshace sola). Riesgo de C2: tiempo de la transacción con ~55 perfiles (límite propio 15 min; si se excede, se deshace).
