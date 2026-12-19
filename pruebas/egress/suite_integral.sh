@@ -15,6 +15,8 @@ run recuperacion node recuperacion.cjs --root $R --out $T/r.json $X --caps "$C"
 run cache node cache_test.cjs --root $R --out $T/c.json --cache true $X --caps "$C"
 run arqueos node arqueos_test.cjs --root $R --out $T/a.json $X --caps "$C"
 run guardado_parcial node parcial_test.cjs --root $R --out $T/p.json $X --caps "$C"
+run informe_enviado node informe_enviado_test.cjs --root $R
+run evidencias_region node evidencias_region_test.cjs --root $R
 for m in cors nocors exp; do run descarga_$m node descarga_test.cjs --root $R --out $T/d.json --od $m --directo $X --caps "$C"; done
 for m in cors nocors mid; do run subida_$m node subida_test.cjs --root $R --out $T/s.json --od $m $X --caps "$C"; done
 run descarga_apagada node descarga_test.cjs --root $R --out $T/d.json --odoff $X --caps "$C"
@@ -30,6 +32,7 @@ run ausencias_sql ../ausencias/test_ausencias_sql.sh
 run ausencias_pantalla node ../ausencias/prueba.cjs
 run creador_sql ../creador/test_creador_empresas.sh
 run creador_grupos ../creador/test_grupos_empresas.sh
+run creador_gerente ../creador/test_gerente_accesos.sh
 run creador_funcion deno run -A ../creador/core_accesos_nuevo_test.ts
 run creador_restaurantes ../creador/test_creador_interfaz.sh
 run creador_grupos_interfaz ../creador/test_grupos_interfaz.sh

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<html lang="es"><head><meta charset="utf-8"><script src="apple/tema.js?v=588" data-oscuro="apple/oscuro-restaurante.css"></script><script src="apple/nx-carga.js?v=674"></script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f5f5f7">
 <link rel="icon" href="icon-192.png?v=424"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>NEXA Restaurantes</title>
 <style>
@@ -177,6 +177,7 @@ main{padding:16px max(4vw,16px) calc(150px + env(safe-area-inset-bottom,0px))}
 @keyframes pbm{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}.pst small{display:block;margin-top:4px;font-size:12.5px;color:var(--mut)}.pst .okt{color:#1a7f37}.nmok{border-color:#1a7f37!important;padding-right:40px!important;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='10' fill='%231a7f37'/%3E%3Cpath d='M5.5 10.5l3 3 6-6.5' stroke='%23fff' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center!important}.pst .malt{color:#b42318}
 @media (prefers-reduced-motion:reduce){.pbar i{animation-duration:2.5s}}
 textarea.autoh{resize:none;overflow:hidden;line-height:1.35;min-height:44px;display:block}
+/* v670 · Inventario (R12): vista «Inventario» (Bodega en el teléfono) y botón «Merma» en Cocina/Barra. */
 /* v627 · modo compacto (DESIGN.md §4.12): body.cpt solo en Caja, Cocina y Barra. Solo presentación: tamaños y espacios. */
 body.cpt .top{margin-bottom:10px;gap:8px}
 body.cpt .top h1{font-size:20px;letter-spacing:-.015em}
@@ -246,6 +247,7 @@ body.cpt .note{font-size:11.5px}
 <style>/* v617 · logo del restaurante */
 .emplogo{display:block;max-width:100%;max-height:92px;object-fit:contain;margin:-6px auto 14px;padding:0 10px}
 .emplogo-t{height:30px;max-width:40vw;object-fit:contain;margin-left:auto}
+/* v630 · tu nombre (se toca para cambiarlo) */.rtop .yo{margin-left:auto;flex:none;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid var(--line);background:transparent;color:inherit;border-radius:15px;padding:4px 10px;font:inherit;font-size:13px;font-weight:600}.rtop .yo+.emplogo-t{margin-left:0}.foot .yo{border:0;background:none;padding:0;color:inherit;font:inherit;text-decoration:underline dotted;cursor:pointer}
 </style>
 <style>/* v615 · fluidez: respuesta visible al tocar, sin zoom por doble toque y botón «en curso» mientras el servidor confirma */
 button,a,.prod,.chip,.nav,[data-mesa]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -266,7 +268,12 @@ label.opc input.sw:checked{background:var(--ok)}label.opc input.sw:checked::afte
 @media(max-width:900px){.app{grid-template-rows:auto minmax(0,1fr)}.rtop{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) max(4vw,16px) 8px;background:rgba(255,255,255,.85);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--line);min-width:0}.rtop b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body.demo .rtop{display:none}}
 </style>
 <style>/* v623 · Historial (tabla tipo Excel), Dashboard y Cierre de caja */
-.llv{display:inline-block;background:#fff1e0;color:#c2410c;border:2px solid #f59e0b;border-radius:10px;padding:0 10px;font-size:.8em;vertical-align:middle}
+/* v629 · Ajustes → Menú y Mesas en el celular: la tabla se desliza de lado y cada casilla se lee completa */
+@media(max-width:900px){#main .scroll table{min-width:820px}#main .scroll td input,#main .scroll td select{min-width:0}}
+/* v626 · celular: la barra de abajo cabe con 8 secciones y los montos no se salen de las tarjetas de cuentas */
+.tabbar button{min-width:0}.tabbar .tl{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;letter-spacing:-.1px}
+.acct>span:first-child{min-width:0;flex:1;overflow-wrap:anywhere}.acct .money{flex:none;white-space:nowrap}.acctlist .acct{min-width:220px;max-width:280px}
+.llvh{display:inline-block;background:#fff1e0;color:#c2410c;border:2px solid #f59e0b;border-radius:10px;padding:0 10px;font-size:.8em;vertical-align:middle}
 .hbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.hseg{margin:0!important;display:inline-flex!important;flex-wrap:wrap;width:auto!important}.hseg button{flex:none!important;white-space:nowrap;padding:6px 11px;font-size:13px}
 .hrng{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--mut)}.hrng input{width:auto;padding:5px 8px;font-size:14px}
 .hq{flex:1;min-width:200px;max-width:360px;padding:7px 10px}
@@ -294,6 +301,7 @@ table.xg{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numer
 .vbc i{display:block;width:100%;max-width:38px;background:var(--pri);border-radius:5px 5px 0 0}.vbc b{font-size:10.5px;color:var(--mut);margin-bottom:2px;font-weight:600}.vbc span{font-size:10.5px;color:var(--mut);min-height:14px;margin-top:3px;white-space:nowrap}
 .tg2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
 .hb{display:flex;flex-direction:column;gap:7px}.hbr{display:grid;grid-template-columns:minmax(70px,34%) 1fr auto;gap:8px;align-items:center;font-size:13px}.hbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hbt{background:#eef1f6;border-radius:4px;height:12px}.hbt i{display:block;height:100%;background:var(--pri);border-radius:4px}.hbr b{font-size:12px;white-space:nowrap}
+.ivtabs{overflow-x:auto;flex-wrap:nowrap;max-width:100%;min-width:0;scrollbar-width:none}.ivtabs button{flex:0 0 auto;white-space:nowrap}
 .czg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;align-items:start}@media(max-width:900px){.czg{grid-template-columns:1fr}}
 table.cz tbody tr{cursor:default}table.cz tbody tr:hover td{background:none}table.cz input{border:0;border-radius:0;padding:0 4px;height:20px;font-size:12.5px;text-align:right;width:100%;background:#fffdf0;box-shadow:none}table.cz td:first-child input{text-align:left}
 table.cz input:focus{outline:2px solid var(--pri);box-shadow:none}table.cz tr.tt td{font-weight:700;background:#f3f4f6}
@@ -303,7 +311,7 @@ table.cz input:focus{outline:2px solid var(--pri);box-shadow:none}table.cz tr.tt
 <link rel="stylesheet" href="apple/nexa-apple-fijo.css?v=1">
 </head><body>
 <div class="app" id="app" hidden>
-  <header class="rtop"><span data-nxv></span><b>Nexa Restaurantes</b><img class="emplogo-t" id="emplogo-t" alt="" hidden></header>
+  <header class="rtop"><span data-nxv></span><b>Nexa Restaurantes</b><button type="button" class="yo" id="yo" data-yo hidden></button><img class="emplogo-t" id="emplogo-t" alt="" hidden></header>
   <aside class="side">
     <div class="brand"><div class="logo">N</div>Nexa Restaurantes</div>
     <img class="emplogo" id="emplogo" alt="" hidden>
@@ -317,7 +325,7 @@ table.cz input:focus{outline:2px solid var(--pri);box-shadow:none}table.cz tr.tt
 <div id="modal"></div>
 <div id="prn" aria-hidden="true"></div>
 <div id="gate"></div>
-<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=624"></script><script src="apple/nx-volver.js?v=614"></script>
+<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=635"></script><script src="apple/nx-volver.js?v=676"></script><script src="apple/nx-tel.js?v=663"></script><script src="apple/nx-formato-factura.js?v=669"></script>
 <script>
 {
 /* NEXA Restaurantes · interfaz del módulo local «restaurante» de CORE (esquema res). Misma sesión de NEXA (mismo origen).
@@ -328,7 +336,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const q=n=>'Q'+Number(n||0).toLocaleString('es-GT',{minimumFractionDigits:2,maximumFractionDigits:2});
 const r2=n=>Math.round(Number(n||0)*100)/100;
-const MIN=60000,ts=v=>typeof v==='number'?v:Date.parse(v);
+const MIN=60000,ts=v=>typeof v==='number'?v:/^\d+$/.test(String(v))?Number(v):Date.parse(v);/* v628 · la demo guarda milisegundos: en data-at llegan como texto (antes «NaN:NaN») */
 const mins=v=>Math.max(0,Math.floor((Date.now()-ts(v))/MIN));
 const clock=v=>{const s=Math.max(0,Math.floor((Date.now()-ts(v))/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const IC={
@@ -339,10 +347,11 @@ barra:'<svg viewBox="0 0 24 24"><path d="M5 4h14l-7 8z"/><path d="M12 12v8M8 20h
 caja:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg>',
 historial:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11"/></svg>',
 tablero:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+inventario:'<svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v10l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v10"/></svg>',
 gestion:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>'};
 /* permisos por rol: copia del manifiesto SOLO para mostrar u ocultar botones; el servidor vuelve a exigir cada permiso */
-const ROLES={administrador:['salon.ver','comanda.tomar','cocina.operar','barra.operar','caja.cobrar','caja.operar','comanda.anular','carta.gestionar','reportes.ver'],encargado:['salon.ver','comanda.tomar','cocina.operar','barra.operar','caja.cobrar','caja.operar','comanda.anular','reportes.ver'],mesero:['salon.ver','comanda.tomar'],cocina:['cocina.operar'],bartender:['barra.operar'],cajero:['salon.ver','caja.cobrar','caja.operar','reportes.ver'],lector:['salon.ver','reportes.ver']};
-const VIEWS=[['salon','Mesas',p=>p['salon.ver']||p['comanda.tomar']||p['caja.cobrar']],['comanda','Pedido',p=>p['comanda.tomar']],['cocina','Cocina',p=>p['cocina.operar']],['barra','Barra',p=>p['barra.operar']],['caja','Caja',p=>p['caja.cobrar']||p['caja.operar']],['historial','Historial',p=>p['reportes.ver']||p['caja.cobrar']],['tablero','Dashboard',p=>p['reportes.ver']],['gestion','Ajustes',p=>p['carta.gestionar']]];
+const ROLES={administrador:['salon.ver','comanda.tomar','cocina.operar','barra.operar','caja.cobrar','caja.operar','comanda.anular','carta.gestionar','reportes.ver','inventario.gestionar'],encargado:['salon.ver','comanda.tomar','cocina.operar','barra.operar','caja.cobrar','caja.operar','comanda.anular','reportes.ver','inventario.gestionar'],mesero:['salon.ver','comanda.tomar'],cocina:['cocina.operar'],bartender:['barra.operar'],cajero:['salon.ver','caja.cobrar','caja.operar','comanda.anular','reportes.ver'],lector:['salon.ver','reportes.ver']};
+const VIEWS=[['salon','Mesas',p=>p['salon.ver']||p['comanda.tomar']||p['caja.cobrar']],['comanda','Pedido',p=>p['comanda.tomar']],['cocina','Cocina',p=>p['cocina.operar']],['barra','Barra',p=>p['barra.operar']],['caja','Caja',p=>p['caja.cobrar']||p['caja.operar']],['historial','Historial',p=>p['reportes.ver']||p['caja.cobrar']],['tablero','Dashboard',p=>p['reportes.ver']],['inventario','Inventario',p=>p['inventario.gestionar']||p['reportes.ver']],['gestion','Ajustes',p=>p['carta.gestionar']]];
 const S={sb:null,demo:false,me:null,emp:null,empNombre:'',P:{},v:null,mesa:null,cuenta:null,cat:null,caja:null,split:'una',n:2,partes:{},sel:{},tip:null,pay:'efectivo',recv:'',mix:{efectivo:'',tarjeta:'',transferencia:''},aut:'',nit:'',nitName:'',nitSt:null,gtab:'carta',ver:'',busy:false,cierre:false,felExtra:{},felDet:'detalle',felTxt:'',felItems:{},felEtq:{},felT:null};
 let D={config:{propina:10,cocina:[10,15],barra:[4,7]},mesas:[],productos:[],cuentas:[],lineas:[],comandas:[],turno:null,pagos:[],since:{}};
 const puede=k=>!!S.P[k];
@@ -390,7 +399,7 @@ const DEMO={
  async editar(lid,mods,nota){const l=D.lineas.find(x=>x.id===lid);if(l&&l.estado==='nuevo'){l.modificadores=mods;l.nota=nota}},
  async enviar(cid){const c=C_(cid),r={};['cocina','barra'].forEach(e=>{const ls=lineasDe(cid).filter(l=>l.estado==='nuevo'&&l.estacion===e);if(ls.length){const k={id:DEMO.id(),cuenta_id:cid,estacion:e,etiqueta:c.etiqueta,mesero_nombre:c.mesero_nombre,estado:'nueva',creada_en:Date.now(),lista_en:null};D.comandas.push(k);ls.forEach(l=>{l.estado='enviado';l.comanda_id=k.id});r[e]=ls.length}});lineasDe(cid).filter(l=>l.estado==='nuevo'&&!l.estacion).forEach(l=>{l.estado='servido';r.directo=(r.directo||0)+1});return r},
  async servir(lid){D.lineas.find(l=>l.id===lid).estado='servido'},
- async anular(lid,mot){if(!puede('comanda.anular'))throw new Error('MESA_SIN_PERMISO: anular un plato enviado requiere al encargado');const l=D.lineas.find(x=>x.id===lid);l.estado='anulado';l.motivo=mot},
+ async anular(lid,mot){if(!puede('comanda.anular'))throw new Error('MESA_SIN_PERMISO: anular un plato enviado requiere al encargado o al cajero');const l=D.lineas.find(x=>x.id===lid);l.estado='anulado';l.motivo=mot},
  async pedirCuenta(cid){const c=C_(cid);c.estado='cuenta';const m=c.mesa_id&&M_(c.mesa_id);if(m)m.estado='cuenta'},
  async reabrir(cid){const c=C_(cid);if(c.estado!=='cuenta')return;c.estado='abierta';const m=c.mesa_id&&M_(c.mesa_id);if(m&&m.estado==='cuenta')m.estado='ocupada'},
  async comandaEstado(kid,est){const k=D.comandas.find(x=>x.id===kid);k.estado=est;k.lista_en=est==='lista'?Date.now():null;D.lineas.filter(l=>l.comanda_id===kid).forEach(l=>{if(est==='lista'&&l.estado==='enviado'){l.estado='listo';l.hecho=true}if(est!=='lista'&&l.estado==='listo'){l.estado='enviado';l.hecho=false}})},
@@ -426,7 +435,7 @@ const DEMO={
   const grp=(rs,fk)=>{const o={};rs.forEach(r=>{const x=fk(r);o[x]=o[x]||{v:0,c:0};o[x].v+=r.consumo;o[x].c++});return o};const sg=grp(act,key),mg=grp(act,r=>r.metodo),wg=grp(act,r=>r.mesero),pg=grp(act,r=>r._p);
   return{actual:k(act),anterior:k(ant),hay_anterior:true,serie:Object.keys(sg).sort().map(x=>({k:x,v:r2(sg[x].v)})),metodos:Object.keys(mg).map(x=>({n:x,v:r2(mg[x].v),c:mg[x].c})).sort((a,b)=>b.v-a.v),meseros:Object.keys(wg).map(x=>({n:x,v:r2(wg[x].v),c:wg[x].c})).sort((a,b)=>b.v-a.v),platos:Object.keys(pg).map(x=>({n:x,c:pg[x].c,v:r2(pg[x].v)})).sort((a,b)=>b.v-a.v).slice(0,8),devoluciones:{n:DEMO.hist().filter(r=>r.anulado&&Date.parse(r.fecha)>=A_&&Date.parse(r.fecha)<B_).length,total:r2(DEMO.hist().filter(r=>r.anulado&&Date.parse(r.fecha)>=A_&&Date.parse(r.fecha)<B_).reduce((x,r)=>x+r.total,0))}}},
  anularFactura(id){const r=DEMO.hist().find(x=>x.id===id);if(r&&r.fel){r.anuladas.push(r.fel.serie+'-'+r.fel.numero);r.fel=null;r.serie=null;r.numero=null}},
- async anularCobro(id,mot){if(!puede('comanda.anular'))throw new Error('MESA_SIN_PERMISO: anular un cobro requiere al encargado');const r=DEMO.hist().find(x=>x.id===id);if(r){r.anulado=true;r.anulado_motivo=mot;r.anulado_en=new Date().toISOString()}return{pago:id,devolucion:r?r.total:0}},
+ async anularCobro(id,mot){if(!puede('comanda.anular'))throw new Error('MESA_SIN_PERMISO: anular un cobro requiere al encargado o al cajero');const r=DEMO.hist().find(x=>x.id===id);if(r){r.anulado=true;r.anulado_motivo=mot;r.anulado_en=new Date().toISOString()}return{pago:id,devolucion:r?r.total:0}},
  async devoluciones(){return[{id:1,total:66,metodo:'efectivo',detalle:{}}]},
  async cierres(){const h=Date.now();return[{id:901,fondo:500,abierto_en:new Date(h-30*3600000).toISOString(),cerrado_en:new Date(h-20*3600000).toISOString(),abierto_por_nombre:'Ana López',resumen:{fondo:500,pagos:31,facturas:12,recibos:19,consumo:4870,propinas:487,efectivo:2950,tarjeta:1907,transferencia:500,devoluciones:{n:0,efectivo:0},salidas:45,esperado:3405,contado:3405,diferencia:0},cierre:{conteo:{'200':10,'100':12,'50':5,'20':6,'10':4,'5':1},salidas:[{concepto:'Hielo',monto:45}],voucher:1907,nota:null,cerrado_por_nombre:'Ana López'}}]},
  async turnoCierre(tid,body){const c=czCalc(),r=c.r;const res={fondo:r.fondo,pagos:r.pagos,facturas:D.pagos.filter(p=>p.fel_serie).length,recibos:D.pagos.filter(p=>!p.fel_serie).length,consumo:r.consumo,propinas:r.propinas,efectivo:r.efectivo,tarjeta:r.tarjeta,transferencia:r.transferencia,devoluciones:{n:c.dev.n,efectivo:c.dev.ef},salidas:c.sal,esperado:c.esp,contado:c.cont,diferencia:c.dif,cierre:{...body,nota:body.nota||null},abierto_en:D.turno.abierto_en,cerrado_en:new Date().toISOString(),abierto_por_nombre:D.turno.abierto_por_nombre};D.turno=null;return res}
@@ -443,7 +452,7 @@ const REAL={
  async cargar(){const e=S.emp,T=n=>this.t(n),pend=Promise.resolve({data:[]});D.since={};
   const ver=puede('salon.ver')||puede('comanda.tomar')||puede('caja.cobrar')||puede('carta.gestionar'),kds=puede('cocina.operar')||puede('barra.operar');
   const [cf,me,pr,cu,tu]=await Promise.all([T('config').select('datos').eq('empresa_id',e).maybeSingle(),ver?T('mesas').select(COLS.mesas).eq('empresa_id',e).order('orden').order('codigo').limit(500):pend,T('productos').select(COLS.productos).eq('empresa_id',e).order('orden').order('nombre').limit(1000),ver?T('cuentas').select(COLS.cuentas).eq('empresa_id',e).neq('estado','cerrada').limit(500):pend,(puede('caja.cobrar')||puede('caja.operar'))?T('turnos').select('id,fondo,abierto_en,abierto_por_nombre').eq('empresa_id',e).is('cerrado_en',null).maybeSingle():Promise.resolve({data:null})]);
-  if(cf.error)throw cf.error;D.config=Object.assign({propina:10,cocina:[10,15],barra:[4,7]},(cf.data&&cf.data.datos)||{});
+  if(cf.error)throw cf.error;D.config=Object.assign({propina:10,cocina:[10,15],barra:[4,7]},(cf.data&&cf.data.datos)||{});if(window.NXFormato){NXFormato.usar(D.config);if(!S.waFmt)S.waFmt=NXFormato.envio()}
   D.mesas=this.chk(me);D.productos=this.chk(pr);D.cuentas=this.chk(cu);if(tu.error)throw tu.error;D.turno=tu.data?num(tu.data):null;this.marca('mesas',D.mesas);this.marca('productos',D.productos);this.marca('cuentas',D.cuentas);
   const ids=D.cuentas.map(c=>c.id);
   const [li,co,pa]=await Promise.all([ids.length?T('lineas').select(COLS.lineas).in('cuenta_id',ids).limit(3000):pend,(kds||ver)?T('comandas').select(COLS.comandas).eq('empresa_id',e).gte('creada_en',this.hace(14)).or('estado.neq.lista,lista_en.gte.'+this.hace(.5)).order('creada_en').limit(300):pend,(puede('caja.cobrar')||puede('reportes.ver')||puede('caja.operar'))?(D.turno?T('pagos').select(COLS.pagos).eq('turno_id',D.turno.id).limit(2000):(ids.length?T('pagos').select(COLS.pagos).in('cuenta_id',ids).limit(500):pend)):pend]);
@@ -519,8 +528,8 @@ function nav(){pintarLogo();
   const badge={cocina:pendientes('cocina'),barra:pendientes('barra'),caja:D.cuentas.filter(c=>c.estado==='cuenta').length};
   const vs=vistas();
   $('#nav').innerHTML=vs.map(([k,n])=>`<button class="nav ${S.v===k?'on':''}" data-go="${k}">${IC[k]}${n}<span class="n">${badge[k]||''}</span></button>`).join('');
-  $('#tabbar').hidden=vs.length<2;$('#tabbar').innerHTML=vs.map(([k,n])=>`<button class="${S.v===k?'on':''}" data-go="${k}">${IC[k]}${n}<span class="n">${badge[k]||''}</span></button>`).join('');
-  $('#foot').innerHTML=`${esc(S.empNombre)}<br>${esc(nombreYo())}${S.ver?`<br>Nexa ${esc(S.ver)}`:''}${S.demo?'':'<br><a href="./"><button class="btn sm">Volver a NEXA</button></a>'}`;
+  $('#tabbar').hidden=vs.length<2;$('#tabbar').innerHTML=vs.map(([k,n])=>`<button class="${S.v===k?'on':''}" data-go="${k}">${IC[k]}<span class="tl">${k==='tablero'?'Ventas':k==='inventario'?'Bodega':n}</span><span class="n">${badge[k]||''}</span></button>`).join('');
+  {const y=$('#yo');if(y){y.hidden=!!S.demo;y.textContent='👤 '+nombreYo();y.title='Tu nombre: tócalo para cambiarlo'}}$('#foot').innerHTML=`${esc(S.empNombre)}<br>${S.demo?esc(nombreYo()):`<button type="button" class="yo" data-yo title="Cambiar tu nombre">${esc(nombreYo())} ✎</button>`}${S.ver?`<br>Nexa ${esc(S.ver)}`:''}${S.demo?'':'<br><a href="./"><button class="btn sm">Volver a NEXA</button></a> <button type="button" class="btn sm" data-salir>Cerrar sesión</button>'}`;
 }
 function vSalon(){
   const occ=D.cuentas.filter(c=>c.mesa_id);
@@ -560,7 +569,7 @@ function vComanda(){
   const n=nuevos.length;
   $('#sendbar').hidden=false;
   $('#sendbar').innerHTML=`<button class="btn" data-act="cuenta" ${env.length&&c.estado!=='cuenta'?'':'disabled'}>Pedir cuenta</button><button class="btn pri" data-act="send" ${n?'':'disabled'}>Enviar ${n?'('+n+')':''}</button>`;
-  return `<div class="top"><h1>${c.mesa_id?'Pedido · Mesa '+esc(c.etiqueta):'<span class="llv">🛍 PARA LLEVAR</span> '+esc(String(c.etiqueta).replace(/^Para llevar\s*/i,'Pedido ')||'Pedido')}</h1><div class="sub">${c.mesa_id?c.comensales+' comensales · ':'No es una mesa: se entrega empacado · '}mesero ${esc(c.mesero_nombre||'—')} · abierta hace ${mins(c.abierta_en)} min${c.estado==='cuenta'?' · <b style="color:var(--warn)">pidió la cuenta</b>':''}</div></div>
+  return `<div class="top"><h1>${c.mesa_id?'Pedido · Mesa '+esc(c.etiqueta):'<span class="llvh">🛍 PARA LLEVAR</span> '+esc(String(c.etiqueta).replace(/^Para llevar\s*/i,'Pedido ')||'Pedido')}</h1><div class="sub">${c.mesa_id?c.comensales+' comensales · ':'No es una mesa: se entrega empacado · '}mesero ${esc(c.mesero_nombre||'—')} · abierta hace ${mins(c.abierta_en)} min${c.estado==='cuenta'?' · <b style="color:var(--warn)">pidió la cuenta</b>':''}</div></div>
   ${c.estado==='cuenta'?`<div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:12px;background:var(--warnb);border-color:transparent"><span style="flex:1"><b>Pidió la cuenta</b> · si piden algo más, agrégalo aquí: la cuenta se reabre sola y la caja ve el total nuevo</span><button class="btn sm" data-act="precuenta">Imprimir precuenta</button><button class="btn sm" data-act="reabrir">Agregar más</button></div>`:''}
   ${S.llevar===c.id?`<div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:12px;background:var(--warnb);border-color:transparent"><span style="flex:1"><b>Para llevar</b> · lo que agregues ahora sale con la nota «Para llevar»</span><button class="btn sm" data-act="llevarfin">Listo</button></div>`:''}
   <div class="chips">${abiertas.map(x=>`<button class="chip ${x.id===c.id?'on':''}" data-tab="${x.id}">${x.mesa_id?'Mesa '+esc(x.etiqueta):'🛍 '+esc(x.etiqueta)}</button>`).join('')}</div>
@@ -587,7 +596,7 @@ function vKDS(s){
   const agg={};list.filter(x=>x.estado!=='lista').forEach(x=>D.lineas.filter(l=>l.comanda_id===x.id&&!l.hecho&&l.estado!=='anulado').forEach(l=>{agg[l.nombre]=(agg[l.nombre]||0)+l.cantidad}));
   const prods=D.productos.filter(p=>p.estacion===s&&p.activo);
   const nAg=prods.filter(p=>p.agotado).length;
-  return `<div class="top"><h1>${s==='cocina'?'Cocina':'Barra'}</h1><div class="right"><button class="btn sm ${nAg?'bad':''}" data-act="agotados" data-st="${s}">Agotados${nAg?' · '+nAg:''}</button></div><div class="sub">Comandas en orden de llegada. Verde hasta ${a} min, ámbar hasta ${b}, rojo después. Toca un plato para tacharlo.</div></div>
+  return `<div class="top"><h1>${s==='cocina'?'Cocina':'Barra'}</h1><div class="right"><button class="btn sm" data-iv="merma">Merma</button><button class="btn sm ${nAg?'bad':''}" data-act="agotados" data-st="${s}">Agotados${nAg?' · '+nAg:''}</button></div><div class="sub">Comandas en orden de llegada. Verde hasta ${a} min, ámbar hasta ${b}, rojo después. Toca un plato para tacharlo.</div></div>
   <div class="allday">${Object.keys(agg).length?Object.entries(agg).map(([n,c])=>`<span><b>${c}</b> ${esc(n)}</span>`).join(''):'<span>Sin pendientes</span>'}</div>
   <div class="kds">${list.length?list.map(x=>{const L=x.estado==='lista'?'done':lv(x);const ls=D.lineas.filter(l=>l.comanda_id===x.id);
    const llv=/^para llevar/i.test(x.etiqueta||'');
@@ -647,16 +656,17 @@ function vCaja(){
   const ls=c?lineasDe(c.id).filter(l=>l.estado!=='nuevo'):[];
   return head+`<div class="grid3">
   <div><div class="grp" style="margin-top:0">Cuentas abiertas</div><div class="acctlist">${open.map(x=>`<button class="acct ${x.id===S.caja?'on':''}" data-caja="${x.id}"><span><b>${esc(x.etiqueta)}</b> <span style="color:var(--mut);font-size:13px">${esc(x.mesero_nombre||'')}</span><br>${x.estado==='cuenta'?'<span class="tag t-warn">Pidió la cuenta</span>':'<span class="tag t-pri">Consumiendo</span>'}</span><span class="money"><b>${q(saldo(x.id))}</b></span></button>`).join('')||'<div class="empty">No hay cuentas abiertas.</div>'}</div></div>
-  ${c?`<div class="card"><h2>Cuenta de ${esc(c.etiqueta)} · ${c.comensales} comensales</h2>
+  ${c?`<div class="card"><h2>${c.mesa_id?'Cuenta de Mesa '+esc(c.etiqueta)+' · '+c.comensales+' comensales':'🛍 Para llevar · '+esc(c.etiqueta)}</h2>
    <div class="seg">${[['una','Una cuenta'],['iguales','Partes iguales'],['producto','Por producto']].map(([k,n])=>`<button class="${S.split===k?'on':''}" data-split="${k}">${n}</button>`).join('')}</div>
    ${S.split==='iguales'?`<div class="row" style="margin-bottom:8px"><span>Faltan</span><button class="btn sm" data-n="-1">−</button><b style="min-width:22px;text-align:center">${S.partes[c.id]||S.n}</b><button class="btn sm" data-n="1">+</button><span style="color:var(--mut)">personas por pagar</span></div>`:''}
    ${ls.map(l=>{const pg=!!l.pago_id,an=l.estado==='anulado';return `<div class="cl ${pg||an?'pag':''}">${S.split==='producto'&&!pg&&!an?`<label><input type="checkbox" data-sel="${l.id}" ${S.sel[l.id]?'checked':''}><span>${l.cantidad} × ${esc(l.nombre)}</span></label>`:`<span style="flex:1">${l.cantidad} × ${esc(l.nombre)}${pg?' <span class="tag t-ok">Pagado</span>':''}${an?' <span class="tag t-bad">Anulado</span>':''}${l.modificadores?`<br><span style="color:var(--mut);font-size:12.5px">${esc(l.modificadores)}</span>`:''}</span>`}<span class="money" ${an?'style="text-decoration:line-through"':''}>${q(l.precio*l.cantidad)}</span></div>`}).join('')}
+   ${c?lineasDe(c.id).filter(l=>l.estado==='nuevo').map(l=>`<div class="cl pag"><span style="flex:1">${l.cantidad} × ${esc(l.nombre)} <span class="tag t-warn">Sin enviar</span></span><span class="money">${q(l.precio*l.cantidad)}</span></div>`).join(''):''}
    ${pagado(c.id)>0?`<div class="tot"><span>Ya pagado</span><span class="money">−${q(pagado(c.id))}</span></div>`:''}
    <div class="tot"><span><b>Saldo</b></span><span class="money"><b>${q(b.s)}</b></span></div>
    ${S.split==='producto'?'<p class="note">Marca lo que paga esta persona. Lo demás queda en la mesa para la siguiente cuenta.</p>':''}
    <button class="btn full" style="margin-top:8px" data-act="precuenta" data-cid="${c.id}">Imprimir precuenta (propina opcional)</button>
    ${puede('comanda.tomar')?`<button class="btn full" style="margin-top:8px" data-act="agregarmas">＋ Agregar productos a esta cuenta</button>`:''}
-   ${pendEnv?'<p class="note" style="color:var(--warn)">Hay productos sin enviar en esta mesa: el mesero debe enviarlos o quitarlos antes de cobrar.</p>':''}
+   ${pendEnv?'<p class="note" style="color:var(--warn)">Hay productos «Sin enviar» en esta cuenta: el mesero debe enviarlos o quitarlos antes de cobrar (no suman al saldo).</p>':''}
   </div>
   <div class="card pay"><h2>Cobro${S.split==='iguales'?' (1 de '+(S.partes[c.id]||S.n)+')':''}</h2>
    <div class="tot"><span>Consumo (IVA incluido)</span><span class="money">${q(b.sub)}</span></div>
@@ -671,6 +681,7 @@ function vCaja(){
    ${S.pay==='mixto'?['efectivo','tarjeta','transferencia'].map(k=>`<div class="fld"><label for="mx-${k}">${k[0].toUpperCase()+k.slice(1)}</label><input id="mx-${k}" data-mix="${k}" inputmode="decimal" placeholder="0.00" value="${esc(S.mix[k])}"></div>`).join('')+`<div class="tot"><span>Falta</span><span class="money" id="mxf">${q(b.tot-['efectivo','tarjeta','transferencia'].reduce((a,k)=>a+(+S.mix[k]||0),0))}</span></div>`:''}
    <div class="fld" style="margin-top:10px"><label for="nit">NIT o DPI del cliente</label><input id="nit" inputmode="text" autocomplete="off" placeholder="Vacío = CF · NIT o DPI" value="${esc(S.nit)}"><div class="pst" id="nit-st">${pstHtml(S.nitSt)}</div></div>
    <div class="fld"><label for="nitn">Nombre del cliente</label><textarea id="nitn" class="autoh ${S.nitSt&&S.nitSt.k==='ok'?'nmok':''}" rows="1" maxlength="120" placeholder="Opcional si es CF">${esc(S.nitName)}</textarea></div>
+    ${waAuto()?`<div class="fld"><label for="cwa">WhatsApp del cliente</label><input id="cwa" inputmode="tel" maxlength="20" placeholder="Opcional · la factura se envía sola al certificar" value="${esc(S.cwa||'')}"></div>`:''}
    <button class="btn pri full" data-act="cobrar" ${b.sub>0&&!pendEnv?'':'disabled'}>Cobrar ${q(b.tot)}</button>
    <p class="note">${felOn()?'Escribe el NIT o el DPI y el nombre aparece solo. Al cobrar puedes emitir la factura de prueba y enviarla por WhatsApp.':'Al cobrar puedes emitir la factura FEL: se abre NEXA FEL con este NIT y los productos ya llenos.'}</p>
   </div>`:'<div class="card"><div class="empty">Elige una cuenta.</div></div>'}
@@ -693,7 +704,7 @@ function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid)||S.felExtra[pi
    ${!S.demo&&!felOn()&&S.felT?`<div class="note" style="margin:0 0 10px;color:#b42318;background:#fef3f2;border-radius:10px;padding:8px 10px">Factura integrada no disponible: ${esc(S.felT.motivo||(S.felT.habilitado&&!S.felT.puedeCertificar?'tu rol no puede cobrar en caja.':'sin respuesta del servidor.'))} <button class="btn sm" data-freint="1">Reintentar</button></div>`:''}
    ${felOn()?'<p class="note" style="margin-top:0"><span class="tag t-warn">PRUEBAS</span> Factura de prueba (Digifact TEST): no tiene validez fiscal. Escribe el NIT o el DPI y el nombre aparece solo.</p>':'<p class="note" style="margin-top:0"><b>Se certifica de verdad ante la SAT.</b> Se abre NEXA FEL con el cliente y los productos ya llenos; ahí revisas, eliges si va por WhatsApp y tocas Certificar.</p>'}
    <div class="row"><div class="fld" style="flex:1"><label for="fnit">NIT o DPI</label><input id="fnit" placeholder="Vacío = CF · NIT o DPI" value="${esc(p.nit&&p.nit!=='CF'?p.nit:'')}"><div class="pst" id="fnit-st"></div></div></div><div class="fld"><label for="fnom">Nombre</label><textarea id="fnom" class="autoh" rows="1" maxlength="120" placeholder="Opcional si es CF">${esc(p.nombre||'')}</textarea></div>
-   ${waAuto()?'<div class="fld"><label for="fwa0">WhatsApp del cliente</label><div class="row" style="gap:8px;margin:0;flex-wrap:nowrap"><input id="fwa0" style="flex:1;min-width:0" inputmode="tel" placeholder="Opcional · la factura se envía sola al certificar"><div class="seg" style="margin:0;flex:none" id="fwa-fmt0"><button class="'+(S.waFmt!=='ticket'?'on':'')+'" data-wfmt="carta">Carta</button><button class="'+(S.waFmt==='ticket'?'on':'')+'" data-wfmt="ticket">Ticket</button></div></div></div>':''}
+   ${waAuto()?'<div class="fld"><label for="fwa0">WhatsApp del cliente</label><div class="row" style="gap:8px;margin:0;flex-wrap:nowrap"><input id="fwa0" style="flex:1;min-width:0" inputmode="tel" placeholder="Opcional · la factura se envía sola al certificar" value="'+esc(S.cwa||'')+'"><div class="seg" style="margin:0;flex:none" id="fwa-fmt0"><button class="'+(S.waFmt!=='ticket'?'on':'')+'" data-wfmt="carta">Carta</button><button class="'+(S.waFmt==='ticket'?'on':'')+'" data-wfmt="ticket">Ticket</button></div></div></div>':''}
    <div class="fld" style="margin-top:6px"><label>Detalle de la factura</label><div class="seg" style="margin:0" id="fdet"><button class="${S.felDet!=='consumo'?'on':''}" data-fdet="detalle">Detallado</button><button class="${S.felDet==='consumo'?'on':''}" data-fdet="consumo">Por consumo</button></div></div>
    ${S.felDet==='consumo'?`<div class="fld"><label for="ftxt">Texto de la factura (puedes agregarle algo)</label><textarea id="ftxt" class="autoh" rows="1" maxlength="300">${esc(S.felTxt||TXT_CONSUMO)}</textarea></div>`:''}
    <div id="flin">${it.map(l=>`<div class="tot"><span>${l.c} × ${esc(S.felDet==='consumo'&&l.d!=='Propina'?'Consumo':l.d)}</span><span class="money">${q(l.c*l.p)}</span></div>`).join('')}</div>
@@ -711,9 +722,11 @@ function felModal(pid,recien){const p=D.pagos.find(x=>x.id===pid)||S.felExtra[pi
     if(b.dataset.fbus){const nit=($('#fnit').value||'').trim().toUpperCase().replace(/[^0-9K]/g,'');const n=await nitBuscar(nit,b);if(n)$('#fnom').value=n;return}
     if(b.dataset.fprueba){const nit=($('#fnit').value||'CF').trim().toUpperCase().replace(/[^0-9KCF]/g,'')||'CF',nom=$('#fnom').value.trim();
       const tel=waAuto()&&$('#fwa0')?($('#fwa0').value||'').replace(/\D/g,''):'';if(tel&&tel.length<8)return toast('El WhatsApp lleva 8 dígitos (o déjalo vacío)',true);const rec=nit==='CF'?{tipoId:'CF',nombre:nom}:/^\d{13}$/.test(nit)?{tipoId:'CUI',id:nit,nombre:nom}:{tipoId:'NIT',id:nit,nombre:nom};if(rec.tipoId!=='CF'&&nom.length<2)return toast('Espera el nombre o escríbelo',true);
-      b.disabled=true;b.textContent='Certificando…';let pc=$('#fcert-st');if(!pc){pc=document.createElement('div');pc.className='pst';pc.id='fcert-st';b.closest('.row').after(pc)}pc.innerHTML=pstHtml({k:'busca',t:'Certificando con Digifact (pruebas)…'});try{const r=await felFn({accion:'emitir',pago:pid,receptor:rec,confirmacion:'CERTIFICAR-TEST',...(S.felDet==='consumo'?{detalle:'consumo',texto_consumo:(($('#ftxt')&&$('#ftxt').value)||TXT_CONSUMO).trim().slice(0,300)}:{})});
+      b.disabled=true;b.textContent='Certificando…';let pc=$('#fcert-st');if(!pc){pc=document.createElement('div');pc.className='pst';pc.id='fcert-st';b.closest('.row').after(pc)}pc.innerHTML=pstHtml({k:'busca',t:'Certificando con Digifact (pruebas)…'});/* v667: contador visible para que la espera de Digifact no parezca trabada */const t0=Date.now(),tic=setInterval(()=>{const x=$('#fcert-st');if(!x)return clearInterval(tic);x.innerHTML=pstHtml({k:'busca',t:(tel?'Certificando y enviando por WhatsApp… ':'Certificando con Digifact (pruebas)… ')+Math.round((Date.now()-t0)/1000)+' s'})},1000);try{const r=await felFn({accion:'emitir',pago:pid,receptor:rec,confirmacion:'CERTIFICAR-TEST',...(tel?{telefono:tel,tipo:S.waFmt==='ticket'?'ticket':'carta'}:{}),...(S.felDet==='consumo'?{detalle:'consumo',texto_consumo:(($('#ftxt')&&$('#ftxt').value)||TXT_CONSUMO).trim().slice(0,300)}:{})});
+        clearInterval(tic);
         if(!r.documento||r.documento.estadoFiscal!=='certificado'){toast(r.operacion==='desconocida'?'Digifact no respondió a tiempo. No la emitas de nuevo; revisa en unos minutos.':'No se certificó.',true);close();return}
-        try{await A.sync()}catch(_){}felHecha(pid,r.documento,tel)}catch(err){toast(err.message,true);const pc=$('#fcert-st');if(pc)pc.innerHTML=pstHtml({k:'mal',t:err.message});b.disabled=false;b.textContent='Certificar factura'}return}
+        /* v667: la hoja y el envío por WhatsApp salen al instante; la caja se pone al día por detrás (antes se esperaba la sincronización) */
+        felHecha(pid,r.documento,tel,null,r.whatsapp);Promise.resolve().then(()=>A.sync()).then(()=>{if(!$('#modal .sheet'))render()},()=>{})}catch(err){clearInterval(tic);toast(err.message,true);const pc=$('#fcert-st');if(pc)pc.innerHTML=pstHtml({k:'mal',t:err.message});b.disabled=false;b.textContent='Certificar factura'}return}
     if(b.dataset.abre){const nit=($('#fnit').value||'CF').trim().toUpperCase().replace(/[^0-9KCF]/g,'')||'CF',nom=$('#fnom').value.trim();if(S.demo){e.preventDefault();toast('En la demostración no se abre NEXA FEL');}else b.href=felLink(p,nit,nom);setTimeout(()=>anotarModal(pid),300);return}
     if(b.dataset.anota){e.preventDefault();return anotarModal(pid)}}}
 /* ===== factura de PRUEBAS (Digifact TEST) + NIT + WhatsApp: función restaurante-fel (R03). Solo si el servidor dice que este restaurante está habilitado. ===== */
@@ -738,7 +751,7 @@ async function nitBuscar(nit,btn){if(!nit||nit==='CF'){toast('Escribe un NIT (si
 function pdfBajar(r){const bin=atob(r.base64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);const url=URL.createObjectURL(new Blob([u8],{type:'application/pdf'}));
   const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.download=r.nombre||'factura.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 /* v621 · WhatsApp: número completo al que se envió y consumo de envíos de esta factura (n de 5) */
-const waCnt=(n,m)=>{const el=$('#fwa-cnt');if(!el||n==null)return;m=m||5;el.innerHTML=`<div class="tot" style="margin:6px 0 2px"><span>Envíos por WhatsApp de esta factura</span><b>${n} de ${m}</b></div><div class="pbar" style="height:6px;border-radius:3px;background:#e8edf5;overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100,n/m*100)}%;background:${n>=m?'var(--bad)':'var(--ok)'}"></i></div>${n>=m?'<div class="note" style="color:var(--bad);margin-top:4px">Se alcanzó el máximo de envíos para esta factura.</div>':''}`;const bt=$('[data-wa]');if(bt&&n>=m)bt.disabled=true};
+const waCnt=(n,m)=>{const el=$('#fwa-cnt');if(!el||n==null)return;m=m||5;el.innerHTML=`<div class="tot" style="margin:6px 0 2px"><span>Envíos por WhatsApp de esta factura</span><b>${n} de ${m}</b></div><div class="pbar" style="height:6px;border-radius:3px;background:#e8edf5;overflow:hidden"><i style="display:block;height:100%;animation:none;transform:none;margin:0;width:${Math.min(100,n/m*100)}%;background:${n>=m?'var(--bad)':'var(--ok)'}"></i></div>${n>=m?'<div class="note" style="color:var(--bad);margin-top:4px">Se alcanzó el máximo de envíos para esta factura.</div>':''}`;const bt=$('[data-wa]');if(bt&&n>=m)bt.disabled=true};
 /* v621 · Ticket / Carta abren directo la impresión (Carlos). En PC se imprime desde un marco oculto; si el navegador no lo permite
    (algunos teléfonos), se abre el PDF para imprimir desde su visor. */
 function pdfImprimir(r){const bin=atob(r.base64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
@@ -746,18 +759,19 @@ function pdfImprimir(r){const bin=atob(r.base64),u8=new Uint8Array(bin.length);f
   if(movil){const w=window.open(url,'_blank');if(!w)pdfBajar(r);setTimeout(()=>URL.revokeObjectURL(url),120000);return}
   let fr=$('#prnpdf');if(fr)fr.remove();fr=document.createElement('iframe');fr.id='prnpdf';fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
   fr.onload=()=>{setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(_){pdfBajar(r)}},250)};fr.src=url;document.body.appendChild(fr);setTimeout(()=>URL.revokeObjectURL(url),300000)}
-function felHecha(pid,doc,tel,wenv){
+function felHecha(pid,doc,tel,wenv,waYa){if(tel)S.cwa='';
   modal(`<h2>Factura de prueba certificada</h2><div class="pst" style="margin:-2px 0 8px">${pstHtml({k:'ok',t:'Certificada'})}</div><div class="sub"><span class="tag t-warn">PRUEBAS · Digifact TEST</span> Sin validez fiscal</div>
    <div class="tot"><span>Serie</span><span class="money">${esc(doc.serie||'')}</span></div><div class="tot"><span>Número</span><span class="money">${esc(doc.numero||'')}</span></div>
    <div class="tot"><span>Cliente</span><span>${esc((doc.receptor&&doc.receptor.nombre)||'')}</span></div><div class="tot big"><span>Total</span><span class="money">${q(Number(doc.total))}</span></div>
-   <div class="row" style="margin-top:6px"><button class="btn" style="flex:1" data-pdf="ticket">🖨 Ticket</button><button class="btn" style="flex:1" data-pdf="carta">🖨 Carta</button></div>
+   <div class="row" style="margin-top:6px"><button class="btn" style="flex:1" data-pdf="${window.NXFormato?NXFormato.tipo('ticket'):'ticket'}">🖨 ${window.NXFormato?NXFormato.nombre('ticket'):'Ticket'}</button><button class="btn" style="flex:1" data-pdf="${window.NXFormato?NXFormato.tipo('carta'):'carta'}">🖨 ${window.NXFormato?NXFormato.nombre('carta'):'Carta'}</button></div>
    ${tel||(S.felT&&S.felT.whatsapp&&D.config.whatsapp)?`<div class="fld" style="margin-top:12px"><label>Formato para WhatsApp</label><div class="seg" style="margin:0" id="fwa-fmt"><button class="${S.waFmt!=='ticket'?'on':''}" data-wfmt="carta">Carta</button><button class="${S.waFmt==='ticket'?'on':''}" data-wfmt="ticket">Ticket</button></div></div>`:''}
    ${tel?`<div class="fld" style="margin-top:12px"><label>WhatsApp</label><div class="pst" id="fwa-auto">${pstHtml({k:'busca',t:'Enviando al '+tel+'…'})}</div></div>`:''}
    ${S.felT&&S.felT.whatsapp&&D.config.whatsapp?`<div class="fld" style="margin-top:12px"><label for="fwa">${tel?'Enviar a otro número':'Enviar por WhatsApp'}</label><div class="row" style="gap:8px;margin:0"><input id="fwa" style="flex:1" inputmode="tel" placeholder="Teléfono, ej. 5555 1234"><button class="btn pri" data-wa="1">Enviar</button></div><div class="pst" id="fwa-st"></div></div>`:''}
    <div id="fwa-cnt"></div>
    <button class="btn full" style="margin-top:10px" data-x="1">Listo</button>`);
   if(wenv)waCnt(wenv.enviados,wenv.maximo);
-  if(tel)felFn({accion:'whatsapp',pago:pid,telefono:tel,tipo:S.waFmt==='ticket'?'ticket':'carta'}).then(r=>{toast('Factura enviada por WhatsApp al '+r.telefono);const w=$('#fwa-auto');if(w)w.innerHTML=pstHtml({k:'ok',t:'Enviada al '+r.telefono});waCnt(r.enviados,r.maximo)}).catch(err=>{toast(err.message,true);const w=$('#fwa-auto');if(w)w.innerHTML=pstHtml({k:'mal',t:err.message})});
+  /* v668: si el servidor ya lo envió al certificar (misma llamada), solo se muestra el resultado */
+  if(tel)(waYa?(waYa.ok?Promise.resolve(waYa):Promise.reject(new Error(waYa.error||'No se pudo enviar por WhatsApp.'))):felFn({accion:'whatsapp',pago:pid,telefono:tel,tipo:S.waFmt==='ticket'?'ticket':'carta'})).then(r=>{toast('Factura enviada por WhatsApp al '+r.telefono);const w=$('#fwa-auto');if(w)w.innerHTML=pstHtml({k:'ok',t:'Enviada al '+r.telefono});waCnt(r.enviados,r.maximo)}).catch(err=>{toast(err.message,true);const w=$('#fwa-auto');if(w)w.innerHTML=pstHtml({k:'mal',t:err.message})});
   $('#modal').onclick=async e=>{const b=e.target.closest('button,[data-close]');if(!b)return;
     if(b.dataset.x||(b.dataset.close&&e.target===b)){close();return}
     if(b.dataset.wfmt){S.waFmt=b.dataset.wfmt;document.querySelectorAll('#fwa-fmt [data-wfmt]').forEach(x=>x.classList.toggle('on',x.dataset.wfmt===S.waFmt));return}
@@ -787,10 +801,11 @@ function vGestion(){
    ${D.mesas.map(m=>`<tr data-mid="${m.id}"><td><input data-f="codigo" value="${esc(m.codigo)}"></td><td><input data-f="zona" value="${esc(m.zona)}"></td><td style="width:80px"><input data-f="sillas" inputmode="numeric" value="${m.sillas}"></td><td style="text-align:center"><input type="checkbox" data-f="redonda" ${m.redonda?'checked':''}></td><td style="width:80px"><input data-f="orden" inputmode="numeric" value="${m.orden}"></td><td style="text-align:center"><input type="checkbox" data-f="activa" ${m.activa!==false?'checked':''}></td><td><button class="btn sm" data-savemesa="${m.id}">Guardar</button></td></tr>`).join('')}
    <tr data-mid="nuevo"><td><input data-f="codigo" placeholder="M9"></td><td><input data-f="zona" placeholder="Salón"></td><td><input data-f="sillas" inputmode="numeric" value="4"></td><td style="text-align:center"><input type="checkbox" data-f="redonda"></td><td><input data-f="orden" inputmode="numeric" value="${D.mesas.length}"></td><td style="text-align:center"><input type="checkbox" data-f="activa" checked></td><td><button class="btn sm pri" data-savemesa="nuevo">Agregar</button></td></tr>
    </tbody></table></div><p class="note">Desmarcar «Activa» quita la mesa del salón sin borrar su historial.</p></div>`;
-  if(t==='ajustes'){const c=D.config;body=`<div class="card" style="max-width:560px"><h2>Facturación</h2>
+  if(t==='ajustes'){const c=D.config;body=`${!S.demo&&!S.me.plataforma&&window.NXE&&NXE.usuariosGerente?`<div class="card" style="max-width:560px"><h2>Usuarios del restaurante</h2><p class="note" style="margin:0 0 10px">Crea meseros, cocina, barra, caja y encargados (cada uno con 6 números que ves al crearlo) y pon nueva contraseña a quien la olvide. El gerente, el encargado o el dueño.</p><button class="btn pri" data-act="gusuarios">Usuarios: crear y ver</button></div>`:''}<div class="card" style="max-width:560px"><h2>Facturación</h2>
    <label class="opc"><span><b>Facturar con NEXA FEL</b><small>Al cobrar se ofrece la factura electrónica dentro de la caja (hoy en pruebas, Digifact TEST).</small></span><input type="checkbox" class="sw" id="cf-fel" ${c.fel!==false?'checked':''}></label>
    <label class="opc"><span><b>Enviar la factura por WhatsApp</b><small>Automático: al certificar se envía sola al WhatsApp que escribas en el cobro.</small></span><input type="checkbox" class="sw" id="cf-wa" ${c.whatsapp?'checked':''}></label>
    <label class="opc"><span><b>Propina dentro de la factura</b><small>Encendida por omisión: el cliente que pide factura tiene derecho a ver la propina. Sale como línea «Propina» (servicio, con IVA según la SAT).</small></span><input type="checkbox" class="sw" id="cf-pf" ${c.propina_fel!==false?'checked':''}></label>
+   ${S.demo||!window.NXFormato?'':`<div class="opc"><span><b>Formato de factura</b><small>Estilo de carta y ticket, color, logotipo y papel. Hoy: ${esc(NXFormato.resumen())}.</small></span><button class="btn" data-act="ffac">Elegir</button></div>`}
    <h2 style="margin-top:18px">Servicio</h2>
    <label class="opc"><span><b>Mesas «Por limpiar»</b><small>Al cobrar, la mesa queda por limpiar hasta que alguien la libera. Apagado, queda libre al instante.</small></span><input type="checkbox" class="sw" id="cf-lim" ${c.limpiar?'checked':''}></label>
    <div class="fld" style="margin-top:10px"><label for="cf-p">Propina sugerida (%)</label><input id="cf-p" inputmode="decimal" value="${esc(c.propina)}"></div>
@@ -805,7 +820,7 @@ function render(){
   nav();$('#sendbar').hidden=true;
   const v=S.v;
   document.body.classList.toggle('cpt',v==='caja'||v==='cocina'||v==='barra');
-  const html=(S.demo?'<div class="aviso">DEMOSTRACIÓN · Datos ficticios, sin conexión a NEXA ni cobros reales</div>':'')+(v==='salon'?vSalon():v==='comanda'?vComanda():v==='cocina'?vKDS('cocina'):v==='barra'?vKDS('barra'):v==='caja'?(S.cierre&&D.turno?vCierre():vCaja()):v==='historial'?vHist():v==='tablero'?vTablero():vGestion());
+  const html=(S.demo?'<div class="aviso">DEMOSTRACIÓN · Datos ficticios, sin conexión a NEXA ni cobros reales</div>':'')+(v==='salon'?vSalon():v==='comanda'?vComanda():v==='cocina'?vKDS('cocina'):v==='barra'?vKDS('barra'):v==='caja'?(S.cierre&&D.turno?vCierre():vCaja()):v==='historial'?vHist():v==='tablero'?vTablero():v==='inventario'?vInv():vGestion());
   $('#main').innerHTML=html;altoAuto($('#main'));firma=html.replace(/data-at="[^"]*">[^<]*</g,'');
 }
 /* tras una sincronización solo se vuelve a dibujar si algo cambió y nadie está escribiendo */
@@ -816,7 +831,7 @@ function go(v){if(!vistas().some(x=>x[0]===v))return;S.v=v;render();$('#main').s
 
 /* ================= v623 · Historial, Dashboard y Cierre de caja (R08) =================
    Una consulta por periodo (res.historial / res.tablero); nada de sondeo. Las sumas no cuentan cobros anulados.
-   Anular / corregir factura y anular cobro: solo encargado o administrador (el servidor lo vuelve a exigir). */
+   Anular / corregir factura y anular cobro: encargado, cajero o administrador (R09; el servidor lo vuelve a exigir). */
 const fR=n=>n?'R-'+String(n).padStart(6,'0'):'—';
 const fFecha=v=>new Date(ts(v)).toLocaleDateString('es-GT',{day:'2-digit',month:'2-digit',year:'numeric'});
 const fHora=v=>new Date(ts(v)).toLocaleTimeString('es-GT',{hour:'2-digit',minute:'2-digit'});
@@ -903,7 +918,7 @@ function hDetalle(id){const r=(H.rows||[]).find(x=>x.id===id);if(!r)return;const
     ${enc&&fin&&f&&f.estado==='certificado'?'<button class="btn" data-hd2="corregir">Corregir factura</button><button class="btn bad" data-hd2="anfac">Anular factura</button>':''}
     ${enc&&fin&&f&&f.estado==='anulacion_solicitada'?'<button class="btn" data-hd2="conciliar">Consultar la anulación con Digifact</button>':''}
     ${enc&&!r.anulado&&!ext?'<button class="btn bad" data-hd2="ancobro">Anular cobro</button>':''}</div>
-   ${ext?'<p class="note">Esta factura se certificó en NEXA FEL: anúlala allí.</p>':''}${!enc&&!r.anulado?'<p class="note">Anular o corregir requiere al encargado o al administrador.</p>':''}
+   ${ext?'<p class="note">Esta factura se certificó en NEXA FEL: anúlala allí.</p>':''}${!enc&&!r.anulado?'<p class="note">Anular o corregir requiere al cajero, al encargado o al administrador.</p>':''}
    <button class="btn full" data-x="1" style="margin-top:10px">Cerrar</button>`);
   $('#modal').onclick=async e=>{const b=e.target.closest('button,[data-close]');if(!b)return;
     if(b.dataset.x||(b.dataset.close&&e.target===b)){close();return}
@@ -1008,10 +1023,219 @@ function corteHTML(t,carta){const r=t.resumen&&t.resumen.esperado!=null?t.resume
   ${ci.voucher!=null?fila('Voucher de tarjeta',q(ci.voucher)):''}${ci.transferencias!=null?fila('Transferencias confirmadas',q(ci.transferencias)):''}${ci.nota?`<div class="s">Nota: ${esc(ci.nota)}</div>`:''}
   <div class="fir"><div>Cajero</div><div>Encargado</div></div></div>`}
 async function czImprimir(id,carta){const t=(CZ.cierres||[]).find(x=>String(x.id)===String(id));if(t)imprimir(corteHTML(t,carta),carta)}
+/* ================= v670 · Inventario (R12) =================
+   Platos vendidos (ranking, ingeniería de menú) + insumos con su medida (se cuenta en / se compra en / tamaños).
+   Se carga SOLO al abrir la vista (insumos + recetas en 2 consultas; ranking, consumo y movimientos a pedido). Sin sondeo.
+   La existencia solo cambia en el servidor: compras, mermas y conteos por res.inv_mov; ventas al enviar la comanda (trigger). */
+const UNI={unidad:['unidad','unidades','u'],lb:['lb','lb','lb'],oz:['oz','oz','oz'],kg:['kg','kg','kg'],g:['g','g','g'],litro:['litro','litros','L'],ml:['ml','ml','ml'],botella:['botella','botellas','bot.']};
+const IV={tab:'resumen',ins:null,rec:null,err:'',cargando:false,per:'semana',d1:'',d2:'',rank:null,rkey:'',rerr:'',cons:null,movs:null,cat:'',q:'',conteo:{},cnota:''};
+const ivN=v=>{const x=Number(v||0);return Math.round(x*1000)/1000};
+const ivF=v=>{const x=ivN(v);return x.toLocaleString('es-GT',{maximumFractionDigits:Math.abs(x)>=100?1:2})};
+const plural=w=>{const[a,...r]=String(w||'').split(' ');const p=/ón$/i.test(a)?a.replace(/ón$/i,'ones'):/[aeiouáéíóú]$/i.test(a)?a+'s':a+'es';return [p,...r].join(' ')};
+const uTxt=(i,n)=>{const u=UNI[i.unidad]||UNI.unidad;return Math.abs(Number(n))===1?u[0]:u[1]};
+function presTxt(i,n){const f=Number(i.factor||1);if(!i.presentacion||!(f>1))return '';const k=Number(n)/f;if(k<=0)return '';
+  if(k<1)return 'menos de 1 '+i.presentacion.split(' ')[0];return '≈ '+ivF(k)+' '+(Math.abs(k-1)<0.005?i.presentacion:plural(i.presentacion))}
+const cantTxt=(i,n)=>ivF(n)+' '+uTxt(i,n);
+const ivIns=id=>(IV.ins||[]).find(x=>x.id===id);
+const recDe=pid=>(IV.rec||[]).filter(r=>r.producto_id===pid);
+const costoRec=pid=>r2(recDe(pid).reduce((a,r)=>{const i=ivIns(r.insumo_id);return a+(i?Number(r.cantidad)*Number(i.costo):0)},0));
+function ivEstado(i){const e=Number(i.existencia),m=Number(i.minimo);if(e<=0)return['Agotado','t-bad'];if(m>0&&e<=m)return['Bajo mínimo','t-warn'];return['Suficiente','t-ok']}
+/* medidas para escribir una cantidad: la unidad base, la presentación de compra y los tamaños (todo se guarda en la unidad base) */
+function medidas(i){const m=[['1',UNI[i.unidad]?UNI[i.unidad][1]:i.unidad]];if(i.presentacion&&Number(i.factor)>1)m.push([String(Number(i.factor)),i.presentacion]);
+  Object.entries(i.tamanos||{}).forEach(([k,v])=>{if(Number(v)>0)m.push([String(Number(v)),k+' ('+ivF(v)+' '+uTxt(i,v)+')'])});return m}
+async function ivCargar(force){if(!force&&(IV.ins||IV.cargando))return;IV.cargando=true;IV.err='';
+  try{const d=await A.invCargar();IV.ins=(d.insumos||[]).map(x=>({...x,existencia:Number(x.existencia),minimo:Number(x.minimo),costo:Number(x.costo),factor:Number(x.factor||1),tamanos:x.tamanos||{}}));IV.rec=(d.recetas||[]).map(x=>({...x,cantidad:Number(x.cantidad)}))}
+  catch(e){IV.err=msgErr(e);IV.ins=IV.ins||[];IV.rec=IV.rec||[]}finally{IV.cargando=false;if(S.v==='inventario'&&!$('#modal').innerHTML)render()}}
+async function ivRank(force){const[a,b]=rango(IV),key=a.toISOString()+'|'+b.toISOString();if(!force&&IV.rkey===key)return;IV.rkey=key;IV.rank=null;IV.rerr='';
+  try{const r=await A.invRanking(a.toISOString(),b.toISOString());if(IV.rkey===key)IV.rank=(r||[]).map(x=>({p:x.p,u:Number(x.u||0),v:Number(x.v||0),ua:Number(x.ua||0),va:Number(x.va||0)}))}
+  catch(e){if(IV.rkey===key){IV.rerr=msgErr(e);IV.rank=[]}}finally{if(S.v==='inventario'&&!$('#modal').innerHTML)render()}}
+async function ivCons(force){if(!force&&IV.cons)return;IV.cons={cargando:true};try{IV.cons=await A.invConsumo(7)||{}}catch(e){IV.cons={err:msgErr(e)}}if(S.v==='inventario'&&!$('#modal').innerHTML)render()}
+async function ivMovs(force){if(!force&&IV.movs)return;IV.movs={cargando:true};try{IV.movs={rows:await A.invMovs()}}catch(e){IV.movs={err:msgErr(e),rows:[]}}if(S.v==='inventario'&&!$('#modal').innerHTML)render()}
+const IVTABS=[['resumen','Resumen'],['ventas','Ventas por plato'],['menu','Ingeniería de menú'],['insumos','Insumos'],['recetas','Recetas y costo'],['movs','Entradas y mermas'],['conteo','Conteo físico'],['compras','Compras sugeridas']];
+const ivEdita=()=>!!S.P['inventario.gestionar'];
+function vInv(){ivCargar();const t=IV.tab;
+  const head=`<div class="top"><h1>Inventario</h1><div class="right"><button class="btn sm" data-iv="recargar">Actualizar</button></div><div class="sub">Platos vendidos e insumos. Al enviar una comanda se descuenta la receta; si se anula antes de prepararse, vuelve.</div></div>
+  <div class="seg hseg ivtabs">${IVTABS.map(([k,n])=>`<button class="${t===k?'on':''}" data-ivt="${k}">${n}</button>`).join('')}</div>`;
+  if(!IV.ins)return head+'<div class="card empty">Cargando…</div>';if(IV.err)return head+`<div class="card empty">${esc(IV.err)}</div>`;
+  return head+(t==='ventas'?ivVentas():t==='menu'?ivMenu():t==='insumos'?ivInsumos():t==='recetas'?ivRecetas():t==='movs'?ivMovsV():t==='conteo'?ivConteo():t==='compras'?ivCompras():ivResumen())}
+function ivKpi(l,v,sub,cls){return `<div class="kpi tk2"><div class="l">${l}</div><div class="v"${cls?` style="color:var(--${cls})"`:''}>${v}</div>${sub?`<div class="d">${sub}</div>`:''}</div>`}
+function ivResumen(){ivCons();const act=IV.ins.filter(i=>i.activo),val=r2(act.reduce((a,i)=>a+Math.max(0,i.existencia)*i.costo,0)),ag=act.filter(i=>i.existencia<=0),bajo=act.filter(i=>i.existencia>0&&i.minimo>0&&i.existencia<=i.minimo);
+  const c=IV.cons||{},dias=c.dias||[],v7=r2(dias.reduce((a,d)=>a+Number(d.valor||0),0)),sinRec=D.productos.filter(p=>p.activo&&p.estacion&&!recDe(p.id).length).length;
+  const lista=[...ag,...bajo].slice(0,15);
+  return `<div class="tkpis">${ivKpi('Valor del inventario',q(val),act.length+' insumos activos')}${ivKpi('Bajo mínimo',bajo.length,'por comprar pronto',bajo.length?'warn':'')}${ivKpi('Agotados',ag.length,'sin existencia',ag.length?'bad':'')}
+   ${ivKpi('Costo vendido (7 días)',c.cargando?'…':q(v7),'insumos que salieron por ventas')}${ivKpi('Platos sin receta',sinRec,'no descuentan insumos',sinRec?'warn':'')}</div>
+   <div class="card" style="margin-top:12px"><h2>Para atender</h2>${lista.length?`<div class="xl"><table class="xg"><thead><tr><th style="padding:0 6px">Insumo</th><th class="n" style="padding:0 6px">Hay</th><th class="n" style="padding:0 6px">Mínimo</th><th style="padding:0 6px">Estado</th></tr></thead><tbody>
+   ${lista.map(i=>{const[e,cl]=ivEstado(i);return `<tr data-ivi="${i.id}"><td>${esc(i.nombre)}</td><td class="n">${cantTxt(i,i.existencia)}</td><td class="n">${cantTxt(i,i.minimo)}</td><td><span class="tag ${cl}">${e}</span></td></tr>`}).join('')}</tbody></table></div>`:'<div class="hvac">Todo en orden: ningún insumo bajo el mínimo.</div>'}</div>
+   ${!IV.ins.length?`<div class="card" style="margin-top:12px"><h2>Empezar</h2><p class="note" style="margin:0">Agrega tus insumos en la pestaña «Insumos» (cómo se cuentan y cómo se compran) y luego la receta de cada plato en «Recetas y costo». Después registra la primera compra o haz un conteo físico.</p></div>`:''}`}
+function ivVentas(){ivRank();const rk=(IV.rank||[]).filter(x=>x.u>0||x.ua>0).sort((a,b)=>b.u-a.u||b.v-a.v),tu=rk.reduce((a,x)=>a+x.u,0),tv=r2(rk.reduce((a,x)=>a+x.v,0));
+  const pn=id=>(P_(id)||{}).nombre||'Plato #'+id,dl=(a,b)=>!(b>0)?(a>0?'<span class="tag t-pri">Nuevo</span>':''):`<span style="color:var(--${a>=b?'ok':'bad'})">${a>=b?'▲':'▼'} ${Math.abs(Math.round((a-b)/b*100))}%</span>`;
+  return `<div class="hbar">${perHtml(IV,'i')}</div>${IV.rerr?`<div class="card empty">${esc(IV.rerr)}</div>`:!IV.rank?'<div class="card empty">Cargando…</div>':`
+   <div class="tkpis">${ivKpi('Platos vendidos',ivF(tu))}${ivKpi('Ventas',q(tv))}${ivKpi('Platos distintos',rk.filter(x=>x.u>0).length)}</div>
+   <div class="xl" style="margin-top:12px"><table class="xg"><thead><tr><th class="n" style="padding:0 6px">#</th><th style="padding:0 6px">Plato</th><th class="n" style="padding:0 6px">Unidades</th><th class="n" style="padding:0 6px">% del total</th><th class="n" style="padding:0 6px">Ventas</th><th class="n" style="padding:0 6px">Periodo anterior</th><th class="n" style="padding:0 6px">Cambio</th></tr></thead><tbody>
+   ${rk.map((x,i)=>`<tr><td class="n">${x.u>0?i+1:''}</td><td>${esc(pn(x.p))}</td><td class="n">${ivF(x.u)}</td><td class="n">${tu?Math.round(x.u/tu*1000)/10:0}%</td><td class="n">${q(x.v)}</td><td class="n">${ivF(x.ua)}</td><td class="n">${dl(x.u,x.ua)}</td></tr>`).join('')||'<tr><td colspan="7" class="hvac">Sin ventas en este periodo</td></tr>'}
+   </tbody>${rk.length?`<tfoot><tr><td></td><td>Total</td><td class="n">${ivF(tu)}</td><td class="n">100%</td><td class="n">${q(tv)}</td><td></td><td></td></tr></tfoot>`:''}</table></div>`}`}
+/* ingeniería de menú (Kasavana-Smith): popular si vende ≥ 70 % de la parte justa; rentable si su margen ≥ margen promedio ponderado */
+function ivMenu(){ivRank();if(IV.rerr)return `<div class="hbar">${perHtml(IV,'i')}</div><div class="card empty">${esc(IV.rerr)}</div>`;if(!IV.rank)return `<div class="hbar">${perHtml(IV,'i')}</div><div class="card empty">Cargando…</div>`;
+  const rs=IV.rank.filter(x=>x.u>0).map(x=>{const p=P_(x.p)||{},c=costoRec(x.p),pr=x.u?x.v/x.u:Number(p.precio||0);return{...x,n:p.nombre||'Plato #'+x.p,pr,c,m:pr-c,con:recDe(x.p).length>0}});
+  const tu=rs.reduce((a,x)=>a+x.u,0),cr=rs.filter(x=>x.con),mp=cr.length?cr.reduce((a,x)=>a+x.m*x.u,0)/Math.max(1,cr.reduce((a,x)=>a+x.u,0)):0,cut=rs.length?0.7/rs.length:0;
+  const cls=x=>{if(!x.con)return['Sin receta','t-mut','Agrega su receta para saber cuánto deja.'];const pop=x.u/tu>=cut,ren=x.m>=mp;
+    return pop&&ren?['Estrella','t-ok','Mantener y destacar.']:pop?['Caballo de batalla','t-pri','Se vende mucho pero deja poco: revisar precio o porción.']:ren?['Enigma','t-warn','Deja buen margen pero se vende poco: promover.']:['Perro','t-bad','Ni se vende ni deja: cambiar o retirar.']};
+  const g={};rs.forEach(x=>{const k=cls(x)[0];g[k]=(g[k]||0)+1});
+  return `<div class="hbar">${perHtml(IV,'i')}</div><div class="tkpis">${['Estrella','Caballo de batalla','Enigma','Perro','Sin receta'].map(k=>ivKpi(k,g[k]||0)).join('')}</div>
+   <p class="note">Margen promedio ponderado: <b>${q(mp)}</b> por plato. Popular = vende al menos el 70 % de lo que le tocaría si todos vendieran igual.</p>
+   <div class="xl"><table class="xg"><thead><tr><th style="padding:0 6px">Plato</th><th class="n" style="padding:0 6px">Unidades</th><th class="n" style="padding:0 6px">Precio</th><th class="n" style="padding:0 6px">Costo receta</th><th class="n" style="padding:0 6px">Margen</th><th class="n" style="padding:0 6px">Food cost</th><th style="padding:0 6px">Clase</th><th style="padding:0 6px">Qué hacer</th></tr></thead><tbody>
+   ${rs.sort((a,b)=>b.u-a.u).map(x=>{const[k,cl,h]=cls(x);return `<tr data-ivr="${x.p}"><td>${esc(x.n)}</td><td class="n">${ivF(x.u)}</td><td class="n">${q(x.pr)}</td><td class="n">${x.con?q(x.c):'—'}</td><td class="n">${x.con?q(x.m):'—'}</td><td class="n">${x.con&&x.pr?Math.round(x.c/x.pr*100)+'%':'—'}</td><td><span class="tag ${cl}">${k}</span></td><td>${h}</td></tr>`}).join('')||'<tr><td colspan="8" class="hvac">Sin ventas en este periodo</td></tr>'}</tbody></table></div>`}
+function ivInsumos(){const cats=[...new Set(IV.ins.map(i=>i.categoria))].sort(),qq=IV.q.trim().toLowerCase();
+  let rs=IV.ins.filter(i=>(!IV.cat||i.categoria===IV.cat)&&(!qq||i.nombre.toLowerCase().includes(qq)||String(i.proveedor||'').toLowerCase().includes(qq)));
+  const val=r2(rs.reduce((a,i)=>a+Math.max(0,i.existencia)*i.costo,0));
+  return `<div class="hbar"><select data-ivcat="1" style="width:auto"><option value="">Todas las categorías</option>${cats.map(c=>`<option ${IV.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select><input class="hq" id="ivq" type="search" placeholder="Buscar insumo o proveedor" value="${esc(IV.q)}">${ivEdita()?'<button class="btn sm pri" data-iv="nuevo">＋ Insumo</button>':''}</div>
+   <div class="xl"><table class="xg"><thead><tr><th style="padding:0 6px">Insumo</th><th style="padding:0 6px">Categoría</th><th class="n" style="padding:0 6px">Hay</th><th style="padding:0 6px">Estado</th><th style="padding:0 6px">En presentación</th><th class="n" style="padding:0 6px">Mínimo</th><th class="n" style="padding:0 6px">Costo</th><th class="n" style="padding:0 6px">Valor</th><th style="padding:0 6px">Se compra en</th><th style="padding:0 6px">Proveedor</th></tr></thead><tbody>
+   ${rs.map(i=>{const[e,cl]=ivEstado(i);return `<tr data-ivi="${i.id}" class="${i.activo?'':'an'}"><td>${esc(i.nombre)}</td><td>${esc(i.categoria)}</td><td class="n">${cantTxt(i,i.existencia)}</td><td><span class="tag ${cl}">${e}</span></td><td>${esc(presTxt(i,i.existencia))}</td><td class="n">${ivF(i.minimo)}</td><td class="n">${q(i.costo)} / ${UNI[i.unidad]?UNI[i.unidad][2]:''}</td><td class="n">${q(Math.max(0,i.existencia)*i.costo)}</td><td>${i.presentacion&&i.factor>1?esc(i.presentacion)+' ('+ivF(i.factor)+' '+uTxt(i,i.factor)+')':'—'}</td><td>${esc(i.proveedor||'')}</td></tr>`}).join('')||'<tr><td colspan="10" class="hvac">Sin insumos</td></tr>'}
+   </tbody>${rs.length?`<tfoot><tr><td>${rs.length} insumos</td><td></td><td></td><td></td><td></td><td></td><td class="n">${q(val)}</td><td></td><td></td><td></td></tr></tfoot>`:''}</table></div>`}
+function ivRecetas(){const ps=D.productos.filter(p=>p.activo).sort((a,b)=>a.categoria.localeCompare(b.categoria)||a.nombre.localeCompare(b.nombre));
+  return `<p class="note" style="margin-top:0">Meta de food cost: 28 % a 35 %. Precio sugerido = costo ÷ 0.33. Toca un plato para ${ivEdita()?'editar':'ver'} su receta.</p>
+   <div class="xl"><table class="xg"><thead><tr><th style="padding:0 6px">Plato</th><th style="padding:0 6px">Categoría</th><th class="n" style="padding:0 6px">Insumos</th><th class="n" style="padding:0 6px">Costo</th><th class="n" style="padding:0 6px">Precio</th><th class="n" style="padding:0 6px">Food cost</th><th class="n" style="padding:0 6px">Precio sugerido</th></tr></thead><tbody>
+   ${ps.map(p=>{const n=recDe(p.id).length,c=costoRec(p.id),fc=p.precio>0?c/p.precio*100:0,col=!n?'':fc>35?'bad':fc<28?'pri':'ok';
+     return `<tr data-ivr="${p.id}"><td>${esc(p.nombre)}</td><td>${esc(p.categoria)}</td><td class="n">${n||'<span class="tag t-mut">Sin receta</span>'}</td><td class="n">${n?q(c):'—'}</td><td class="n">${q(p.precio)}</td><td class="n">${n?`<b style="color:var(--${col})">${Math.round(fc)}%</b>`:'—'}</td><td class="n">${n?q(Math.ceil(c/0.33)):'—'}</td></tr>`}).join('')||'<tr><td colspan="7" class="hvac">Sin platos en la carta</td></tr>'}</tbody></table></div>`}
+const MOVT={compra:['Compra','t-ok'],merma:['Merma','t-bad'],ajuste:['Ajuste por conteo','t-warn'],venta:['Venta','t-pri'],devolucion:['Devolución (anulado)','t-mut']};
+function ivMovsV(){ivMovs();const m=IV.movs||{};
+  return `<div class="hbar">${ivEdita()?'<button class="btn sm pri" data-iv="compra">＋ Registrar compra</button>':''}${ivEdita()||S.P['cocina.operar']||S.P['barra.operar']?'<button class="btn sm" data-iv="merma">Registrar merma</button>':''}<button class="btn sm" data-iv="mrecargar">Actualizar</button></div>
+   ${m.err?`<div class="card empty">${esc(m.err)}</div>`:!m.rows?'<div class="card empty">Cargando…</div>':`<div class="xl"><table class="xg"><thead><tr><th style="padding:0 6px">Fecha</th><th style="padding:0 6px">Hora</th><th style="padding:0 6px">Tipo</th><th style="padding:0 6px">Insumo</th><th class="n" style="padding:0 6px">Cantidad</th><th class="n" style="padding:0 6px">Valor</th><th style="padding:0 6px">Detalle</th><th style="padding:0 6px">Quién</th></tr></thead><tbody>
+   ${m.rows.map(x=>{const i=ivIns(x.insumo_id)||{nombre:'#'+x.insumo_id,unidad:'unidad'},[t,cl]=MOVT[x.tipo]||[x.tipo,'t-mut'],c=Number(x.cantidad);
+     return `<tr><td>${fFecha(x.creado_en)}</td><td>${fHora(x.creado_en)}</td><td><span class="tag ${cl}">${t}</span></td><td>${esc(i.nombre)}</td><td class="n" style="color:var(--${c<0?'bad':'ok'})">${c>0?'+':''}${cantTxt(i,c)}</td><td class="n">${q(Math.abs(c)*Number(x.costo))}</td><td>${esc(x.detalle||'')}</td><td>${esc(x.creado_por_nombre||'')}</td></tr>`}).join('')||'<tr><td colspan="8" class="hvac">Sin movimientos todavía</td></tr>'}</tbody></table></div><p class="note">Últimos 150 movimientos. El registro es permanente: no se edita ni se borra.</p>`}`}
+function ivConteoTotal(i){const c=IV.conteo[i.id];if(!c)return null;if(c.t){let s=0,hay=false;for(const k in c.t){const v=nnum(c.t[k]);if(String(c.t[k]).trim()!==''){hay=true;s+=v*Number(k==='_'?1:(i.tamanos||{})[k]||0)}}return hay?ivN(s):null}return String(c.v).trim()===''?null:ivN(nnum(c.v))}
+function ivConteo(){if(!ivEdita())return '<div class="card empty">El conteo físico lo hace el encargado o el administrador.</div>';
+  const rs=IV.ins.filter(i=>i.activo&&(!IV.cat||i.categoria===IV.cat)),cats=[...new Set(IV.ins.map(i=>i.categoria))].sort();
+  return `<div class="hbar"><select data-ivcat="1" style="width:auto"><option value="">Todas las categorías</option>${cats.map(c=>`<option ${IV.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select><span class="note" style="margin:0">Escribe lo que hay en el estante. Deja vacío lo que no contaste. Si un insumo tiene tamaños, cuéntalo por tamaño.</span></div>
+   <div class="xl"><table class="xg cz"><thead><tr><th style="padding:0 6px">Insumo</th><th class="n" style="padding:0 6px">Sistema</th><th class="n" style="padding:0 6px">Contado</th><th style="padding:0 6px"></th><th class="n" style="padding:0 6px">Diferencia</th></tr></thead><tbody>
+   ${rs.map(i=>{const tot=ivConteoTotal(i),c=IV.conteo[i.id]||{},tz=Object.keys(i.tamanos||{}).length;
+     return `<tr><td>${esc(i.nombre)}</td><td class="n">${cantTxt(i,i.existencia)}</td><td class="n">${c.t?`<b data-ivct="${i.id}">${tot==null?'—':ivF(tot)}</b>`:`<input data-ivc="${i.id}" inputmode="decimal" value="${esc(c.v||'')}" placeholder="—">`}</td><td>${uTxt(i,2)}${tz?` <button class="btn sm" data-ivtz="${i.id}" style="height:20px;padding:0 8px;font-size:11.5px">Por tamaño</button>`:''}</td><td class="n" data-ivcd="${i.id}">${ivDifTxt(i,tot)}</td></tr>`}).join('')}</tbody></table></div>
+   <div class="fld" style="margin-top:10px"><label for="iv-cnota">Nota del conteo <span class="note">(obligatoria si algún insumo difiere más de 5 %)</span></label><textarea id="iv-cnota" class="autoh" rows="2" maxlength="150">${esc(IV.cnota)}</textarea></div>
+   <button class="btn pri" data-iv="conteo">Guardar conteo</button>`}
+function ivDifTxt(i,tot){if(tot==null)return '';const d=ivN(tot-i.existencia);if(Math.abs(d)<0.0005)return '<span style="color:var(--ok)">Cuadra</span>';const p=i.existencia>0?Math.abs(d)/i.existencia*100:100;
+  return `<span style="color:var(--${p>5?'bad':'warn'})">${d>0?'+':''}${ivF(d)} (${Math.round(p)}%)</span>`}
+function ivSugeridas(){const c=(IV.cons||{}).insumos||{};return IV.ins.filter(i=>i.activo).map(i=>{const dia=Number(c[i.id]||0)/7,obj=i.minimo+dia*7,falta=obj-i.existencia;if(!(falta>0.0005))return null;
+  const f=i.presentacion&&i.factor>1?i.factor:1,np=Math.ceil(falta/f-1e-9);return{i,dia,falta,np,cant:np*f,valor:r2(np*f*i.costo)}}).filter(Boolean)}
+function ivCompras(){ivCons();if((IV.cons||{}).cargando)return '<div class="card empty">Calculando…</div>';if((IV.cons||{}).err)return `<div class="card empty">${esc(IV.cons.err)}</div>`;
+  const s=ivSugeridas(),g={};s.forEach(x=>{const k=x.i.proveedor||'Sin proveedor';(g[k]=g[k]||[]).push(x)});
+  return `<p class="note" style="margin-top:0">Para cubrir 7 días: mínimo + lo que se usó por ventas en los últimos 7 días − lo que hay. Se redondea a la presentación de compra.</p>
+   ${Object.keys(g).length?Object.entries(g).map(([pv,xs])=>`<div class="card" style="margin-bottom:12px"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2 style="margin:0">${esc(pv)}</h2><div class="row"><b>${q(xs.reduce((a,x)=>a+x.valor,0))}</b><button class="btn sm" data-ivcp="${esc(pv)}">Copiar pedido</button>${ivEdita()?`<button class="btn sm pri" data-ivrc="${esc(pv)}">Ya llegó: registrar compra</button>`:''}</div></div>
+     <div class="xl" style="margin-top:8px"><table class="xg"><thead><tr><th style="padding:0 6px">Insumo</th><th class="n" style="padding:0 6px">Hay</th><th class="n" style="padding:0 6px">Uso diario</th><th class="n" style="padding:0 6px">Pedir</th><th class="n" style="padding:0 6px">Equivale a</th><th class="n" style="padding:0 6px">Costo aprox.</th></tr></thead><tbody>
+     ${xs.map(x=>`<tr><td>${esc(x.i.nombre)}</td><td class="n">${cantTxt(x.i,x.i.existencia)}</td><td class="n">${ivF(x.dia)}</td><td class="n"><b>${ivPedido(x)}</b></td><td class="n">${cantTxt(x.i,x.cant)}</td><td class="n">${q(x.valor)}</td></tr>`).join('')}</tbody></table></div></div>`).join(''):'<div class="card empty">No hace falta comprar nada para los próximos 7 días.</div>'}`}
+const ivPedido=x=>x.i.presentacion&&x.i.factor>1?x.np+' '+(x.np===1?x.i.presentacion:plural(x.i.presentacion)):cantTxt(x.i,x.cant);
+/* ---------- hojas ---------- */
+function ivHojaInsumo(id){if(!ivEdita())return;const i=id?ivIns(id):{nombre:'',categoria:'General',unidad:'unidad',minimo:0,costo:0,presentacion:'',factor:1,tamanos:{},proveedor:'',activo:true};if(!i)return;
+  const cats=[...new Set(IV.ins.map(x=>x.categoria))].sort(),tz=Object.entries(i.tamanos||{}).map(([k,v])=>k+'='+v).join(', ');
+  modal(`<h2>${id?'Editar insumo':'Nuevo insumo'}</h2>${id?`<div class="sub">Hay ${esc(cantTxt(i,i.existencia))}. La existencia cambia solo con compras, mermas, conteos y ventas.</div>`:''}
+   <div class="fld"><label for="ivn">Nombre</label><input id="ivn" maxlength="80" value="${esc(i.nombre)}" placeholder="Ej.: Huevo, Tomate, Cebolla"></div>
+   <div class="row"><div class="fld" style="flex:1"><label for="ivcat">Categoría</label><input id="ivcat" list="ivcats" maxlength="40" value="${esc(i.categoria)}"><datalist id="ivcats">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+   <div class="fld" style="flex:1"><label for="ivu">Se cuenta en</label><select id="ivu">${Object.entries(UNI).map(([k,u])=>`<option value="${k}" ${i.unidad===k?'selected':''}>${u[1]}</option>`).join('')}</select></div></div>
+   <div class="row"><div class="fld" style="flex:1"><label for="ivpr">Se compra en <span class="note">(opcional)</span></label><input id="ivpr" maxlength="40" value="${esc(i.presentacion||'')}" placeholder="cartón, red, caja, ciento"></div>
+   <div class="fld" style="flex:1"><label for="ivfa">¿Cuánto trae? <span class="note">(en la unidad de conteo)</span></label><input id="ivfa" inputmode="decimal" value="${esc(i.factor||1)}" placeholder="30"></div></div>
+   <div class="fld"><label for="ivtz">Tamaños <span class="note">(opcional, cuánto pesa o rinde cada uno en la unidad de conteo)</span></label><input id="ivtz" maxlength="200" value="${esc(tz)}" placeholder="pequeña=0.33, mediana=0.5, grande=0.75"></div>
+   <div class="row"><div class="fld" style="flex:1"><label for="ivmi">Mínimo</label><input id="ivmi" inputmode="decimal" value="${esc(i.minimo)}"></div><div class="fld" style="flex:1"><label for="ivco">Costo por unidad de conteo</label><input id="ivco" inputmode="decimal" value="${esc(i.costo)}"></div></div>
+   <div class="fld"><label for="ivpv">Proveedor <span class="note">(opcional)</span></label><input id="ivpv" maxlength="80" value="${esc(i.proveedor||'')}"></div>
+   ${id?`<label class="row" style="margin-bottom:10px"><input type="checkbox" id="ivac" style="width:auto" ${i.activo?'checked':''}> Activo</label>`:''}
+   <div class="row"><button class="btn" style="flex:1" data-close="1">Cancelar</button><button class="btn pri" style="flex:1" data-ivsave="1">Guardar</button></div>`);
+  $('#modal').onclick=async e=>{const b=e.target.closest('button,[data-close]');if(!b)return;if(b.dataset.close){if(e.target===b)close();return}
+    if(b.dataset.ivsave){const tam={};for(const p of $('#ivtz').value.split(',')){const[k,v]=p.split('=');if(!k||!k.trim())continue;const n=nnum(v);if(!(n>0))return toast('Cada tamaño necesita su medida, ej.: mediana=0.5',true);tam[k.trim().slice(0,30)]=n}
+      const c={nombre:$('#ivn').value.trim(),categoria:$('#ivcat').value.trim()||'General',unidad:$('#ivu').value,presentacion:$('#ivpr').value.trim()||null,factor:nnum($('#ivfa').value)||1,tamanos:tam,minimo:nnum($('#ivmi').value),costo:nnum($('#ivco').value),proveedor:$('#ivpv').value.trim()||null};
+      if(!c.nombre)return toast('Escribe el nombre del insumo',true);if(c.minimo<0||c.costo<0||!(c.factor>0))return toast('Revisa mínimo, costo y cuánto trae',true);if(id)c.activo=$('#ivac').checked;
+      S.btn=b;if(await hacer(()=>A.invGuardar(id,c),'Insumo guardado')){close();ivCargar(true)}}}}
+function ivHojaReceta(pid){const p=P_(pid);if(!p)return;const ed=ivEdita()||!!S.P['carta.gestionar'];let fil=recDe(pid).map(r=>({insumo:r.insumo_id,cant:String(r.cantidad)}));if(!fil.length&&ed)fil=[{insumo:'',cant:''}];
+  const opts=sel=>`<option value="">Elige insumo</option>`+IV.ins.filter(i=>i.activo||i.id===sel).map(i=>`<option value="${i.id}" ${i.id===sel?'selected':''}>${esc(i.nombre)} (${uTxt(i,2)})</option>`).join('');
+  const draw=()=>{const c=r2(fil.reduce((a,f)=>{const i=ivIns(+f.insumo);return a+(i?nnum(f.cant)*i.costo:0)},0)),fc=p.precio>0?c/p.precio*100:0;
+    modal(`<h2>Receta: ${esc(p.nombre)}</h2><div class="sub">Lo que lleva UNA porción. Precio ${q(p.precio)} · costo <b>${q(c)}</b> · food cost <b style="color:var(--${fc>35?'bad':fc<28?'pri':'ok'})">${Math.round(fc)}%</b> · sugerido ${q(Math.ceil(c/0.33))}</div>
+     ${fil.map((f,k)=>{const i=ivIns(+f.insumo);return `<div class="row" style="margin-bottom:6px">${ed?`<select data-rfi="${k}" style="flex:2">${opts(+f.insumo)}</select><input data-rfc="${k}" inputmode="decimal" style="flex:1" value="${esc(f.cant)}" placeholder="Cantidad"><span style="min-width:54px;font-size:13px">${i?uTxt(i,2):''}</span><button class="btn sm" data-rfx="${k}" aria-label="Quitar">✕</button>`:`<span style="flex:2">${esc(i?i.nombre:'')}</span><b>${i?cantTxt(i,nnum(f.cant)):''}</b>`}</div>`}).join('')||'<div class="empty">Sin receta</div>'}
+     ${ed?`<button class="btn sm" data-rfa="1">＋ Otro insumo</button><p class="note">Tip: si un insumo tiene tamaños, usa su medida (ej.: 1 cebolla mediana = 0.5 lb).</p>`:''}
+     <div class="row" style="margin-top:10px"><button class="btn" style="flex:1" data-close="1">${ed?'Cancelar':'Cerrar'}</button>${ed?'<button class="btn pri" style="flex:1" data-rsave="1">Guardar receta</button>':''}</div>`)};
+  draw();
+  $('#modal').onchange=e=>{const d=e.target.dataset;if(d.rfi!=null){fil[+d.rfi].insumo=e.target.value;draw()}};
+  $('#modal').oninput=e=>{const d=e.target.dataset;if(d.rfc!=null)fil[+d.rfc].cant=e.target.value};
+  $('#modal').onclick=async e=>{const b=e.target.closest('button,[data-close]');if(!b)return;const d=b.dataset;if(d.close){if(e.target===b){$('#modal').onchange=$('#modal').oninput=null;close()}return}
+    if(d.rfa){fil.push({insumo:'',cant:''});return draw()}if(d.rfx!=null){fil.splice(+d.rfx,1);return draw()}
+    if(d.rsave){const ok=fil.filter(f=>f.insumo||String(f.cant).trim());const rows=[],vis=new Set();for(const f of ok){const n=nnum(f.cant);if(!f.insumo||!(n>0))return toast('Cada insumo necesita su cantidad',true);if(vis.has(+f.insumo))return toast('Un insumo está repetido',true);vis.add(+f.insumo);rows.push({insumo_id:+f.insumo,cantidad:n})}
+      S.btn=b;if(await hacer(()=>A.invReceta(pid,rows),'Receta guardada')){$('#modal').onchange=$('#modal').oninput=null;close();ivCargar(true)}}}}
+/* compra, merma: varias líneas; cada línea elige la medida (unidad, presentación o tamaño) y se guarda en la unidad de conteo */
+async function ivHojaMov(tipo,pre){if(!IV.ins){await ivCargar(true)}const ins=(IV.ins||[]).filter(i=>i.activo);if(!ins.length)return toast('Primero agrega los insumos en Inventario',true);
+  const compra=tipo==='compra';let fil=pre&&pre.length?pre:[{insumo:'',cant:'',mult:'1',costo:''}],det='';
+  const draw=()=>{const tot=r2(fil.reduce((a,f)=>a+(compra?nnum(f.costo)*nnum(f.cant):((ivIns(+f.insumo)||{}).costo||0)*nnum(f.cant)*nnum(f.mult)),0));
+    modal(`<h2>${compra?'Registrar compra':'Registrar merma'}</h2><div class="sub">${compra?'Suma a la existencia y actualiza el costo promedio.':'Lo que se dañó, se venció o se botó. Resta de la existencia.'}</div>
+     ${fil.map((f,k)=>{const i=ivIns(+f.insumo);return `<div class="card" style="padding:8px;margin-bottom:6px"><div class="row"><select data-mfi="${k}" style="flex:1"><option value="">Elige insumo</option>${ins.map(x=>`<option value="${x.id}" ${x.id===+f.insumo?'selected':''}>${esc(x.nombre)}</option>`).join('')}</select><button class="btn sm" data-mfx="${k}" aria-label="Quitar">✕</button></div>
+      ${i?`<div class="row" style="margin-top:6px"><input data-mfc="${k}" inputmode="decimal" style="flex:1" value="${esc(f.cant)}" placeholder="Cantidad"><select data-mfm="${k}" style="flex:1.4">${medidas(i).map(([m,n])=>`<option value="${m}" ${f.mult===m?'selected':''}>${esc(n)}</option>`).join('')}</select>${compra?`<input data-mfp="${k}" inputmode="decimal" style="flex:1" value="${esc(f.costo)}" placeholder="Q c/u">`:''}</div>
+      <div class="note" style="margin-top:4px">${nnum(f.cant)>0?'= '+cantTxt(i,ivN(nnum(f.cant)*nnum(f.mult))):'&nbsp;'}${compra&&nnum(f.cant)>0&&nnum(f.costo)>0?' · costo por '+UNI[i.unidad][0]+' '+q(nnum(f.costo)/nnum(f.mult)):''}</div>`:''}</div>`}).join('')}
+     <button class="btn sm" data-mfa="1">＋ Otro insumo</button>
+     <div class="fld" style="margin-top:10px"><label for="ivdet">${compra?'Proveedor o factura (opcional)':'Motivo (obligatorio)'}</label><input id="ivdet" maxlength="150" value="${esc(det)}" placeholder="${compra?'Ej.: Mariscos del Puerto, factura 123':'Ej.: se venció, se quemó, se cayó'}"></div>
+     <div class="row" style="margin-top:6px"><button class="btn" style="flex:1" data-close="1">Cancelar</button><button class="btn ${compra?'pri':'bad'}" style="flex:1" data-msave="1">Guardar · ${q(tot)}</button></div>`)};
+  draw();const set=(k,c,v,re)=>{fil[+k][c]=v;if(re){const a=document.activeElement,id=a&&a.dataset&&Object.keys(a.dataset)[0],pos=a&&a.selectionStart;draw();if(id){const n=$(`#modal [data-${id}="${a.dataset[id]}"]`);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}}}};
+  $('#modal').onchange=e=>{const d=e.target.dataset;if(d.mfi!=null){fil[+d.mfi]={insumo:e.target.value,cant:'',mult:'1',costo:compra&&ivIns(+e.target.value)?String(ivIns(+e.target.value).costo):''};draw()}if(d.mfm!=null){const f=fil[+d.mfm],i=ivIns(+f.insumo),o=nnum(f.mult)||1,m=nnum(e.target.value)||1;if(compra&&i&&nnum(f.costo)>0)f.costo=String(r2(nnum(f.costo)/o*m));f.mult=e.target.value;draw()}};
+  $('#modal').oninput=e=>{const d=e.target.dataset;if(e.target.id==='ivdet'){det=e.target.value;return}if(d.mfc!=null)set(d.mfc,'cant',e.target.value,1);if(d.mfp!=null)set(d.mfp,'costo',e.target.value,1)};
+  $('#modal').onclick=async e=>{const b=e.target.closest('button,[data-close]');if(!b)return;const d=b.dataset;const fin=()=>{$('#modal').onchange=$('#modal').oninput=null;close()};if(d.close){if(e.target===b)fin();return}
+    if(d.mfa){fil.push({insumo:'',cant:'',mult:'1',costo:''});return draw()}if(d.mfx!=null){fil.splice(+d.mfx,1);if(!fil.length)fil.push({insumo:'',cant:'',mult:'1',costo:''});return draw()}
+    if(d.msave){const ls=[];for(const f of fil){if(!f.insumo&&!String(f.cant).trim())continue;const m=nnum(f.mult)||1,c=ivN(nnum(f.cant)*m);if(!f.insumo||!(c>0))return toast('Cada insumo necesita su cantidad',true);
+        const l={insumo:+f.insumo,cantidad:c};if(compra){if(!(nnum(f.costo)>=0)||String(f.costo).trim()==='')return toast('Escribe el costo de cada insumo',true);l.costo=Math.round(nnum(f.costo)/m*10000)/10000}ls.push(l)}
+      if(!ls.length)return toast('Agrega al menos un insumo',true);if(!compra&&det.trim().length<3)return toast('Escribe el motivo de la merma',true);
+      S.btn=b;const r=await hacer(()=>A.invMov(tipo,ls,det.trim()),x=>(compra?'Compra registrada: ':'Merma registrada: ')+q(x&&x.valor));if(r){fin();IV.movs=null;IV.cons=null;if(S.P['inventario.gestionar']||S.P['reportes.ver'])ivCargar(true)}}}}
+function ivHojaTam(id){const i=ivIns(id);if(!i)return;const c=IV.conteo[id]&&IV.conteo[id].t?{...IV.conteo[id].t}:{},tz=Object.entries(i.tamanos||{});
+  modal(`<h2>Contar ${esc(i.nombre)} por tamaño</h2><div class="sub">Escribe cuántos hay de cada tamaño; Nexa lo pasa a ${uTxt(i,2)}.</div>
+   ${tz.map(([k,v])=>`<div class="row fld"><label style="flex:1;margin:0" for="tz-${esc(k)}">${esc(k)} <span class="note">(${ivF(v)} ${uTxt(i,v)} c/u)</span></label><input id="tz-${esc(k)}" data-tzk="${esc(k)}" inputmode="decimal" style="flex:0 0 110px" value="${esc(c[k]||'')}" placeholder="0"></div>`).join('')}
+   <div class="row fld"><label style="flex:1;margin:0" for="tz-_">Suelto, en ${uTxt(i,2)}</label><input id="tz-_" data-tzk="_" inputmode="decimal" style="flex:0 0 110px" value="${esc(c._||'')}" placeholder="0"></div>
+   <div class="row"><button class="btn" style="flex:1" data-tzq="1">Contar sin tamaños</button><button class="btn pri" style="flex:1" data-tzok="1">Listo</button></div>`);
+  $('#modal').onclick=e=>{const b=e.target.closest('button,[data-close]');if(!b)return;if(b.dataset.close){if(e.target===b)close();return}
+    if(b.dataset.tzq){IV.conteo[id]={v:''};close();return render()}
+    if(b.dataset.tzok){const t={};$('#modal').querySelectorAll('[data-tzk]').forEach(n=>{if(n.value.trim()!=='')t[n.dataset.tzk]=n.value.trim()});IV.conteo[id]=Object.keys(t).length?{t}:{v:''};close();render()}}}
+async function ivGuardarConteo(b){const ls=[];let fuerte=0;for(const i of IV.ins){const t=ivConteoTotal(i);if(t==null)continue;if(t<0)return toast('Un conteo no puede ser negativo',true);ls.push({insumo:i.id,contado:t});if(i.existencia>0&&Math.abs(t-i.existencia)/i.existencia>0.05)fuerte++}
+  if(!ls.length)return toast('Escribe al menos un conteo',true);if(fuerte&&IV.cnota.trim().length<3)return toast(fuerte+' insumos difieren más de 5 %: escribe una nota',true);
+  S.btn=b;const r=await hacer(()=>A.invMov('ajuste',ls,IV.cnota.trim()),x=>'Conteo guardado: '+(x&&x.movimientos||0)+' ajustes');if(r){IV.conteo={};IV.cnota='';IV.movs=null;ivCargar(true)}}
+const ivTexto=t=>{modal(`<h2>Pedido</h2><textarea rows="10" readonly>${esc(t)}</textarea><button class="btn" style="width:100%;margin-top:8px" data-close="1">Cerrar</button>`);$('#modal').onclick=e=>{const b=e.target.closest('[data-close]');if(b&&e.target===b)close()}};
+function ivCopiar(pv){const xs=ivSugeridas().filter(x=>(x.i.proveedor||'Sin proveedor')===pv);const t=`Pedido ${S.empNombre||''}${pv!=='Sin proveedor'?' para '+pv:''}:\n`+xs.map(x=>'• '+x.i.nombre+': '+ivPedido(x)).join('\n');
+  const ok=()=>toast('Pedido copiado: pégalo en WhatsApp');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,()=>ivTexto(t));else ivTexto(t)}
+/* eventos */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-iv],[data-ivt],[data-ivi],[data-ivr],[data-ivtz],[data-ivcp],[data-ivrc]');if(!b||(b.closest('#modal')&&!b.dataset.iv))return;const d=b.dataset;
+  if(d.ivt){IV.tab=d.ivt;return render()}if(d.ivi)return ivHojaInsumo(+d.ivi);if(d.ivr)return ivHojaReceta(+d.ivr);if(d.ivtz)return ivHojaTam(+d.ivtz);if(d.ivcp)return ivCopiar(d.ivcp);
+  if(d.ivrc){const xs=ivSugeridas().filter(x=>(x.i.proveedor||'Sin proveedor')===d.ivrc);return ivHojaMov('compra',xs.map(x=>({insumo:String(x.i.id),cant:x.i.presentacion&&x.i.factor>1?String(x.np):String(ivN(x.cant)),mult:x.i.presentacion&&x.i.factor>1?String(x.i.factor):'1',costo:String(r2(x.i.costo*(x.i.presentacion&&x.i.factor>1?x.i.factor:1)))})))}
+  const x=d.iv;if(x==='recargar'){IV.rkey='';IV.cons=null;IV.movs=null;return ivCargar(true)}if(x==='nuevo')return ivHojaInsumo(0);if(x==='compra')return ivHojaMov('compra');if(x==='merma')return ivHojaMov('merma');
+  if(x==='mrecargar')return ivMovs(true);if(x==='conteo')return ivGuardarConteo(b)});
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset||{};
+  if(t.id==='ivq'){IV.q=t.value;clearTimeout(IV.tq);IV.tq=setTimeout(()=>{const pos=t.selectionStart;render();const n=$('#ivq');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}},200);return}
+  if(d.ivc){const id=+d.ivc;IV.conteo[id]={v:t.value};const i=ivIns(id),c=$(`[data-ivcd="${id}"]`);if(i&&c)c.innerHTML=ivDifTxt(i,ivConteoTotal(i));return}if(t.id==='iv-cnota')IV.cnota=t.value});
+document.addEventListener('change',e=>{const d=e.target.dataset||{};if(d.ivcat){IV.cat=e.target.value;return render()}});
+/* adaptadores: REAL lee con RLS (solo columnas necesarias) y escribe la existencia solo por res.inv_mov; DEMO en memoria */
+Object.assign(REAL,{
+ async invCargar(){const[a,b]=await Promise.all([this.t('insumos').select('id,nombre,categoria,unidad,existencia,minimo,costo,presentacion,factor,tamanos,proveedor,activo').eq('empresa_id',S.emp).order('nombre').limit(1000),
+   this.t('recetas').select('producto_id,insumo_id,cantidad').eq('empresa_id',S.emp).limit(5000)]);return{insumos:this.chk(a),recetas:this.chk(b)}},
+ async invGuardar(id,c){const r=id?await this.t('insumos').update(c).eq('id',id):await this.t('insumos').insert({...c,empresa_id:S.emp});if(r.error)throw r.error},
+ async invReceta(pid,rows){const ant=recDe(pid),nue=new Set(rows.map(r=>r.insumo_id)),quitar=ant.filter(r=>!nue.has(r.insumo_id)).map(r=>r.insumo_id);
+   if(quitar.length){const r=await this.t('recetas').delete().eq('producto_id',pid).in('insumo_id',quitar);if(r.error)throw r.error}
+   for(const x of rows){const v=ant.find(r=>r.insumo_id===x.insumo_id);if(v&&Number(v.cantidad)===x.cantidad)continue;
+     const r=v?await this.t('recetas').update({cantidad:x.cantidad}).eq('producto_id',pid).eq('insumo_id',x.insumo_id):await this.t('recetas').insert({empresa_id:S.emp,producto_id:pid,insumo_id:x.insumo_id,cantidad:x.cantidad});if(r.error)throw r.error}},
+ async invMov(tipo,lineas,det){return await this.rpc('inv_mov',{p_empresa:S.emp,p_tipo:tipo,p_lineas:lineas,p_detalle:det||null,p_nombre:nombreYo()})},
+ async invMovs(){const r=await this.t('inv_movimientos').select('id,insumo_id,tipo,cantidad,costo,detalle,creado_por_nombre,creado_en').eq('empresa_id',S.emp).order('creado_en',{ascending:false}).limit(150);return this.chk(r)},
+ async invRanking(a,b){return await this.rpc('inv_ranking',{p_empresa:S.emp,p_desde:a,p_hasta:b})},
+ async invConsumo(d){return await this.rpc('inv_consumo',{p_empresa:S.emp,p_dias:d})}});
+const DINV={ins:null,rec:null,movs:[],id:900};
+function dinvSeed(){if(DINV.ins)return;const L=[['Huevo','Abarrotes','unidad',96,30,1.1,'cartón de 30',30,{}],['Frijol negro','Abarrotes','lb',12,5,7,'quintal',100,{}],['Tortilla','Abarrotes','unidad',140,60,0.25,'ciento',100,{}],['Pollo','Carnes','lb',9,10,16,null,1,{}],
+  ['Carne de res','Carnes','lb',14,8,45,null,1,{'porción de 8 oz':0.5}],['Tomate','Verduras','lb',6,8,6,'caja',45,{'pequeño':0.2,'mediano':0.33,'grande':0.5}],['Cebolla','Verduras','lb',11,6,5,'red',25,{'pequeña':0.33,'mediana':0.5,'grande':0.75}],['Plátano','Verduras','unidad',18,15,2,null,1,{}],
+  ['Limón','Verduras','unidad',0,50,0.4,'ciento',100,{}],['Leche','Lácteos','litro',8,4,11,null,1,{}],['Café molido','Abarrotes','lb',3,2,60,null,1,{}],['Cerveza nacional','Bebidas','botella',40,24,9,'caja de 24',24,{}],['Azúcar','Abarrotes','lb',20,10,4.5,'quintal',100,{}]];
+  DINV.ins=L.map((x,k)=>({id:500+k,nombre:x[0],categoria:x[1],unidad:x[2],existencia:x[3],minimo:x[4],costo:x[5],presentacion:x[6],factor:x[7],tamanos:x[8],proveedor:k<4?'Distribuidora La Central':k<9?'Mercado La Terminal':'Abarrotería Don Beto',activo:true}));
+  const I=n=>DINV.ins.find(i=>i.nombre===n).id,R=[['Desayuno chapín',[['Huevo',2],['Frijol negro',0.25],['Plátano',1],['Tortilla',3],['Tomate',0.2]]],['Pepián de pollo',[['Pollo',0.6],['Tomate',0.33],['Tortilla',3]]],['Churrasco chapín',[['Carne de res',0.5],['Cebolla',0.5],['Frijol negro',0.25],['Tortilla',3]]],
+   ['Limonada',[['Limón',4],['Azúcar',0.1]]],['Cerveza nacional',[['Cerveza nacional',1]]],['Café de Antigua',[['Café molido',0.04],['Azúcar',0.03]]]];
+  DINV.rec=[];R.forEach(([n,xs])=>{const p=D.productos.find(p=>p.nombre===n);if(p)xs.forEach(([i,c])=>DINV.rec.push({producto_id:p.id,insumo_id:I(i),cantidad:c}))})}
+Object.assign(DEMO,{
+ async invCargar(){dinvSeed();return{insumos:DINV.ins.map(x=>({...x})),recetas:DINV.rec.map(x=>({...x}))}},
+ async invGuardar(id,c){dinvSeed();if(id)Object.assign(DINV.ins.find(x=>x.id===id),c);else DINV.ins.push({...c,id:++DINV.id,existencia:0,activo:true})},
+ async invReceta(pid,rows){dinvSeed();DINV.rec=DINV.rec.filter(r=>r.producto_id!==pid).concat(rows.map(r=>({producto_id:pid,...r})))},
+ async invMov(tipo,ls,det){dinvSeed();let v=0;for(const l of ls){const i=DINV.ins.find(x=>x.id===l.insumo);if(!i)throw new Error('Insumo no encontrado');let c;
+   if(tipo==='compra'){c=l.cantidad;const e=Math.max(0,i.existencia);i.costo=e+c>0?(e*i.costo+c*l.costo)/(e+c):l.costo;i.existencia+=c;v+=c*l.costo}
+   else if(tipo==='merma'){c=-l.cantidad;i.existencia+=c;v+=l.cantidad*i.costo}else{c=l.contado-i.existencia;if(!c)continue;i.existencia=l.contado;v+=c*i.costo}
+   DINV.movs.unshift({id:++DINV.id,insumo_id:i.id,tipo,cantidad:c,costo:tipo==='compra'?l.costo:i.costo,detalle:det||null,creado_por_nombre:nombreYo(),creado_en:new Date().toISOString()})}return{movimientos:ls.length,valor:r2(v)}},
+ async invMovs(){dinvSeed();return DINV.movs.slice(0,150)},
+ async invRanking(a,b){const dd=Math.max(1,(Date.parse(b)-Date.parse(a))/864e5);return D.productos.filter(p=>p.activo&&p.estacion).map((p,k)=>{const base=((p.id*37)%11)+1,u=Math.round(base*dd*(k%5===4?0.3:1)),ua=Math.round(u*(0.75+((p.id*13)%7)/10));return{p:p.id,u,v:u*p.precio,ua,va:ua*p.precio}})},
+ async invConsumo(){dinvSeed();const o={};DINV.ins.forEach((i,k)=>{o[i.id]=r2(i.minimo*(0.6+(k%4)*0.35))});return{insumos:o,dias:[0,1,2,3,4,5,6].map(k=>({dia:ymd(new Date(Date.now()-k*864e5)),lineas:30+k,valor:420+k*15}))}}});
 /* ---------- eventos de estas vistas ---------- */
 document.addEventListener('click',e=>{if(e.target.closest('#modal'))return;const p=$('#hpop');if(p&&!p.contains(e.target)&&!e.target.closest('[data-hf]'))hCerrarPop();
   const b=e.target.closest('[data-hx],[data-hper],[data-tag],[data-hf],[data-hr],[data-czp]');if(!b)return;const d=b.dataset;
-  if(d.hper){const[w,k]=d.hper.split(':'),o=w==='h'?H:TB;o.per=k;if(k==='pers'&&!o.d1){o.d1=o.d2=ymd(new Date())}return render()}
+  if(d.hper){const[w,k]=d.hper.split(':'),o=w==='h'?H:w==='i'?IV:TB;o.per=k;if(k==='pers'&&!o.d1){o.d1=o.d2=ymd(new Date())}return render()}
   if(d.tag){TB.ag=d.tag;return render()}
   if(d.hf)return hFiltro(d.hf,b);
   if(d.hr)return hDetalle(+d.hr);
@@ -1024,7 +1248,7 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset||{};
   if(d.cz!=null){CZ.conteo[d.cz]=t.value.replace(/\D/g,'').slice(0,6);return czRefrescar()}
   if(d.czc!=null){CZ.salidas[+d.czc].concepto=t.value;return czRefrescar()}if(d.czm!=null){CZ.salidas[+d.czm].monto=t.value;return czRefrescar()}
   if(d.czv){CZ[d.czv]=t.value;return czRefrescar()}if(t.id==='cz-nota'){CZ.nota=t.value;return}});
-document.addEventListener('change',e=>{const d=e.target.dataset||{};if(d.hd){const[w,k]=d.hd.split(':');(w==='h'?H:TB)[k]=e.target.value;render()}});
+document.addEventListener('change',e=>{const d=e.target.dataset||{};if(d.hd){const[w,k]=d.hd.split(':');(w==='h'?H:w==='i'?IV:TB)[k]=e.target.value;render()}});
 
 /* ================= hojas ================= */
 /* v622 · editar un plato aún no enviado: opciones y nota. Si la línea tiene varios (3 ×), se elige a cuántos aplica: esos salen en su propia línea. */
@@ -1032,7 +1256,7 @@ async function editSheet(id){await esperarGuardado();const l=D.lineas.find(x=>x.
   const tiene=String(l.modificadores||'').split(' · ');const st={o:(p.modificadores||[]).map((g,gi)=>g.slice(1).includes(tiene[gi])?tiene[gi]:g[1]),n:1};const tot=Number(l.cantidad);let nota0=l.nota||'';
   const draw=()=>{const n=$('#note')?$('#note').value:nota0;modal(`<h2>Editar ${esc(l.nombre)}</h2><div class="sub">${tot>1?'Hay '+tot+' en esta línea':'1 en esta línea'} · aún no enviado</div>
    ${(p.modificadores||[]).map((g,gi)=>`<div class="fld"><label>${esc(g[0])}</label><div class="opts">${g.slice(1).map(o=>`<button class="chip ${st.o[gi]===o?'on':''}" data-mo="${gi}" data-ov="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`).join('')}
-   <div class="fld"><label for="note">Nota</label>${notasRapidas()}<input id="note" maxlength="140" placeholder="Ej.: sin cebolla, poco hielo"></div>
+   <div class="fld"><label for="note">Nota</label>${notasRapidas(l.estacion||p.estacion)}<input id="note" maxlength="140" placeholder="Ej.: sin cebolla, poco hielo"></div>
    ${tot>1?`<div class="fld"><label>¿A cuántos aplica?</label><div class="row" style="margin:0"><button class="btn" data-mq="-1">−</button><b style="min-width:26px;text-align:center">${st.n}</b><button class="btn" data-mq="1">+</button><span class="note" style="margin:0">de ${tot}${st.n<tot?' · los demás quedan como están':''}</span></div></div>`:''}
    <div class="row" style="margin-top:8px"><button class="btn" style="flex:1" data-close="1">Cancelar</button><button class="btn pri" style="flex:1" data-esave="1">Guardar cambio</button></div>`);$('#note').value=n;notasMarcar()};
   draw();
@@ -1042,31 +1266,32 @@ async function editSheet(id){await esperarGuardado();const l=D.lineas.find(x=>x.
     if(b.dataset.mq){nota0=$('#note').value;st.n=Math.min(tot,Math.max(1,st.n+ +b.dataset.mq));draw();return}
     if(b.dataset.esave){const nota=$('#note').value.trim().slice(0,140),mods=st.o.join(' · ').slice(0,200);close();
       if(mods===(l.modificadores||'')&&nota===(l.nota||''))return;
-      if(st.n>=tot)return rapido(()=>DEMO.editar(id,mods,nota),()=>A.editar(id,mods,nota),'Cambio guardado');
+      delete TG[claveL(l)];if(st.n>=tot)return rapido(()=>DEMO.editar(id,mods,nota),()=>A.editar(id,mods,nota),'Cambio guardado');
       const pp=P_(l.producto_id);if(!pp)return toast('Ese producto ya no está en el menú',true);
-      rapido(()=>DEMO.cantidad(id,tot-st.n),()=>A.cantidad(id,tot-st.n));agregarYa(l.cuenta_id,pp,st.n,mods,nota)}};
+      TG[claveL(l)]=tot-st.n;rapido(()=>DEMO.cantidad(id,tot-st.n),()=>A.cantidad(id,tot-st.n));agregarYa(l.cuenta_id,pp,st.n,mods,nota)}};
 }
 /* v623 · notas rápidas (Carlos): se tocan para agregarlas o quitarlas de la nota; «Para llevar» se conserva si se eligió así */
-const NOTAS_R=['Para llevar','Sin cebolla','Sin chile','Sin tomate','Sin hielo','Poco hielo','Salsa aparte'];
+/* v626 · notas rápidas según a dónde va: comida (cocina) o bebida (barra) */
+const NOTAS_R={cocina:['Para llevar','Sin cebolla','Sin chile','Sin tomate','Salsa aparte','Bien cocido'],barra:['Para llevar','Sin hielo','Poco hielo','Sin azúcar','Poca azúcar','Bien fría'],'':['Para llevar']};
 const notaPartes=v=>String(v||'').split(/\s*·\s*/).map(x=>x.trim()).filter(Boolean);
-function notasRapidas(){return `<div class="opts nrap" style="margin-bottom:8px">${NOTAS_R.map(n=>`<button type="button" class="chip" data-nq="${esc(n)}">${esc(n)}</button>`).join('')}</div>`}
+function notasRapidas(est){return `<div class="opts nrap" style="margin-bottom:8px">${(NOTAS_R[est||'']||NOTAS_R['']).map(n=>`<button type="button" class="chip" data-nq="${esc(n)}">${esc(n)}</button>`).join('')}</div>`}
 function notasMarcar(){const el=$('#note');if(!el)return;const ps=notaPartes(el.value).map(x=>x.toLowerCase());document.querySelectorAll('#modal [data-nq]').forEach(b=>b.classList.toggle('on',ps.includes(b.dataset.nq.toLowerCase())))}
 document.addEventListener('click',e=>{const b=e.target.closest('#modal [data-nq]');if(!b)return;const el=$('#note');if(!el)return;let ps=notaPartes(el.value);const i=ps.findIndex(x=>x.toLowerCase()===b.dataset.nq.toLowerCase());
   if(i>=0)ps.splice(i,1);else ps.push(b.dataset.nq);el.value=ps.join(' · ').slice(0,140);notasMarcar()},true);
 document.addEventListener('input',e=>{if(e.target.id==='note')notasMarcar()});
 function addSheet(p){
-  const st={o:(p.modificadores||[]).map(g=>g[1]),q:1,seat:1};
+  const st={o:(p.modificadores||[]).map(()=>null),q:1,seat:1};/* v626 · sin opción marcada: el mesero la elige (evita que salga el primer sabor por error) */
   let ini=S.llevar&&S.llevar===S.cuenta?'Para llevar':'';const draw=()=>{const n=$('#note')?$('#note').value:ini;ini='';modal(`<h2>${esc(p.nombre)}</h2><div class="sub">${q(p.precio)} · ${p.estacion==='barra'?'va a Barra':p.estacion==='cocina'?'va a Cocina':'se sirve directo'}</div>
    ${(p.modificadores||[]).map((g,gi)=>`<div class="fld"><label>${esc(g[0])}</label><div class="opts">${g.slice(1).map(o=>`<button class="chip ${st.o[gi]===o?'on':''}" data-mo="${gi}" data-ov="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`).join('')}
-   <div class="fld"><label for="note">Nota</label>${notasRapidas()}<input id="note" maxlength="140" placeholder="Ej.: sin cebolla, poco hielo"></div>
-   <div class="row" style="margin-top:6px"><button class="btn" data-mq="-1">−</button><b style="min-width:26px;text-align:center">${st.q}</b><button class="btn" data-mq="1">+</button><button class="btn pri" style="flex:1" data-confirm="1">Agregar ${q(p.precio*st.q)}</button></div>`);$('#note').value=n;notasMarcar()};
+   <div class="fld"><label for="note">Nota</label>${notasRapidas(p.estacion)}<input id="note" maxlength="140" placeholder="Ej.: sin cebolla, poco hielo"></div>
+   <div class="row" style="margin-top:6px"><button class="btn" data-mq="-1">−</button><b style="min-width:26px;text-align:center">${st.q}</b><button class="btn" data-mq="1">+</button><button class="btn pri" style="flex:1" data-confirm="1" ${st.o.every(Boolean)?'':'disabled'}>${st.o.every(Boolean)?'Agregar '+q(p.precio*st.q):'Elige '+esc(((p.modificadores||[])[st.o.findIndex(x=>!x)]||[''])[0]).toLowerCase()}</button></div>`);$('#note').value=n;notasMarcar()};
   draw();
   $('#modal').onclick=async e=>{const b=e.target.closest('button,[data-close]');if(!b)return;
     if(b.dataset.close){if(e.target===b)close();return}
     if(b.dataset.mo!=null){st.o[+b.dataset.mo]=b.dataset.ov;draw()}
     if(b.dataset.seat!=null){st.seat=+b.dataset.seat;draw()}
     if(b.dataset.mq){st.q=Math.min(99,Math.max(1,st.q+ +b.dataset.mq));draw()}
-    if(b.dataset.confirm){const nota=$('#note').value.trim().slice(0,140),mods=st.o.join(' · ').slice(0,200),cid=S.cuenta;close();agregarYa(cid,p,st.q,mods,nota)}};
+    if(b.dataset.confirm){if(!st.o.every(Boolean))return;const nota=$('#note').value.trim().slice(0,140),mods=st.o.join(' · ').slice(0,200),cid=S.cuenta;close();agregarYa(cid,p,st.q,mods,nota)}};
 }
 /* agregar sin esperar al servidor: la línea aparece al instante («guardando») y se reemplaza por la guardada; el mesero puede seguir tocando productos.
    Enviar / pedir la cuenta esperan a que terminen de guardarse (nada se queda fuera de la comanda). */
@@ -1075,8 +1300,8 @@ const PEND=new Set();
    el servidor recibe solo la cantidad final (espera 350 ms tras el último toque). En 1, «−» lo quita. Lo enviado se corrige con «Anular». */
 const QT={},DES={};
 function cambiarCant(id,d){const l=D.lineas.find(x=>x.id===id);if(!l||l._tmp||l.estado!=='nuevo')return;const n=(DES[id]!=null?DES[id]:Number(l.cantidad))+d;
-  if(n<1){delete DES[id];return rapido(()=>DEMO.quitar(id),()=>A.quitar(id),`${l.nombre} quitado`)}if(n>99)return toast('Máximo 99 por línea',true);
-  l.cantidad=n;render();if(S.demo)return;DES[id]=n;
+  if(n<1){delete DES[id];delete TG[claveL(l)];return rapido(()=>DEMO.quitar(id),()=>A.quitar(id),`${l.nombre} quitado`)}if(n>99)return toast('Máximo 99 por línea',true);
+  l.cantidad=n;TG[claveL(l)]=n;render();if(S.demo)return;DES[id]=n;
   const t=QT[id]||(QT[id]={});clearTimeout(t.h);if(!t.pr){t.pr=new Promise(ok=>{t.ok=ok});PEND.add(t.pr)}
   t.h=setTimeout(async()=>{const fin=t.ok,pr=t.pr;delete QT[id];const v=DES[id];
     try{if(v!=null&&D.lineas.some(y=>y.id===id))await A.cantidad(id,v)}catch(e){delete DES[id];toast(msgErr(e),true);try{await A.cargar()}catch(_){}render()}
@@ -1086,11 +1311,12 @@ function rapido(local,remoto,okMsg){S.btn=null;try{local()}catch(_){}render();if
   const pr=remoto().catch(async e=>{toast(msgErr(e),true);try{await A.cargar()}catch(_){}render()}).finally(()=>{PEND.delete(pr);renderSuave()});PEND.add(pr)}
 /* v619 · el mismo plato con las mismas opciones y la misma nota se junta en una sola línea (2 ×, 3 ×…) mientras no se haya enviado;
    si cambia algo (p. ej. «sin cebolla») va en su propia línea. Los toques seguidos se encadenan: el servidor recibe la cantidad final. */
-const TG={},CH={},SRV={};
+const TG={},CH={},SRV={};/* v628 · TG = cantidad que esta pantalla quiere para la línea; se conserva mientras la línea esté por enviar, así una actualización atrasada del servidor no hace perder un toque */
+const claveL=l=>[l.cuenta_id,l.producto_id,l.modificadores||'',l.nota||''].join('|');
 const mismaLinea=(l,cid,pid,mods,nota)=>l.cuenta_id===cid&&l.producto_id===pid&&l.estado==='nuevo'&&!l.pago_id&&(l.modificadores||'')===(mods||'')&&(l.nota||'')===(nota||'');
 function agregarYa(cid,p,cant,mods,nota){const cu=C_(cid);if(cu&&cu.estado==='cuenta'&&!S.demo){loc(D.cuentas,cid,{estado:'abierta'});const m=cu.mesa_id&&M_(cu.mesa_id);if(m&&m.estado==='cuenta')m.estado='ocupada';const rp=A.reabrir(cid).catch(e=>toast(msgErr(e),true)).finally(()=>PEND.delete(rp));PEND.add(rp)}else if(cu&&cu.estado==='cuenta')DEMO.reabrir(cid);const now=new Date().toISOString(),k=[cid,p.id,mods||'',nota||''].join('|');
   let ver=D.lineas.find(l=>mismaLinea(l,cid,p.id,mods,nota));
-  if(TG[k]==null)TG[k]=ver?Number(ver.cantidad):0;
+  if(!ver&&!CH[k])delete TG[k];if(TG[k]==null)TG[k]=ver?Number(ver.cantidad):0;
   const meta=Math.min(99,TG[k]+cant);if(meta===TG[k]){toast('Máximo 99 por línea',true);return}TG[k]=meta;
   if(ver)ver.cantidad=meta;else D.lineas.push({id:-(Date.now()+Math.random()),cuenta_id:cid,producto_id:p.id,nombre:p.nombre,precio:p.precio,cantidad:meta,modificadores:mods,nota,asiento:1,estacion:p.estacion,estado:'nuevo',hecho:false,comanda_id:null,pago_id:null,creado_en:now,actualizado_en:now,_tmp:1});
   render();toast(`${cant} × ${p.nombre} agregado`);
@@ -1099,7 +1325,7 @@ function agregarYa(cid,p,cant,mods,nota){const cu=C_(cid);if(cu&&cu.estado==='cu
     D.lineas=D.lineas.filter(l=>!(l._tmp&&mismaLinea(l,cid,p.id,mods,nota)));
     const r2_=D.lineas.find(l=>mismaLinea(l,cid,p.id,mods,nota));if(r2_&&TG[k]!=null)r2_.cantidad=TG[k]};
   const pr=(CH[k]||Promise.resolve()).then(paso).then(()=>renderSuave(),async e=>{toast(msgErr(e),true);D.lineas=D.lineas.filter(l=>!(l._tmp&&mismaLinea(l,cid,p.id,mods,nota)));delete TG[k];delete SRV[k];try{await A.cargar()}catch(_){}render();throw e})
-    .finally(()=>{PEND.delete(pr);if(CH[k]===ch){delete CH[k];delete TG[k];delete SRV[k]}});
+    .finally(()=>{PEND.delete(pr);if(CH[k]===ch){delete CH[k];delete SRV[k]}});
   const ch=pr.catch(()=>{});CH[k]=ch;PEND.add(pr)}
 async function esperarGuardado(){if(PEND.size)await Promise.allSettled([...PEND])}
 function openTable(m,etq){
@@ -1124,7 +1350,7 @@ function openTable(m,etq){
     if(b.dataset.ok){const et=$('#etq')?$('#etq').value.trim():null;close();const id=await hacer(()=>A.abrirCuenta(m?m.id:null,g,et));if(id){S.cuenta=id;go('comanda')}}};
 }
 function voidItem(l){
-  if(!puede('comanda.anular')){modal(`<h2>Anular ${esc(l.nombre)}</h2><div class="sub">Ya se envió. Anularlo requiere al encargado: que lo haga desde su usuario en Pedido o en Caja.</div><button class="btn full" data-x="1">Entendido</button>`);$('#modal').onclick=e=>{const b=e.target.closest('button,[data-close]');if(b&&(b.dataset.x||(b.dataset.close&&e.target===b)))close()};return}
+  if(!puede('comanda.anular')){modal(`<h2>Anular ${esc(l.nombre)}</h2><div class="sub">Ya se envió. Anularlo requiere al cajero o al encargado: que lo haga desde su usuario en Pedido o en Caja.</div><button class="btn full" data-x="1">Entendido</button>`);$('#modal').onclick=e=>{const b=e.target.closest('button,[data-close]');if(b&&(b.dataset.x||(b.dataset.close&&e.target===b)))close()};return}
   modal(`<h2>Anular ${esc(l.nombre)}</h2><div class="sub">Ya fue enviado. Queda registrado quién lo anuló y por qué.</div>
    <div class="fld"><label for="mot">Motivo</label><select id="mot"><option>El cliente cambió de opinión</option><option>Error del mesero</option><option>Plato devuelto</option><option>Cortesía de la casa</option></select></div>
    <div class="row"><button class="btn" style="flex:1" data-x="1">Cancelar</button><button class="btn bad" style="flex:1" data-vok="1">Anular</button></div>`);
@@ -1189,18 +1415,19 @@ document.addEventListener('click',async e=>{
   if(d.tab){S.cuenta=+d.tab;return render()}
   if(d.cat){S.cat=d.cat;return render()}
   if(d.add){const p=P_(+d.add);if(!p)return;if(p.agotado)return toast(p.nombre+' está agotado',true);
-    /* v622 · un toque agrega el plato (opciones por omisión); los cambios («sin cebolla») se hacen con «Editar» en la línea del pedido */
+    /* v622 · un toque agrega el plato; v626 (Carlos): si el plato tiene opciones (sabor, término…), se abre su hoja para elegirlas de una vez */
+    if((p.modificadores||[]).length)return addSheet(p);
     return agregarYa(S.cuenta,p,1,(p.modificadores||[]).map(g=>g[1]).join(' · ').slice(0,200),S.llevar&&S.llevar===S.cuenta?'Para llevar':'')}
   if(d.edit)return editSheet(+d.edit);
   if(d.qm)return cambiarCant(+d.qm,-1);
   if(d.qp)return cambiarCant(+d.qp,1);
-  if(d.del){const id=+d.del;return rapido(()=>DEMO.quitar(id),()=>A.quitar(id))}
+  if(d.del){const id=+d.del;const lq=D.lineas.find(x=>x.id===id);if(lq)delete TG[claveL(lq)];return rapido(()=>DEMO.quitar(id),()=>A.quitar(id))}
   if(d.serve){const id=+d.serve;return rapido(()=>DEMO.servir(id),()=>A.servir(id))}
   if(d.void)return voidItem(D.lineas.find(l=>l.id===+d.void));
   if(d.bump){const k=D.comandas.find(x=>x.id===+d.bump);if(!k)return;const to=d.to;return rapido(()=>DEMO.comandaEstado(k.id,to),()=>A.comandaEstado(k.id,to),to==='lista'?`${k.etiqueta}: ${k.estacion==='cocina'?'comida':'bebidas'} lista`:null)}
   if(d.line){const l=D.lineas.find(x=>x.id===+d.line);if(!l)return;const v=!l.hecho;return rapido(()=>DEMO.hecho(l.id,v),()=>A.hecho(l.id,v))}
   if(d.agot){const p=P_(+d.agot);if(!p)return;const v=!p.agotado;return rapido(()=>DEMO.agotado(p.id,v),()=>A.agotado(p.id,v),v?`${p.nombre} marcado agotado`:`${p.nombre} disponible otra vez`)}
-  if(d.caja){S.caja=+d.caja;S.sel={};S.recv='';return render()}
+  if(d.caja){S.caja=+d.caja;S.sel={};S.recv='';S.cwa='';return render()}
   if(d.split){S.split=d.split;S.sel={};return render()}
   if(d.n){S.partes[S.caja]=Math.min(30,Math.max(1,(S.partes[S.caja]||S.n)+ +d.n));return render()}
   if(d.tip!=null&&d.tip!==undefined&&b.matches('[data-tip]')){S.tip=+d.tip;return render()}
@@ -1226,12 +1453,13 @@ document.addEventListener('click',async e=>{
   if(act==='cierre'){S.cierre=true;return render()}
   if(act==='turno'){const f=parseFloat(String($('#fondo').value).replace(',','.'));if(!(f>=0))return toast('Escribe el fondo inicial',true);return hacer(()=>A.turnoAbrir(r2(f)),'Turno abierto')}
   if(act==='ejemplo')return ejemplo();
+  if(act==='ffac'){NXFormato.abrir({sb:S.sb,esquema:'res',empresa:S.emp,puede:true,alGuardar:(f,d)=>{D.config.formato_factura=d.formato_factura;NXFormato.usar(D.config);toast('Formato de factura guardado');render()}});return}
   if(act==='cfg'){const n=id=>parseFloat(String($(id).value).replace(',','.'));const c=Object.assign({},D.config,{propina:n('#cf-p'),cocina:[n('#cf-c1'),n('#cf-c2')],barra:[n('#cf-b1'),n('#cf-b2')],propina_fel:!!($('#cf-pf')&&$('#cf-pf').checked),fel:!!($('#cf-fel')&&$('#cf-fel').checked),limpiar:!!($('#cf-lim')&&$('#cf-lim').checked),whatsapp:!!($('#cf-wa')&&$('#cf-wa').checked)});if(!(c.propina>=0&&c.propina<=30)||c.cocina.concat(c.barra).some(x=>!(x>0)))return toast('Revisa los valores',true);return hacer(()=>A.guardarConfig(c),'Ajustes guardados')}
 });
 document.addEventListener('input',e=>{const t=e.target;if((t.id==='nitn'||t.id==='fnom')&&t.classList.contains('nmok')){t.classList.remove('nmok');if(t.id==='nitn'&&S.nitSt)S.nitSt=null}if(t.classList&&t.classList.contains('autoh'))altoAuto();if((t.id==='nit'||t.id==='fnit')&&felOn())autoNombre(t);
   if(t.id==='recv'){S.recv=t.value;const c=C_(S.caja);if(!c)return;const b=bill(c);const v=+String(S.recv).replace(',','.')-b.tot;$('#chg').textContent=+S.recv>0&&v>=0?q(v):'—'}
   if(t.id==='aut')S.aut=t.value;if(t.id==='ftxt')S.felTxt=t.value;
-  if(t.id==='nit')S.nit=t.value;if(t.id==='nitn')S.nitName=t.value;
+  if(t.id==='nit')S.nit=t.value;if(t.id==='cwa'||t.id==='fwa0')S.cwa=t.value;if(t.id==='nitn')S.nitName=t.value;
   if(t.dataset&&t.dataset.mix){S.mix[t.dataset.mix]=t.value;const c=C_(S.caja);if(!c)return;const b=bill(c);$('#mxf').textContent=q(b.tot-['efectivo','tarjeta','transferencia'].reduce((a,k)=>a+(+String(S.mix[k]).replace(',','.')||0),0))}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('autoh'))e.preventDefault()},true);
@@ -1258,6 +1486,30 @@ window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(v!==
 
 /* ================= arranque ================= */
 const demoPermitido=()=>window.MESA_DEMO===1||(new URLSearchParams(location.search).has('demo')&&(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||/^[^.]+\.[^.]+\.pages\.dev$/.test(location.hostname)||location.protocol==='file:'));
+/* v630 · cambiar el propio nombre después (Carlos: «el nombre es editable dentro del usuario») */
+/* v634 · dueño, gerente (administrador) y encargado crean y ven usuarios (C26 + C27); el servidor vuelve a comprobarlo */
+const gestorUsuarios=()=>!S.demo&&!(S.me&&S.me.plataforma)&&!!(window.NXE&&NXE.usuariosGerente)&&(S.roles||[]).some(r=>/^(core\.propietario|restaurante\.(administrador|encargado))$/.test(r));
+function editarNombre(){modal(`<h2>Tu nombre</h2><div class="sub">Sale en las cuentas que atiendes y en la precuenta («Atendió»). Usuario: <b>${esc(S.me.usuario||'')}</b></div><input id="minom2" maxlength="60" autocomplete="name" autocapitalize="words" value="${esc(S.me.nombre&&String(S.me.nombre).toLowerCase()!==S.me.usuario?S.me.nombre:'')}" style="width:100%;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;margin:10px 0 4px"><p id="minomerr2" style="color:var(--bad);min-height:18px;margin:4px 0"></p><div class="row" style="display:flex;gap:8px"><button class="btn" data-x>Cancelar</button><button class="btn pri" id="minomok2" style="flex:1">Guardar</button></div><button class="btn" id="miclave" style="width:100%;margin-top:14px">🔒 Cambiar mi contraseña</button>${gestorUsuarios()?'<button class="btn" data-act="gusuarios" style="width:100%;margin-top:8px">👥 Usuarios del restaurante</button>':''}<button class="btn" data-salir style="width:100%;margin-top:8px;color:var(--bad)">⏻ Cerrar sesión</button>`);
+  $('#miclave').onclick=cambiarClave;
+  const i=$('#minom2'),b=$('#minomok2'),er=$('#minomerr2');setTimeout(()=>i&&i.focus(),50);
+  const ok=async()=>{const n=i.value.replace(/\s+/g,' ').trim();if(n.length<2){er.textContent='Escribe tu nombre.';return}b.disabled=true;const r=await S.sb.schema('api').rpc('mi_nombre',{p_nombre:n});if(r.error){b.disabled=false;er.textContent=/NOMBRE_INVALIDO/.test(r.error.message||'')?String(r.error.message).replace(/^.*CORE_NOMBRE_INVALIDO:\s*/,''):'No se pudo guardar. Intenta de nuevo.';return}S.me.nombre=r.data||n;$('#modal').innerHTML='';render();toast('Listo: ahora apareces como '+S.me.nombre)};
+  b.onclick=ok;i.onkeydown=e=>{if(e.key==='Enter')ok()}}
+document.addEventListener('click',e=>{if(e.target.closest('[data-yo]')&&!S.demo)editarNombre()});
+/* v633 · Cerrar sesión dentro de la app (como Hotel v530): no depende de la librería; avisa al servidor con el token guardado, borra la sesión guardada y deja la marca nx_salio para que NEXA no vuelva a entrar sola. */
+async function salir(){document.querySelectorAll('[data-salir]').forEach(b=>b.disabled=true);try{S.sb&&S.sb.auth.stopAutoRefresh&&S.sb.auth.stopAutoRefresh()}catch(_){}try{S.sb&&S.sb.removeAllChannels&&S.sb.removeAllChannels()}catch(_){}let tok=null;try{const k=Object.keys(localStorage).find(k=>/^sb-.*-auth-token$/.test(k));tok=k&&JSON.parse(localStorage.getItem(k)||'{}').access_token}catch(_){}try{const c=window.PA_CONFIG;if(tok&&c)fetch(c.url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:c.key,Authorization:'Bearer '+tok},keepalive:true}).catch(()=>{})}catch(_){}const borrar=()=>{try{Object.keys(localStorage).filter(k=>/^sb-.*-auth-token/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(_){}try{Object.keys(sessionStorage).filter(k=>/^nxe\./.test(k)).forEach(k=>sessionStorage.removeItem(k))}catch(_){}};borrar();try{localStorage.setItem('nx_salio',String(Date.now()))}catch(_){}setTimeout(()=>{borrar();location.replace('./')},150)}
+document.addEventListener('click',e=>{if(e.target.closest('[data-salir]')&&!S.demo&&confirm('¿Cerrar sesión en este equipo?'))salir()});
+
+document.addEventListener('click',e=>{if(e.target.closest('[data-act="gusuarios"]')&&window.NXE)NXE.usuariosGerente({sb:S.sb,modulo:'restaurante',app:'NEXA Restaurantes',yo:S.uid,encargado:!(S.roles||[]).some(r=>/^(core\.propietario|restaurante\.administrador)$/.test(r))},{id:S.emp,nombre:S.empNombre})});
+/* v631 · cambiar la propia contraseña dentro de Restaurantes (core-accesos «clave», mínimo 8; Supabase cierra las sesiones y se vuelve a entrar con la nueva) */
+function cambiarClave(){modal(`<h2>Cambiar mi contraseña</h2><div class="sub">Usuario: <b>${esc(S.me.usuario||'')}</b></div>${['Contraseña actual|pw0|current-password','Nueva contraseña (mínimo 8)|pw1|new-password','Repítela|pw2|new-password'].map(x=>{const[l,id,ac]=x.split('|');return `<label style="display:block;margin:10px 0 4px;font-weight:600" for="${id}">${l}</label><input id="${id}" type="password" autocomplete="${ac}" style="width:100%;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit">`}).join('')}<p id="pwe" style="color:var(--bad);min-height:18px;margin:6px 0"></p><div class="row" style="display:flex;gap:8px"><button class="btn" data-x>Cancelar</button><button class="btn pri" id="pwok" style="flex:1">Guardar</button></div>`);
+  $('#pwok').onclick=async()=>{const o=$('#pw0').value,a=$('#pw1').value,b=$('#pw2').value,e=$('#pwe'),bt=$('#pwok');e.textContent='';if(!o)return e.textContent='Escribe tu contraseña actual.';if(a.length<8)return e.textContent='La nueva debe tener al menos 8 caracteres.';if(a!==b)return e.textContent='Las contraseñas no coinciden.';if(a===o)return e.textContent='La nueva debe ser distinta a la actual.';bt.disabled=true;const fin=m=>{bt.disabled=false;e.textContent=m};
+    try{const r0=await S.sb.auth.signInWithPassword({email:S.email,password:o});if(r0.error)return fin('La contraseña actual no es correcta.');
+      const{data,error}=await S.sb.functions.invoke('core-accesos',{body:{accion:'clave',clave:a}});let m=data&&data.error;if(error){try{m=(await error.context.json()).error}catch(_){m=''}}if(error||!data||!data.ok)return fin(m||'No se pudo guardar. Intenta de nuevo.');
+      const r2=await S.sb.auth.signInWithPassword({email:S.email,password:a});if(r2.error){location.href='./';return}$('#modal').innerHTML='';toast('Contraseña cambiada. En tus otros dispositivos tendrás que volver a entrar.')}catch(_){fin('No se pudo guardar. Intenta de nuevo.')}}}
+function pedirNombre(){gate('¿Cómo te llamas?',`Tu nombre sale en las cuentas que atiendes y en la precuenta («Atendió»). Tu usuario sigue siendo <b>${esc(S.me.usuario||'')}</b>.</p><label style="display:block;text-align:left;margin:14px 0 6px;font-weight:600">Tu nombre</label><input id="minom" maxlength="60" autocomplete="name" autocapitalize="words" placeholder="Ej. Luis Pérez" style="width:100%;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line,#d2d2d7);background:transparent;color:inherit"><p id="minomerr" style="color:#d70015;min-height:18px;margin:6px 0"></p><button id="minomok" class="pri" style="width:100%;min-height:48px;border-radius:12px;font-size:16px;font-weight:600;border:0;background:#0071e3;color:#fff">Guardar y entrar</button><p>`);
+  const i=$('#minom'),b=$('#minomok'),er=$('#minomerr');setTimeout(()=>i&&i.focus(),50);
+  const ok=async()=>{const n=i.value.replace(/\s+/g,' ').trim();if(n.length<2){er.textContent='Escribe tu nombre.';return}b.disabled=true;b.textContent='Guardando…';const r=await S.sb.schema('api').rpc('mi_nombre',{p_nombre:n});if(r.error){b.disabled=false;b.textContent='Guardar y entrar';er.textContent=/NOMBRE_INVALIDO/.test(r.error.message||'')?String(r.error.message).replace(/^.*CORE_NOMBRE_INVALIDO:\s*/,''):'No se pudo guardar. Intenta de nuevo.';return}location.reload()};
+  b.onclick=ok;i.onkeydown=e=>{if(e.key==='Enter')ok()}}
 function gate(t,h){$('#app').hidden=true;$('#tabbar').hidden=true;$('#gate').innerHTML=`<div class="gate"><div class="card"><span class="logo">N</span><h1>${esc(t)}</h1><p>${h}</p></div></div>`}
 function permisosDe(e){const P={};(e.roles||[]).filter(r=>String(r).startsWith('restaurante.')).forEach(r=>(ROLES[String(r).slice(12)]||[]).forEach(k=>P[k]=true));return P}
 function entrar(){$('#gate').innerHTML='';$('#app').hidden=false;const vs=vistas();if(!vs.length)return gate('Sin permisos en NEXA Restaurantes','Tu usuario no tiene un rol de restaurante. Pide al administrador que te lo asigne.');const h=location.hash.slice(1);S.v=vs.some(v=>v[0]===h)?h:vs[0][0];render()}
@@ -1267,16 +1519,18 @@ async function boot(){verNexa();
   const cfg=window.PA_CONFIG;if(!cfg||!window.supabase)return gate('No se pudo cargar la configuración','Recarga la página.');
   S.sb=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
   const{data:{session}}=await S.sb.auth.getSession();if(!session)return gate('Inicia sesión en NEXA','NEXA Restaurantes usa tu misma sesión de NEXA. <a href="./">Ir a NEXA</a> y vuelve aquí.');
-  try{let r=await S.sb.schema('api').rpc('mi_contexto');if(r.error&&/CORE_SESION_NO_VIVA/.test(r.error.message||'')){await S.sb.auth.refreshSession().catch(()=>{});r=await S.sb.schema('api').rpc('mi_contexto')}if(r.error)throw r.error;S.me=r.data||{};const em=String(session.user&&session.user.email||'').toLowerCase();S.me.usuario=em.split('@')[0]}
+  try{let r=await S.sb.schema('api').rpc('mi_contexto');if(r.error&&/CORE_SESION_NO_VIVA/.test(r.error.message||'')){await S.sb.auth.refreshSession().catch(()=>{});r=await S.sb.schema('api').rpc('mi_contexto')}if(r.error)throw r.error;S.me=r.data||{};const em=String(session.user&&session.user.email||'').toLowerCase();S.me.usuario=em.split('@')[0];S.email=em;S.uid=session.user&&session.user.id}
   catch(e){if(/CORE_SESION_NO_VIVA|CORE_NO_AUTENTICADO/.test(String(e&&e.message)))return gate('Entra de nuevo','Tu sesión se cerró. <a href="./">Entra a NEXA</a> con tu usuario y tu contraseña.');return gate('No se pudo validar tu acceso',esc(msgErr(e)))}
   try{const r=await S.sb.schema('api').rpc('mi_debe_cambiar');if(r&&!r.error&&r.data===true)return gate('Crea tu contraseña','Entraste con una contraseña temporal. <a href="./">Entra a NEXA</a> para crear la tuya y vuelve aquí.')}catch(_){}
+  /* v630 · usuarios de inicio (casamesero1…): la primera vez escriben su nombre; sale en la cuenta, la comanda y la precuenta («Atendió»). api.mi_nombre solo cambia el propio. */
+  if(!S.me.plataforma&&(!S.me.nombre||String(S.me.nombre).trim().toLowerCase()===S.me.usuario))return pedirNombre();
   /* v613 · solo el creador: elige restaurante al entrar (una consulta; el servidor valida). Los demás siguen igual. */
   let nxe=null;if(window.NXE){nxe=await NXE.iniciar({sb:S.sb,me:S.me,modulo:'restaurante',titulo:'¿A qué restaurante entras?',app:'NEXA Restaurantes',buscar:'Buscar restaurante',guardar:id=>{try{localStorage.setItem('mesa.emp',id)}catch(_){}}});
     if(nxe){try{localStorage.setItem('mesa.emp',nxe.id)}catch(_){}if(nxe.entro){const r=await S.sb.schema('api').rpc('mi_contexto');if(!r.error&&r.data)S.me=Object.assign(r.data,{usuario:S.me.usuario})}}}
   const emps=(S.me.empresas||[]).filter(e=>(e.modulos||[]).some(m=>m&&m.modulo==='restaurante')&&(e.roles||[]).some(r=>String(r).startsWith('restaurante.')));
   if(!emps.length)return gate('Sin acceso a NEXA Restaurantes',S.me&&S.me.plataforma?'Ninguna empresa tiene NEXA Restaurantes activo con un rol para ti. En <a href="core.html">Panel CORE</a> activa el módulo «restaurante» para la empresa y date el rol Administrador; luego vuelve aquí.':'Ninguna de tus empresas tiene NEXA Restaurantes activo con un rol para ti. <a href="./">Volver a NEXA</a>');
   let pref=null;try{pref=localStorage.getItem('mesa.emp')}catch(_){}
-  const e=emps.find(x=>x.id===pref)||emps[0];S.emp=e.id;S.empNombre=e.nombre||'';S.P=permisosDe(e);
+  const e=emps.find(x=>x.id===pref)||emps[0];S.emp=e.id;S.empNombre=e.nombre||'';S.P=permisosDe(e);S.roles=(e.roles||[]).map(String);
   if(window.NXE)NXE.montar({id:e.id,nombre:S.empNombre,entro:!!(nxe&&nxe.entro),usuarios:nxe?nxe.usuarios:1,lista:emps.map(x=>({id:x.id,nombre:x.nombre||""}))});
   try{await A.cargar()}catch(err){return gate('No se pudieron cargar los datos',esc(msgErr(err)))}
   try{A.escuchar()}catch(_){RT.ok=false}

@@ -13,15 +13,16 @@
   {"codigo": "caja.operar", "descripcion": "Abrir y cerrar el turno de caja"},
   {"codigo": "comanda.anular", "descripcion": "Anular platos ya enviados, con motivo", "sensible": true},
   {"codigo": "carta.gestionar", "descripcion": "Gestionar carta, precios, mesas y configuración", "sensible": true},
-  {"codigo": "reportes.ver", "descripcion": "Ver ventas, propinas y cierres"}
+  {"codigo": "reportes.ver", "descripcion": "Ver ventas, propinas y cierres"},
+  {"codigo": "inventario.gestionar", "descripcion": "Inventario: insumos, recetas, entradas, mermas y conteo físico", "sensible": true}
  ],
  "roles": [
-  {"codigo": "administrador", "nombre": "Administrador", "permisos": ["salon.ver", "comanda.tomar", "cocina.operar", "barra.operar", "caja.cobrar", "caja.operar", "comanda.anular", "carta.gestionar", "reportes.ver"]},
-  {"codigo": "encargado", "nombre": "Encargado de turno", "permisos": ["salon.ver", "comanda.tomar", "cocina.operar", "barra.operar", "caja.cobrar", "caja.operar", "comanda.anular", "reportes.ver"]},
+  {"codigo": "administrador", "nombre": "Administrador", "permisos": ["salon.ver", "comanda.tomar", "cocina.operar", "barra.operar", "caja.cobrar", "caja.operar", "comanda.anular", "carta.gestionar", "reportes.ver", "inventario.gestionar"]},
+  {"codigo": "encargado", "nombre": "Encargado de turno", "permisos": ["salon.ver", "comanda.tomar", "cocina.operar", "barra.operar", "caja.cobrar", "caja.operar", "comanda.anular", "reportes.ver", "inventario.gestionar"]},
   {"codigo": "mesero", "nombre": "Mesero", "permisos": ["salon.ver", "comanda.tomar"]},
   {"codigo": "cocina", "nombre": "Cocina", "permisos": ["cocina.operar"]},
   {"codigo": "bartender", "nombre": "Bartender", "permisos": ["barra.operar"]},
-  {"codigo": "cajero", "nombre": "Cajero", "permisos": ["salon.ver", "caja.cobrar", "caja.operar", "reportes.ver"]},
+  {"codigo": "cajero", "nombre": "Cajero", "permisos": ["salon.ver", "caja.cobrar", "caja.operar", "comanda.anular", "reportes.ver"]},
   {"codigo": "lector", "nombre": "Lector", "permisos": ["salon.ver", "reportes.ver"]}
  ],
  "eventos": [

@@ -5,6 +5,8 @@
    - Colores que heredan del texto: sirve en claro y en oscuro sin hoja aparte. */
 (function () {
   if (window.NXV) return;
+  /* v676 · la app abierta se guarda como «última app» al entrar a ella por cualquier camino (antes solo al tocar su mosaico en Apps; en PC se perdía) */
+  try { var ap = (location.pathname.match(/(hotel|restaurante|pisos|herreria)\.html$/) || [])[1]; if (ap && !/[?&]demo/.test(location.search) && !/demo/.test(location.hash)) localStorage.setItem('nx_ultima', ap + '.html') } catch (_) { }
   var V = null, K = 'nxv.ver';
   try { V = sessionStorage.getItem(K) } catch (_) { }
   var st = document.createElement('style');

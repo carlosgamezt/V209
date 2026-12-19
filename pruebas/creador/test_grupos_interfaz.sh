@@ -23,6 +23,9 @@ do $$ declare e1 uuid; e2 uuid; inv uuid; begin
 end $$;
 SQL
 # el PostgREST mínimo usa psql como «postgres» por el socket local
+# v630 (C25): las cuentas de prueba ya tienen nombre propio (si no, Restaurantes pide «¿Cómo te llamas?» antes de entrar)
+Q -f supabase/auto/core_mi_nombre.sql >/dev/null
+Q -c "update core.perfiles p set nombre = initcap(split_part(u.email, '@', 1)) || ' Prueba' from auth.users u where u.id = p.user_id" >/dev/null
 MP_LOG=1 node pruebas/restaurante/interfaz/mini_postgrest.cjs $API $PORT r >$D/api.log 2>&1 & PIDS="$PIDS $!"
 (cd nexa && python3 -m http.server $WEB >/dev/null 2>&1) & PIDS="$PIDS $!"
 sleep 1.5

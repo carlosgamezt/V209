@@ -18,3 +18,6 @@ html[data-tema=oscuro] .etp .ok small{color:#c7c7cc}
 /* Contadores de las pestañas de sucursal: tinte sólido (el translúcido se mezclaba con el azul al tocar). */
 html[data-tema=oscuro] .sqtab i{background:#49212b!important}
 html[data-tema=oscuro] .sqtab i.z{background:#1f3d27!important}
+
+/* v651 · indicador de carga ondulado de la entrada: azul claro y pista gris oscura */
+html[data-tema=oscuro][data-tema=oscuro] .boot i{--nxc:#5daeff;--nxc-pista:#2a3a52}

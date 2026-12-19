@@ -121,6 +121,8 @@ T("cobro por monto (sin platillos): la propina va en la factura POR OMISIÓN (R0
   await sql`update res.config set datos = datos - 'propina_fel' where empresa_id = ${ids.e1}::uuid`;
 });
 T("descargar: ticket, ticket 58 mm y carta con rótulo de PRUEBAS; sin factura no hay PDF", async () => {
+  { const r = await llamar("dueno@t.co", { accion: "descargar", pago: P1, tipo: "mediacarta" });   // v669: media carta (catálogo de formatos)
+    assertEquals(r.status, 200, JSON.stringify(r.json)); assert(atob(r.json.base64).startsWith("%PDF"), "mediacarta"); }
   for (const tipo of ["ticket", "ticket58", "carta"]) {
     const r = await llamar("dueno@t.co", { accion: "descargar", pago: P1, tipo });
     assertEquals(r.status, 200, JSON.stringify(r.json)); const txt = atob(r.json.base64); assert(txt.startsWith("%PDF") && txt.includes("PRUEBAS") && txt.includes("A1B2C3D4"), tipo);
@@ -183,14 +185,20 @@ T("Digifact sin respuesta: queda incierta, NO se reenvía ni se marca el cobro",
   assertEquals(sim.nuc, n0 + 1, "con resultado incierto no se envía otra vez"); assert(c2.status >= 400 || c2.json.operacion === "desconocida", JSON.stringify(c2.json));
   assertEquals((await sql`select fel_serie from res.pagos where id = ${P3}`)[0].fel_serie, null);
 });
-T("emitir con DPI (CUI) como receptor", async () => {
-  const c = await llamar("caja@t.co", { accion: "emitir", pago: P4, receptor: { tipoId: "CUI", id: "1234567890101", nombre: "JUAN PEREZ DE PRUEBA" }, confirmacion: "CERTIFICAR-TEST" });
+T("emitir con DPI (CUI) como receptor; v668: con teléfono el WhatsApp sale en la MISMA llamada", async () => {
+  const n0 = enviados.length;
+  const c = await llamar("caja@t.co", { accion: "emitir", pago: P4, receptor: { tipoId: "CUI", id: "1234567890101", nombre: "JUAN PEREZ DE PRUEBA" }, confirmacion: "CERTIFICAR-TEST", telefono: "4226 5795", tipo: "ticket" });
   assertEquals([c.status, c.json.documento?.receptor?.tipoId, c.json.documento?.estadoFiscal], [200, "CUI", "certificado"], JSON.stringify(c.json));
+  assertEquals([c.json.whatsapp?.ok, c.json.whatsapp?.enviado, c.json.whatsapp?.telefono, c.json.whatsapp?.enviados], [true, true, "+502 4226 5795", 1], JSON.stringify(c.json.whatsapp));
+  assertEquals(enviados.length, n0 + 1); assertEquals(enviados.at(-1)!.telefono, "50242265795");
+  const otra = await llamar("caja@t.co", { accion: "emitir", pago: P4, receptor: { tipoId: "CUI", id: "1234567890101", nombre: "JUAN PEREZ DE PRUEBA" }, confirmacion: "CERTIFICAR-TEST", telefono: "42265795" });
+  assertEquals([otra.json.yaEstaba, otra.json.whatsapp, enviados.length], [true, undefined, n0 + 1], "repetir emitir no reenvía");
 });
 T("R08 anular factura y corregir: permiso del encargado, motivo y ANULAR; el cobro queda sin factura; nueva factura «Por consumo» en el mismo cobro", async () => {
   const st0 = await llamar("dueno@t.co", { accion: "estado", pago: P1 });
   assertEquals([st0.json.anulacion, st0.json.puedeAnular], [true, true], JSON.stringify(st0.json));
-  assertEquals((await llamar("caja@t.co", { accion: "anular", pago: P1, motivo: "NIT equivocado", confirmacion: "ANULAR" })).status, 403, "el cajero no anula");
+  assert([403, 404].includes((await llamar("mesero@t.co", { accion: "anular", pago: P1, motivo: "NIT equivocado", confirmacion: "ANULAR" })).status), "el mesero no anula (ni ve el cobro)");
+  assertEquals((await llamar("caja@t.co", { accion: "estado", pago: P1 })).json.puedeAnular, true, "R09: el cajero sí puede anular");
   assert((await llamar("dueno@t.co", { accion: "anular", pago: P1, motivo: "x", confirmacion: "ANULAR" })).status >= 400, "motivo corto");
   assert((await llamar("dueno@t.co", { accion: "anular", pago: P1, motivo: "NIT equivocado" })).status >= 400, "sin ANULAR");
   assertEquals(sim.anular, 0);
