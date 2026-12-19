@@ -38,5 +38,6 @@ run creador_restaurantes ../creador/test_creador_interfaz.sh
 run creador_grupos_interfaz ../creador/test_grupos_interfaz.sh
 run creador_pisos ../creador/test_creador_pisos.sh
 run creador_hotel node ../creador/interfaz/hotel.cjs
+run whatsapp_monitor ../whatsapp/test_wa_monitor.sh
 run cache_movil node cache_test.cjs --root $R --out $T/c.json --cache true --movil $X --caps "$C"
 [ $fall = 0 ] && echo "SUITE INTEGRAL OK" || echo "SUITE INTEGRAL CON FALLOS"; exit $fall
