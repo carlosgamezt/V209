@@ -12,13 +12,13 @@ Q -f $R/01_esquema_y_ayudantes.sql; Q -f $R/02_politicas_reales_pa_docs.sql; Q -
 pol() { Q -At -c "select md5(string_agg(policyname || coalesce(qual,'') || coalesce(with_check,''), '|' order by policyname)) from pg_policies where tablename = 'pa_docs'"; }
 p0=$(pol)
 # 1) Sabotaje: una versión de C2 que además abre la lectura de planes a todos debe deshacerse sola
-sed "s/^-- Cambio R1$/create policy zz_abierta on public.pa_docs for select to authenticated using (true);/" $C/auto_c2_r1_politicas.sql > /tmp/c2_mala_$$.sql
+sed "s/^-- Cambio R1 .*$/create policy zz_abierta on public.pa_docs for select to authenticated using (true);/" supabase/auto/consumo_c2_politicas_una_vez.sql > /tmp/c2_mala_$$.sql
 if Q -f /tmp/c2_mala_$$.sql >/tmp/c2_out_$$ 2>&1; then echo "FALLO la versión saboteada no se deshizo"; exit 1; fi
 grep -q "C2 DESHECHA" /tmp/c2_out_$$ && [ "$(pol)" = "$p0" ] && echo "OK    si un permiso cambia, C2 se deshace sola y las políticas quedan intactas"; rm -f /tmp/c2_mala_$$.sql /tmp/c2_out_$$
 # 2) La de verdad
-out=$(Q -f $C/auto_c2_r1_politicas.sql 2>&1); echo "$out" | grep -o "C2 OK.*" | sed 's/^/OK    /'
+out=$(Q -f supabase/auto/consumo_c2_politicas_una_vez.sql 2>&1); echo "$out" | grep -o "C2 OK.*" | sed 's/^/OK    /'
 [ "$(pol)" != "$p0" ] && echo "OK    políticas cambiadas (rol calculado una vez por consulta)"
 [ "$(Q -At -c "select count(*) from public.pa_docs where id = 'zz_c2_prueba'")" = 0 ] && echo "OK    no quedó ninguna fila de prueba"
-o2=$(Q -f $C/auto_c2_r1_politicas.sql 2>&1 || true); echo "$o2" | grep -q "C2 OK" && echo "OK    idempotente: segunda aplicación también comprobada" || { echo "$o2" | grep -E "ERROR" ; echo "FALLO segunda aplicación"; }
+o2=$(Q -f supabase/auto/consumo_c2_politicas_una_vez.sql 2>&1 || true); echo "$o2" | grep -q "C2 OK" && echo "OK    idempotente: segunda aplicación también comprobada" || { echo "$o2" | grep -E "ERROR" ; echo "FALLO segunda aplicación"; }
 Q -f supabase/propuestas/egress/R1_reversion.sql >/dev/null 2>&1; [ "$(pol)" = "$p0" ] && echo "OK    reversión: las políticas vuelven exactamente al texto original"
 echo "PRUEBAS C2 OK"
