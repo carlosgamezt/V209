@@ -20,6 +20,15 @@
 /hotel.html
   Cache-Control: no-cache
 
+/gastos.html
+  Cache-Control: no-cache
+
+/herreria.html
+  Cache-Control: no-cache
+
+/restaurante.html
+  Cache-Control: no-cache
+
 /config.js
   Cache-Control: no-cache
 
@@ -37,3 +46,6 @@
 
 /badge-*.png
   Cache-Control: no-cache
+/demos.html
+  Cache-Control: no-cache
+

@@ -13,10 +13,10 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
     await p.goto(`http://127.0.0.1:${port}/hotel.html?demo`); await p.waitForFunction(() => typeof ir === 'function' && S.demo && S.hotel); await p.waitForTimeout(300);
     const rid = await p.evaluate(() => { const r = resH().find(r => r.pn === HOY && ['confirmada', 'tentativa'].includes(r.estado)); habDe(r.hab).estado = 'disponible'; return r.id });
     await p.evaluate(id => checkin(id), rid); await p.waitForSelector('#fIn');
-    const bc = p.locator('#dlg .dlg-pie [data-paso=cancelar]');
-    ok(await bc.isVisible() && (await bc.innerText()).trim() === 'Cancelar reservación', `${D}: el check-in muestra «Cancelar reservación»`);
-    ok((await p.locator('#dlg .dlg-pie [data-act=cerrar]').innerText()).trim() === 'Volver', `${D}: el botón que solo cierra dice «Volver» (no se confunde con cancelar)`);
-    ok((await p.locator('#dlg .dlg-pie .pie-der button').last().innerText()).trim() === 'Confirmar check-in', `${D}: «Confirmar check-in» sigue siendo la acción principal`);
+    await p.click('#fIn [data-act=ciMas]'); const bc = p.locator('#dlg .ci-peligro [data-paso=cancelar]');
+    ok(await bc.isVisible() && (await bc.innerText()).trim() === 'Cancelar reservación', `${D}: el check-in muestra «Cancelar reservación» dentro de «Otras acciones»`);
+    ok(await p.locator('#dlg .ci-x[data-act=cerrar]').getAttribute('aria-label') === 'Cerrar', `${D}: cerrar sin hacer nada es la × de arriba (lejos de cancelar)`);
+    ok((await p.locator('#dlg .ci-pie .ci-ok').innerText()).trim() === 'Hacer check-in', `${D}: «Hacer check-in» es la acción principal, fija abajo`);
     if (CAP) await p.screenshot({ path: `${CAP}/checkin-cancelar-${D}.png` });
     await bc.click(); await p.waitForSelector('#fCan');
     ok(await p.evaluate(id => D().reservas.find(r => r.id === id).estado !== 'cancelada', rid), `${D}: al tocarlo no cancela todavía: pide confirmación`);

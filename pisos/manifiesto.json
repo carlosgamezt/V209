@@ -1,0 +1,26 @@
+{
+ "modulo": "pisos",
+ "nombre": "NEXA Pisos",
+ "descripcion": "Venta de pisos y cerámica: calculadora por unidades, existencias por sucursal y bodega, cierre del día y factura",
+ "version_api": 1,
+ "estado": "beta",
+ "permisos": [
+  {"codigo": "venta.vender", "descripcion": "Cotizar y vender (calculadora, catálogo y existencias)"},
+  {"codigo": "caja.cobrar", "descripcion": "Cobrar y emitir recibo o factura"},
+  {"codigo": "caja.cerrar", "descripcion": "Hacer el cierre del día de su sucursal"},
+  {"codigo": "inventario.ver", "descripcion": "Ver catálogo y existencias"},
+  {"codigo": "traslados.operar", "descripcion": "Preparar, enviar y recibir traslados entre tiendas"},
+  {"codigo": "inventario.gestionar", "descripcion": "Productos, precios, existencias, sucursales, bodegas y ajustes", "sensible": true},
+  {"codigo": "reportes.ver", "descripcion": "Ver ventas de todas las sucursales con filtros"}
+ ],
+ "roles": [
+  {"codigo": "gerente", "nombre": "Gerente general", "permisos": ["venta.vender", "caja.cobrar", "caja.cerrar", "inventario.ver", "traslados.operar", "inventario.gestionar", "reportes.ver"]},
+  {"codigo": "vendedor", "nombre": "Vendedor", "permisos": ["venta.vender", "caja.cobrar", "caja.cerrar", "inventario.ver"]},
+  {"codigo": "bodega", "nombre": "Bodega", "permisos": ["inventario.ver", "traslados.operar"]},
+  {"codigo": "lector", "nombre": "Lector", "permisos": ["inventario.ver", "reportes.ver"]}
+ ],
+ "eventos": [{"tipo": "pisos_venta_cobrada", "descripcion": "Se cobró una venta de pisos"}],
+ "hospedaje": "local",
+ "esquema": "pis",
+ "provisionador": "pis.provisionar_empresa"
+}

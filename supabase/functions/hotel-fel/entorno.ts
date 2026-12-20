@@ -1,7 +1,7 @@
 // Canal de Digifact TEST de NEXA Hotel, armado con variables de entorno del SERVIDOR (secretos de la función). Sin ellas no existe y la función responde «no habilitado».
 // Mismos nombres y misma regla de emisor que NEXA FEL (fel/demo-facturacion/src/digifact_entorno.ts), para copiar los mismos valores:
 //   HOTEL_FEL_TEST=habilitado            interruptor de apagado (cualquier otro valor lo apaga)
-//   HOTEL_FEL_EMPRESA=<uuid>             la ÚNICA empresa de CORE (Hotel Del Río PR) que usa estas credenciales de TEST
+//   HOTEL_FEL_EMPRESA=<uuid>[,<uuid>]    las empresas de CORE que usan estas credenciales de TEST (Hotel Del Río PR y, desde 9-dic-2026, la empresa de la cuenta de prueba; máx. 3)
 //   DIGIFACT_TEST_USERNAME / _PASSWORD / _NIT   credenciales de TEST (nunca se guardan ni se imprimen)
 //   FEL_DIGIFACT_TEST_EMISOR=<json|base64>      datos del emisor leídos de un DTE aceptado por SAT (no son secretos)
 //   FEL_DIGIFACT_TEST_HUELLA=<16 hex>           huella aprobada de esos datos: si no coincide, no se habilita
@@ -11,7 +11,7 @@ import { huellaEmisor, type DatosEmisor } from "./_fel/datos_emisor.ts";
 import type { EmisorGt } from "./_fel/nuc_gt.ts";
 
 export type Entorno = (k: string) => string | undefined;
-export interface Canal { empresa: string; cliente: DigifactGt; emisor: { emisor: EmisorGt; huella: string } }
+export interface Canal { empresa: string; empresas: string[]; cliente: DigifactGt; emisor: { emisor: EmisorGt; huella: string } }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Igual que emisorDeDatos de NEXA FEL. */
@@ -22,7 +22,8 @@ export function emisorDeDatos(e: DatosEmisor): EmisorGt {
 
 export async function canalDesdeEntorno(env: Entorno, fetchImpl?: typeof fetch): Promise<Canal | { motivo: string }> {
   if (env("HOTEL_FEL_TEST") !== "habilitado") return { motivo: "La factura de pruebas de Hotel está apagada." };
-  const empresa = (env("HOTEL_FEL_EMPRESA") ?? "").toLowerCase(); if (!UUID.test(empresa)) return { motivo: "Falta indicar la empresa de pruebas (HOTEL_FEL_EMPRESA)." };
+  const empresas = [...new Set((env("HOTEL_FEL_EMPRESA") ?? "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean))], empresa = empresas[0] ?? "";
+  if (!empresas.length || empresas.length > 3 || !empresas.every((x) => UUID.test(x))) return { motivo: "Falta indicar la empresa de pruebas (HOTEL_FEL_EMPRESA)." };
   const usuario = env("DIGIFACT_TEST_USERNAME"), nit = env("DIGIFACT_TEST_NIT"); if (!usuario || !env("DIGIFACT_TEST_PASSWORD") || !nit) return { motivo: "Faltan las credenciales de Digifact TEST." };
   let datos: DatosEmisor;
   try { const crudo = (env("FEL_DIGIFACT_TEST_EMISOR") ?? "").trim(); datos = JSON.parse(crudo.startsWith("{") ? crudo : new TextDecoder().decode(Uint8Array.from(atob(crudo), (c) => c.charCodeAt(0)))); }
@@ -35,5 +36,5 @@ export async function canalDesdeEntorno(env: Entorno, fetchImpl?: typeof fetch):
   let cliente: DigifactGt;
   try { cliente = crearDigifactGt({ ambiente: "test", nit, usuario, obtenerClave: () => env("DIGIFACT_TEST_PASSWORD") ?? "", fetchImpl }); }
   catch (e) { return { motivo: `No se pudo preparar Digifact: ${(e as Error).message}` }; }
-  return { empresa, cliente, emisor: { emisor: emisorDeDatos(datos), huella } };
+  return { empresa, empresas, cliente, emisor: { emisor: emisorDeDatos(datos), huella } };
 }

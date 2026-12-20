@@ -453,3 +453,445 @@ textarea.auto-alto{resize:none;overflow:hidden;min-height:44px;line-height:1.35;
 .rp-noche button.on,.rp-noche button.on:hover,.rp-noche button.on:active,.rp-noche button.on:focus{border-color:#0071e3;box-shadow:0 0 0 1px #0071e3;background:#e8f1fc}
 .rp-todas{display:block;margin:8px auto 4px;background:none;border:0;color:#0071e3;font-size:14px;min-height:36px}
 .rp-todas:hover,.rp-todas:active{background:none;text-decoration:underline}
+/* v569 (prototipo) · check-in práctico: datos clave arriba, «Factura» siempre visible, botón fijo abajo con resumen, hoja de resultado */
+.ci-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.ci-cab h2{margin:0}
+.ci-eti{margin:0 0 2px;font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--nexa-muted)}
+.ci-x{flex:none;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;font-size:22px;line-height:1;background:#f2f2f7;color:#3a3a3c;border:0}
+.ci-chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 14px}.ci-chips span{padding:6px 11px;border-radius:999px;background:#f2f2f7;font-size:13px;color:#3a3a3c}.ci-chips b{color:var(--nexa-ink)}
+.fac-card{border:1px solid #e5e5ea;border-radius:14px;padding:4px 12px 4px;margin:0 0 12px;background:#fff}
+.fac-cab{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fac-tag{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:#f2f2f7;color:#6e6e73}.fac-tag.ya{background:#eef4fd;color:#0058b0}.fac-tag:empty{display:none}
+.fac-quien{display:flex;align-items:center;gap:12px;padding:4px 0 10px}
+.fac-ava{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#eef4fd;color:#0058b0;font-size:12px;font-weight:700;letter-spacing:.02em}
+.fac-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.fac-txt b{font-size:15px;line-height:1.3;overflow-wrap:anywhere}.fac-txt b.falta{color:#b3261e}.fac-txt small{font-size:13px;color:var(--nexa-muted)}
+.fac-edit{border-top:1px solid #ececf0;padding-top:10px}.fac-atajos{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.fac-cuando{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 6px}.fac-cuando label{margin:0;display:block}
+.fac-cuando input{position:absolute;opacity:0;pointer-events:none}
+.fac-cuando span{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;padding:6px;border:1px solid #d2d2d7;border-radius:12px;font-size:14px;font-weight:600;color:var(--nexa-ink);text-align:center}
+.fac-cuando small{font-size:12px;font-weight:400;color:var(--nexa-muted)}
+.fac-cuando input:checked+span{border-color:#0071e3;background:#eef4fd;color:#0058b0;box-shadow:0 0 0 1px #0071e3 inset}
+.fac-cuando input:disabled+span{opacity:.45}.fac-cuando input:focus-visible+span{outline:2px solid #007aff;outline-offset:2px}
+.fac-nota{font-size:13px;color:var(--nexa-muted);margin:4px 0 10px;min-height:1px}.fac-nota:empty{display:none}
+.fac-correo{margin-bottom:10px}
+.ci-otras{text-align:center;margin:4px 0 0}.ci-link{background:none!important;border:0;color:#0066cc;font-size:14px;min-height:40px}.ci-peligro{margin-top:6px}
+.ci-pie{position:sticky;bottom:-24px;z-index:2;margin:14px -24px -24px;padding:10px 24px calc(14px + env(safe-area-inset-bottom));background:#ffffffee;-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);border-top:1px solid #e5e5ea}
+.ci-pie .hot-err:empty{display:none}.ci-res{margin:0 0 8px;text-align:center;font-size:13px;color:var(--nexa-muted)}.ci-res b{color:var(--nexa-ink)}.ci-res:empty{display:none}
+dialog .ci-ok{width:100%;min-height:52px;border-radius:14px;font-size:17px;font-weight:600}
+.ci-fin{text-align:center;padding:4px 0 6px}.ci-fin h2{margin:10px 0 2px}.ci-fin p{margin:0;color:var(--nexa-muted)}
+.ci-check{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#e8f8ec;color:#1f8f3a}
+.ci-pasos{list-style:none;margin:16px 0 4px;padding:0;display:flex;flex-direction:column;gap:0}
+.ci-pasos li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid #ececf0}.ci-pasos li:first-child{border-top:0}
+.ci-pasos li div{display:flex;flex-direction:column;gap:2px;min-width:0}.ci-pasos small{color:var(--nexa-muted);font-size:13px;overflow-wrap:anywhere}
+.ci-pt{flex:none;width:22px;height:22px;border-radius:50%;margin-top:1px;border:2px solid #c7c7cc;box-sizing:border-box}
+.ci-pasos .ok .ci-pt{border:0;background:#34c759 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4L18 8' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
+.ci-pasos .cargando .ci-pt{border-color:#0071e3;border-right-color:transparent;animation:ciGira .8s linear infinite}
+@keyframes ciGira{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.ci-pasos .cargando .ci-pt{animation:none;border-right-color:#0071e3}}
+.ci-acc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 4px}.ci-acc button{min-height:44px;border-radius:12px}.ci-pruebas{text-align:center;margin:6px 0 0;font-size:12px}
+@media(max-width:650px){dialog:has(#fIn),dialog:has(.ci-fin){width:100vw;max-width:100vw;max-height:calc(100dvh - 12px);margin:auto 0 0;border-radius:22px 22px 0 0;padding:18px 18px 24px}
+  dialog:has(#fIn) .ci-pie{margin-inline:-18px;padding-inline:18px}.ci-chips{margin-top:10px}}
+.fac-nota.hot-err{color:#b3261e;font-weight:500}
+.fac-cuando input{-webkit-appearance:none;appearance:none;width:1px;height:1px;border:0;box-shadow:none;margin:0;padding:0}
+.fac-atajos .btn-chico{min-height:36px;font-size:13px}
+@media(min-width:900px){dialog:has(#fIn){width:min(900px,calc(100vw - 48px))}#fIn{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;align-items:start}#fIn>*{grid-column:1/-1}#fIn>.cobro-bloque{grid-column:1;margin-top:0}#fIn>.fac-card{grid-column:2;margin-top:0}}
+#fIn .fac-cuando input,#fCob .fac-cuando input{width:1px!important;height:1px!important;min-height:0!important;border:0!important;opacity:0}
+/* v569 · cobro por noches y pago mixto */
+.cob-alcance{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 10px}.cob-alcance label{margin:0;display:block}
+#fIn .cob-alcance input,#fCob .cob-alcance input{position:absolute;-webkit-appearance:none;appearance:none;width:1px!important;height:1px!important;min-height:0!important;border:0!important;opacity:0;margin:0;padding:0}
+.cob-alcance span{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;padding:6px;border:1px solid #d2d2d7;border-radius:12px;background:#fff;font-size:14px;font-weight:600;color:var(--nexa-ink);text-align:center}
+.cob-alcance small{font-size:12px;font-weight:400;color:var(--nexa-muted)}
+.cob-alcance input:checked+span{border-color:#0071e3;background:#eef4fd;color:#0058b0;box-shadow:0 0 0 1px #0071e3 inset}.cob-alcance input:focus-visible+span{outline:2px solid #007aff;outline-offset:2px}
+.cob-noches{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:8px;border-radius:14px;background:#fff;border:1px solid #e5e5ea}.cob-noches[hidden]{display:none}
+.cob-paso{flex:none;width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;font-size:24px;line-height:1;background:#eef4fd;color:#0058b0;border:0}.cob-paso:disabled{opacity:.35}
+.cob-nn{flex:1;text-align:center;display:flex;flex-direction:column;gap:2px}.cob-nn b{font-size:17px}.cob-nn small{font-size:12.5px;color:var(--nexa-muted)}
+.cob-pag{margin:-4px 0 10px;font-size:13px}
+#cobLineas.mixto .cob-linea{background:#fff;border:1px solid #e5e5ea;border-radius:12px;padding:10px 10px 0;margin:0 0 8px}#cobLineas.mixto .cob-linea:first-child{border-top:1px solid #e5e5ea;padding-top:10px}
+.cob-barra{display:flex;flex-direction:column;gap:6px}.cb-bar{display:block;height:6px;border-radius:3px;background:#e5e5ea;overflow:hidden}.cb-bar i{display:block;height:100%;background:#0071e3;border-radius:3px;transition:width .2s ease}
+.cob-barra.completo .cb-bar i{background:#34c759}.cob-barra.completo .cb-txt{color:#1f7a35}.cob-barra.hot-err .cb-bar i{background:#d93025}
+/* ===== Auditoría de operación 8-dic-2026 ===== */
+.hp{display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 8px;white-space:nowrap;line-height:1.4}
+.oc-sale{background:#fff2dd;color:#8a5200}.oc-casa{background:#e6f0fd;color:#0058b0}.oc-llega{background:#f1eafe;color:#5b34c4}.oc-libre{background:#efeff2;color:#4a4a50}
+.lp-lista{background:#e6f6ec;color:#16723d}.lp-limpiar{background:#fff2dd;color:#8a5200}.lp-mant{background:#efeff2;color:#55555b}
+.hab-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;min-height:20px}
+.hab-info-hoy{margin-top:4px}
+.hab-chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.chip-f{display:inline-flex;align-items:center;gap:5px;border:1px solid #e1e1e6;background:#fff;border-radius:999px;padding:7px 13px;font-size:14px;font-weight:500;min-height:36px;color:var(--nexa-ink);white-space:nowrap}
+.chip-f b{font-weight:700;font-variant-numeric:tabular-nums}
+.chip-f.on{background:var(--nexa-ink);border-color:var(--nexa-ink);color:#fff}
+button.chip-f.on:hover,button.chip-f.on:active{background:var(--nexa-ink);color:#fff}
+.chip-f.cero{color:var(--nexa-muted)}
+button.chip-f:hover{border-color:#c7c7cc}
+.mas-filtros{margin:0 0 6px}
+.mas-filtros>summary{cursor:pointer;font-size:14px;font-weight:500;color:#0066cc;padding:6px 0;list-style:none;min-height:32px}
+.mas-filtros>summary::-webkit-details-marker{display:none}
+.mas-filtros>summary::after{content:' ›';display:inline-block;transition:transform .2s}
+.mas-filtros[open]>summary::after{transform:rotate(90deg)}
+.mas-filtros .hab-filtros{margin:6px 0 10px}
+.grupo-saldo{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 2px}
+.grupo-saldo:first-of-type{margin-top:2px}
+.grupo-saldo small{font-weight:600;color:var(--nexa-ink);font-variant-numeric:tabular-nums}
+.por-ver{color:#8a5200;font-weight:600}
+.arqueo{margin:6px 0 10px;border:1px solid #e4e4e8;border-radius:12px;padding:8px 12px}
+.arqueo>summary{cursor:pointer;font-weight:500;color:#0066cc;min-height:32px;display:flex;align-items:center}
+.arqueo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+.arqueo-grid label{margin:0;font-size:13px}
+.arqueo-grid input{width:100%}
+.co-recuerda{background:#f5f5f7;border-radius:12px;padding:10px 12px;font-size:13.5px;color:#3a3a3f;margin:12px 0 0}
+.ci-paso{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid #ececf0}
+.ci-paso:first-of-type{border-top:0}
+.ci-paso>div{flex:1;min-width:0}
+.ci-paso b{display:block;font-weight:600}
+.ci-paso small{display:block;color:var(--nexa-muted);font-size:13px;margin-top:2px}
+.ci-ck{width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:13px;font-weight:700}
+.ci-ck.ok{background:#e6f6ec;color:#16723d}.ci-ck.pend{background:#fdecee;color:#a8262f}.ci-ck.av{background:#fff2dd;color:#8a5200}
+.ci-acc{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:14px}
+.ci-acc>span{min-width:0}
+.ci-acc>.ns-sel{flex:none;width:22px;height:22px;margin:0}.ci-acc>.ns-sel+span{flex:1}
+.ns-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0 2px;flex-wrap:wrap}.ns-bar .chk{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;color:var(--nexa-ink)}.ns-bar .chk input{width:20px;height:20px;min-height:0;flex:none}.ns-lista{max-height:40vh;overflow:auto;margin:6px 0 10px}
+.ci-bts{display:flex;gap:6px;flex:none}
+.ok-txt{color:#16723d}.av-txt{color:#8a5200}.debe{color:var(--nexa-ink)}
+.avance{display:block;height:6px;background:#ececf0;border-radius:6px;overflow:hidden;margin-top:6px}
+.avance i{display:block;height:100%;background:#0071e3;border-radius:6px}
+.metric strong small.de{font-size:.6em;font-weight:500;color:var(--nexa-muted)}
+.chart-v .bar{position:relative}
+.chart-v .bar::before{content:attr(data-v);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:10.5px;color:var(--nexa-muted);white-space:nowrap;padding-bottom:2px}
+.rep-sem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;font-size:14px}
+.rep-sem .avance{grid-column:1/-1;margin-top:2px}
+.rep-sem b{font-variant-numeric:tabular-nums}
+.sube{color:#16723d;font-weight:600}.baja{color:#a8262f;font-weight:600}
+.fac-txt b.falta{color:var(--nexa-muted);font-weight:500}
+.cal7-bar{display:flex;gap:8px;align-items:flex-end;margin-bottom:10px}
+.cal7-bar label{flex:1;max-width:none;margin:0}
+.cal7-bar button{min-height:44px;min-width:44px}
+.cal7-libres{background:#fff;border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.cal7-libres>b{display:block;font-size:14px;margin-bottom:8px}
+.cal7-libres>span{display:flex;flex-wrap:wrap;gap:6px}
+.cal7-libres .chip-f{padding:5px 11px;min-height:30px;font-size:13px}
+.cal.cal7{min-width:0}
+.cal7 .cal-h{padding:4px 6px}
+.cal7 .cal-h b{font-size:13px}
+.cal7 .cal-h small{font-size:10px}
+.cal7 .cal-d{font-size:12px}
+.cal7 .cal-d.hoy{margin:4px 1px;border-radius:8px}
+.cal7 .cal-b{margin:0 1px;padding:3px 5px;font-size:11px;min-height:26px}
+.cal-wrap7{overflow:hidden}
+@media(max-width:650px){
+.hab-info.hab-info-hoy{display:block;font-size:11px}
+.hab-tags{gap:3px}.hp{font-size:10.5px;padding:2px 6px}
+.ini-metrics.ini6 .metric:nth-child(7){grid-column:auto}
+.ini-metrics.ini6{grid-template-columns:repeat(3,minmax(0,1fr))}
+.arqueo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.chart-v .bar::before{font-size:9px}
+.chart-v .bar:nth-child(even)::before{content:none}
+}
+@media (prefers-reduced-motion:reduce){.mas-filtros>summary::after{transition:none}}
+/* v581 · botón mientras se guarda (p. ej. «Haciendo check-in…»): la hoja no se cierra */
+html:root body #dlg button.cargando{display:inline-flex;align-items:center;justify-content:center;gap:10px;opacity:1!important;cursor:progress}
+html:root body #dlg button.cargando::before{content:"";width:18px;height:18px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;animation:ciGira .8s linear infinite;flex:none}
+@media (prefers-reduced-motion:reduce){html:root body #dlg button.cargando::before{animation:none}}
+/* v592 · número de factura con su serie de la SAT (Estadías → Facturas, Caja → Facturas y ficha de la estadía) */
+html:root body .fac-sat{font-variant-numeric:tabular-nums;white-space:nowrap}
+html:root body .est-fel .line small{display:block}
+html:root body .est-fel .fac-serie{font-variant-numeric:tabular-nums;word-break:break-all}
+/* v627 · modo compacto (DESIGN.md §4.12): body.cpt solo en Caja (Hotel). Solo presentación: tamaños y espacios. */
+body.cpt .heading{margin-bottom:10px}
+body.cpt .heading h1{font-size:22px;letter-spacing:-.02em}
+body.cpt .heading p{font-size:12.5px}
+body.cpt .heading .primary{min-height:36px!important;padding:6px 14px;font-size:14px}
+body.cpt .tabs{margin-bottom:10px}
+body.cpt .tabs button{min-height:30px;padding:4px 8px;font-size:12.5px}
+body.cpt .metrics{grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px;margin-bottom:10px}
+body.cpt .metric{min-height:0!important;padding:8px 9px!important;border-radius:12px}
+body.cpt .metric>span:first-child,body.cpt .metric span{font-size:11px}
+body.cpt .metric strong{font-size:16px!important;margin-top:2px}
+body.cpt .metric-sub{font-size:10px}
+body.cpt .columns .card{padding:12px;border-radius:14px}
+body.cpt .columns .card h3{font-size:15px;margin:0 0 6px}
+body.cpt .line{padding:6px 0;font-size:13.5px}
+/* v637 · «Llega ahora», reservación corta y check-in compacto */
+.head-acc{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ll-btn{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid #0071e3;background:#fff;color:#0066cc;font-size:14px;font-weight:600}
+.ll-noches{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:#f2f2f7;margin:4px 0 12px}
+.ll-noches small{display:block;font-size:12px;color:#6e6e73;font-weight:400}
+.ll-paso{display:flex;align-items:center;gap:8px}.ll-paso b{min-width:24px;text-align:center;font-size:17px;font-variant-numeric:tabular-nums}
+.ll-paso button{width:40px;height:40px;min-height:40px;padding:0;border-radius:10px;border:0;background:#fff;color:#0066cc;font-size:20px;font-weight:600}
+.ll-paso button:disabled{opacity:.45}
+.ll-tit{font-size:13px;font-weight:600;color:#6e6e73;margin:0 0 8px}
+.res-llega .rp-chips{margin-bottom:8px}
+.ll-habs{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-bottom:12px}
+.ll-hab{display:flex;flex-direction:column;align-items:center;gap:1px;min-height:64px;padding:8px 4px;border-radius:12px;border:1px solid #d2d2d7;background:#fff;color:#1d1d1f;line-height:1.2}
+.ll-hab b{font-size:16px}.ll-hab small{font-size:12px;color:#6e6e73;font-variant-numeric:tabular-nums}
+.ll-hab.on{border-color:#0071e3;background:#eef4fd;box-shadow:0 0 0 1px #0071e3 inset}
+.rp-cambiar{display:block;width:100%;min-height:44px;margin:0 0 10px;border-radius:12px;border:0;background:#f2f2f7;color:#0066cc;font-size:14px;font-weight:600;text-align:left;padding:0 14px}
+.ant-rap{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 12px}
+.ant-rap .rp-chip.on{background:#1d1d1f;color:#fff;border-color:#1d1d1f}
+.res-canal{margin:0 0 12px}.res-lbl{display:block;font-size:13px;font-weight:600;color:#6e6e73;margin:0 0 6px}
+.res-canal .rp-chip{min-height:36px}
+.res-mas{margin:0 0 10px;border-radius:12px;background:#f5f5f7;padding:0 12px}
+.res-mas summary{min-height:44px;display:flex;align-items:center;color:#0066cc;font-size:14px;font-weight:600;cursor:pointer;list-style:none}
+.res-mas summary::-webkit-details-marker{display:none}
+.res-mas[open]{padding-bottom:10px}
+#fRes .ci-pie{margin-top:12px}
+.cob-modos.cob-4{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cob-4 .cob-x{display:none}.cob-4.abre .cob-x{display:block}.cob-4.abre .cob-masm{display:none}
+.cob-4 .cob-modo span{font-size:13px;padding:6px 2px}
+.cob-masm{min-height:44px;padding:0 4px;border-radius:12px;border:1px solid #d2d2d7;background:#f2f2f7;color:#0066cc;font-size:13px;font-weight:600}
+.cob-pagado .cob-ok{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;background:#e8f6ee}
+.cob-pagado .cob-ok b{color:#1f7a35;font-size:15px}.cob-pagado .cob-ok small{color:#3a3a3c;font-size:13px}
+@media (max-width:700px){.heading .head-acc{width:100%;flex-wrap:nowrap}.heading .head-acc button{flex:1;min-height:46px;padding:0 10px;border-radius:999px;white-space:nowrap;font-size:14px}}
+/* v638 · reservar en la misma pantalla: selección en el calendario + panel compacto (PC a la derecha; teléfono desde abajo) */
+.cal-b.cal-sel{background:#1d1d1f;color:#fff;pointer-events:none;z-index:3;justify-content:space-between}
+#resPanel{position:fixed;top:0;right:0;bottom:0;width:340px;z-index:40;background:#fff;border-left:1px solid #e5e5ea;box-shadow:-12px 0 32px rgba(0,0,0,.08);overflow-y:auto;padding:12px 14px 0;font-size:14px}
+body.rp-abierto main{padding-right:356px}
+#resPanel .ci-cab h2{font-size:17px;margin:0}
+#resPanel .ci-x{width:30px;height:30px;min-height:30px;font-size:18px}
+#resPanel .rp-ayuda{font-size:12px;color:#6e6e73;margin:2px 0 8px;line-height:1.35}
+#resPanel .res-cols{display:block}
+#resPanel #resPick,#resPanel .rp-campos,#resPanel .grp-modo,#resPanel .pol,#resPanel .per-tope{display:none}
+#resPanel #resResumen{padding:8px 10px;font-size:12.5px;margin:0 0 8px;border-radius:10px}
+#resPanel #resResumen .desglose{display:none}
+#resPanel .hot-form label,#resPanel .res-lbl{font-size:12px;margin-bottom:6px}
+#resPanel .hot-form{gap:0}
+#resPanel input:not([type=checkbox]):not([type=radio]),#resPanel select,#resPanel textarea{min-height:38px;padding:6px 10px}
+#resPanel .grid2{gap:8px}
+#resPanel .num-step button{min-width:34px;min-height:36px}
+#resPanel .num-step{gap:4px}
+/* Carlos 14-dic: sin botones de anticipo ni de canal (el canal queda el último usado); anticipo = monto y al lado el % abonado */
+#resPanel .ant-rap,#resPanel .res-canal{display:none}
+#resPanel .res-extra{display:grid;grid-template-columns:minmax(0,1fr) 116px;column-gap:8px;align-items:end}
+#resPanel .res-extra>*{grid-column:1/-1}
+#resPanel .res-extra>.grid2:first-child{display:contents}
+#resPanel .res-extra label:has([name=ant]){grid-column:1;grid-row:1}
+#resPanel .ant-pct{grid-column:2;grid-row:1;margin:0 0 6px;padding:5px 8px;border-radius:10px;background:#f2f2f7;color:#6e6e73;font-size:12px;line-height:1.25;text-align:center;align-self:end;min-height:38px;display:flex;flex-direction:column;justify-content:center}
+#resPanel .ant-pct[hidden]{display:none}
+#resPanel .ant-pct b{display:block;font-size:14.5px;color:#1d1d1f}#resPanel .ant-pct small{display:block;font-size:11px}
+#resPanel .ant-pct.on{background:#fff4e0;color:#8a5a00}#resPanel .ant-pct.on b{color:#8a5a00}
+#resPanel .ant-pct.ok{background:#e8f6ee;color:#1f7a35}#resPanel .ant-pct.ok b{color:#1f7a35}
+#resPanel .ant-met{display:none}#resPanel .con-ant .ant-met{display:flex;flex-direction:column;align-items:stretch}
+#resPanel .res-extra label:has([name=ant]) input{font-size:16px}
+#resPanel .nw{white-space:nowrap}
+/* recuadro de noches: discreto pero notorio */
+#resPanel #resResumen{padding:0;background:none;border:0}
+#resPanel .rp-noches{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;background:#f5f8fc;border:1px solid #e1e9f4;color:#6e6e73;font-size:12.5px;font-weight:500}
+#resPanel .rp-noches>b{font-size:16px;font-weight:650;line-height:1;color:#0071e3;white-space:nowrap}
+#resPanel .rp-noches>span{display:flex;flex-wrap:wrap;column-gap:10px;row-gap:1px;border-left:1px solid #dbe4f0;padding-left:10px}
+#resPanel .rp-noches>span b{color:#1d1d1f;font-weight:600}
+#resPanel .ci-cab h2{white-space:normal;line-height:1.2}
+/* huésped: el campo crece con nombres largos */
+#resPanel textarea[name=hun]{resize:none;overflow:hidden;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}
+/* NIT + nombre del contribuyente siempre a la vista */
+#resPanel .nit-nom[hidden]{display:flex}
+#resPanel .nit-nom textarea{font-size:15px}
+/* PC: NIT, hora y notas a la vista (hay espacio); en el teléfono, plegados */
+#resPanel .res-mas.pc-abierto{background:none;padding:0}#resPanel .res-mas.pc-abierto>summary{display:none}
+#resPanel .res-mas{margin:0 0 8px}#resPanel .res-mas summary{min-height:36px;font-size:13px}
+#resPanel .hu-nota{font-size:12px;margin:4px 0}
+#resPanel .ci-pie{margin:8px -14px 0;padding:8px 14px calc(10px + env(safe-area-inset-bottom));bottom:0}
+#resPanel .ci-ok{min-height:44px;font-size:16px;border-radius:12px}
+#resPanel .ci-res{margin:0 0 6px;font-size:12.5px}
+@media (max-width:900px){
+  #resPanel{top:auto;left:0;width:auto;height:48vh;border-left:0;border-top:1px solid #e5e5ea;border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.16);padding:10px 14px 0}
+  body.rp-abierto main{padding-right:0;padding-bottom:50vh}
+  #resPanel .rp-ayuda{display:none}
+}
+#resPanel label:has([name=hud]),#resPanel label:has([name=huc]){display:none}
+/* orden del panel como el prototipo: huésped, personas, teléfono + NIT, anticipo */
+#resPanel .res-col{display:flex;flex-direction:column}
+#resPanel #resResumen{order:0;margin-bottom:8px}#resPanel .hu-busca,#resPanel #huFicha{order:1}#resPanel .res-per{order:2}#resPanel .hu-nuevo{order:3}#resPanel .res-extra{order:4}#resPanel #grpBox{order:5}
+#resPanel .hu-nota{display:none}
+#resPanel .hu-nuevo:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:8px}
+#resPanel .hu-nuevo>*{grid-column:1/-1}#resPanel .hu-nuevo>.grid2{display:contents}
+#resPanel .hu-nuevo label:has([name=hut]){grid-column:1}#resPanel .hu-nuevo label:has([name=hunit]){grid-column:2}
+#resPanel .num-step input{min-width:0;text-align:center}
+#resPanel .ci-ok{width:100%}
+/* v639 · calendario: HOY con el día, mes arriba, ir a una fecha; panel: − / + noches, fechas tocables, total a cobrar, sobrante, hora a. m./p. m., editar */
+.cal-hoyt{display:block;color:#fff!important;font-weight:700;letter-spacing:.02em;font-size:9.5px!important;line-height:1.1}
+.cal-c.hoy{background:#eef5ff}
+.cal-meses{min-height:0!important;border-bottom:0!important}
+.cal-mes{padding:6px 6px 0;font-size:12px;font-weight:700;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:2px solid #0071e3;margin-top:4px}
+.cal-ir{position:relative;display:inline-grid;place-items:center;width:36px;height:36px;margin:0!important;align-self:center;box-sizing:border-box;border-radius:10px;background:#fff;border:1px solid #dedee3;color:#0071e3;cursor:pointer;flex:none}
+.cal-ir svg{width:18px;height:18px}
+.cal-ir input,.rp-fec input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;cursor:pointer;min-height:0!important}
+.cal-ir input::-webkit-calendar-picker-indicator,.rp-fec input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;margin:0;padding:0;opacity:0;cursor:pointer}
+.cal-b.cal-sel.uno{justify-content:center;padding:0 4px}
+.cal-b.cal-fant{background:transparent!important;border:2px dashed #a09fd8;pointer-events:none;z-index:0}
+#resPanel .rp-nn{display:flex;align-items:center;gap:6px;flex:none}
+#resPanel .rp-nn button{width:28px;height:28px;min-height:28px!important;padding:0!important;border-radius:8px;border:1px solid #d6e2f1;background:#fff;color:#0071e3;font-size:17px;font-weight:600;line-height:1;display:grid;place-items:center}
+#resPanel .rp-nn button:disabled{opacity:.35}
+#resPanel .rp-noches>span:last-child{min-width:0}
+#resPanel .rp-fec{position:relative;display:inline-block;cursor:pointer;border-bottom:1px dashed currentColor}
+#resPanel .ci-res{text-align:left}
+#resPanel .rp-tt{display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:#1d1d1f;font-size:14px;font-weight:600}
+#resPanel .rp-tt b{font-size:24px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+#resPanel .rp-td{display:block;font-size:12px;color:#6e6e73;margin-top:1px}#resPanel .rp-td b{color:#1d1d1f}#resPanel .rp-td .rp-sob{color:#0b5cc7}
+#resPanel .ant-pct.sob{background:#e8f0ff;color:#0b5cc7}#resPanel .ant-pct.sob b{color:#0b5cc7;font-size:13.5px}
+#resPanel .rp-cam{margin:0 0 8px;padding:8px 10px;border-radius:10px;background:#fff8e6;font-size:12.5px;color:#6e6e73;max-height:30vh;overflow:auto}
+#resPanel .rp-cam[hidden]{display:none}#resPanel .rp-cam b{color:#1d1d1f}#resPanel .rp-cam ul{margin:4px 0 0;padding-left:16px}
+#resPanel .rp-cam .rp-dif{display:block;margin-top:4px;font-weight:600;color:#8a5a00}
+#resPanel .rp-hora{display:grid;grid-template-columns:64px auto 64px 1fr;gap:6px;align-items:center}
+#resPanel .rp-hora select{padding:4px 6px!important}
+#resPanel .rp-ampm{display:flex;background:#f2f2f7;border-radius:10px;padding:3px;gap:2px}
+#resPanel .rp-ampm button{flex:1;min-height:32px!important;padding:0 6px!important;border:0;border-radius:8px;background:none;font-size:13px;font-weight:600;color:#6e6e73}
+#resPanel .rp-ampm button.on{background:#fff;color:#0071e3;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+#resPanel .rp-htxt{display:block;margin:2px 0 6px;font-size:12px}
+#resPanel .hu-tel{position:relative}
+#resPanel #telSug{position:absolute;left:0;top:100%;z-index:5;min-width:240px}
+#resPanel textarea.hu-fijo{background:#f5f5f7;cursor:default}
+.dlg-pie .btn-editar{color:#0071e3}
+@media (max-width:700px){#resPanel .rp-cam{max-height:18vh}}
+/* v639 · Ficha de la reservación compacta, filas bajas tipo hoja de cálculo (Carlos 14-dic). */
+.ficha-comp{border:1px solid #e5e5ea;border-radius:10px;overflow:hidden;margin:4px 0 0}
+.ficha-comp .line{min-height:0;padding:6px 12px;margin:0;font-size:14px;border-bottom:1px solid #e5e5ea}
+.ficha-comp .line:last-child{border-bottom:0}.ficha-comp .line:nth-child(even){background:#fafafc}
+.grp-ficha{padding:8px 10px;margin:0 0 10px}.grp-ftit{margin:0 0 6px}
+#fGrpNom{display:block;border:1px solid #d9e2ef;border-radius:8px;overflow:hidden;background:#fff}
+.grp-fnom{grid-template-columns:118px 1fr;gap:0;margin:0;border-bottom:1px solid #e5e5ea}
+.grp-fnom span{display:flex;align-items:baseline;gap:6px;padding:0 8px;border-right:1px solid #e5e5ea;height:100%;align-items:center}
+.grp-fnom span small{display:inline;font-size:11px}
+.grp-fnom input{min-height:0;height:30px;border:0;border-radius:0;padding:0 8px;font-size:14px;background:transparent;box-shadow:none}
+.grp-fnom input:focus{outline:2px solid #0071e3;outline-offset:-2px}
+.grp-fnom.yo{background:#eef5ff}
+#fGrpNom>button[type=submit]{display:block;width:100%;min-height:32px;margin:0;border:0;border-radius:0;font-size:13px}
+@media (max-width:650px){.grp-fnom{grid-template-columns:100px 1fr}.grp-fnom span{gap:4px;padding:0 6px}.grp-fnom span small{font-size:10px}}
+/* v640 · el monto que se cobra en el check-in y el cobro se lee de un vistazo (Carlos 14-dic). */
+.ci-pie .ci-res{font-size:14.5px}.ci-pie .ci-res b:first-child{font-size:20px;font-weight:700;letter-spacing:-.01em;vertical-align:-1px}
+/* v640 · Facturación en la ficha de la reservación (filas tipo hoja de cálculo), WhatsApp y buscador de reservaciones (Carlos 14-dic). */
+.fac-ficha{border:1px solid #d9e2ef;background:#f5f8fd;border-radius:12px;padding:8px 10px;margin:0 0 10px}
+.fac-fcab{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 6px}.fac-fcab>b{font-size:15px}
+.fac-fcab small{display:block;color:#6e6e73;font-size:12px;font-weight:400;margin-top:1px}
+.fac-ftab{display:block;border:1px solid #e5e5ea;border-radius:8px;overflow:hidden;background:#fff;margin:0}
+.fac-ftab>div,.fac-ftab>label{display:grid;grid-template-columns:118px 1fr;align-items:stretch;margin:0;border-bottom:1px solid #e5e5ea;min-height:34px;font-size:14px}
+.fac-ftab>div:last-child,.fac-ftab>label:last-of-type{border-bottom:0}
+.fac-ftab span{display:flex;align-items:center;padding:0 8px;color:#6e6e73;font-size:13px;font-weight:400;border-right:1px solid #e5e5ea}
+.fac-ftab b{display:flex;align-items:center;padding:6px 10px;font-weight:600;min-width:0;overflow-wrap:anywhere}.fac-ftab b small{font-weight:400;color:#6e6e73}
+.fac-ftab input,.fac-ftab textarea{min-height:0;height:34px;border:0;border-radius:0;padding:0 10px;font-size:16px;background:transparent;box-shadow:none;width:100%;margin:0}
+.fac-ftab textarea{height:auto;min-height:34px;padding:6px 10px;resize:none}
+.fac-ftab input:focus,.fac-ftab textarea:focus{outline:2px solid #0071e3;outline-offset:-2px}
+.fac-ftab .nit-est,.fac-ftab .hot-err{margin:0;padding:4px 10px;font-size:12px;border-bottom:1px solid #e5e5ea}.fac-ftab .nit-est:empty,.fac-ftab .hot-err:empty{display:none}
+.fac-facc{display:flex;justify-content:flex-end;gap:8px;padding:6px 8px;background:#fafafc}
+.fac-wa{display:flex;align-items:center;gap:10px;padding:7px 10px;background:#fff;border:1px solid #e5e5ea;border-radius:10px;margin:8px 0 0;cursor:pointer}
+.fac-waic{width:28px;height:28px;border-radius:50%;background:#25d366;color:#fff;display:grid;place-items:center;flex:none}.fac-waic svg{width:16px;height:16px}
+.fac-wat{flex:1;min-width:0;font-size:14px;font-weight:500}.fac-wat small{display:block;color:#6e6e73;font-size:12px;font-weight:400}
+.fac-sw{position:relative;width:46px;height:28px;flex:none}.fac-sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1;min-height:0}
+.fac-sw i{position:absolute;inset:0;border-radius:999px;background:#d1d1d6;transition:background .2s}.fac-sw i:after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.fac-sw input:checked+i{background:#34c759}.fac-sw input:checked+i:after{transform:translateX(18px)}.fac-sw input:disabled+i{opacity:.5}
+.fac-sw input:focus-visible+i{outline:2px solid #0071e3;outline-offset:2px}
+.fac-hist{margin:6px 2px 0;font-size:12.5px;color:#6e6e73;line-height:1.5}
+.fac-wa-c{display:flex;align-items:center;gap:8px;margin:8px 0 0;flex-wrap:wrap}.fac-wa-c label{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;font-weight:500}
+.fac-wa-c label input{width:20px;height:20px;min-height:0;margin:0}.fac-wa-c>input{flex:1;min-width:120px;max-width:200px}
+.res-busca{position:relative;margin:0 0 12px;max-width:560px}
+.res-busca .res-bic{position:absolute;left:12px;top:0;height:44px;display:flex;align-items:center;color:#6e6e73;pointer-events:none}.res-busca .res-bic svg{width:18px;height:18px}
+.res-busca #resQ{width:100%;min-height:44px;padding:0 12px 0 38px;border-radius:12px;font-size:16px}
+.res-qr{position:absolute;left:0;right:0;top:48px;z-index:30;background:#fff;border:1px solid #e5e5ea;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:4px;max-height:60vh;overflow:auto}
+.res-qr .hot-ro{margin:8px 10px}
+.res-qf{display:flex;align-items:center;gap:8px;border-bottom:1px solid #f0f0f3;padding:2px 4px}.res-qf:last-child{border-bottom:0}
+.res-qd{flex:1;min-width:0;text-align:left;border:0;background:none;padding:8px 6px;border-radius:8px;font:inherit;color:inherit;cursor:pointer}.res-qd:hover{background:#f5f5f7}
+.res-qd b{display:block;font-size:14.5px}.res-qd small{display:block;color:#6e6e73;font-size:12.5px;margin-top:1px}
+@media (max-width:650px){.fac-ftab>div,.fac-ftab>label{grid-template-columns:100px 1fr}.res-busca{max-width:none}}
+
+/* v640 · pagos por noche: las noches pagadas se pintan de verde; las que faltan conservan el color del estado */
+.cal-b.pp-t,.cal-b.pp-t:hover{background:#1f9d55}
+.cal-b.r-confirmada.pp-p,.cal-b.r-confirmada.pp-p:hover{background:linear-gradient(90deg,#1f9d55 0 calc(var(--pp) - 1px),#fff calc(var(--pp) - 1px) calc(var(--pp) + 1px),#7a5af8 calc(var(--pp) + 1px))}
+.cal-b.r-en_casa.pp-p,.cal-b.r-en_casa.pp-p:hover{background:linear-gradient(90deg,#1f9d55 0 calc(var(--pp) - 1px),#fff calc(var(--pp) - 1px) calc(var(--pp) + 1px),#0071e3 calc(var(--pp) + 1px))}
+.cal-b.pp-t:hover,.cal-b.pp-p:hover{filter:brightness(.94)}
+.cal-ley i.ley-pag{background:#1f9d55}
+
+/* v641 · calendario con medidas de Excel (Carlos 14-dic-2026): filas de 26 px, barras de 20 px, habitación y tipo en una línea */
+.cal-row{min-height:26px}
+.cal-head{min-height:34px}
+.cal-h{display:flex;align-items:center;gap:6px;padding:0 8px;white-space:nowrap;overflow:hidden}
+.cal-h b{font-size:13px;line-height:1}.cal-h small{font-size:10.5px;line-height:1;overflow:hidden;text-overflow:ellipsis}
+.cal-b,.cal.cal-mes .cal-b,.cal7 .cal-b{min-height:20px;height:20px;padding:0 6px;border-radius:5px;font-size:11.5px;line-height:20px}
+.cal-d{line-height:1}
+.cal7 .cal-h{padding:0 6px}
+.cal7 .cal-h small{display:none}
+
+/* v643 · estadía con la salida vencida (sigue en casa): la barra llega hasta hoy con borde rojo */
+.cal-b.cal-venc{box-shadow:inset 0 0 0 2px #ff3b30;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.18) 0 5px,transparent 5px 10px)}
+/* v642 · todo Hotel «tipo Excel» donde hay datos en filas (Carlos 14-dic-2026): filas de ~30 px, una línea por fila,
+   columnas angostas, números alineados a la derecha; en el teléfono la tabla se desliza de lado en vez de esconder columnas */
+html body .tablewrap{overflow-x:auto}
+html body .tablewrap table{white-space:nowrap}
+html body .tablewrap td,html body .tablewrap th{padding:5px 10px;line-height:1.3;height:30px;border-bottom:1px solid #ededf0}
+html body .tablewrap td,html body table[data-sortable] td{font-size:13px}
+html body .tablewrap th,html body table[data-sortable] th{font-size:11.5px;font-weight:600;height:28px}
+html body .tablewrap td button{min-height:24px;padding:2px 10px;font-size:12.5px}
+html body .tablewrap .person-meta{display:inline;margin:0 0 0 6px;font-size:11.5px}
+html body .people .person-row td{overflow-wrap:normal;white-space:nowrap}
+.tablewrap .num,.tablewrap th.num{text-align:right;font-variant-numeric:tabular-nums}
+.xl-deb{color:#c2410c}.xl-ok{color:#1f9d55;font-weight:600}.xl-hoy{color:#0071e3}
+.xl-tag{display:inline-block;padding:1px 7px;border-radius:5px;font-size:11px;font-weight:700}.xl-tag.in{background:#e6f4ea;color:#1f7a35}.xl-tag.out{background:#eef5ff;color:#0058b0}
+.xl-acc{text-align:right}
+html body .card .line{padding:6px 0;gap:8px}
+html body .card .line small{margin-top:0;font-size:11.5px}
+html body .metric{padding:10px 12px}
+@media(max-width:820px){
+  html body .people table th:nth-child(n+2):not(:last-child),html body .people table td:nth-child(n+2):not(:last-child){display:table-cell!important}
+  html body .people table td:last-child,html body .people table th:last-child{text-align:right}
+  html body .tablewrap td,html body .tablewrap th{padding:5px 8px}
+  html body .tablewrap td button,html body .btn-chico{min-height:30px}
+}
+html body .people .person-row td{padding:5px 10px}
+html body .people .person-row td.num,html body .people .person-row td.xl-acc{text-align:right}
+html body .card .line button{min-height:30px;padding:4px 14px;font-size:13px}
+@media(max-width:820px){html body .people .person-row td{padding:5px 8px}html body .card .line button{min-height:34px}}
+
+/* v647 · «Factura certificada» compacta */
+.fel-comp .line b{text-align:right;overflow-wrap:anywhere}
+.fel-comp .fel-aut{flex-wrap:wrap}.fel-comp .fel-aut small{font-size:11px;color:var(--nexa-muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right;flex:1;min-width:0}
+.fel-grid p.hot-ro{margin:10px 0 4px;font-size:12px}
+.fel-grid>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.fel-grid>div:first-of-type{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fel-grid button{min-height:34px;padding:4px 6px;font-size:13px;border-radius:9px;white-space:nowrap}
+@media(max-width:650px){.fel-grid>div{grid-template-columns:repeat(2,minmax(0,1fr))}.fel-grid>div:first-of-type{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.fel-comp .line{flex-wrap:nowrap;align-items:center}.fel-comp .line>span{flex:none}
+
+/* v654 · Reservaciones sin título ni recuadro de empresa (Carlos 15-dic); el cambio de empresa sigue en las demás pantallas */
+html body.v-res .nxe-chip{display:none!important}
+/* v654 · fila compacta: Calendario | Lista + «＋ Nueva» (Carlos: «más compacto») */
+html body .res-top{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+html body .res-top .tabs{flex:1;margin:0;padding:2px;min-height:0}
+html body .res-top .tabs button{min-height:32px;height:32px;padding:0 10px;font-size:14px}
+html body .res-top>button.primary{height:36px;min-height:36px;padding:0 14px;font-size:14px;border-radius:18px;flex:none;white-space:nowrap}
+@media(min-width:761px){html body .res-top .tabs{flex:0 0 260px}html body .res-top>button.primary{margin-left:auto}}
+/* v654 · en el teléfono la leyenda va entre «Libres esta noche» y el calendario (Carlos) */
+html body .cal-ley7{display:none}
+@media(max-width:760px){html body .cal-ley:not(.cal-ley7){display:none}html body .cal-ley.cal-ley7{display:flex;margin:4px 2px 8px}}
+/* v654 · «Libres» en una sola fila (Carlos): título y tipos en línea, sin saltos; si no caben, se desliza */
+html body .cal7-libres{display:flex;align-items:center;gap:8px;padding:6px 10px;overflow-x:auto;scrollbar-width:none}
+html body .cal7-libres::-webkit-scrollbar{display:none}
+html body .cal7-libres>b{display:inline;margin:0;font-size:13px;white-space:nowrap;flex:none}
+html body .cal7-libres>span{flex-wrap:nowrap;gap:5px}
+html body .cal7-libres .chip-f{padding:3px 9px;min-height:26px;font-size:12.5px;white-space:nowrap;flex:none}
+/* v655 · Reservaciones compacta (Carlos: «ya solo es compactar la pantalla»): filas de 36 px, sin etiqueta «Desde», menos aire entre bloques */
+html body .vh7{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+html body.v-res .res-top{margin:0 0 8px}
+html body.v-res .res-busca{margin:0 0 8px}
+html body.v-res .res-busca .res-bic{height:36px}
+html body.v-res .res-busca #resQ{min-height:36px;height:36px;border-radius:10px}
+html body.v-res .cal7-bar{margin-bottom:8px;gap:6px;align-items:center}
+html body.v-res .cal7-bar button{min-height:36px;min-width:36px;height:36px;padding:0}
+html body.v-res .cal7-bar input{min-height:36px;height:36px;padding-top:0;padding-bottom:0}
+html body.v-res .cal7-libres{margin-bottom:6px}
+html body.v-res .cal-ley.cal-ley7{margin:0 2px 6px;font-size:11.5px}
+@media(max-width:760px){html body.v-res #main{padding-top:10px}}
+/* v662 · aviso de reservas simultáneas: lo que otra persona está reservando en este momento (rosado, solo su primer nombre) */
+.cal-b.cal-otro{background:#ffe3ee;color:#b0124f;border:2px solid #ff2d78;pointer-events:none;z-index:4;font-weight:700}
+.rp-pres{background:#ffe3ee;color:#8a0f3e;border:1px solid #ff9ec0;border-radius:12px;padding:9px 11px;font-size:13px;line-height:1.4;margin:0 0 10px}
+.rp-pres b{color:#b0124f}
+/* v663 · factura programada (ficha de la reservación y Caja → Facturas) */
+.mal-txt{color:#c4001a}
+.prog-f{margin:8px 0 0}
+.prog-c{padding:8px 10px;border-radius:10px;background:#e8f1fc;border:1px solid #cfe0f7}
+.prog-c>b{display:block;font-size:14px;color:#0066cc}
+.prog-c>small{display:block;font-size:12.5px;color:#6e6e73;margin-top:2px;line-height:1.4}
+.prog-c.ok{background:#e8f6ee;border-color:#cbe8d6}.prog-c.ok>b{color:#16723d}
+.prog-c.mal{background:#ffebee;border-color:#f7cdd3}.prog-c.mal>b{color:#c4001a}
+.prog-acc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.prog-acc button.btn-chico.primary{background:var(--nexa-action-blue);border-color:var(--nexa-action-blue);color:#fff;-webkit-text-fill-color:#fff;font-weight:600}
+.prog-acc select{width:auto;min-height:36px;margin:0;padding:4px 30px 4px 10px;font-size:16px;background-position:right 8px center}
+.prog-c.guardado{background:rgba(52,199,89,.14);border-color:rgba(52,199,89,.55);transition:background .25s ease}
+.prog-c.guardado>b{color:#1f8a3b}
+.prog-acc button.btn-chico.primary.listo{background:#34c759;border-color:#34c759}
+.prog-hora{display:inline-flex;align-items:center;gap:4px}
+.prog-acc input{width:auto;flex:0 1 150px;min-width:0;min-height:36px;margin:0}
+.prog-tab td{white-space:nowrap}

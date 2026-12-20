@@ -1,0 +1,9 @@
+/* ajustes a mano comunes (todas las apps), solo oscuro */
+html[data-tema=oscuro]{color-scheme:dark}
+html[data-tema=oscuro] body{background:#000!important;color:#f5f5f7}
+html[data-tema=oscuro] ::selection{background:rgba(10,132,255,.35)}
+html[data-tema=oscuro] *{scrollbar-color:#48484a transparent}
+html[data-tema=oscuro] ::-webkit-scrollbar-thumb{background-color:#48484a}
+html[data-tema=oscuro] input::-webkit-calendar-picker-indicator{filter:invert(1)}
+/* zonas que deben verse siempre en claro (vista previa de factura o recibo dentro de la app) */
+html[data-tema=oscuro] .nx-claro{color-scheme:light}

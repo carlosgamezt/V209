@@ -1,0 +1,81 @@
+# NEXA Hotel · VISTA PREVIA / ENLACE DE DEMOSTRACIÓN (datos ficticios con la estructura de Hotel Del Río, sin sesión ni claves de NEXA; solo los dos secretos de Cloudflare).
+# Único contacto con un servidor: el registro de uso (función pública hotel-demo, H22), solo su dirección.
+# Publica hotel/vista-previa (construida desde nexa/hotel.html) como despliegue de VISTA PREVIA de la rama «hotel-vista-previa» del proyecto de Pages PROPIO «nexa-hotel» (no «nexacorp»).
+# NUNCA publica en producción: antes LEE la API de Cloudflare (docs/plantillas/verificar-destino.sh) y se niega si el proyecto es nexacorp, si su rama de producción no es main o si la rama coincide.
+# El despliegue solo ocurre lanzado a mano (workflow_dispatch) desde la rama de trabajo, escribiendo VISTA PREVIA. Dirección: https://hotel-vista-previa.nexa-hotel.pages.dev
+# El «push» limitado a este mismo archivo existe SOLO para que GitHub REGISTRE el flujo (uno nuevo no se puede lanzar desde una rama hasta que se ejecuta una vez): en un push solo construye y comprueba, sin secretos.
+name: NEXA Hotel · vista previa (manual)
+on:
+  push:
+    branches: ['claude/project-thread-rbp0dg']
+    paths: ['.github/workflows/preview-hotel.yml']
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: "Escribe VISTA PREVIA para publicar (vacío = solo construir y comprobar)"
+        type: string
+        default: ""
+      crear_proyecto:
+        description: "si = crear el proyecto gratuito nexa-hotel en Pages (rama de producción main) solo si aún no existe"
+        type: choice
+        options: ["no", "si"]
+        default: "no"
+permissions:
+  contents: read
+concurrency:
+  group: preview-hotel
+  cancel-in-progress: false
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Construir la vista previa (modo demostración, con guardas)
+        run: bash hotel/vista-previa/construir.sh dist-hotel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-hotel
+          path: dist-hotel
+          retention-days: 3
+  vista-previa:
+    needs: construir
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/claude/project-thread-rbp0dg' && inputs.confirmar == 'VISTA PREVIA'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-hotel
+          path: dist-hotel
+      - name: Crear el proyecto nexa-hotel si no existe (gratuito; nombre fijo; nunca nexacorp)
+        if: inputs.crear_proyecto == 'si'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          C="$(printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN" | curl -sS -K - -m 30 -o /dev/null -w '%{http_code}' "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/nexa-hotel" || true)"
+          if [ "$C" = "200" ]; then echo "El proyecto nexa-hotel ya existe; no se crea."; exit 0; fi
+          [ "$C" = "404" ] || { echo "No se pudo consultar Cloudflare (código $C). No se crea nada."; exit 3; }
+          C="$(printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN" | curl -sS -K - -m 30 -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data '{"name":"nexa-hotel","production_branch":"main"}' "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects" || true)"
+          [ "$C" = "200" ] || { echo "Cloudflare no creó el proyecto (código $C)."; exit 3; }
+          echo "Proyecto nexa-hotel creado (gratuito, rama de producción main)."
+      - name: Verificar el destino (solo lectura)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bash docs/plantillas/verificar-destino.sh nexa-hotel hotel-vista-previa
+      - name: Publicar como VISTA PREVIA (rama hotel-vista-previa; nunca main)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist-hotel --project-name=nexa-hotel --branch=hotel-vista-previa --commit-dirty=true
+      - name: Resumen
+        run: echo "Vista previa publicada en la rama hotel-vista-previa del proyecto nexa-hotel. Producción (main y nexacorp) no se tocó."

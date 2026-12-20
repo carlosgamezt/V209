@@ -9,6 +9,7 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
   const orig = S.sb.functions.invoke;
   S.sb.functions.invoke = async (fn, o) => { if (fn !== 'hotel-fel') return orig(fn, o); const b = o.body; st.llamadas.push(b.accion); st.regiones = st.regiones || []; st.regiones.push(o.region || null);
     const est = () => ({ ok: true, habilitado: true, puedeCertificar: true, ambiente: 'test', reserva: { codigo: 'R-00001', estado: 'en_casa', cargos: 500, saldo: 0, lineas }, documento: st.doc, operaciones: [] });
+    if (b.accion === 'whatsapp') { st.wa = b; return { data: st.waFalla ? { ok: false, error: 'WhatsApp no está habilitado en el servidor.' } : { ok: true, enviado: true, telefono: '5555-1234' }, error: null }; }
     if (b.accion === 'estado') return { data: est(), error: null };
     if (b.accion === 'cui') return { data: { ok: true, encontrado: true, nombre: 'JUAN PEREZ DE PRUEBA' }, error: null };
     if (b.accion === 'nit') return { data: { ok: true, encontrado: true, nit: b.nit, nombre: 'CLIENTE DE PRUEBA, S.A.' }, error: null };
@@ -56,7 +57,7 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
     if (movil) { const w = await p.evaluate(() => document.documentElement.scrollWidth); ok(w <= 390, `${D}: sin desplazamiento horizontal (${w}px)`); await p.screenshot({ path: '/tmp/factura_movil.png' }); }
     // check-in: el NIT del bloque «Factura» también busca el nombre solo
     { const hay = await p.evaluate(() => { dlg.close(); const r = D().reservas.find(r => r.estado === 'confirmada') || D().reservas[0]; window.__est = [r, r.estado]; r.estado = 'confirmada'; S.real.sinH08 = false; window.__caja = D().cajas[S.hotel].abierta; D().cajas[S.hotel].abierta = true; checkin(r.id); return !!document.querySelector('#fIn [data-act=cobNit]') });
-      if (hay) { await p.click('.cob-fac summary'); await p.evaluate(() => { document.querySelector('#fIn [name=fno]').value = '' }); await p.fill('#fIn [name=fid]', '80239439');
+      if (hay) { await p.click('#fIn [data-act=facCambiar]'); await p.evaluate(() => { document.querySelector('#fIn [name=fno]').value = '' }); await p.fill('#fIn [name=fid]', '80239439');
         await p.waitForFunction(() => document.querySelector('#fIn [name=fno]').value === 'CLIENTE DE PRUEBA, S.A.', null, { timeout: 4000 }).catch(() => {});
         ok(await p.evaluate(() => document.querySelector('#fIn [name=fno]').value) === 'CLIENTE DE PRUEBA, S.A.', `${D}: en el check-in, al escribir el NIT se llena el nombre solo`); await p.evaluate(() => { dlg.close(); window.__est[0].estado = window.__est[1]; D().cajas[S.hotel].abierta = window.__caja }); }
       else ok(false, `${D}: no hay reserva confirmada con bloque de factura para probar el check-in`); }
@@ -79,11 +80,18 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
       await p.evaluate(() => { S.felRegion = null; S.felSondeo = 0; try { localStorage.removeItem('nexa_fel_region3') } catch (_) {} }); }
     // la factura a la mano en la estadía: serie-número, cliente, total e imprimir/enviar sin ir a Caja
     await p.evaluate(() => { dlg.close(); fichaEst(D().reservas.find(r => r.estado === 'en_casa').id) }); await p.waitForSelector('#estFel [data-act=efImp]', { timeout: 4000 }).catch(() => {});
-    { const t = await p.innerText('#estFel').catch(() => ''); ok(t.includes('A1B2C3D4-1001') && t.includes('Certificada') && await p.locator('#estFel [data-act=efImp][data-k=ticket]').count() === 1 && await p.locator('#estFel [data-act=efImp][data-k=carta]').count() === 1 && await p.locator('#estFel [data-act=efEnviar]').count() === 1, `${D}: la estadía muestra la factura (serie-número, estado) con Ticket, Carta y Enviar`); }
+    { const t = await p.innerText('#estFel').catch(() => ''); ok(/No\. 1001/.test(t) && /Serie A1B2C3D4/.test(t) && t.includes('Certificada') && await p.locator('#estFel [data-act=efImp][data-k=ticket]').count() === 1 && await p.locator('#estFel [data-act=efImp][data-k=carta]').count() === 1 && await p.locator('#estFel [data-act=efEnviar]').count() === 1, `${D}: la estadía muestra la factura (serie-número, estado) con Ticket, Carta y Enviar`); }
     if (movil) { const [d4] = await Promise.all([p.waitForEvent('download'), p.locator('#estFel [data-act=efImp][data-k=ticket]').click()]); ok(d4.suggestedFilename().endsWith('TICKET.pdf'), `${D}: «Ticket» desde la estadía entrega el ticket`); }
     else { const n = await p.evaluate(() => (window.__fel.tipos || []).length); await p.locator('#estFel [data-act=efImp][data-k=carta]').click(); await p.waitForFunction(n => (window.__fel.tipos || []).length > n, n, { timeout: 4000 }).catch(() => {}); ok(await p.evaluate(() => window.__fel.tipos[window.__fel.tipos.length - 1]) === 'carta', `${D}: «Carta» desde la estadía manda a imprimir la carta`); }
     // WhatsApp: el PDF de la factura con un saludo según la hora (teléfono: compartir el PDF; PC: descarga el PDF y abre el chat del huésped por wa.me)
     { await p.evaluate(() => { const r = D().reservas.find(r => r.estado === 'en_casa'); hues(r.huesped).tel = '5555-1234'; dlg.close(); fichaEst(r.id) }); await p.waitForSelector('#estFel [data-act=efWa]', { timeout: 4000 }).catch(() => {});
+      /* v642: primero por la API oficial de WhatsApp (número «Nexa FEL»); si el servidor no puede, el siguiente toque comparte el PDF a mano */
+      await p.click('#estFel [data-act=efWa]'); await p.waitForFunction(() => window.__fel.wa, null, { timeout: 4000 }).catch(() => {});
+      { const w = await p.evaluate(() => window.__fel.wa); ok(!!w && w.telefono === '50255551234' && !!w.reserva, `${D}: «WhatsApp» envía la factura por la API al Tel. del huésped (${w && w.telefono})`); }
+      await p.waitForFunction(() => /Enviada por WhatsApp/.test((document.querySelector('#estFelErr') || {}).textContent || '') || /enviada por WhatsApp/.test(document.body.innerText), null, { timeout: 3000 }).catch(() => {});
+      ok(await p.evaluate(() => /nviada por WhatsApp/.test(document.body.innerText)), `${D}: avisa «Enviada por WhatsApp»`);
+      await p.evaluate(() => { window.__fel.waFalla = true; window.__fel.wa = null }); await p.click('#estFel [data-act=efWa]'); await p.waitForTimeout(300);
+      ok(await p.evaluate(() => /no está habilitado/.test(document.body.innerText) && document.querySelector('#estFel [data-act=efWa]').dataset.wame === '1'), `${D}: si la API falla lo dice y deja compartir a mano`);
       if (movil) { await p.evaluate(() => { window.__share = null; navigator.canShare = () => true; navigator.share = async d => { window.__share = { n: d.files[0].name, t: d.text } } }); await p.click('#estFel [data-act=efWa]'); await p.waitForFunction(() => window.__share, null, { timeout: 4000 }).catch(() => {});
         const sh = await p.evaluate(() => window.__share); ok(!!sh && sh.n.endsWith('CARTA.pdf') && /^(Buenos días|Buenas tardes|Buenas noches), compartimos su factura de /.test(sh.t), `${D}: «WhatsApp» comparte el PDF de la factura con el saludo (${sh && sh.t})`); }
       else { await p.evaluate(() => { window.__w = { opener: 1, location: { href: '' } }; window.__wo = window.open; window.open = () => window.__w }); const [d5] = await Promise.all([p.waitForEvent('download'), p.click('#estFel [data-act=efWa]')]);
@@ -105,7 +113,9 @@ const FN = () => { const st = { doc: null, llamadas: [] }; window.__fel = st;
     // facturas guardadas: Caja → Facturas
     await p.evaluate(() => { window.__fel.doc = { estadoFiscal: 'certificado', total: '500.00', receptor: { tipoId: 'NIT', id: '1234567', nombre: 'CLIENTE DE PRUEBA, S.A.' }, serie: 'A1B2C3D4', numero: '1001', autorizacion: 'AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE' }; dlg.close(); }); await p.evaluate(() => { ir('caja') }); await p.waitForTimeout(150);
     await p.locator('[data-tab="caja:fel"]').first().click(); await p.waitForSelector('[data-act=felAbrir]');
-    ok((await p.locator('main, body').first().innerText()).includes('A1B2C3D4-1001'), `${D}: Caja → Facturas lista la factura guardada (serie-número, cliente, total)`);
+    { const tx = await p.locator('main, body').first().innerText(); ok(/No\. 1001/.test(tx) && /Serie A1B2C3D4/.test(tx), `${D}: Caja → Facturas lista la factura guardada (número y serie de la SAT, cliente, total)`) }
+    await p.evaluate(() => ir('estadias', 'facturas')); await p.waitForTimeout(400);
+    { const tx = await p.locator('main').first().innerText(); ok(/No\. 1001/.test(tx) && /Serie A1B2C3D4/.test(tx), `${D}: Estadías → Facturas lista la misma factura con su número y serie de la SAT`) }
     await p.locator('[data-act=felAbrir]').first().click(); await p.waitForSelector('#dlg[open]');
     ok(await p.evaluate(() => window.__fel.llamadas[window.__fel.llamadas.length - 1] === 'estado'), `${D}: tocar la factura la abre (con PDF y XML)`);
     await p.evaluate(() => { dlg.close(); S.rol = 'recepcion'; fichaEst(D().reservas.find(r => r.estado === 'en_casa').id) }); await p.waitForTimeout(150);

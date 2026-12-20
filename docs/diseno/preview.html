@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="es" data-tema="claro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NEXA · DESIGN.md · vista previa</title>
+<!-- Vista previa del sistema visual descrito en DESIGN.md. Solo documentación: no se publica (no está en nexa/).
+     Colores copiados de nexa/apple/nexa-tokens.css; componentes de nexa/herreria.html y nexa/restaurante.html.
+     ?tema=oscuro abre directo en oscuro. -->
+<style>
+@font-face{font-family:"InterVariable";src:url("../../nexa/apple/InterVariable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:root{
+  --nx-fondo:#f5f5f7;--nx-tarjeta:#ffffff;--nx-elevado:#ffffff;--nx-campo:#f2f2f7;
+  --nx-texto:#1d1d1f;--nx-texto-2:#6e6e73;--nx-linea:#d2d2d7;
+  --nx-azul:#0066cc;--nx-azul-boton:#0071e3;--nx-sobre-color:#ffffff;
+  --nx-verde:#1f7a35;--nx-naranja:#c93400;--nx-rojo:#d70015;--nx-morado:#7d3fb8;
+  --nx-rojo-boton:#d70015;--nx-vidrio:rgba(255,255,255,.72);
+  --suave-azul:#e8f1fc;--suave-verde:#e8f6ee;--suave-rojo:#ffebee;--fila:#e5e5ea;
+  --sombra:0 1px 2px rgba(0,0,0,.04),0 0 0 1px rgba(0,0,0,.05);
+  --xl-borde:#e1e1e6;--xl-cab:#f3f4f6;--xl-marco:#d4d4d8;
+  color-scheme:light
+}
+html[data-tema=oscuro]{
+  --nx-fondo:#000000;--nx-tarjeta:#1c1c1e;--nx-elevado:#2c2c2e;--nx-campo:#2c2c2e;
+  --nx-texto:#f5f5f7;--nx-texto-2:#98989d;--nx-linea:#38383a;
+  --nx-azul:#5daeff;--nx-azul-boton:#0071e3;--nx-sobre-color:#ffffff;
+  --nx-verde:#30d158;--nx-naranja:#ff9f0a;--nx-rojo:#ff8179;--nx-morado:#d38ff6;
+  --nx-rojo-boton:#d70015;--nx-vidrio:rgba(22,22,24,.72);
+  --suave-azul:#0a2a4a;--suave-verde:#0f2e1a;--suave-rojo:#3d1414;--fila:#38383a;
+  --sombra:0 0 0 1px #38383a;
+  --xl-borde:#38383a;--xl-cab:#2c2c2e;--xl-marco:#48484a;
+  color-scheme:dark
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--nx-fondo);color:var(--nx-texto);font:15px/1.45 InterVariable,Inter,-apple-system,system-ui,sans-serif;letter-spacing:-.011em;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.wrap{max-width:1180px;margin:0 auto;padding:24px max(3vw,16px) 60px}
+.head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.head h1{font-size:28px;letter-spacing:-.025em;margin:0;line-height:1.1;flex:1}
+.lead{color:var(--nx-texto-2);margin:0 0 22px;max-width:70ch}
+.nxv{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 11px 0 7px;border-radius:16px;background:rgba(120,120,128,.14);font-size:14px;font-weight:600;text-decoration:none;color:inherit}
+.nxv svg{width:15px;height:15px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.nxv span{font-size:12px;font-weight:500;opacity:.62}
+.seg{display:inline-grid;grid-auto-flow:column;background:var(--nx-campo);border-radius:12px;padding:3px;gap:3px}
+.seg button{border:0;background:none;border-radius:9px;padding:7px 14px;font-weight:600;font-size:14px;color:var(--nx-texto-2);cursor:pointer}
+.seg button.on{background:var(--nx-tarjeta);color:var(--nx-texto);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+h2.sec{font-size:20px;letter-spacing:-.02em;margin:30px 0 12px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.card{background:var(--nx-tarjeta);border-radius:18px;padding:16px;box-shadow:var(--sombra)}
+.card h3{font-size:17px;margin:0 0 10px;letter-spacing:-.015em;display:flex;gap:8px;align-items:center}
+.card h3 .r{margin-left:auto;font-size:13px;font-weight:500;color:var(--nx-texto-2)}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.s{border-radius:14px;overflow:hidden;box-shadow:var(--sombra);background:var(--nx-tarjeta)}
+.s i{display:block;height:54px}
+.s div{padding:8px 10px;font-size:12.5px}
+.s b{display:block;font-size:13px}
+.s code{color:var(--nx-texto-2);font-size:11.5px}
+.type div{display:flex;align-items:baseline;gap:14px;padding:8px 0;border-bottom:1px solid var(--fila)}
+.type div:last-child{border:0}
+.type small{width:150px;flex:none;color:var(--nx-texto-2);font-size:12.5px}
+.btn{border:0;border-radius:12px;padding:11px 16px;font-weight:600;background:var(--nx-campo);min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap}
+.btn:active{transform:scale(.98)}
+.btn.pri{background:var(--nx-azul-boton);color:#fff}
+.btn.ok{background:#1a7f45;color:#fff}
+.btn.ghost{background:none;color:var(--nx-azul)}
+.btn.bad{background:var(--suave-rojo);color:var(--nx-rojo)}
+.btn.sm{padding:6px 12px;font-size:13.5px;border-radius:9px;min-height:34px}
+.btn.pill{border-radius:999px;padding-inline:18px}
+.btn:disabled{opacity:.45}
+.row-b{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.field label{font-size:13px;font-weight:600;color:var(--nx-texto-2)}
+.field input,.field select{-webkit-appearance:none;appearance:none;border:1px solid var(--nx-linea);border-radius:12px;padding:10px 12px;background:var(--nx-tarjeta);font-size:16px;min-height:44px;width:100%}
+.field select{padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:16px}
+.field input:focus,.field select:focus{outline:0;border-color:var(--nx-azul-boton);box-shadow:0 0 0 3px rgba(0,113,227,.2)}
+.chk{display:flex;align-items:center;gap:10px;font-weight:500}
+.chk i{width:22px;height:22px;border-radius:6px;background:var(--nx-azul-boton);display:grid;place-items:center}
+.chk i::after{content:"";width:10px;height:6px;border:solid #fff;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.dot{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}
+.dot::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.ok{color:var(--nx-verde)}.warn{color:var(--nx-naranja)}.bad{color:var(--nx-rojo)}.pri{color:var(--nx-azul)}.mut{color:var(--nx-texto-2)}
+.kpi .l{font-size:13px;color:var(--nx-texto-2)}
+.kpi .v{font-size:26px;font-weight:700;letter-spacing:-.025em;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .d{font-size:12.5px;color:var(--nx-texto-2)}
+.rows .rw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 6px;border-bottom:1px solid var(--fila)}
+.rows .rw:last-child{border:0}
+.rw .t{font-weight:600}.rw .st{font-size:13px;color:var(--nx-texto-2);margin-top:2px}
+.rw .e{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.rw .e b{font-size:16px;font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--nx-linea);background:var(--nx-tarjeta);border-radius:999px;padding:7px 14px;font-weight:500;font-size:14px}
+.chip.on{background:var(--nx-texto);color:var(--nx-fondo);border-color:var(--nx-texto)}
+.xl{overflow:auto;border:1px solid var(--xl-marco);border-radius:8px;background:var(--nx-tarjeta)}
+table.xg{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+.xg th,.xg td{border:1px solid var(--xl-borde);padding:0 6px;height:22px;line-height:20px;white-space:nowrap;text-align:left}
+.xg .n{text-align:right}
+.xg thead th{background:var(--xl-cab);font-weight:600}
+.xg thead th.fon{background:#dfeafb}
+html[data-tema=oscuro] .xg thead th.fon{background:#0a2a4a}
+.xg tfoot td{background:var(--xl-cab);font-weight:700}
+.xg tr.an td{color:#9a9aa0;text-decoration:line-through}
+.tag{display:inline-block;border-radius:6px;padding:0 6px;line-height:16px;font-size:11px;font-weight:600;background:var(--suave-azul);color:var(--nx-azul)}
+.tag.F{background:var(--suave-verde);color:var(--nx-verde)}
+.cz{background:#fffdf0}
+html[data-tema=oscuro] .cz{background:#2a2614}
+/* teléfono simulado */
+.phones{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:360px;max-width:100%;height:700px;border-radius:40px;border:10px solid #1d1d1f;background:var(--nx-fondo);position:relative;overflow:hidden;flex:none}
+.phone .scr{position:absolute;inset:0;overflow:auto;padding:0 14px 110px}
+.mtop{position:sticky;top:0;z-index:2;margin:0 -14px 10px;padding:30px 14px 10px;display:flex;align-items:center;gap:10px;background:var(--nx-vidrio);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--nx-linea)}
+.mtop b{flex:1;font-size:16px}
+.tabbar{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--nx-vidrio);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--nx-linea);padding:6px 4px 22px}
+.tabbar span{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:600;color:var(--nx-texto-2)}
+.tabbar span.on{color:var(--nx-azul)}
+.tabbar .plus{width:46px;height:46px;border-radius:50%;background:var(--nx-azul-boton);color:#fff;display:grid;place-items:center;margin-top:-4px}
+.ph1{font-size:26px;font-weight:700;letter-spacing:-.025em;margin:6px 0 12px}
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 8px;text-align:center;font-size:11.5px;font-weight:500}
+.apps i{display:grid;place-items:center;width:62px;height:62px;margin:0 auto 5px;border-radius:18px;background:var(--nx-tarjeta);box-shadow:0 1px 2px rgba(0,0,0,.03),0 6px 18px rgba(0,0,0,.035);position:relative}
+.apps i svg{width:30px;height:30px}
+.apps em{position:absolute;top:-6px;right:-6px;background:#ff3b30;color:#fff;font-size:12px;font-weight:700;font-style:normal;min-width:22px;height:22px;border-radius:11px;display:grid;place-items:center}
+.toast{display:inline-block;background:#1d1d1f;color:#fff;padding:11px 18px;border-radius:999px;font-weight:600;font-size:14px}
+html[data-tema=oscuro] .toast{background:#f5f5f7;color:#1d1d1f}
+.sheet{background:var(--nx-tarjeta);border-radius:20px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.sheet .hd{display:flex;align-items:center;gap:10px;margin-bottom:14px}.sheet .hd h3{margin:0;font-size:20px;flex:1}
+.sheet .ft{display:flex;gap:8px;margin-top:6px}.sheet .ft .btn{flex:1}
+.bad-ex{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.bad-ex div{border-radius:12px;padding:14px;font-weight:700;text-align:center}
+.no{font-size:12px;font-weight:600;color:var(--nx-rojo);margin-top:6px;display:block}
+/* modo compacto (caja, cocina) */
+.cp{font-size:14px}
+.cp .h2{font-size:20px;font-weight:700;margin:4px 0 8px}
+.cgrp{background:var(--nx-tarjeta);border-radius:12px;box-shadow:var(--sombra);padding:0 10px}
+.crow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--fila);min-height:44px}
+.crow:last-child{border:0}.crow b{font-size:14.5px;font-weight:600}.crow small{display:block;font-size:12px;color:var(--nx-texto-2)}
+.crow .money{font-weight:700;font-variant-numeric:tabular-nums}.crow .dot{font-size:11.5px}
+.ctot{display:flex;justify-content:space-between;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--fila)}.ctot span{color:var(--nx-texto-2)}
+.ctot.big{border:0}.ctot.big span{color:var(--nx-texto);font-weight:600}.ctot.big b{font-size:24px;letter-spacing:-.02em}
+.cpay{display:grid;grid-template-columns:repeat(4,1fr);background:var(--nx-campo);border-radius:10px;padding:3px;gap:3px;margin-top:8px}
+.cpay span{border-radius:8px;min-height:36px;display:grid;place-items:center;font-size:12.5px;font-weight:600;color:var(--nx-texto-2)}
+.cpay span.on{background:var(--nx-tarjeta);color:var(--nx-texto);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.cmg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cm{background:var(--nx-tarjeta);border-radius:12px;padding:9px 10px;box-shadow:var(--sombra);display:flex;flex-direction:column}
+.cm .h{display:flex;justify-content:space-between;gap:6px;margin-bottom:4px}.cm .h b{font-size:14px}.cm .h span{font-size:11.5px;color:var(--nx-texto-2)}
+.cm ul{list-style:none;margin:0 0 6px;padding:0;flex:1}.cm li{display:flex;gap:6px;padding:3px 0;font-size:13.5px;line-height:1.3}.cm li i{font-style:normal;font-weight:700;min-width:20px}
+.cm li em{display:block;font-style:normal;font-size:12px;color:var(--nx-naranja);font-weight:600}
+.cm .btn{min-height:34px;font-size:13.5px;padding:6px;border-radius:9px;width:100%}
+.cm.done{opacity:.45}
+@media(max-width:900px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g2{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+ <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></symbol>
+ <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+ <symbol id="i-cash" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></symbol>
+ <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+ <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 18V7M21 18v-5a3 3 0 0 0-3-3H10v8M3 14h18"/><circle cx="6.5" cy="11" r="1.5"/></symbol>
+ <symbol id="i-cup" viewBox="0 0 24 24"><path d="M4 8h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10h2a2 2 0 0 1 0 4h-2"/></symbol>
+ <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></symbol>
+ <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></symbol>
+ <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 17h14M5 17a2 2 0 1 0 4 0M15 17a2 2 0 1 0 4 0M3 13l2-6h14l2 6v4H3z"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+ <symbol id="i-floor" viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 12h18M12 3v18"/></symbol>
+ <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 7V6a2 2 0 0 1 2-2h11M16 13h.01"/></symbol>
+</svg>
+<div class="wrap">
+ <div class="head">
+  <a class="nxv" href="#"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>NEXA<span>v626</span></a>
+  <h1>Sistema visual de NEXA</h1>
+  <div class="seg" role="group" aria-label="Tema"><button data-t="claro" class="on">Claro</button><button data-t="oscuro">Oscuro</button></div>
+ </div>
+ <p class="lead">Vista previa de <b>DESIGN.md</b>: colores, letra y piezas tal como están hoy en las apps publicadas, más el modo compacto para caja y cocina. Cambia a Oscuro para ver la paleta v588.</p>
+
+ <h2 class="sec">Colores</h2>
+ <div class="sw" id="sw"></div>
+
+ <h2 class="sec">Letra · Inter Variable</h2>
+ <div class="card type">
+  <div><small>Título 28 / 700</small><span style="font-size:28px;font-weight:700;letter-spacing:-.025em">Trabajos de hoy</span></div>
+  <div><small>Cifra 26 / 700</small><span style="font-size:26px;font-weight:700;letter-spacing:-.025em;font-variant-numeric:tabular-nums">Q12,480.50</span></div>
+  <div><small>Tarjeta 17 / 600</small><span style="font-size:17px;font-weight:600">Cobros pendientes</span></div>
+  <div><small>Texto 15 / 400</small><span>Estante de 5 niveles, 1.80 × 0.90 × 0.40 m, color negro mate.</span></div>
+  <div><small>Secundario 13</small><span class="mut" style="font-size:13px">Cotización C-0142 · hace 2 horas</span></div>
+  <div><small>Campo táctil 16</small><span style="font-size:16px">Nombre del cliente</span></div>
+ </div>
+
+ <h2 class="sec">Botones y campos</h2>
+ <div class="grid g2">
+  <div class="card">
+   <h3>Botones</h3>
+   <div class="row-b" style="margin-bottom:10px"><button class="btn pri">Cobrar Q450.00</button><button class="btn">Guardar borrador</button><button class="btn ghost">Ver detalle</button></div>
+   <div class="row-b" style="margin-bottom:10px"><button class="btn ok">Enviar por WhatsApp</button><button class="btn bad">Anular</button><button class="btn pri pill">Nuevo plan</button></div>
+   <div class="row-b"><button class="btn sm">Editar</button><button class="btn sm pri">Agregar</button><button class="btn pri" disabled>Desactivado</button></div>
+  </div>
+  <div class="card">
+   <h3>Campos</h3>
+   <div class="field"><label>Cliente</label><input value="Consumidor final"></div>
+   <div class="field"><label>Forma de pago</label><select><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option></select></div>
+   <label class="chk"><i></i>Factura FEL al cobrar</label>
+  </div>
+ </div>
+
+ <h2 class="sec">Indicadores, filas y estados</h2>
+ <div class="grid g4">
+  <div class="card kpi"><div class="l">Ventas de hoy</div><div class="v">Q8,215.00</div><div class="d">+12 % vs ayer</div></div>
+  <div class="card kpi"><div class="l">Cobros</div><div class="v">46</div><div class="d">3 con tarjeta</div></div>
+  <div class="card kpi"><div class="l">Por vencer</div><div class="v warn">4</div><div class="d">esta semana</div></div>
+  <div class="card kpi"><div class="l">Eficacia</div><div class="v">87 %</div><div class="d">12 actividades</div></div>
+ </div>
+ <div class="grid g2" style="margin-top:14px">
+  <div class="card">
+   <h3>Trabajos <span class="r">4 abiertos</span></h3>
+   <div class="chips" style="margin-bottom:8px"><span class="chip on">Todos</span><span class="chip">En fabricación</span><span class="chip">Listos</span></div>
+   <div class="rows">
+    <div class="rw"><div><div class="t">Estante 5 niveles · Ferretería Ruiz</div><div class="st">P-0031 · entrega viernes</div></div><div class="e"><b>Q1,850.00</b><span class="dot pri">En fabricación</span></div></div>
+    <div class="rw"><div><div class="t">Portón corredizo · Juan López</div><div class="st">P-0029 · anticipo R-0112</div></div><div class="e"><b>Q6,400.00</b><span class="dot ok">Listo</span></div></div>
+    <div class="rw"><div><div class="t">Habitación 204</div><div class="st">Salida 11:00</div></div><div class="e"><b>Q520.00</b><span class="dot warn">Por limpiar</span></div></div>
+    <div class="rw"><div><div class="t">Plan sucursal 08</div><div class="st">3 actividades</div></div><div class="e"><b>2 días</b><span class="dot bad">Vencida</span></div></div>
+   </div>
+  </div>
+  <div class="card">
+   <h3>Hoja (ventana)</h3>
+   <div class="sheet" style="box-shadow:0 10px 30px rgba(0,0,0,.18)">
+    <div class="hd"><h3>Cerrar caja</h3><button class="btn sm">Cerrar</button></div>
+    <div class="rows">
+     <div class="rw"><div class="t">Efectivo contado</div><div class="e"><b>Q2,310.00</b></div></div>
+     <div class="rw"><div class="t">Esperado</div><div class="e"><b>Q2,300.00</b></div></div>
+     <div class="rw"><div class="t">Diferencia</div><div class="e"><b class="ok">Sobra Q10.00</b></div></div>
+    </div>
+    <div class="ft"><button class="btn">Cancelar</button><button class="btn pri">Cerrar caja</button></div>
+   </div>
+   <p style="margin:14px 0 0"><span class="toast">Cobro guardado</span></p>
+  </div>
+ </div>
+
+ <h2 class="sec">Tabla tipo Excel (Historial)</h2>
+ <div class="xl">
+  <table class="xg">
+   <thead><tr><th>Fecha</th><th>Doc.</th><th>Número</th><th>Cliente</th><th>Mesero</th><th class="n fon">Total ▾</th><th class="n">Propina</th></tr></thead>
+   <tbody>
+    <tr><td>11/12 13:05</td><td><span class="tag F">F</span></td><td>BR-0141</td><td>CF</td><td>mesero1</td><td class="n">Q245.00</td><td class="n">Q24.50</td></tr>
+    <tr><td>11/12 13:22</td><td><span class="tag">R</span></td><td>R-0318</td><td>Ana Pérez</td><td>mesero2</td><td class="n">Q180.00</td><td class="n">Q0.00</td></tr>
+    <tr class="an"><td>11/12 13:40</td><td><span class="tag F">F</span></td><td>BR-0142</td><td>CF</td><td>mesero1</td><td class="n">Q96.00</td><td class="n">Q9.60</td></tr>
+    <tr><td>Efectivo contado</td><td></td><td></td><td></td><td></td><td class="n cz">Q1,190.00</td><td class="n"><span class="bad" style="font-weight:700">Falta Q5.00</span></td></tr>
+   </tbody>
+   <tfoot><tr><td colspan="5">2 cobros válidos · 1 anulado</td><td class="n">Q425.00</td><td class="n">Q24.50</td></tr></tfoot>
+  </table>
+ </div>
+
+ <h2 class="sec">Teléfono (≤ 760 px)</h2>
+ <div class="phones">
+  <div class="phone"><div class="scr">
+   <div class="mtop"><a class="nxv" href="#"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>NEXA<span>v626</span></a><b>Herrería</b></div>
+   <div class="ph1">Trabajos</div>
+   <div class="grid g2" style="grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+    <div class="card kpi" style="padding:12px"><div class="l">Por cobrar</div><div class="v" style="font-size:22px">Q4,550</div></div>
+    <div class="card kpi" style="padding:12px"><div class="l">Listos</div><div class="v" style="font-size:22px">2</div></div>
+   </div>
+   <div class="card rows" style="padding:4px 12px">
+    <div class="rw"><div><div class="t">Estante 5 niveles</div><div class="st">Ferretería Ruiz</div></div><div class="e"><b>Q1,850</b><span class="dot pri">Fabricación</span></div></div>
+    <div class="rw"><div><div class="t">Portón corredizo</div><div class="st">Juan López</div></div><div class="e"><b>Q6,400</b><span class="dot ok">Listo</span></div></div>
+   </div>
+   <div style="margin-top:12px"><button class="btn pri" style="width:100%;padding:15px;font-size:17px">Nueva cotización</button></div>
+  </div>
+  <nav class="tabbar">
+   <span class="on"><svg class="ic"><use href="#i-home"/></svg>Inicio</span>
+   <span><svg class="ic"><use href="#i-list"/></svg>Trabajos</span>
+   <span><i class="plus"><svg class="ic"><use href="#i-plus"/></svg></i></span>
+   <span><svg class="ic"><use href="#i-cash"/></svg>Caja</span>
+   <span><svg class="ic"><use href="#i-gear"/></svg>Ajustes</span>
+  </nav></div>
+
+  <div class="phone"><div class="scr">
+   <div class="mtop"><b>Apps</b></div>
+   <div class="ph1">Tus apps</div>
+   <div class="apps">
+    <div><i style="color:#0071e3"><svg class="ic"><use href="#i-doc"/></svg><em>3</em></i>Planes</div>
+    <div><i style="color:#1f7a35"><svg class="ic"><use href="#i-bed"/></svg></i>Hotel</div>
+    <div><i style="color:#c93400"><svg class="ic"><use href="#i-cup"/></svg></i>Restaurantes</div>
+    <div><i style="color:#0066cc"><svg class="ic"><use href="#i-floor"/></svg></i>Pisos</div>
+    <div><i style="color:#6e6e73"><svg class="ic"><use href="#i-tool"/></svg></i>Herrería</div>
+    <div><i style="color:#0071e3"><svg class="ic"><use href="#i-car"/></svg></i>Parqueos</div>
+    <div><i style="color:#1f7a35"><svg class="ic"><use href="#i-wallet"/></svg></i>Gastos</div>
+    <div><i style="color:#6e6e73"><svg class="ic"><use href="#i-grid"/></svg></i>Más</div>
+   </div>
+   <p class="mut" style="font-size:13px;margin-top:18px">4 por fila, mosaicos de 62 px, íconos SVG (nunca emojis), insignia roja para pendientes.</p>
+  </div>
+  <nav class="tabbar" style="grid-template-columns:repeat(4,1fr)">
+   <span><svg class="ic"><use href="#i-home"/></svg>Inicio</span>
+   <span><svg class="ic"><use href="#i-list"/></svg>Planes</span>
+   <span class="on"><svg class="ic"><use href="#i-grid"/></svg>Apps</span>
+   <span><svg class="ic"><use href="#i-gear"/></svg>Perfil</span>
+  </nav></div>
+ </div>
+
+ <h2 class="sec">Caja y cocina · modo compacto</h2>
+ <p class="lead" style="margin-bottom:14px">Decisión final: estilo Apple en toda la app y, en caja, cocina, barra, parqueo y taller, una versión compacta para ver más a la vez (DESIGN.md §4.12).</p>
+ <div class="phones">
+  <div class="phone"><div class="scr cp">
+   <div class="mtop"><a class="nxv" href="#"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>NEXA<span>v626</span></a><b>Caja</b></div>
+   <div class="h2">Por cobrar</div>
+   <div class="cgrp">
+    <div class="crow"><div><b>Mesa 4</b><small>2 personas · mesero1</small></div><div style="text-align:right"><div class="money">Q207.00</div><span class="dot warn">Por cobrar</span></div></div>
+    <div class="crow"><div><b>Mesa 7</b><small>4 personas · mesero2</small></div><div style="text-align:right"><div class="money">Q335.00</div><span class="dot warn">Por cobrar</span></div></div>
+    <div class="crow"><div><b>Para llevar 12</b><small>1 persona · caja</small></div><div style="text-align:right"><div class="money">Q75.00</div><span class="dot warn">Por cobrar</span></div></div>
+   </div>
+   <div class="h2" style="margin-top:14px">Mesa 7</div>
+   <div class="ctot"><span>2 × Churrasco</span><b class="money">Q190.00</b></div>
+   <div class="ctot"><span>1 × Ceviche</span><b class="money">Q85.00</b></div>
+   <div class="ctot"><span>4 × Gaseosa</span><b class="money">Q60.00</b></div>
+   <div class="ctot big"><span>Total</span><b class="money">Q335.00</b></div>
+   <div class="cpay"><span class="on">Efectivo</span><span>Tarjeta</span><span>Transfer.</span><span>Mixto</span></div>
+   <button class="btn pri" style="width:100%;margin-top:10px">Cobrar Q335.00</button>
+  </div>
+  <nav class="tabbar" style="grid-template-columns:repeat(4,1fr)"><span><svg class="ic"><use href="#i-home"/></svg>Inicio</span><span class="on"><svg class="ic"><use href="#i-cash"/></svg>Caja</span><span><svg class="ic"><use href="#i-cup"/></svg>Cocina</span><span><svg class="ic"><use href="#i-list"/></svg>Historial</span></nav></div>
+
+  <div class="phone"><div class="scr cp">
+   <div class="mtop"><a class="nxv" href="#"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>NEXA<span>v626</span></a><b>Cocina</b></div>
+   <div class="h2">Comandas</div>
+   <div class="cmg">
+    <div class="cm done"><div class="h"><b>Mesa 2</b><span>6 min</span></div><ul><li><i>2×</i><div>Pollo a la plancha<em>sin cebolla</em></div></li><li><i>1×</i><div>Sopa del día</div></li></ul><span class="dot ok">Listo</span></div>
+    <div class="cm"><div class="h"><b>Mesa 9</b><span>3 min</span></div><ul><li><i>1×</i><div>Churrasco<em>término medio</em></div></li><li><i>2×</i><div>Tortillas extra</div></li></ul><button class="btn pri">Listo</button></div>
+    <div class="cm"><div class="h"><b>Llevar 13</b><span>1 min</span></div><ul><li><i>3×</i><div>Tacos de res</div></li></ul><button class="btn pri">Listo</button></div>
+    <div class="cm"><div class="h"><b>Mesa 5</b><span>1 min</span></div><ul><li><i>2×</i><div>Camarones al ajillo</div></li><li><i>1×</i><div>Arroz<em>sin sal</em></div></li></ul><button class="btn pri">Listo</button></div>
+    <div class="cm"><div class="h"><b>Mesa 11</b><span>ahora</span></div><ul><li><i>4×</i><div>Pupusas revueltas</div></li><li><i>2×</i><div>Horchata</div></li></ul><button class="btn pri">Listo</button></div>
+   </div>
+  </div>
+  <nav class="tabbar" style="grid-template-columns:repeat(4,1fr)"><span><svg class="ic"><use href="#i-home"/></svg>Inicio</span><span><svg class="ic"><use href="#i-cash"/></svg>Caja</span><span class="on"><svg class="ic"><use href="#i-cup"/></svg>Cocina</span><span><svg class="ic"><use href="#i-list"/></svg>Historial</span></nav></div>
+ </div>
+
+ <h2 class="sec">Prohibido</h2>
+ <div class="card">
+  <div class="bad-ex">
+   <div><div style="background:#fff;color:#ffd60a;border:1px solid #e5e5ea;border-radius:10px;padding:12px">Amarillo sobre blanco</div><span class="no">No se lee</span></div>
+   <div><div style="background:#000;color:#5e2a84;border-radius:10px;padding:12px">Morado sobre negro</div><span class="no">No se lee</span></div>
+  </div>
+ </div>
+</div>
+<script>
+var C=[['--nx-fondo','Fondo'],['--nx-tarjeta','Tarjeta'],['--nx-campo','Campo'],['--nx-texto','Texto'],['--nx-texto-2','Secundario'],['--nx-linea','Línea'],['--nx-azul','Azul texto'],['--nx-azul-boton','Botón principal'],['--nx-verde','Verde · Sobra'],['--nx-naranja','Naranja · Por vencer'],['--nx-rojo','Rojo · Falta'],['--nx-rojo-boton','Botón destructivo']];
+function pinta(){var cs=getComputedStyle(document.documentElement);document.getElementById('sw').innerHTML=C.map(function(c){var v=cs.getPropertyValue(c[0]).trim();return '<div class="s"><i style="background:'+v+';border-bottom:1px solid var(--fila)"></i><div><b>'+c[1]+'</b><code>'+c[0]+' '+v+'</code></div></div>'}).join('')}
+function tema(t){document.documentElement.dataset.tema=t;document.querySelectorAll('.seg button').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});pinta()}
+document.querySelectorAll('.seg button').forEach(function(b){b.onclick=function(){tema(b.dataset.t)}});
+tema(/tema=oscuro/.test(location.search)?'oscuro':'claro');
+</script>
+</body>
+</html>

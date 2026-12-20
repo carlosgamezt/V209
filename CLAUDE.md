@@ -19,6 +19,7 @@ Léelo completo al empezar. Este archivo manda sobre cualquier costumbre por omi
 7. Mantener estables lo ya publicado (E0, E1a, E1, E3, v516) y E2 **sin aplicar** hasta confirmar: sin clientes antiguos activos y sin dependencia de miniaturas embebidas.
 
 ## 3. Estándar de arquitectura (resumen; detalle en `docs/egress/ESTANDAR-DESARROLLO-NEXA.md`)
+- **Diseño visual:** toda pantalla o app nueva sigue `DESIGN.md` (raíz). Leerlo antes de diseñar.
 - Pedir solo lo necesario; sincronización incremental (`updated_at`); contadores y agregados en PostgreSQL; sin `select *`; sin Base64 dentro de registros listados.
 - **El backend autoriza, el almacenamiento transfiere (§7 del estándar):** archivos pesados van entre el dispositivo y OneDrive/almacén con credenciales temporales de una sola ruta; alternativa segura por el camino anterior; piloto solo administrador; interruptor de apagado.
 - Seguridad en el servidor (RLS + `security_invoker`); autorización por recurso real, no solo «sesión iniciada».
