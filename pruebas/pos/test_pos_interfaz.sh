@@ -3,6 +3,7 @@
 # (2) modo demostración en PC y celular. Nunca toca producción. Uso: bash pruebas/pos/test_pos_interfaz.sh [carpeta-capturas]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+export NODE_PATH=${NODE_PATH:-/opt/node22/lib/node_modules}
 PGBIN=${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)}; D=/tmp/posui-$$; PORT=$((59550 + RANDOM % 90)); M=core/supabase/migraciones
 id pgtest >/dev/null 2>&1 || useradd -m pgtest
 su pgtest -s /bin/bash -c "mkdir -p '$D' && '$PGBIN/initdb' -D '$D' -A trust -U postgres >/dev/null && '$PGBIN/pg_ctl' -D '$D' -o '-p $PORT -k /tmp -c listen_addresses=' -w -l '$D/log' start >/dev/null"
@@ -11,7 +12,7 @@ trap 'su pgtest -s /bin/bash -c "'"$PGBIN"'/pg_ctl -D '"$D"' -m immediate stop >
 export PGOPTIONS="-c client_min_messages=warning"
 Q() { "$PGBIN/psql" -h /tmp -p $PORT -U postgres -d p -v ON_ERROR_STOP=1 -q -X "$@"; }
 Q -f pruebas/core/shim_supabase.sql >/dev/null 2>&1; Q -c "create table public.pa_profiles (auth_id uuid primary key, user_id text unique not null, role text, region text, branch text, assigned jsonb)" >/dev/null
-for f in C00_roles C01_base_empresas_identidad C02_catalogos_roles_permisos C03_planes_suscripciones_modulos C04_eventos_aprovisionamiento_auditoria C05_funciones_internas C06_api C07_semillas C08_acceso_local_rls C09_pase_de_modulo C10_integracion_operaciones C11_privilegios C12_integracion_exclusiones C13_panel_maestro C14_privilegios_minimos C15_panel_acciones; do Q -f $M/$f.sql >/dev/null; done
+for f in $(ls $M | grep -E '^C[0-9]{2}_' | sed 's/\.sql$//'); do Q -f $M/$f.sql >/dev/null; done
 for h in P00_catalogo_inventario P01_ventas_credito P02_avisos; do Q -f pos/migraciones/$h.sql >/dev/null; done
 Q -f pruebas/core/ayudantes.sql >/dev/null
 Q -c "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1','plat@t.co'),('00000000-0000-0000-0000-0000000000b1','dueno@t.co'),('00000000-0000-0000-0000-0000000000b2','caja@t.co'),('00000000-0000-0000-0000-0000000000b3','bodega@t.co'); insert into core.plataforma_admins (user_id, nivel) values ('00000000-0000-0000-0000-0000000000a1','maestro')" >/dev/null

@@ -38,5 +38,9 @@ run creador_restaurantes ../creador/test_creador_interfaz.sh
 run creador_grupos_interfaz ../creador/test_grupos_interfaz.sh
 run creador_pisos ../creador/test_creador_pisos.sh
 run creador_hotel node ../creador/interfaz/hotel.cjs
+run pos_sql ../pos/test_pos_p00_p02.sh
+run pos_auto ../pos/test_pos_auto.sh
+run pos_pantalla ../pos/test_pos_interfaz.sh
+run pos_apps node ../pos/apps_mosaico.cjs
 run cache_movil node cache_test.cjs --root $R --out $T/c.json --cache true --movil $X --caps "$C"
 [ $fall = 0 ] && echo "SUITE INTEGRAL OK" || echo "SUITE INTEGRAL CON FALLOS"; exit $fall

@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<html lang="es"><head><meta charset="utf-8"><script src="apple/tema.js?v=588" data-oscuro="apple/oscuro-pos.css"></script><script src="apple/nx-carga.js?v=674"></script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f5f5f7">
-<link rel="icon" href="icon-192.png?v=424"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>NEXA POS</title>
+<link rel="icon" href="icon-192.png?v=424"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>NEXA POS</title><meta name="nx-ver" content="v698">
 <style>
 @font-face{font-family:"InterVariable";src:url("apple/InterVariable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 :root{color-scheme:light;--pri:#0071e3;--bg:#f5f5f7;--card:#fff;--ink:#1d1d1f;--mut:#6e6e73;--line:#e5e5ea;--ok:#1f9d55;--warn:#b76e00;--bad:#d70015;--okb:#e8f6ee;--warnb:#fff4e0;--badb:#ffebee;--prib:#e8f1fc}
@@ -56,8 +56,8 @@ main{overflow:auto;padding:22px max(3vw,16px) 40px}
 .res .it:hover,.res .it.sel{background:var(--prib)}
 .res .vacio{padding:14px;color:var(--mut);font-size:14px}
 .carrito .ln{display:grid;grid-template-columns:minmax(0,1fr) auto 96px 34px;gap:10px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
-.carrito .ln.ult{background:#f2fbf5;border-radius:10px;animation:pulso .6s ease-out}
-@keyframes pulso{from{background:#d6f2df}to{background:#f2fbf5}}
+.carrito .ln.ult{background:rgba(52,199,89,.12);border-radius:10px;animation:pulso .6s ease-out}
+@keyframes pulso{from{background:rgba(52,199,89,.30)}to{background:rgba(52,199,89,.12)}}
 @media(prefers-reduced-motion:reduce){.carrito .ln.ult{animation:none}}
 .carrito .x{border:0;background:none;color:var(--mut);font-size:20px;width:34px;height:34px;border-radius:8px}
 .carrito .x:hover{background:var(--badb);color:var(--bad)}
@@ -179,6 +179,20 @@ dialog h2{margin:0 0 4px;font-size:20px}
   .stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:4px 0}.stack td::before{content:attr(data-l);color:var(--mut);font-size:13px}
   .gauge{width:140px}
 }
+.top [data-nxv]:not(:empty){margin-bottom:8px}
+/* v698 · modo compacto (DESIGN.md §4.12): body.cpt solo en Vender. Solo tamaños y espacios: ver más productos del ticket a la vez. */
+body.cpt .top{margin-bottom:10px}
+body.cpt .top h1{font-size:20px;font-weight:700}
+body.cpt .scan{border-radius:12px;padding:3px 4px 3px 10px}
+body.cpt .scan input{padding:8px 4px;font-size:16px}
+body.cpt .scanst{margin:6px 2px 8px;font-size:12px}
+body.cpt .ln{padding:6px 2px;min-height:44px;font-size:14px}
+body.cpt .ln .nm{font-size:14.5px;font-weight:600}
+body.cpt .ln .gl{font-size:12px}
+body.cpt .card{border-radius:12px;padding:12px}
+body.cpt .tot{padding:3px 0;font-size:13px}
+body.cpt .tot.big{font-size:24px;padding-top:6px}
+body.cpt .res .it{padding:7px 12px}
 </style>
 <link rel="stylesheet" href="apple/nexa-apple-fijo.css?v=1">
 </head><body>
@@ -186,7 +200,7 @@ dialog h2{margin:0 0 4px;font-size:20px}
   <aside class="side" id="side"></aside>
   <main>
     <div class="top">
-      <div><h1 id="ttl">Vender</h1><div class="sub" id="sub">—</div></div>
+      <div><span data-nxv></span><h1 id="ttl">Vender</h1><div class="sub" id="sub">—</div></div>
       <div class="der"><select id="tiendaSel" aria-label="Tienda" hidden></select>
       <button class="bell" id="bell" aria-label="Avisos"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" hidden>0</b></button></div>
     </div>
@@ -198,7 +212,7 @@ dialog h2{margin:0 0 4px;font-size:20px}
 
 <div id="capa"></div>
 <dialog id="dlg"></dialog>
-<script src="config.js"></script><script src="supabase.js"></script>
+<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=635"></script><script src="apple/nx-volver.js?v=698"></script><script src="apple/nx-tel.js?v=663"></script>
 <script>
 /* NEXA POS · interfaz del módulo local de CORE (esquema pos: P00 catálogo e inventario, P01 ventas y crédito, P02 avisos). Misma sesión de NEXA.
    Toda la autorización la hace el servidor (RLS, disparadores y funciones SECURITY INVOKER); la pantalla solo refleja los permisos del rol.
@@ -333,10 +347,15 @@ async function boot(){
   const{data:{session}}=await S.sb.auth.getSession();if(!session)return gate('Inicia sesión en NEXA','POS usa tu misma sesión de NEXA. <a href="./">Ir a NEXA</a> y vuelve aquí.');
   try{let r=await S.sb.schema('api').rpc('mi_contexto');if(r.error&&/CORE_SESION_NO_VIVA/.test(r.error.message||'')){await S.sb.auth.refreshSession().catch(()=>{});r=await S.sb.schema('api').rpc('mi_contexto')}if(r.error)throw r.error;S.me=r.data}
   catch(e){if(/CORE_SESION_NO_VIVA|CORE_NO_AUTENTICADO/.test(String(e&&e.message)))return gate('Entra de nuevo','Tu sesión se cerró. <a href="./">Entra a NEXA</a> con tu usuario y tu contraseña.');return gate('No se pudo validar tu acceso',esc(msgErr(e)))}
+  try{const r=await S.sb.schema('api').rpc('mi_debe_cambiar');if(r&&!r.error&&r.data===true)return gate('Crea tu contraseña','Entraste con una contraseña temporal. <a href="./">Entra a NEXA</a> para crear la tuya y vuelve aquí.')}catch(_){}
+  /* como Pisos y Restaurantes (v613): solo el creador elige la empresa al entrar (una consulta; el servidor valida). Los demás entran directo. */
+  let nxe=null;if(window.NXE){nxe=await NXE.iniciar({sb:S.sb,me:S.me,modulo:'pos',titulo:'¿A qué empresa entra?',app:'NEXA POS',buscar:'Buscar empresa',host:'main',tras:'.top',guardar:id=>{try{localStorage.setItem('pos.empresa',id)}catch(_){}}});
+    if(nxe){try{localStorage.setItem('pos.empresa',nxe.id)}catch(_){}if(nxe.entro){const r=await S.sb.schema('api').rpc('mi_contexto');if(!r.error&&r.data)S.me=r.data}}}
   const emps=(S.me.empresas||[]).filter(e=>(e.modulos||[]).some(m=>m&&m.modulo==='pos')&&(e.roles||[]).some(r=>String(r).startsWith('pos.')));
-  if(!emps.length)return gate('Sin acceso a POS','Ninguna de tus empresas tiene NEXA POS activo para tu usuario. <a href="./">Volver a NEXA</a>');
+  if(!emps.length)return gate('Sin acceso a POS',S.me&&S.me.plataforma?'Ninguna empresa tiene NEXA POS activo con un rol para ti. En <a href="core.html">Panel CORE</a> activa el módulo «pos» para la empresa y date el rol Administrador; luego vuelve aquí.':'Ninguna de tus empresas tiene NEXA POS activo para tu usuario. <a href="./">Volver a NEXA</a>');
   let pref=null;try{pref=localStorage.getItem('pos.empresa')}catch(_){}
-  const e=emps.find(x=>x.id===pref)||emps[0];S.emp=e.id;S.empNombre=e.nombre;S.emps=emps;
+  const e=emps.find(x=>x.id===pref)||emps[0];S.emp=e.id;S.empNombre=e.nombre||e.nombre_comercial||'';S.emps=emps;
+  if(window.NXE)NXE.montar({id:e.id,nombre:S.empNombre,entro:!!(nxe&&nxe.entro),usuarios:nxe?nxe.usuarios:1,lista:emps.map(x=>({id:x.id,nombre:x.nombre||x.nombre_comercial||''}))});
   const roles=(e.roles||[]).filter(r=>String(r).startsWith('pos.')).map(r=>r.slice(4));S.rol=roles[0];roles.forEach(r=>(ROLES[r]||[]).forEach(p=>S.P.add(p)));
   try{(await REAL.ok(S.sb.schema('pos').from('avisos_leidos').select('clave').limit(2000))).forEach(x=>S.leidos.add(x.clave))}catch(_){}
   cargar()}
@@ -367,7 +386,7 @@ function navs(){const bajo=(D().inv||[]).filter(i=>i.estado==='pedir').length,ve
   const ts=$('#tiendaSel');ts.hidden=D().tiendas.length<2;ts.innerHTML=D().tiendas.map(t=>`<option value="${t.id}"${t.id===S.tienda?' selected':''}>${esc(t.nombre)}</option>`).join('')}
 function render(){if(!tabs().some(t=>t[0]===S.tab))S.tab=(tabs()[0]||['vender'])[0];navs();const t=TABS.find(x=>x[0]===S.tab);$('#ttl').textContent=t[1];
   $('#sub').textContent=`${S.empNombre} · ${(D().tiendas.find(x=>x.id===S.tienda)||{}).nombre||''}`;
-  $('#view').innerHTML=VIEW[S.tab]();if(S.tab==='vender'){pintaResultados();enfocar()}}
+  document.body.classList.toggle('cpt',S.tab==='vender');$('#view').innerHTML=VIEW[S.tab]();if(S.tab==='vender'){pintaResultados();enfocar()}}
 
 /* ---------- vistas ---------- */
 const prod=id=>D().productos.find(p=>p.id===id);
@@ -617,6 +636,22 @@ document.addEventListener('submit',async e=>{const f=e.target;e.preventDefault()
     if(await run(()=>API().config(dd),'Ajustes guardados.')){D().cfg=dd;olvidar('inv','av');render()}return}});
 dlg.addEventListener('close',()=>{if(dlg.open)return;dlg.innerHTML='';if(S.tab==='vender')setTimeout(enfocar,0)});
 window.__POS=S;
+/* Botón ATRÁS del teléfono (DESIGN.md §4.4, como Herrería): cierra la ventana o los avisos, luego vuelve a la primera sección y al final a Apps */
+window.__NXB={ok:()=>!!S.D,
+ cerrar:()=>{if(dlg.open){cerrar();return true}if($('#capa').innerHTML){$('#capa').innerHTML='';return true}return false},
+ atras:()=>{const t0=(tabs()[0]||['vender'])[0];if(S.tab!==t0){S.tab=t0;S.q='';render();refrescar().then(()=>{if(S.tab===t0)render()});return true}return false}};
+(function(){if(!history.pushState||!window.__NXB)return;const K=3,C=window.__NXB;let armed=false,lt=0;
+ const N=s=>s&&s.nxa?s.n:(s&&s.nxb?0:-1);
+ const arm=()=>{try{const s=history.state;if(N(s)===K){armed=true;return}history.replaceState({nxb:1},'');for(let i=1;i<=K;i++)history.pushState({nxa:1,n:i},'')}catch(e){}armed=true};
+ const top=n=>{if(Date.now()-lt<600)return;lt=Date.now();try{if(n>=0&&n<K)history.go(K-n);else if(n<0)history.pushState({nxa:1,n:K},'')}catch(e){}};
+ ['pointerup','touchend','keyup','click'].forEach(ev=>addEventListener(ev,()=>{try{if(!C.ok())return}catch(e){return}if(!armed)arm();else{const n=N(history.state);if(n<K)top(n)}},{capture:true,passive:true}));
+ addEventListener('popstate',e=>{if(!armed)return;const n=N(e.state);if(n===K)return;let h=false;
+  try{h=C.ok()&&(C.cerrar()||C.atras())}catch(x){h=false}
+  if(h){top(n);return}
+  armed=false;let ap=false;try{ap=sessionStorage.getItem('nx_desde_apps')==='1'}catch(x){}
+  if(ap){location.replace('./#apps');return}
+  try{history.go(-(Math.max(n,0)+1))}catch(x){}})
+})();
 boot();
 }
 </script>
