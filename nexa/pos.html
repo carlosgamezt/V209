@@ -29,6 +29,7 @@ main{overflow:auto;padding:22px max(3vw,16px) 40px}
 .top h1{font-size:28px;letter-spacing:-.02em;margin:0;line-height:1.1}
 .top .sub{color:var(--mut);font-size:14px}
 .top .der{margin-left:auto;display:flex;gap:8px;align-items:center}
+#cajaBtn{white-space:nowrap;flex:0 0 auto}
 .top select{width:auto;max-width:46vw}
 .bell{position:relative;border:1px solid var(--line);background:#fff;border-radius:12px;width:44px;height:44px;display:grid;place-items:center;flex:none}
 .bell svg{width:22px;height:22px;stroke:var(--ink);fill:none;stroke-width:1.8}
@@ -220,7 +221,7 @@ body.cpt .res .it{padding:7px 12px}
   <main>
     <div class="top">
       <div><span data-nxv></span><h1 id="ttl">Vender</h1><div class="sub" id="sub">—</div></div>
-      <div class="der"><select id="tiendaSel" aria-label="Tienda" hidden></select>
+      <div class="der"><select id="tiendaSel" aria-label="Tienda" hidden></select><button class="btn sm" id="cajaBtn" hidden></button>
       <button class="bell" id="bell" aria-label="Avisos"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><b id="bellN" hidden>0</b></button></div>
     </div>
     <div class="demo" id="demoBar" hidden>DEMOSTRACIÓN · Datos ficticios en memoria, sin conexión a NEXA, sin facturas ni pagos reales.</div>
@@ -443,7 +444,7 @@ async function traer(k,forzar){const c=S.cache||(S.cache={});let key=k+':'+S.tie
     else if(k==='tu'){if(!puede('ventas.anular'))return;D().turnos=await a.turnos(S.tienda)}else if(k==='cl'){if(!puede('ventas.anular'))return;D().tieneClave=await a.tieneClave()}c[key]=Date.now()}
   catch(_){const x={inv:'inv',cr:'creditos',vs:'ventas',av:'avisos',tr:'turno',rep:'rep',tu:'turnos',cl:'tieneClave'}[k];if(D()[x]===undefined)D()[x]=k==='tr'||k==='rep'?null:k==='cl'?true:[]}}
 const NECESITA={vender:['inv','cr','tr'],ventas:['vs','rep','tu','cl'],catalogo:[],inventario:['inv'],creditos:['cr'],ajustes:[]};
-async function refrescar(forzar){await Promise.all((NECESITA[S.tab]||[]).map(k=>traer(k,forzar)))}
+async function refrescar(forzar){const k=[...(NECESITA[S.tab]||[])];if(puede('ventas.vender')&&!k.includes('tr'))k.push('tr');await Promise.all(k.map(x=>traer(x,forzar)))}
 const olvidar=(...ks)=>{const c=S.cache||{};Object.keys(c).forEach(x=>{if(ks.includes(x.split(':')[0]))delete c[x]})};
 
 /* ---------- navegación ---------- */
@@ -456,9 +457,10 @@ function navs(){const bajo=(D().inv||[]).filter(i=>i.estado==='pedir').length,ve
   $('#side').innerHTML=`<div class="brand"><div class="logo">N</div>Nexa POS</div>${h}<div class="foot">${esc(S.empNombre)}<br>${esc(ROLN[S.rol]||S.rol||'')}<br><a href="./">Volver a Nexa</a></div>`;
   $('#tabbar').innerHTML=h;const nb=noLeidos().length;$('#bellN').textContent=nb;$('#bellN').hidden=!nb;
   const ts=$('#tiendaSel');ts.hidden=D().tiendas.length<2;ts.innerHTML=D().tiendas.map(t=>`<option value="${t.id}"${t.id===S.tienda?' selected':''}>${esc(t.nombre)}</option>`).join('')}
+function cajaBtn(){const b=$('#cajaBtn');if(!b)return;const on=puede('ventas.vender')&&D().turno!==undefined;b.hidden=!on;if(!on)return;const t=D().turno;b.textContent=t?'Cerrar caja':'Abrir caja';b.className='btn sm'+(t?'':' pri');b.dataset.act=t?'cierre':'abrirCaja';b.title=t?`Caja ${t.numero} abierta desde ${hora(t.abierto_en)}`:'No hay caja abierta'}
 function render(){if(!tabs().some(t=>t[0]===S.tab))S.tab=(tabs()[0]||['vender'])[0];navs();const t=TABS.find(x=>x[0]===S.tab);$('#ttl').textContent=t[1];
   $('#sub').textContent=`${S.empNombre} · ${(D().tiendas.find(x=>x.id===S.tienda)||{}).nombre||''}`;
-  document.body.classList.toggle('cpt',S.tab==='vender');$('#view').innerHTML=VIEW[S.tab]();if(S.tab==='vender'){pintaResultados();enfocar()}}
+  document.body.classList.toggle('cpt',S.tab==='vender');cajaBtn();$('#view').innerHTML=VIEW[S.tab]();if(S.tab==='vender'){pintaResultados();enfocar()}}
 
 /* ---------- vistas ---------- */
 const prod=id=>D().productos.find(p=>p.id===id);
@@ -497,7 +499,7 @@ ventas(){const vs=D().ventas||[],r=D().rep,jefe=puede('ventas.anular'),R0=S.rang
 catalogo(){const q=S.q.toLowerCase(),g=puede('catalogo.gestionar'),nIn=D().productos.filter(p=>!p.activo).length,ps=D().productos.filter(p=>(p.activo||S.verInact)&&(p.nombre.toLowerCase().includes(q)||p.codigo.includes(S.q)));
   return `<div class="card"><div class="row" style="margin-bottom:12px;align-items:center"><input type="search" id="q2" placeholder="Buscar producto" value="${esc(S.q)}" style="flex:3 1 240px">${puede('catalogo.gestionar')?'<button class="btn pri" data-act="producto" style="flex:0 0 auto">Nuevo producto</button><button class="btn" data-act="catprov" style="flex:0 0 auto">Categorías y proveedores</button>':''}${nIn?`<button class="chip${S.verInact?' on':''}" data-act="verInact" style="flex:0 0 auto">Eliminados (${nIn})</button>`:''}</div>
   <div class="scroll"><table class="stack"><thead><tr><th>Producto</th><th>Código</th><th>Categoría</th><th>Costo</th><th>Precio público</th><th>Margen</th><th>Proveedor</th>${g?'<th></th>':''}</tr></thead><tbody>
-  ${ps.map(p=>`<tr class="${puede('catalogo.gestionar')?'clic':''}" data-prod="${p.id}"><td data-l="Producto"><b>${esc(p.nombre)}</b>${p.activo?'':' <span class="tag t-gris">Inactivo</span>'}<div class="gl">${esc(p.unidad)}</div></td><td data-l="Código" class="money">${esc(p.codigo)}</td><td data-l="Categoría">${esc(catN(p.categoria_id))}</td><td data-l="Costo" class="money">${Q(p.costo)}</td><td data-l="Precio público" class="money"><b>${Q(p.precio)}</b>${p.precio_mayor!=null?`<div class="gl">${Q(p.precio_mayor)} desde ${p.cantidad_mayor}</div>`:''}</td><td data-l="Margen">${p.precio?Math.round((p.precio-p.costo)/p.precio*100)+' %':'—'}</td><td data-l="Proveedor">${esc(provN(p.proveedor_id))}</td>${g?`<td data-l=""><div class="row" style="gap:6px;justify-content:flex-end;flex-wrap:nowrap"><button class="btn sm" data-act="editProd" data-id="${p.id}" style="flex:0 0 auto">Editar</button>${p.activo?`<button class="btn sm mal" data-act="elimProd" data-id="${p.id}" style="flex:0 0 auto">Eliminar</button>`:`<button class="btn sm" data-act="reactProd" data-id="${p.id}" style="flex:0 0 auto">Reactivar</button>`}</div></td>`:''}</tr>`).join('')||'<tr><td colspan="8" class="empty">Sin productos.</td></tr>'}
+  ${ps.map(p=>`<tr class="${puede('catalogo.gestionar')?'clic':''}" data-prod="${p.id}"><td data-l="Producto"><b>${esc(p.nombre)}</b>${p.activo?'':' <span class="tag t-gris">Inactivo</span>'}<div class="gl">${esc(p.unidad)}</div></td><td data-l="Código" class="money">${esc(p.codigo)}</td><td data-l="Categoría">${esc(catN(p.categoria_id))}</td><td data-l="Costo" class="money">${Q(p.costo)}</td><td data-l="Precio público" class="money"><b>${Q(p.precio)}</b>${p.precio_mayor!=null?`<div class="gl">${Q(p.precio_mayor)} desde ${p.cantidad_mayor}</div>`:''}</td><td data-l="Margen">${p.precio?`<b class="money">${Q(p.precio-p.costo)}</b><div class="gl">${Math.round((p.precio-p.costo)/p.precio*100)} %</div>`:'—'}</td><td data-l="Proveedor">${esc(provN(p.proveedor_id))}</td>${g?`<td data-l=""><div class="row" style="gap:6px;justify-content:flex-end;flex-wrap:nowrap"><button class="btn sm" data-act="editProd" data-id="${p.id}" style="flex:0 0 auto">Editar</button>${p.activo?`<button class="btn sm mal" data-act="elimProd" data-id="${p.id}" style="flex:0 0 auto">Eliminar</button>`:`<button class="btn sm" data-act="reactProd" data-id="${p.id}" style="flex:0 0 auto">Reactivar</button>`}</div></td>`:''}</tr>`).join('')||'<tr><td colspan="8" class="empty">Sin productos.</td></tr>'}
   </tbody></table></div><p class="gl" style="margin-top:10px">Precios con IVA (12 %) incluido. ${g?'«Eliminar» quita el producto de Vender y del Catálogo; sus ventas y movimientos se conservan y puedes reactivarlo en «Eliminados».':''}</p></div>`},
 inventario(){const inv=D().inv||[],c=cfg(),cnt=k=>inv.filter(i=>k==='todos'||i.estado===k).length;
   const bajo=inv.filter(i=>i.estado==='pedir'),totPed=bajo.reduce((s,i)=>s+i.sugerido*i.costo,0),valor=inv.reduce((s,i)=>s+Math.max(i.existencia,0)*i.costo,0),grupos={};bajo.forEach(i=>{(grupos[i.proveedor_id||0]=grupos[i.proveedor_id||0]||[]).push(i)});
@@ -546,8 +548,8 @@ const exigeTurno=()=>cfg().exigir_turno!==false;
 const normNit=s=>String(s||'').toUpperCase().replace(/[\s-]/g,'');
 const felOn=()=>!!(S.felT&&S.felT.habilitado&&S.felT.puedeCertificar);
 async function felEstado(){if(S.felT||!puede('ventas.vender'))return;try{S.felT=await API().fel({accion:'estado',empresa:S.emp})}catch(e){S.felT={habilitado:false,motivo:msgErr(e)}}}
-function turnoBarra(){const t=D().turno;if(t)return `<div class="turno"><span>Caja <b>${esc(t.numero)}</b> · ${esc(t.usuario||'')} · desde ${hora(t.abierto_en)}</span><button class="btn sm" data-act="cierre">Cerrar caja</button>${esperaBtns()}</div>`;
-  return `<div class="turno"><span>Sin turno de caja</span><button class="btn sm" data-act="abrirCaja">Abrir caja</button>${esperaBtns()}</div>`}
+function turnoBarra(){const t=D().turno;if(t)return `<div class="turno"><span>Caja <b>${esc(t.numero)}</b> · ${esc(t.usuario||'')} · desde ${hora(t.abierto_en)}</span>${esperaBtns()}</div>`;
+  return `<div class="turno"><span>Sin turno de caja</span>${esperaBtns()}</div>`}
 function vistaAbrir(){return `<div class="card abrir"><h2>Abrir caja</h2><p class="gl">Antes de vender, cuenta el efectivo con el que empiezas (fondo). Al final del turno haces el cierre y Nexa te dice si la caja cuadra.</p>
   <form id="fTurno"><span class="lab">Fondo inicial en efectivo (Q)</span><input name="fondo" inputmode="decimal" value="0.00" required aria-label="Fondo inicial"><p class="err" id="dErr" role="alert"></p><button class="btn pri full" type="submit">Abrir caja</button></form></div>`}
 /* venta en espera: se guarda en este equipo (0 consultas) */
