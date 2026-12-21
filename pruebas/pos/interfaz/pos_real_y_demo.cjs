@@ -20,11 +20,12 @@ const srv=iniciar();const BD=(t,u='dueno@t.co')=>{const r=srv.consulta(u,t);if(r
   ok(navs.join(',')==='vender,ventas,catalogo,inventario,creditos','cajero ve Vender, Ventas, Catálogo, Inventario y Créditos (sin Ajustes): '+navs.join(','));
   ok(await p.locator('.prod').count()===0,'Vender no muestra cuadrícula de productos: se escanea o se busca');
   const q0=srv.log.length;
-  await esc_(p,'750100001');await esc_(p,'750100001');await esc_(p,'https://nexacorp.pages.dev/p?c=750100004');
-  ok(srv.log.length===q0,'escanear 3 veces (incluido un QR con enlace) no hace ninguna consulta a la base: '+srv.log.slice(q0).join(', '));
+  await esc_(p,'750100001');await esc_(p,'750100001');await esc_(p,'httpsÑ--nexacorp.pages.dev-p_c¡750100004');
+  ok(srv.log.length===q0,'escanear 3 veces (incluido un QR con enlace leído con teclado en español: httpsÑ--…) no hace ninguna consulta a la base: '+srv.log.slice(q0).join(', '));
   await p.fill('#q','gase');await p.waitForTimeout(100);ok((await p.textContent('#res')).includes('Gaseosa'),'búsqueda manual por nombre muestra el producto');await p.fill('#q','');
   await esc_(p,'7409999999999');ok((await p.textContent('#avScan')).includes('no está en el catálogo'),'código desconocido: aviso claro sin agregar nada');
   ok((await p.textContent('#ticket .tot.big')).includes('Q32.50'),'ticket: 2 × Q6.50 + Q19.50 = Q32.50');
+  {const ex=await p.$$eval('.carrito .ln .exl',x=>x.map(n=>n.textContent));ok(ex.length===2&&ex.every(t=>/^Existencia: \d/.test(t))&&ex.some(t=>t.startsWith('Existencia: 50')),'v701: cada producto de la venta muestra su existencia (sin consultar): '+ex.join(' | '))}
   await cobrar(p);ok(await p.inputValue('[data-pv="0"]')==='32.50'&&!(await p.isDisabled('#fCobro [type=submit]')),'el cobro abre con el total Q32.50 ya puesto (sin escribirlo)');
   await p.click('[data-act=addpay]');await p.fill('[data-pv="1"]','12.50');await p.waitForTimeout(80);ok(await p.inputValue('[data-pv="0"]')==='20.00','pago mixto: al poner Q12.50 en tarjeta, el efectivo se ajusta solo a Q20.00');await p.click('[data-px="1"]');
   await p.fill('[data-pv="0"]','50');await p.waitForTimeout(100);
