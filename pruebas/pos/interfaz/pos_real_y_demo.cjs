@@ -18,6 +18,9 @@ const srv=iniciar();const BD=(t,u='dueno@t.co')=>{const r=srv.consulta(u,t);if(r
   let p=await pagina('caja@t.co',false);
   const navs=await p.$$eval('#side .nav',x=>x.map(n=>n.dataset.tab));
   ok(navs.join(',')==='vender,ventas,catalogo,inventario,creditos','cajero ve Vender, Ventas, Catálogo, Inventario y Créditos (sin Ajustes): '+navs.join(','));
+  ok(await p.isVisible('#fTurno')&&!(await p.isVisible('#q')),'v703: antes de vender, el cajero abre su caja (turno con fondo)');
+  await p.fill('#fTurno [name=fondo]','100');await p.click('#fTurno [type=submit]');await p.waitForSelector('#q');
+  ok((await p.textContent('.turno')).includes('T-')&&BD("select json_build_array((select fondo from pos.turnos where estado='abierto'))")[0]==100,'caja abierta con fondo Q100 en la base y visible arriba de Vender');
   ok(await p.locator('.prod').count()===0,'Vender no muestra cuadrícula de productos: se escanea o se busca');
   const q0=srv.log.length;
   await esc_(p,'750100001');await esc_(p,'750100001');await esc_(p,'httpsÑ--nexacorp.pages.dev-p_c¡750100004');
@@ -34,12 +37,13 @@ const srv=iniciar();const BD=(t,u='dueno@t.co')=>{const r=srv.consulta(u,t);if(r
   let v=BD("select json_agg(x) from (select numero,total,pagado,cambio,estado from pos.ventas) x")[0];
   ok(v&&Number(v.total)===32.5&&Number(v.cambio)===17.5&&v.estado==='pagada','la venta quedó en la base: total Q32.50, cambio Q17.50, pagada ('+(v&&v.numero)+')');
   ok(BD("select json_build_array((select cantidad from pos.existencias e join pos.productos p on p.id=e.producto_id where p.codigo='750100001'))")[0]==48,'la existencia del arroz bajó de 50 a 48 en la base');
+  ok(await p.isVisible('dialog [data-act=imprimir]'),'v703: al cobrar se ofrece imprimir el recibo');
   await p.click('dialog [data-act=cerrar]');
-  // pago mixto con saldo a crédito
-  await p.selectOption('#cli',{label:'Tienda Doña Marta · 4589632-1'});
+  // pago mixto con saldo a crédito (el cliente se elige por NIT dentro del cobro)
   await esc_(p,'4*750100001');await esc_(p,'2*750100004');await esc_(p,'3*750200002');
   ok((await p.textContent('#ticket .tot.big')).includes('Q119.00'),'ticket del pago mixto: Q119.00');
-  await cobrar(p);await p.fill('[data-pv="0"]','50');await p.click('[data-act=addpay]');await p.fill('[data-pv="1"]','40');await p.fill('[data-pb="1"]','812345');await p.waitForTimeout(100);
+  await cobrar(p);await p.fill('#cnit','4589632-1');await p.waitForTimeout(100);ok((await p.inputValue('#cnom'))==='Tienda Doña Marta','v703: al escribir el NIT de un cliente guardado sale su nombre (sin consultar)');
+  await p.fill('[data-pv="0"]','50');await p.click('[data-act=addpay]');await p.fill('[data-pv="1"]','40');await p.fill('[data-pb="1"]','812345');await p.waitForTimeout(100);
   ok((await p.textContent('#fCobro .cr')).includes('Dejar Q29.00 al crédito'),'faltan Q29.00 y se ofrecen a crédito con plazo, vencimiento y recordatorios');
   ok(await p.locator('#fCobro .cr .tl li').count()>=4,'se muestran los recordatorios que se programarán');
   await cap(p,'pos-real-cobro-mixto-pc');
@@ -48,8 +52,8 @@ const srv=iniciar();const BD=(t,u='dueno@t.co')=>{const r=srv.consulta(u,t);if(r
   ok(c&&Number(c.monto)===29&&c.dias===30&&c.pagos===2,'en la base: crédito '+(c&&c.numero)+' de Q29.00 a 30 días y 2 líneas de pago (efectivo y tarjeta)');
   await p.click('dialog [data-act=cerrar]');
   // límite: el cajero no lo supera
-  await p.selectOption('#cli',{label:'Tienda Doña Marta · 4589632-1'});await esc_(p,'3*750200002');await esc_(p,'5*750100004');
-  await cobrar(p);await p.fill('[data-pv="0"]','');await p.waitForTimeout(80);await p.click('#fCobro [type=submit]');await p.waitForTimeout(400);
+  await esc_(p,'3*750200002');await esc_(p,'5*750100004');
+  await cobrar(p);await p.fill('#cnit','4589632-1');await p.waitForTimeout(100);await p.fill('[data-pv="0"]','');await p.waitForTimeout(80);await p.click('#fCobro [type=submit]');await p.waitForTimeout(400);
   ok((await p.textContent('#dErr')).includes('supera su límite'),'el servidor rechaza superar el límite y la pantalla lo explica: «'+(await p.textContent('#dErr'))+'»');
   await p.click('dialog [data-act=cerrar]');await p.evaluate(()=>{});
   // abono desde Créditos
@@ -76,28 +80,53 @@ const srv=iniciar();const BD=(t,u='dueno@t.co')=>{const r=srv.consulta(u,t);if(r
   let cp=BD("select json_build_array((select datos from pos.config limit 1))")[0];ok(cp.cobertura_dias===15&&cp.seguridad_dias===2,'Inventario: cubrir 15 días y 2 de seguridad guardados en la base');
   await p.click('#side [data-tab=ajustes]');await p.selectOption('#fAjustes [name=cobertura_dias]','30');await p.uncheck('#fAjustes [name=a2]');await p.click('#fAjustes [type=submit]');await p.waitForTimeout(500);
   const cf=BD("select json_build_array((select datos from pos.config limit 1))")[0];ok(cf.cobertura_dias===30&&cf.recordatorios.a2===false&&cf.recordatorios.a3===true,'ajustes guardados en la base: cubrir un mes y sin aviso de 2 días antes');
-  await p.click('#side [data-tab=ventas]');await p.click('tr[data-venta]:has-text("Consumidor final")');await p.fill('#fAnular [name=m]','Prueba de anulación');await p.click('#fAnular [type=submit]');await p.waitForTimeout(500);
+  await p.click('#side [data-tab=ventas]');await p.waitForTimeout(300);ok((await p.textContent('.kpis')).includes('Vendido')&&(await p.textContent('#view')).includes('Cierres de caja')&&(await p.textContent('#view')).includes('Crea tu clave'),'v703: Ventas con reporte (vendido, ganancia), cierres de caja y aviso para crear la clave');
+  await p.click('.rangos [data-act=miClave]');await p.fill('#fClave [name=c1]','1234');await p.fill('#fClave [name=c2]','1234');await p.click('#fClave [type=submit]');await p.waitForTimeout(300);ok((await p.textContent('#dErr')).includes('repetidos o seguidos'),'la clave 1234 se rechaza por fácil');
+  await p.fill('#fClave [name=c1]','2580');await p.fill('#fClave [name=c2]','2580');await p.click('#fClave [type=submit]');await p.waitForTimeout(400);
+  ok(BD("select json_build_array((select count(*) from pos.claves))")[0]===1,'clave de autorización del encargado guardada (cifrada)');
+  await p.click('tr[data-venta]:has-text("Consumidor final")');await p.click('dialog [data-act=anular]');await p.fill('#fAnular [name=m]','Prueba de anulación');await p.click('#fAnular [type=submit]');await p.waitForTimeout(500);
   ok(BD("select json_build_array((select count(*) from pos.ventas where estado='anulada'))")[0]===1,'venta anulada con motivo desde la pantalla');
   await p.click('#bell');await p.waitForTimeout(300);ok(await p.locator('.notif .ni').count()>=1,'la campana muestra avisos (inventario bajo el mínimo)');await p.click('.notif [data-leido] >> nth=0');await p.waitForTimeout(300);
   ok(BD("select json_build_array((select count(*) from pos.avisos_leidos))")[0]===1,'marcar un aviso como leído queda guardado por persona');
+  await p.click('#side [data-tab=inventario]');await p.click('[data-act=conteo]');await p.fill('#cntQ','gase');await p.waitForTimeout(80);await p.fill('#cntT [data-cnt]','9');await p.click('#fConteo [type=submit]');await p.waitForTimeout(500);
+  ok(BD("select json_build_array((select sum(cantidad) from pos.kardex k join pos.productos p on p.id=k.producto_id where p.codigo='750200002'))")[0]==9,'conteo físico: la gaseosa queda en 9 en la base (ajuste con motivo)');
   ok(p.errs.length===0,'sin errores de JavaScript (administrador): '+p.errs.join(' | '));await p.context().close();
+  // cajero otra vez: su caja sigue abierta; devolución con la clave del encargado y cierre de caja
+  p=await pagina('caja@t.co',false);ok(await p.isVisible('#q'),'la caja del cajero sigue abierta al volver a entrar');
+  await esc_(p,'2*750100001');await cobrar(p);await p.click('[data-bill]');await p.click('#fCobro [type=submit]');await p.waitForSelector('dialog h2:has-text("registrada")');await p.click('dialog [data-act=cerrar]');
+  await p.click('#side [data-tab=ventas]');await p.waitForTimeout(300);await p.click('tr[data-venta] >> nth=0');await p.click('dialog [data-act=devolver]');await p.fill('#fDevolver [data-dl]','1');await p.fill('#fDevolver [name=m]','Dañado');await p.fill('#fDevolver [name=clave]','1111');await p.click('#fDevolver [type=submit]');await p.waitForTimeout(400);
+  ok((await p.textContent('#dErr')).includes('no es correcta'),'devolución con clave equivocada: rechazada');
+  await p.fill('#fDevolver [name=clave]','2580');await p.click('#fDevolver [type=submit]');await p.waitForTimeout(500);
+  const dv=BD("select json_build_array((select json_build_object('t',total,'a',autorizado_por::text,'c',creado_por::text) from pos.devoluciones))")[0];
+  ok(dv&&Number(dv.t)===6.5&&dv.a.endsWith('b1')&&dv.c.endsWith('b2'),'devolución de 1 arroz (Q6.50): la pidió el cajero y la autorizó el encargado con su clave');
+  await p.click('#side [data-tab=vender]');await p.waitForTimeout(200);await p.click('[data-act=cierre]');await p.waitForSelector('#fCierre');
+  ok((await p.textContent('#fCierre')).includes('Q165.50'),'cierre: efectivo esperado Q165.50 (fondo 100 + 50 + abono 9 + 13 − devolución 6.50; la venta de Q32.50 la anuló el encargado)');
+  await p.fill('#fCierre [data-den="100"]','1');await p.click('#fCierre [type=submit]');await p.waitForTimeout(300);ok((await p.textContent('#dErr')).includes('no cuadra'),'si la caja no cuadra pide la nota');
+  await p.fill('#fCierre [name=nota]','Prueba de cierre');await p.click('#fCierre [type=submit]');await p.waitForSelector('dialog h2:has-text("cerrada")');
+  const tc=BD("select json_build_array((select json_build_object('e',estado,'d',diferencia) from pos.turnos))")[0];ok(tc.e==='cerrado'&&Number(tc.d)===-65.5,'caja cerrada en la base: falta Q65.50 con su nota');
+  await p.click('dialog [data-act=cerrar]');ok(await p.isVisible('#fTurno'),'después del cierre, Vender pide abrir caja otra vez');
+  ok(p.errs.length===0,'sin errores de JavaScript (cajero, devolución y cierre): '+p.errs.join(' | '));await p.context().close();
 
   // bodega: solo inventario
   p=await pagina('bodega@t.co',true);const navB=await p.$$eval('#tabbar .nav',x=>x.map(n=>n.dataset.tab));
   ok(navB.join(',')==='catalogo,inventario'&&(await p.textContent('#ttl'))==='Inventario','bodega entra directo a Inventario y solo ve Catálogo e Inventario');
   ok(await sinDesborde(p),'bodega en celular: sin desplazamiento lateral');await p.context().close();
-  ok(!srv.log.some(l=>l.startsWith('ERR ')&&!/vender/.test(l)),'ninguna consulta de la pantalla falló en el servidor salvo el rechazo esperado del límite: '+srv.log.filter(l=>l.startsWith('ERR')).join(', '));
+  ok(!srv.log.some(l=>l.startsWith('ERR ')&&!/vender|fijar_clave|cerrar_turno/.test(l)),'ninguna consulta de la pantalla falló en el servidor salvo los rechazos esperados (límite, clave fácil, caja sin nota): '+srv.log.filter(l=>l.startsWith('ERR')).join(', '));
 
   /* ===== 2. MODO DEMOSTRACIÓN ===== */
   for(const movil of [false,true]){const n=movil?'celular':'PC';p=await pagina('x',movil,'?demo');
     ok(await p.isVisible('#demoBar'),`demo ${n}: aviso de datos ficticios visible`);
+    await p.fill('#fTurno [name=fondo]','200');await p.click('#fTurno [type=submit]');await p.waitForSelector('#q');ok(await sinDesborde(p),`demo ${n}: Vender con la caja abierta sin desplazamiento lateral`);
     await cap(p,`pos-demo-vender-${movil?'celular':'pc'}`);
     await p.click('[data-act=simular][data-cod="750100001"]');await p.click('[data-act=simular][data-cod*="750100004"]');
     if(movil){ok(await p.isVisible('.barra-cobro'),'demo celular: barra fija con total y Cobrar');await cap(p,'pos-demo-ticket-celular')}
     await cobrar(p);await p.fill('[data-pv="0"]','10');await p.waitForTimeout(100);
     ok((await p.textContent('#fCobro')).includes('Consumidor final no tiene crédito')&&await p.isDisabled('#fCobro [type=submit]'),`demo ${n}: sin cliente no se deja saldo pendiente`);
-    await p.click('[data-act=exacto]');await p.waitForTimeout(100);await p.click('#fCobro [type=submit]');await p.waitForSelector('dialog h2:has-text("registrada")');await p.click('dialog [data-act=cerrar]');
+    await p.click('[data-act=exacto]');await p.waitForTimeout(100);await p.fill('#cnit','12345678');await p.waitForTimeout(800);ok((await p.inputValue('#cnom')).includes('PRUEBA')&&await p.isChecked('#cfac'),`demo ${n}: NIT nuevo trae el nombre y marca factura FEL`);
+    await cap(p,`pos-demo-cobro-${movil?'celular':'pc'}`);await p.click('#fCobro [type=submit]');await p.waitForSelector('dialog h2:has-text("registrada")');await p.waitForSelector('#felbox:has-text("certificada")');await cap(p,`pos-demo-comprobante-${movil?'celular':'pc'}`);await p.click('dialog [data-act=cerrar]');
+    await p.click('[data-act=simular][data-cod="750100001"]');await p.click('[data-act=espera]');ok(await p.locator('[data-recuperar]').count()===1,`demo ${n}: venta en espera guardada`);await p.click('[data-recuperar]');ok(await p.locator('.carrito .ln').count()===1,`demo ${n}: venta en espera recuperada`);
+    await p.click('[data-act=cierre]');await p.waitForSelector('#fCierre');ok(await sinDesborde(p),`demo ${n}: cierre de caja sin desplazamiento lateral`);await cap(p,`pos-demo-cierre-${movil?'celular':'pc'}`);await p.click('dialog [data-act=cerrar]');
     for(const t of ['ventas','catalogo','inventario','creditos','ajustes']){await p.click(`${movil?'#tabbar':'#side'} [data-tab=${t}]`);await p.waitForTimeout(120);ok(await sinDesborde(p),`demo ${n}: «${t}» sin desplazamiento lateral`);if(t==='creditos'||t==='inventario')await cap(p,`pos-demo-${t}-${movil?'celular':'pc'}`)}
     ok(p.errs.length===0,`demo ${n}: sin errores de JavaScript `+p.errs.join(' | '));await p.context().close()}
-  p=await pagina('x',false,'?demo&rol=cajero');ok(!(await p.$$eval('#side .nav',x=>x.map(n=>n.dataset.tab))).includes('ajustes'),'demo con rol cajero: sin Ajustes');await p.context().close();
+  p=await pagina('x',false,'?demo&rol=cajero');await p.fill('#fTurno [name=fondo]','0');await p.click('#fTurno [type=submit]');await p.waitForSelector('#q');ok(!(await p.$$eval('#side .nav',x=>x.map(n=>n.dataset.tab))).includes('ajustes'),'demo con rol cajero: sin Ajustes');await p.context().close();
   await b.close();srv.close();console.log(fallos?`POS INTERFAZ: ${fallos} FALLOS`:'POS INTERFAZ OK');process.exit(fallos?1:0)})().catch(e=>{console.log('FALLO '+e.message);process.exit(1)});
