@@ -70,6 +70,10 @@ const srv=iniciar();const BD=(t,u='dueno@t.co')=>{const r=srv.consulta(u,t);if(r
   await p.fill('#fProducto [name=codigo]','750300002');await p.fill('#fProducto [name=nombre]','Cloro 1 galón');await p.fill('#fProducto [name=costo]','16');await p.fill('#fProducto [name=precio]','22');await p.fill('#fProducto [name=minimo_manual]','5');await p.fill('#fProducto [name=maximo_manual]','20');
   await p.click('#fProducto [type=submit]');await p.waitForTimeout(500);
   ok(BD("select json_build_array((select precio from pos.productos where codigo='750300002'))")[0]==22,'producto nuevo guardado en la base con mínimo 5 y máximo 20');
+  await p.fill('#q2','Cloro');await p.waitForTimeout(80);await p.click('[data-act=elimProd]');await p.click('[data-act=elimProd]');await p.waitForTimeout(400);
+  ok(BD("select json_build_array((select activo from pos.productos where codigo='750300002'))")[0]===false&&(await p.locator('tr[data-prod]').count())===0,'v704: «Eliminar» (doble toque) quita el cloro del catálogo (queda inactivo en la base)');
+  await p.click('[data-act=verInact]');await p.click('[data-act=reactProd]');await p.waitForTimeout(400);ok(BD("select json_build_array((select activo from pos.productos where codigo='750300002'))")[0]===true,'v704: «Reactivar» lo devuelve');
+  await p.click('[data-act=editProd]');ok(await p.isVisible('#fProducto')&&(await p.textContent('#fProducto')).includes('Precio público'),'v704: «Editar» abre el producto con «Costo» y «Precio público»');await p.click('dialog [data-act=cerrar]');await p.fill('#q2','');
   await p.click('#side [data-tab=inventario]');await p.click('[data-invf=pedir]');
   ok((await p.textContent('#invTabla')).includes('Cloro 1 galón')&&!(await p.textContent('#invTabla')).includes('Arroz'),'botón «Pedir»: un clic deja solo lo que hay que pedir');await p.click('[data-invf=todos]');
   ok((await p.textContent('#view')).includes('Cloro 1 galón')&&(await p.locator('tr:has-text("Cloro") .tag').textContent())==='Pedir','el cloro (0 existencia, mínimo 5) aparece como «Pedir»');
