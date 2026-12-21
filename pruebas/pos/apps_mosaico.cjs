@@ -14,4 +14,7 @@ const P=fs.readFileSync(path.join(__dirname,'../../nexa/pos.html'),'utf8');
 ok(/apple\/tema\.js[^>]*data-oscuro="apple\/oscuro-pos\.css"/.test(P)&&fs.existsSync(path.join(__dirname,'../../nexa/apple/oscuro-pos.css')),'pos.html tiene modo oscuro con su hoja generada');
 ok(/<span data-nxv><\/span>/.test(P)&&/apple\/nx-volver\.js/.test(P)&&/apple\/nx-empresas\.js/.test(P)&&/apple\/nx-carga\.js/.test(P),'pos.html trae ‹ NEXA, selector de empresa e indicador de carga');
 ok(/\/pos\.html\n  Cache-Control: no-cache/.test(fs.readFileSync(path.join(__dirname,'../../nexa/_headers'),'utf8')),'pos.html sin caché vieja (_headers)');
+const NXE=fs.readFileSync(path.join(__dirname,'../../nexa/apple/nx-empresas.js'),'utf8');const pl=(NXE.match(/\n    pos: (\[\[.*\]\])\n/)||[])[1];
+const man=JSON.parse(fs.readFileSync(path.join(__dirname,'../../pos/manifiesto.json'),'utf8')).roles.map(r=>r.codigo);
+ok(!!pl&&JSON.parse(pl.replace(/'/g,'"')).every(p=>man.includes(p[2]))&&/'cajero'/.test(pl)&&/'administrador'/.test(pl),'v700: «Usuarios: crear y ver» para POS (plantilla con roles reales del módulo: '+(pl?JSON.parse(pl.replace(/'/g,'"')).map(p=>p[2]).join(', '):'—')+')');
 console.log(f?`POS APPS: ${f} FALLOS`:'POS APPS OK');process.exit(f?1:0);
