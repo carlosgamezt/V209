@@ -1,5 +1,5 @@
 // core-accesos · «usuarios de inicio» (C23): con nuevo=true un usuario que ya existe NO recibe acceso a la empresa; sin nuevo, el comportamiento anterior no cambia.
-import { manejar, claveReinicio, type Deps } from "../../supabase/functions/core-accesos/handler.ts";
+import { manejar, claveReinicio, claveNumerica, type Deps } from "../../supabase/functions/core-accesos/handler.ts";
 let fallos = 0; const ok = (c: boolean, m: string) => { console.log((c ? "OK    " : "FALLO ") + m); if (!c) fallos++; };
 const E = "11111111-1111-4111-8111-111111111111";
 function deps(existentes: string[]) {
@@ -19,7 +19,7 @@ function deps(existentes: string[]) {
 }
 const cuerpo = (x: Record<string, unknown>) => JSON.stringify({ accion: "crear", empresa: E, roles: [{ modulo: "restaurante", codigo: "mesero" }], ...x });
 { const { d, log } = deps([]); const s = await manejar("Bearer x", cuerpo({ usuario: "trigal.mesero1", nuevo: true }), d);
-  ok(s.status === 200 && s.json.usuario === "trigal.mesero1" && String(s.json.clave).split("").sort().join("") === "123456" && log.join("|") === "crear trigal.mesero1@planes.sistegua.com|otorgar n-trigal.mesero1@planes.sistegua.com mesero true|opcional n-trigal.mesero1@planes.sistegua.com", "v632 nuevo: crea la cuenta con 1 al 6 aleatorio, le da el rol Mesero y el cambio de contraseña es opcional"); }
+  ok(s.status === 200 && s.json.usuario === "trigal.mesero1" && /^\d{6}$/.test(String(s.json.clave)) && log.join("|") === "crear trigal.mesero1@planes.sistegua.com|otorgar n-trigal.mesero1@planes.sistegua.com mesero true|opcional n-trigal.mesero1@planes.sistegua.com", "v700 nuevo: crea la cuenta con 6 números al azar, le da el rol Mesero y el cambio de contraseña es opcional"); }
 { const { d, log } = deps(["fratelli.mesero1@planes.sistegua.com"]); const s = await manejar("Bearer x", cuerpo({ usuario: "fratelli.mesero1", nuevo: true }), d);
   ok(s.status === 409 && log.length === 0 && /ya existe/.test(String(s.json.error)), "nuevo: si el usuario ya existe NO se le da acceso (409) y no se toca nada"); }
 { const { d, log } = deps(["fratelli.mesero1@planes.sistegua.com"]); const s = await manejar("Bearer x", cuerpo({ usuario: "fratelli.mesero1" }), d);
@@ -27,14 +27,14 @@ const cuerpo = (x: Record<string, unknown>) => JSON.stringify({ accion: "crear",
 { const { d } = deps([]); d.validar = async () => { throw new Error("CORE_PLATAFORMA_REQUERIDA"); }; const s = await manejar("Bearer x", cuerpo({ usuario: "trigal.mesero2", nuevo: true }), d);
   ok(s.status === 403, "solo el creador (lo decide PostgreSQL): otro usuario recibe 403"); }
 { const { d, log } = deps([]); const s = await manejar("Bearer x", cuerpo({ usuario: "ana@correo.com" }), d);
-  ok(s.status === 200 && s.json.clave !== "123456" && String(s.json.clave).length === 10 && !log.some((x) => x.startsWith("opcional")), "Dar acceso (sin «nuevo») sigue con clave aleatoria y cambio obligatorio"); }
+  ok(s.status === 200 && /^\d{6}$/.test(String(s.json.clave)) && !log.some((x) => x.startsWith("opcional")), "v700 Dar acceso (sin «nuevo»): 6 números al azar y cambio obligatorio"); }
 { const { d, log } = deps([]); const s = await manejar("Bearer x", JSON.stringify({ accion: "restablecer", empresa: E, user: E, inicio: true }), d);
-  const c = String(s.json.clave); ok(s.status === 200 && /^[1-6]{6}$/.test(c) && c.split("").sort().join("") === "123456" && log.join("|") === "restablecer|clave " + c + "|opcional " + E, "v632 restablecer de usuario de inicio: números del 1 al 6 en orden aleatorio (" + c + "), sin cambio obligatorio"); }
+  const c = String(s.json.clave); ok(s.status === 200 && /^\d{6}$/.test(c) && log.join("|") === "restablecer|clave " + c + "|opcional " + E, "v700 restablecer de usuario de inicio: 6 números al azar (" + c + "), sin cambio obligatorio"); }
 { const { d, log } = deps([]); const s = await manejar("Bearer x", JSON.stringify({ accion: "restablecer", empresa: E, user: E }), d);
-  ok(s.status === 200 && s.json.clave !== "123456" && !log.some((x) => x.startsWith("opcional")), "restablecer desde Panel CORE (sin «inicio»): aleatoria y obligatoria, como antes"); }
+  ok(s.status === 200 && /^\d{6}$/.test(String(s.json.clave)) && !log.some((x) => x.startsWith("opcional")), "v700 restablecer desde Panel CORE (sin «inicio»): 6 números al azar y cambio obligatorio"); }
 // C26 · gerente
 { const { d, log } = deps([]); const s = await manejar("Bearer x", cuerpo({ usuario: "casamesero3", nuevo: true, gerente: true }), d);
-  ok(s.status === 200 && String(s.json.clave).split("").sort().join("") === "123456" && log.join("|") === "crear casamesero3@planes.sistegua.com|gotorgar gerente n-casamesero3@planes.sistegua.com mesero|opcional n-casamesero3@planes.sistegua.com", "C26 gerente: crea cuenta nueva de mesero (1 al 6 aleatorio) por core.gerente_otorgar"); }
+  ok(s.status === 200 && /^\d{6}$/.test(String(s.json.clave)) && log.join("|") === "crear casamesero3@planes.sistegua.com|gotorgar gerente n-casamesero3@planes.sistegua.com mesero|opcional n-casamesero3@planes.sistegua.com", "C26 gerente: crea cuenta nueva de mesero (6 números al azar) por core.gerente_otorgar"); }
 { const { d, log } = deps(["casamesero1@planes.sistegua.com"]); const s = await manejar("Bearer x", cuerpo({ usuario: "casamesero1", gerente: true }), d);
   ok(s.status === 409 && log.length === 0, "C26 gerente: nunca da acceso a una cuenta que ya existe (409, sin tocar nada)"); }
 { const { d, log } = deps([]); const s = await manejar("Bearer x", JSON.stringify({ accion: "crear", empresa: E, usuario: "casagerente2", roles: [{ modulo: "restaurante", codigo: "administrador" }], gerente: true }), d);
@@ -44,11 +44,12 @@ const cuerpo = (x: Record<string, unknown>) => JSON.stringify({ accion: "crear",
 { const { d, log } = deps([]); d.validarGerente = async () => { throw new Error("CORE_GERENTE_REQUERIDO: solo el gerente o el dueño del restaurante"); }; const s = await manejar("Bearer x", cuerpo({ usuario: "casamesero4", gerente: true }), d);
   ok(s.status === 403 && log.length === 0 && /solo el gerente/.test(String(s.json.error)), "C26: un mesero o cajero no crea usuarios (403)"); }
 { const { d, log } = deps([]); const s = await manejar("Bearer x", JSON.stringify({ accion: "restablecer", empresa: E, user: E, gerente: true }), d);
-  const c = String(s.json.clave); ok(s.status === 200 && c.split("").sort().join("") === "123456" && log.join("|") === "grestablecer gerente " + E + "|clave " + c + "|opcional " + E, "v632 gerente: nueva contraseña con 1 al 6 aleatorio (" + c + ") por core.gerente_restablecer"); }
+  const c = String(s.json.clave); ok(s.status === 200 && /^\d{6}$/.test(c) && log.join("|") === "grestablecer gerente " + E + "|clave " + c + "|opcional " + E, "v700 gerente: nueva contraseña de 6 números al azar (" + c + ") por core.gerente_restablecer"); }
 { const { d, log } = deps([]); d.restablecerGerente = async () => { throw new Error("CORE_NO_PERMITIDO: a esta persona solo le cambia la contraseña el creador de Nexa"); }; const s = await manejar("Bearer x", JSON.stringify({ accion: "restablecer", empresa: E, user: E, gerente: true }), d);
   ok(s.status === 403 && !log.some((x) => x.startsWith("clave")), "C26 gerente: si PostgreSQL lo niega, no se toca la contraseña"); }
 { const { d } = deps([]); d.azar = (n) => crypto.getRandomValues(new Uint32Array(n)); const vistas = new Set<string>(); for (let i = 0; i < 200; i++) vistas.add(claveReinicio(d));
-  ok([...vistas].every((c) => c.split("").sort().join("") === "123456") && vistas.size > 50, "v632: claveReinicio siempre usa 1–6 una vez cada uno y varía (" + vistas.size + " distintas en 200)"); }
+  const fijo = deps([]).d; fijo.azar = (n) => new Uint32Array(n).fill(5); ok(/^\d{6}$/.test(claveNumerica(fijo)) && claveNumerica(fijo) !== "555555", "v700: si el azar da números iguales, igual sale una contraseña válida (" + claveNumerica(fijo) + ")");
+  ok([...vistas].every((c) => /^\d{6}$/.test(c) && !/^(\d)\1+$/.test(c) && !"01234567890 9876543210".includes(c)) && vistas.size > 190, "v700: 6 números al azar (0–9), nunca todos iguales ni seguidos, y varían (" + vistas.size + " distintas en 200)"); }
 // C29 · nombre corto único en todo Nexa (Carlos 16-dic): «mayor» ya es de otra empresa
 { const { d, log } = deps([]); const s = await manejar("Bearer x", cuerpo({ usuario: "mayormesero1", nuevo: true }), d);
   ok(s.status === 409 && log.length === 0 && /lo usa otra empresa/.test(String(s.json.error)) && !/ya existe|ya está en uso/.test(String(s.json.error)), "C29: el creador no puede crear mayormesero1 si «mayor» es de otra empresa (409, sin tocar nada, sin saltar de número)"); }

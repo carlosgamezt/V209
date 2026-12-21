@@ -27,11 +27,18 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const USUARIO = /^[a-z0-9][a-z0-9._-]{2,39}$/;
 const COD = /^[a-z][a-z0-9_]{1,29}$/;
-const ALFA = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
 // «Usuarios de inicio» (v631, decisión de Carlos 12-dic-2026): contraseña inicial fija y cambio OPCIONAL dentro de la app (no se obliga). Solo con nuevo = true o inicio = true.
 // v632 (Carlos 12-dic: «déjalos aleatorios al crearlos y al restablecer»): usuarios de inicio y gerente usan los números del 1 al 6 en orden aleatorio (p. ej. 352614), sin cambio obligatorio. (Antes, v631, se creaban con una clave fija.)
-export const claveReinicio = (d: Deps) => { const c = "123456".split(""), r = d.azar(6); for (let i = 5; i > 0; i--) { const j = r[i] % (i + 1); [c[i], c[j]] = [c[j], c[i]]; } return c.join(""); };
-export const generarClave = (d: Deps, n = 10) => Array.from(d.azar(n), (x) => ALFA[x % ALFA.length]).join("");
+// v700 (Carlos 21-dic: «de manera global pon para contraseñas temporales números de 4 a 6 dígitos»): TODA contraseña temporal de Nexa (usuarios de inicio, gerente,
+// Dar acceso y restablecer desde Panel CORE) son 6 números al azar (0–9). Se usan 6 porque es el mínimo que acepta Supabase Auth. Sin números todos iguales ni seguidos (123456, 654321).
+// Dar acceso y restablecer desde Panel CORE siguen pidiendo crear una contraseña propia al entrar; los usuarios de inicio la cambian si quieren (v631).
+const SEGUIDOS = "01234567890 9876543210";
+export const claveNumerica = (d: Deps): string => {
+  for (let k = 0; k < 12; k++) { const c = Array.from(d.azar(6), (x) => String(x % 10)).join(""); if (!/^(\d)\1+$/.test(c) && !SEGUIDOS.includes(c)) return c; }
+  return Array.from(d.azar(6), (x, i) => String((x + i * 3 + 1) % 10)).join("");
+};
+export const claveReinicio = (d: Deps) => claveNumerica(d);
+export const generarClave = (d: Deps) => claveNumerica(d);
 export function normalizarUsuario(u: unknown): { correo: string; usuario: string } | null {
   const s = String(u ?? "").trim().toLowerCase();
   if (s.includes("@")) return CORREO.test(s) && s.length <= 120 ? { correo: s, usuario: s.endsWith(DOMINIO) ? s.slice(0, -DOMINIO.length) : s } : null;

@@ -14,7 +14,9 @@
   var PL = {
     restaurante: [['mesero', 'Meseros', 'mesero', 'Mesero', 2], ['cocina', 'Cocina', 'cocina', 'Cocina', 1], ['barra', 'Barra', 'bartender', 'Bartender', 1], ['caja', 'Caja', 'cajero', 'Cajero', 1], ['encargado', 'Encargado', 'encargado', 'Encargado de turno', 1], ['gerente', 'Gerente', 'administrador', 'Gerente', 1]],
     hotel: [['recepcion', 'Recepción', 'recepcion', 'Recepción', 2], ['caja', 'Caja', 'cajero', 'Cajero', 1], ['limpieza', 'Limpieza', 'limpieza', 'Limpieza', 2], ['gerente', 'Gerente', 'gerente', 'Gerente', 1]],
-    pisos: [['vendedor', 'Vendedores', 'vendedor', 'Vendedor', 2], ['bodega', 'Bodega', 'bodega', 'Bodega', 1], ['gerente', 'Gerente', 'gerente', 'Gerente', 1]]
+    pisos: [['vendedor', 'Vendedores', 'vendedor', 'Vendedor', 2], ['bodega', 'Bodega', 'bodega', 'Bodega', 1], ['gerente', 'Gerente', 'gerente', 'Gerente', 1]],
+    /* v700 · NEXA POS: cajas, bodega, cobros, encargado de tienda y administrador (Carlos 21-dic: «no me aparece agregar o crear usuarios») */
+    pos: [['caja', 'Caja', 'cajero', 'Cajero', 2], ['bodega', 'Bodega', 'bodega', 'Bodega', 1], ['cobros', 'Cobros', 'cobros', 'Cobros', 1], ['encargado', 'Encargado', 'encargado', 'Encargado de tienda', 1], ['admin', 'Administrador', 'administrador', 'Administrador', 1]]
   };
   var TINT = [['#fbd9d6', '#c4302b', '#4a1e1b', '#ff8179'], ['#ffe3b8', '#9a5b00', '#4a3410', '#ffb340'], ['#cdeed6', '#1a7f37', '#163d22', '#30d158'], ['#dcdbf7', '#4b48c8', '#2e2d5a', '#a3a1ff'], ['#cfe3fb', '#0058b0', '#1f3a5c', '#5daeff'], ['#c8edf2', '#0b7285', '#123d45', '#40c8e0']];
   var ICO = {
@@ -23,7 +25,7 @@
     pisos: '<svg viewBox="0 0 48 48" width="32" height="32"><rect x="6" y="6" width="17" height="17" rx="3" fill="#0fa3b8"/><rect x="25" y="6" width="17" height="17" rx="3" fill="#c8edf2"/><rect x="6" y="25" width="17" height="17" rx="3" fill="#c8edf2"/><rect x="25" y="25" width="17" height="17" rx="3" fill="#0fa3b8"/></svg>'
   };
   var ADM = { restaurante: 'administrador', hotel: 'administrador', pisos: 'gerente' };
-  var NOM = { restaurante: ['restaurante', 'restaurantes', 'Nuevo restaurante'], hotel: ['empresa', 'empresas', 'Nueva empresa'], pisos: ['empresa', 'empresas', 'Nueva empresa'] };
+  var NOM = { restaurante: ['restaurante', 'restaurantes', 'Nuevo restaurante'], hotel: ['empresa', 'empresas', 'Nueva empresa'], pisos: ['empresa', 'empresas', 'Nueva empresa'], pos: ['empresa', 'empresas', 'Nueva empresa'] };
   function nom(m, i) { return (NOM[m] || NOM.pisos)[i] }
   var USR = /^[a-z0-9][a-z0-9._-]{2,39}$/;
   var X = { o: null, lista: null, actual: null, abierta: null, cb: null };
@@ -352,7 +354,7 @@
     };
     var nombres = function () { var out = []; pl.forEach(function (p) { var d = desde[pre + p.k] || 0; for (var i = 1; i <= p.c; i++) out.push({ u: pre + p.k + (d + i), base: pre + p.k, rol: p.rol, rn: p.rn }) }); return out };
     var el = abrir('<div class="grab"></div><div class="hd"><h2>Usuarios de inicio<small>' + esc(emp.nombre) + ' · ' + esc(o.app) + '</small></h2><button class="x" data-nxe="x" aria-label="Cerrar">✕</button></div><div class="bd">'
-      + '<p class="tx">Cada usuario lleva delante el nombre corto de la empresa, porque un usuario no se repite en todo Nexa. Cada uno recibe una contraseña de 6 números (del 1 al 6 en desorden) que ves al crearlos; cada persona puede cambiarla dentro de la app (toca su nombre arriba).</p>'
+      + '<p class="tx">Cada usuario lleva delante el nombre corto de la empresa, porque un usuario no se repite en todo Nexa. Cada uno recibe una contraseña de 6 números al azar que ves al crearlos; cada persona puede cambiarla dentro de la app (toca su nombre arriba).</p>'
       + '<div class="g">Nombre corto</div><label class="pf"><input class="mono" data-nxe="pre" value="' + esc(pre) + '" maxlength="14" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Nombre corto"><span data-nxe="ej"></span></label><div data-nxe="lib" style="margin:-8px 18px 12px;font-size:13px"></div>'
       + '<div class="g">Cuántos de cada uno</div><div class="l" data-nxe="pl"></div><div class="err" hidden></div>'
       + '<div class="g">Ya creados</div><div data-nxe="selbar" hidden style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><button class="b2" data-nxe="todos" style="width:auto;margin:0;padding:6px 10px;font-size:13px">Seleccionar todos</button><button class="b2" data-nxe="ncv" disabled style="flex:1;margin:0;padding:6px 10px;font-size:13px">Nueva contraseña a 0</button></div><div class="l" data-nxe="ya"><div class="i" style="cursor:default"><div class="t"><small>Cargando…</small></div></div></div></div><button class="b1" data-nxe="crear"></button>', true);
