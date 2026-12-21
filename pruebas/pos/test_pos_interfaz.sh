@@ -13,7 +13,7 @@ export PGOPTIONS="-c client_min_messages=warning"
 Q() { "$PGBIN/psql" -h /tmp -p $PORT -U postgres -d p -v ON_ERROR_STOP=1 -q -X "$@"; }
 Q -f pruebas/core/shim_supabase.sql >/dev/null 2>&1; Q -c "create table public.pa_profiles (auth_id uuid primary key, user_id text unique not null, role text, region text, branch text, assigned jsonb)" >/dev/null
 for f in $(ls $M | grep -E '^C[0-9]{2}_' | sed 's/\.sql$//'); do Q -f $M/$f.sql >/dev/null; done
-for h in P00_catalogo_inventario P01_ventas_credito P02_avisos; do Q -f pos/migraciones/$h.sql >/dev/null; done
+for h in P00_catalogo_inventario P01_ventas_credito P02_avisos P03_caja_control P04_fel_pruebas; do Q -f pos/migraciones/$h.sql >/dev/null; done
 Q -f pruebas/core/ayudantes.sql >/dev/null
 Q -c "insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1','plat@t.co'),('00000000-0000-0000-0000-0000000000b1','dueno@t.co'),('00000000-0000-0000-0000-0000000000b2','caja@t.co'),('00000000-0000-0000-0000-0000000000b3','bodega@t.co'); insert into core.plataforma_admins (user_id, nivel) values ('00000000-0000-0000-0000-0000000000a1','maestro')" >/dev/null
 MP=$(tr -d '\n' < pos/manifiesto.json)
