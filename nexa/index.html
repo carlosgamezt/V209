@@ -16,7 +16,7 @@ window.PA_CONFIG = {
   /* v578 · C22: verificación en dos pasos EN PAUSA (Carlos 8-dic-2026); se reemplazará por un PIN de 4 dígitos. Reactivar: 'admin'. */
   mfaUi: false
 };
-</script><title>Nexa v705</title>
+</script><title>Nexa v706</title>
 <style>
 :root{--nexa-primary:#4654F5;--nexa-secondary:#747CF5;--nexa-background:#EDEEF9;--nexa-neutral:#D0D2DC;--nexa-surface:#FFFFFF;--nexa-text:#19191D;--nexa-text-secondary:#8B8D9B;--nexa-success:#79ED91;--nexa-danger:#FF5967;--nexa-logo-background:#C1FF72;--nexa-logo-symbol:#000000;--ink:#19191D;--mut:#8B8D9B;--line:#E7E8F3;--pri:#4654F5;--soft:#E8EAFF;--ok:#16a34a;--bad:#ef233c;--warn:#f59e0b}
 *{box-sizing:border-box}button,input,select,textarea{font-family:inherit}body{margin:0;font:14px/1.5 'Plus Jakarta Sans',Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(135deg,#f9fbff,#f1f6fd);color:var(--ink);letter-spacing:-.01em}
@@ -1675,7 +1675,8 @@ html[data-tema=oscuro] .nxgh{color:#98989d}
 html[data-tema=oscuro] body.nxbar #app aside .nv.nxpfn .nxav3{background:#1c3a5e;color:#409cff}
 html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn{background:rgba(10,132,255,.18)!important;color:#409cff!important}html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn .lb{background:none!important;color:#409cff!important}
 html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn svg,html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn svg *{stroke:#409cff!important}
-</style><script id="nx-apps-js">/* v705 · POS: botón «Abrir caja / Cerrar caja» fijo arriba en todas las pestañas; «Editar» en cada producto de Inventario; Margen en quetzales y %; columnas Disponible y Mín. / Máx. en el Catálogo.
+</style><script id="nx-apps-js">/* v706 · POS Catálogo: tarjetas Invertido en inventario, Venta esperada y Ganancia sobre lo invertido (Q y %).
+   v705 · POS: botón «Abrir caja / Cerrar caja» fijo arriba en todas las pestañas; «Editar» en cada producto de Inventario; Margen en quetzales y %; columnas Disponible y Mín. / Máx. en el Catálogo.
    v704 · «Usuarios: crear y ver» (todas las apps): botón Eliminar en «Ya creados» (solo el creador; deja a la persona suspendida en la empresa, sin borrar su historial). v703 · NEXA POS (auditoría): abrir y cerrar caja por turno con conteo de billetes, cobro con NIT (factura FEL de pruebas o recibo), billetes rápidos y vuelto grande, comprobante para imprimir y WhatsApp, venta en espera, descuento con tope y precio por mayor, devoluciones y anulaciones con la clave del encargado, reporte por rango y por cajero, conteo físico. v702 · NEXA POS: la existencia baja en pantalla al agregar a la venta (Quedan N de M), antes de cobrar. v701 · NEXA POS: existencia visible en cada producto de la venta (en rojo si no alcanza). v700 · NEXA POS: «Usuarios: crear y ver» en el selector de empresa (cajas, bodega, cobros, encargado, administrador). v698 · NEXA POS en Apps (mosaico «POS» para quien tiene el módulo pos o es creador; entrada directa si solo tiene POS). v696 · FEL STG sin el nombre del certificador en pantalla, mensajes ni PDF (Carlos). v695 · FEL STG certifica en PRUEBAS (Digifact TEST) y envía por WhatsApp (API de Meta) con la función stg-fel. v694 · FEL STG consulta REAL de NIT/DPI por Digifact de pruebas (función de Pisos o Restaurantes, sesión de NEXA). v693 · mosaico FEL STG (solo el creador): demostración de facturación desde el teléfono para STG con datos de ejemplo (fel-stg.html, sin consultas). v603 · barra inferior (teléfono): Inicio · Planes · Nuevo · Evidencias · Apps · Perfil, como la referencia; «Más» pasa a ser la pantalla Apps con un mosaico por sección (Vacaciones, EPP, Ausencias, Arqueos…) además de las otras apps. Solo datos ya cargados, cero consultas. v601 · mosaico Demos (solo el creador): qué vio cada cliente en el enlace de demostración de Hotel (demos.html, H22). v600 · mosaico Herrería (solo el creador; Damián entra directo a herreria.html). v578 · el botón ATRÁS del teléfono cierra Apps y Mi cuenta (estilo en línea que reconoce el manejador v387). v575 · Apps estilo lanzador + menú Perfil. Usa solo datos ya cargados (window.__HOTEL/__PLAT de mi_contexto, navCount): sin consultas nuevas. */
 (function(){
 const IC={
@@ -2426,7 +2427,7 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v687 · Rutas y gastos: la tecla ESC cierra la vista del PDF y las hojas abiertas. */
 /* v689 · Rutas y gastos: si se cierra la página o se sale con Home con cambios sin guardar, quedan como borrador en este equipo (localStorage, sin consultas extra) y al volver a Rutas y gastos pregunta «¿Guardar los cambios?» (Descartar / Revisar / Guardar). */
 /* v691 · Rutas y gastos: el borrador de cambios sin guardar también se guarda en la nube (columna borrador de pa_rutas, una escritura cada pocos segundos mientras se edita) y la pregunta «¿Guardar los cambios?» sale en cualquier dispositivo. */
-const APP_VER='v705';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+const APP_VER='v706';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
