@@ -67,4 +67,23 @@ S -d nexa -At -f $F >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | hea
 ok "se puede volver a instalar después de revertir"
 python3 pos/herramientas/generar_auto.py --verificar >/dev/null || fallo "supabase/auto/pos_p00_p02.sql no es el generado desde las migraciones"
 ok "el archivo publicado es exactamente el generado desde P00–P02 probadas"
+# --- P03–P04 (caja, clave del encargado, devoluciones, factura de pruebas) sobre lo publicado ---
+F3=$A/pos_p03_p04.sql
+python3 - $F3 $D/mut3.sql <<'PY'
+import sys; s = open(sys.argv[1]).read(); k = "-- ====== P04_fel_pruebas"
+assert k in s; open(sys.argv[2], 'w').write(s.replace(k, "grant select on pos.claves to authenticated;\n" + k, 1))
+PY
+if S -d nexa -At -f $D/mut3.sql >/dev/null 2>$D/err.txt; then fallo "debía deshacerse si la clave quedara legible"; fi
+grep -q "clave del encargado sería legible" $D/err.txt || { head -3 $D/err.txt; fallo "motivo inesperado (P03)"; }
+[ "$(Q -At -c "select count(*) from pg_class where relname = 'turnos' and relnamespace = 'pos'::regnamespace")" = 0 ] || fallo "quedaron restos de P03 tras deshacer"
+ok "mutación: si la clave del encargado quedara legible, P03–P04 se deshace completo"
+OUT=$(S -d nexa -At -f $F3 2>$D/err.txt) || { grep -v NOTICE $D/err.txt | head -4; fallo "no se instala pos_p03_p04"; }
+echo "$OUT" | tail -1 | grep -q '"verificacion_ok": "true"' || { echo "$OUT" | tail -1; fallo "verificación de CORE tras P03–P04"; }
+ok "P03–P04 instalado como postgres sin superusuario: $(echo "$OUT" | tail -1)"
+S -d nexa -At -f $F3 >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | head -4; fallo "repetir P03–P04"; }
+ok "repetir P03–P04 no falla"
+Q -c "begin; delete from public.zz_res where fase = 'post'; select public.zz_matriz('post'); commit;" >/dev/null 2>$D/err.txt || { head -3 $D/err.txt; fallo "las políticas reales de Planes de Acción cambiaron con P03–P04"; }
+ok "Planes de Acción: la matriz de acceso no cambia con P03–P04"
+python3 pos/herramientas/generar_auto_p03.py --verificar >/dev/null || fallo "supabase/auto/pos_p03_p04.sql no es el generado desde P03–P04"
+ok "el archivo publicado es exactamente el generado desde P03–P04 probadas"
 echo "NEXA POS AUTO OK"
