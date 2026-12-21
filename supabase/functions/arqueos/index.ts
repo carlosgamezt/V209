@@ -200,8 +200,8 @@ Deno.serve(async (req) => {
       const { data: el } = await a.from('pa_arqueo_eliminados').select('folio').eq('folio', row.folio).maybeSingle()
       if (el) throw new Err(b.action === 'eliminar' ? 'Este arqueo ya estaba eliminado' : 'Este arqueo fue eliminado', 410)
     }
-    if (b.action === 'eliminar') { // solo el administrador; se conserva todo en la base y queda el motivo en el registro
-      if (me.role !== 'admin') throw new Err('Solo el administrador puede eliminar arqueos', 403)
+    if (b.action === 'eliminar') { // administrador o supervisor de la región (o con acceso «editar»); se conserva todo en la base y queda el motivo en el registro
+      if (!(me.role === 'admin' || (me.role === 'supervisor' && suc && (await puede(a, me, suc))))) throw new Err('No tienes permiso para eliminar este arqueo', 403)
       const motivo = txt(b.motivo, 1000)
       const { data: firm } = await a.from('pa_arqueos').select('version').eq('folio', row.folio).neq('estado', 'borrador').limit(1)
       if (firm && firm.length && !motivo) throw new Err('Escribe el motivo de la eliminación')

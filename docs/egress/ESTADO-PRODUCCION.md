@@ -369,3 +369,9 @@ Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y 
 - Pruebas SIMULADAS: `test_pos_p00_p02.sh` (66), `test_pos_auto.sh` (8), `test_pos_interfaz.sh` (51), `apps_mosaico.cjs` (10); en la suite integral.
 - Pasos manuales de Carlos: exponer el esquema `pos` en Supabase → Data API; en Panel CORE activar el módulo «pos» para la empresa y asignar roles (Administrador, Encargado, Cajero, Bodega, Cobros, Lector).
 - Siguiente: FEL integrada en el cobro (como Restaurantes/Pisos) y aviso al celular de los recordatorios de cobro.
+
+## Arqueos — v699 (21-dic-2026, Carlos: «Actívalo para que todos los supervisores puedan eliminar arqueos»)
+- **Función `arqueos`** (acción `eliminar`): antes solo administrador; ahora administrador **o supervisor** de la región de la sucursal (o región donde tiene acceso «editar», misma regla `puede()` que crear/editar). Comodín, sucursal y demás roles: no. Sigue siendo baja lógica (`pa_arqueo_eliminados` + registro `arqueo_eliminado`); con firmas pide motivo. Sin cambios de SQL ni RLS.
+- **Pantalla v699** (`nexa/index.html`): botón «Eliminar arqueo» con `arqCanDel(d)` (misma regla). Corrección: había dos `function arqDel` y la de eliminar arqueo pisaba a la ✕ «Quitar» fila de comprobantes (no quitaba la fila); la de fila ahora es `arqRowDel`.
+- Pruebas: prueba propia 11/11 (admin, supervisor propia/otra/«editar»/«ver», comodín, sucursal, quitar fila), `deno check` de la función, suite integral.
+- Reversión: volver la condición a `me.role !== 'admin'` en la función y en `arqCanDel`.
