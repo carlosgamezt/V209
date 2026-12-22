@@ -16,7 +16,7 @@ window.PA_CONFIG = {
   /* v578 · C22: verificación en dos pasos EN PAUSA (Carlos 8-dic-2026); se reemplazará por un PIN de 4 dígitos. Reactivar: 'admin'. */
   mfaUi: false
 };
-</script><title>Nexa v711</title>
+</script><title>Nexa v712</title>
 <style>
 :root{--nexa-primary:#4654F5;--nexa-secondary:#747CF5;--nexa-background:#EDEEF9;--nexa-neutral:#D0D2DC;--nexa-surface:#FFFFFF;--nexa-text:#19191D;--nexa-text-secondary:#8B8D9B;--nexa-success:#79ED91;--nexa-danger:#FF5967;--nexa-logo-background:#C1FF72;--nexa-logo-symbol:#000000;--ink:#19191D;--mut:#8B8D9B;--line:#E7E8F3;--pri:#4654F5;--soft:#E8EAFF;--ok:#16a34a;--bad:#ef233c;--warn:#f59e0b}
 *{box-sizing:border-box}button,input,select,textarea{font-family:inherit}body{margin:0;font:14px/1.5 'Plus Jakarta Sans',Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(135deg,#f9fbff,#f1f6fd);color:var(--ink);letter-spacing:-.01em}
@@ -2432,7 +2432,8 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v709 · Rutas y gastos: «Descargar PDF» baja el archivo directo (PDF real carta horizontal, sin abrir el panel de impresoras) y hay un botón «Imprimir» aparte. */
 /* v710 · Selector de región del administrador: coincide con la región de Nuevo plan y de Rutas y gastos; en un mes nuevo de Rutas la región elegida sí se aplica. */
 /* v711 · Rutas y gastos: el administrador elige otra región arriba, queda seleccionada y ve las rutas guardadas de esa región solo para consulta (función pa_rutas_region); las suyas no cambian. */
-const APP_VER='v711';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+/* v712 · Arqueos: Ctrl+P imprime la misma hoja que el botón «Imprimir / PDF definitivo». */
+const APP_VER='v712';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
@@ -4317,10 +4318,15 @@ function arqSheet(r,firmas,dep,draft,limpio){limpio=limpio||!draft;const d=r.dat
  ${(nums.length||comps)&&limpio?`<div class="aqobs aqanx"><b>DEPÓSITO DEL SOBRANTE:</b> ${nums.length?'No. de confirmación '+esc(nums[nums.length-1]):'comprobante adjunto'}</div>`:(nums.length||comps)?`<div class="aqobs aqanx"><b>DATOS AGREGADOS DESPUÉS DE LA FIRMA (depósito del sobrante):</b> ${nums.length?'No. de confirmación '+esc(nums[nums.length-1]):''}${nums.length&&comps?' · ':''}${comps?'comprobante adjunto en Nexa':''} · ${aqDT(ld&&ld.agregado_at)}</div>`:''}
 </div>`}
 function arqPreview(){const d=ARQ.d,o=document.createElement('div');o.className='ov';o.innerHTML=`<div style="max-width:780px;margin:20px auto"><div class="row" style="margin-bottom:8px"><button class="sec" onclick="this.closest('.ov').remove()">Cerrar vista previa</button></div><div class="aqprev">${arqSheet(d,(ARQ.det&&ARQ.det.firmas)||[],[],true)}</div></div>`;document.body.appendChild(o);arqFit();setTimeout(arqFit,150)}
-async function arqPrint(){const d=ARQ.d,det=ARQ.det||{};if(d.estado!=='completo'){toast('El PDF definitivo solo existe con las firmas completas o en modo papel');return}arqFn({action:'pdf',folio:d.folio,version:d.version});
+async function arqPrint(){const d=ARQ.d,det=ARQ.det||{};if(d.estado!=='completo'){toast('El PDF definitivo solo existe con las firmas completas o en modo papel');return}arqHoja(d,det);setTimeout(()=>window.print(),60)}
+/* prepara la hoja carta del arqueo para imprimir y la quita al terminar */
+function arqHoja(d,det){arqFn({action:'pdf',folio:d.folio,version:d.version});
  const div=document.createElement('div');div.id='arqPdf';div.innerHTML=arqSheet(d,det.firmas||[],det.dep||[],false,true);document.body.appendChild(div);document.body.classList.add('arq-printing');
- const s=div.firstElementChild,H=(279.4-16)/25.4*96;s.style.zoom='';s.style.minHeight=Math.floor(H-2)+'px';const z=Math.min(1,H/s.scrollHeight);if(z<1)s.style.zoom=z;
- const done=()=>{document.body.classList.remove('arq-printing');div.remove();removeEventListener('afterprint',done)};addEventListener('afterprint',done);setTimeout(()=>window.print(),60)}
+ const s=div.firstElementChild,H=(279.4-16)/25.4*96;/* v712 · se mide visible (oculta medía 0 y con observaciones + depósito salía una segunda hoja) */div.style.cssText='display:block;position:absolute;left:0;top:0;visibility:hidden;width:'+(215.9-16)/25.4*96+'px';s.style.minHeight='';const h=s.offsetHeight;div.style.cssText='';const z=Math.min(1,(H-4)/h);if(z<1)s.style.zoom=z;else s.style.minHeight=Math.floor(H-2)+'px';
+ const done=()=>{document.body.classList.remove('arq-printing');div.remove();removeEventListener('afterprint',done)};addEventListener('afterprint',done)}
+/* v712 · Ctrl+P (o ⌘P) con un arqueo abierto imprime la misma hoja que el botón; si imprimen desde el menú del navegador, también */
+document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||String(e.key).toLowerCase()!=='p'||!me||view!=='arqueos'||!ARQ.d)return;e.preventDefault();if(!e.repeat&&!document.body.classList.contains('arq-printing'))arqPrint()},true);
+addEventListener('beforeprint',()=>{if(me&&view==='arqueos'&&ARQ.d&&ARQ.d.estado==='completo'&&!document.body.classList.contains('arq-printing'))arqHoja(ARQ.d,ARQ.det||{})});
 async function arqCorr(){const d=ARQ.d;if(ARQ.busy)return;ARQ.busy=true;toast('Creando corrección…');/* v684 · sin ventana de motivo (Carlos): los cambios se detallan solos al guardar */const r=await arqFn({action:'correccion',folio:d.folio,version:d.version,motivo:'Corrección (ver cambios realizados)'});ARQ.busy=false;if(r.ok)ARQ.corrBase={folio:d.folio,version:d.version,data:JSON.parse(JSON.stringify(d.data)),fondo:Number(d.fondo)};if(!r.ok){toast(r.error||'No se pudo crear la corrección');return}toast('Corrección creada');await arqLoad();const n=ARQ.list.find(x=>x.folio===r.folio&&x.version===r.version);if(n)await arqOpen(n.folio,n.version);else arqClose()}
 /* v699 · eliminar arqueos: administrador y supervisores en su región (o región con acceso «editar»), igual que la función «arqueos» */
 const arqCanDel=d=>!!me&&!!d&&(me.role==='admin'||(me.role==='supervisor'&&['own','editar'].includes(xMode({region:d.region}))));

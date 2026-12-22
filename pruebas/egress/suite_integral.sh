@@ -17,6 +17,7 @@ run arqueos node arqueos_test.cjs --root $R --out $T/a.json $X --caps "$C"
 run guardado_parcial node parcial_test.cjs --root $R --out $T/p.json $X --caps "$C"
 run informe_enviado node informe_enviado_test.cjs --root $R
 run evidencias_region node evidencias_region_test.cjs --root $R
+run arqueo_ctrlp node arqueo_ctrlp_test.cjs
 run region_selector node ../rutas/region_test.cjs
 run rutas_pantalla node ../rutas/prueba.cjs
 run rutas_sql ../rutas/test_rutas_sql.sh
