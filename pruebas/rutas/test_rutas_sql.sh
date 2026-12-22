@@ -45,6 +45,14 @@ r=$(AS sup1 "update public.pa_rutas set borrador='{\"filas\":[],\"montos\":{\"1\
 r=$(AS supx "update public.pa_rutas set borrador='{}' where user_id='sup1' returning id"); [ -z "$r" ] && ok "nadie toca el borrador de otro" || fallo "borrador ajeno: $r"
 [ "$(AS supx "select count(*) from public.pa_rutas where borrador is not null")" = 0 ] && ok "nadie ve el borrador de otro"
 r=$(AS sup1 "update public.pa_rutas set borrador='[1]' where mes='2026-12'"); [[ "$r" == ERR* ]] && ok "rechaza borradores que no son objeto" || fallo "borrador lista: $r"
+POL=$(Q -c "select md5(string_agg(policyname||cmd||coalesce(qual,'')||coalesce(with_check,''), '' order by policyname)) from pg_policies where tablename='pa_rutas'")
+Q -f supabase/auto/rutas_admin_region.sql >/dev/null 2>&1 && Q -f supabase/auto/rutas_admin_region.sql >/dev/null 2>&1 && ok "rutas_admin_region.sql se aplica dos veces sin error"
+[ "$(Q -c "select md5(string_agg(policyname||cmd||coalesce(qual,'')||coalesce(with_check,''), '' order by policyname)) from pg_policies where tablename='pa_rutas'")" = "$POL" ] && ok "las políticas de pa_rutas no cambian" || fallo "cambiaron las políticas"
+r=$(AS admin "select user_name||'|'||total from public.pa_rutas_region('1','2025-12')"); [ "$r" = "Supervisor Uno|3000.00" ] && ok "el administrador consulta las rutas de la Región 1 ($r)" || fallo "admin región: $r"
+[ "$(AS admin "select string_agg(user_id, ',') from public.pa_rutas")" = admin ] && ok "la tabla directa le sigue dando solo lo suyo (no se mezcla)" || fallo "tabla admin"
+for u in sup1 supx vis com1 analista gerencia inv_todo suc11 sinperfil; do [ "$(AS $u "select count(*) from public.pa_rutas_region('1','2025-12')")" = 0 ] || fallo "$u consulta otra región"; done; ok "supervisores y demás roles no obtienen nada de la función"
+[ "$(Q -c "select has_function_privilege('anon','public.pa_rutas_region(text,text)','execute')")" = f ] && ok "sin sesión no se puede llamar la función" || fallo "anon ejecuta"
+Q -c "drop function public.pa_rutas_region(text,text)"
 Q -f supabase/propuestas/rutas/reversion_rutas.sql >/dev/null 2>&1
 [ "$(Q -c "select count(*) from pg_class where relname = 'pa_rutas'")" = 0 ] && [ "$(Q -c "select count(*) from pg_class where relname like 'pa_rutas_respaldo_%'")" = 1 ] && ok "la reversión quita la tabla y deja el respaldo"
 T=$(Q -c "select relname from pg_class where relname like 'pa_rutas_respaldo_%'"); [ "$(Q -c "select count(*) from public.$T")" = 3 ] && ok "el respaldo conserva las 3 proyecciones"
