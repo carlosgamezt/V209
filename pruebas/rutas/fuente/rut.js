@@ -294,12 +294,52 @@ function rutPdf(){const x=RUT.x,[y,m]=RUT.mes.split('-').map(Number),n=new Date(
  <tr><td></td>${Array.from({length:n},(_,i)=>{const dw=new Date(y,m-1,i+1).getDay();return`<td class="pd" style="background:${dw%6===0?'#fff':'#ffff00'}">${RUT_DL[dw]}</td>`}).join('')}<td class="pd"></td></tr>
  <tr><td class="pa"><b>Lugares de visita o sucursal</b></td>${Array.from({length:n},(_,i)=>`<td class="pd pa">${i+1}</td>`).join('')}<td class="pd pa">Observaciones</td></tr>
  ${x.filas.map(r=>`<tr><td>${esc(r.l.toUpperCase())}</td>${Array.from({length:n},(_,i)=>`<td ${r.d[i+1]?`style="background:${C(r.d[i+1])}"`:''}></td>`).join('')}<td>${esc(r.obs)}</td></tr>`).join('')}</table>`;
- o.innerHTML=`<div class="pbar"><b>${esc(rutArch())}.pdf</b><span style="margin-left:auto;display:flex;gap:8px"><button class="pri" id="rpDesc">Descargar PDF</button><button id="rpCer">Cerrar</button></span></div>
+ o.innerHTML=`<div class="pbar"><b>${esc(rutArch())}.pdf</b><span style="margin-left:auto;display:flex;gap:8px"><button class="pri" id="rpDesc">Descargar PDF</button><button id="rpImp">Imprimir</button><button id="rpCer">Cerrar</button></span></div>
  <div class="pscroll"><div class="hojapdf"><div class="pk">PROGRAMACIÓN DEPARTAMENTO: <span>${esc(rutDepto())}</span></div><div class="pk">MES: <span>${esc(rutNombreMes(RUT.mes).toUpperCase())}</span></div><div class="pk">SUPERVISOR: <span>${esc(String(me.name||'').toUpperCase())}${rutRegion()?' · REGIÓN '+esc(rutRegion()):''}</span></div>
  <div class="pley"><b>ASIGNACIÓN</b>${RUT_TIPOS.map(([k,tt])=>`<span><i style="background:${C(k)}"></i>${tt}</span>`).join('')}</div>
  <div class="ptit">FECHAS DE RUTA</div>${t}</div></div>`;
  o.classList.add('on');const cer=()=>{o.classList.remove('on');document.body.classList.remove('rut-imp')};document.getElementById('rpCer').onclick=cer;
- document.getElementById('rpDesc').onclick=()=>{document.body.classList.add('rut-imp');const tit=document.title;document.title=rutArch();const fin=()=>{document.title=tit;removeEventListener('afterprint',fin)};addEventListener('afterprint',fin);try{window.print()}catch(e){}setTimeout(fin,4000)}}
+ document.getElementById('rpDesc').onclick=rutPdfBajar;document.getElementById('rpImp').onclick=rutImprimir}
+/* v709 · PDF real (vectorial, carta horizontal, una página) que se descarga directo sin abrir el panel de impresoras */
+const RUT_HW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584],
+ RUT_HB=[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+function rutPdfDoc(){const x=RUT.x,[y,m]=RUT.mes.split('-').map(Number),n=new Date(y,m,0).getDate(),ws=rutSemanas(RUT.mes),st=rutStats(x),g=rutGastos();
+ const PW=792,PH=612,M=24,W=PW-2*M,o=[];let s='';
+ const lat=t=>String(t==null?'':t).normalize('NFC').replace(/…/g,'\x85').replace(/[^\x20-\xff]/g,c=>{const b=c.normalize('NFD')[0];return b&&b.charCodeAt(0)<256?b:'?'});
+ const anc=(t,b,sz)=>{let w=0;for(const c of lat(t)){const k=(c.normalize('NFD')[0]||c).charCodeAt(0);w+=k===133?1000:(b?RUT_HB:RUT_HW)[k>=32&&k<=126?k-32:16]||556}return w*sz/1000};
+ const pe=t=>lat(t).replace(/[\\()]/g,'\\$&').replace(/[\x80-\xff]/g,c=>'\\'+c.charCodeAt(0).toString(8).padStart(3,'0'));
+ const rgb=h=>[0,2,4].map(i=>(parseInt(h.substr(i,2),16)/255).toFixed(3)).join(' ');
+ const Y=v=>(PH-v).toFixed(2),f2=v=>v.toFixed(2);
+ const rect=(x0,y0,w,h,fill,borde)=>{if(fill)o.push(`${rgb(fill)} rg ${f2(x0)} ${Y(y0+h)} ${f2(w)} ${f2(h)} re f`);if(borde!==false)o.push(`0 0 0 RG 0.5 w ${f2(x0)} ${Y(y0+h)} ${f2(w)} ${f2(h)} re S`)};
+ const corta=(t,b,sz,w)=>{t=lat(t);if(anc(t,b,sz)<=w)return t;while(t&&anc(t+'…',b,sz)>w)t=t.slice(0,-1);return t+'…'};
+ const txt=(t,x0,yb,b,sz,col)=>{if(t==null||t==='')return;o.push(`${col?rgb(col):'0 0 0'} rg BT /${b?'F2':'F1'} ${sz} Tf ${f2(x0)} ${Y(yb)} Td (${pe(t)}) Tj ET`)};
+ const celda=(t,x0,y0,w,h,{fill,b,sz,al,col}={})=>{rect(x0,y0,w,h,fill);if(t==null||t==='')return;const tt=corta(t,b,sz,w-3),tw=anc(tt,b,sz);txt(tt,al==='c'?x0+(w-tw)/2:x0+1.5,y0+h/2+sz*.36,b,sz,col)};
+ /* encabezado */
+ const enc=(lb,v,yb)=>{txt(lb,M,yb,1,8.5);const x1=M+anc(lb,1,8.5)+4,vw=Math.max(anc(v,0,8.5)+24,120);txt(v,x1+4,yb,0,8.5);o.push(`0 0 0 RG 0.6 w ${f2(x1)} ${Y(yb+1.6)} m ${f2(x1+vw)} ${Y(yb+1.6)} l S`)};
+ enc('PROGRAMACIÓN DEPARTAMENTO:',rutDepto(),M+9);enc('MES:',rutNombreMes(RUT.mes).toUpperCase(),M+21);
+ enc('SUPERVISOR:',String(me.name||'').toUpperCase()+(rutRegion()?' · REGIÓN '+rutRegion():''),M+33);
+ let lx=M,ly=M+48;txt('ASIGNACIÓN',lx,ly,1,7.5);lx+=anc('ASIGNACIÓN',1,7.5)+10;
+ for(const[k,tt]of RUT_TIPOS){rect(lx,ly-6.5,18,7,RUT_XC[k]);lx+=22;txt(tt,lx,ly,0,7.5);lx+=anc(tt,0,7.5)+12}
+ /* tabla */
+ const filas=x.filas||[],nr=filas.length+(g?3:2),top=M+60,hd=Math.min(12,(PH-M-top-12)/nr),sz=Math.max(4,Math.min(6.8,hd*.6));
+ const c0=128,cL=74,cd=(W-c0-cL)/n,cx=d=>M+c0+(d-1)*cd;
+ celda('FECHAS DE RUTA',M,top,W,12,{fill:'BDD7EE',b:1,sz:7.5,al:'c'});let ry=top+12;
+ if(g){celda('MONTO ACREDITACIÓN SOLICITADO',M,ry,c0,hd,{b:1,sz});
+  for(const w of rutTramos(x,y,m,ws)){for(let d=w.ini;d<=w.fin;d++)if(w.a==null||d<w.a||d>w.b)rect(cx(d),ry,cd,hd);
+   if(w.a!=null)celda(x.montos[w.ini]?rutQ(x.montos[w.ini]):'',cx(w.a),ry,cd*(w.b-w.a+1),hd,{b:1,sz,al:'c'})}
+  celda(rutQ(st.monto),M+c0+n*cd,ry,cL,hd,{fill:'E7E6E6',b:1,sz,al:'c'});ry+=hd}
+ rect(M,ry,c0,hd);for(let d=1;d<=n;d++){const dw=new Date(y,m-1,d).getDay();celda(RUT_DL[dw],cx(d),ry,cd,hd,{fill:dw%6===0?null:'FFFF00',b:1,sz,al:'c'})}rect(M+c0+n*cd,ry,cL,hd);ry+=hd;
+ celda('LUGARES DE VISITA O SUCURSAL',M,ry,c0,hd,{fill:'BDD7EE',b:1,sz});for(let d=1;d<=n;d++)celda(d,cx(d),ry,cd,hd,{fill:'BDD7EE',b:1,sz,al:'c'});celda('OBSERVACIONES',M+c0+n*cd,ry,cL,hd,{fill:'BDD7EE',b:1,sz,al:'c'});ry+=hd;
+ for(const r of filas){celda(String(r.l||'').toUpperCase(),M,ry,c0,hd,{sz});for(let d=1;d<=n;d++)rect(cx(d),ry,cd,hd,r.d&&r.d[d]?RUT_XC[r.d[d]]:null);celda(r.obs||'',M+c0+n*cd,ry,cL,hd,{sz});ry+=hd}
+ s=o.join('\n');
+ const ob=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>`,
+  `<< /Length ${s.length} >>\nstream\n${s}\nendstream`,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+  `<< /Title (${pe(rutArch())}) /Producer (Nexa) >>`];
+ let out='%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';const off=[];ob.forEach((b,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${b}\nendobj\n`});
+ const xr=out.length;out+=`xref\n0 ${ob.length+1}\n0000000000 65535 f \n`+off.map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${ob.length+1} /Root 1 0 R /Info ${ob.length} 0 R >>\nstartxref\n${xr}\n%%EOF\n`;
+ const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;return u}
+function rutPdfBajar(){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rutPdfDoc()],{type:'application/pdf'}));a.download=rutArch()+'.pdf';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('PDF descargado')}catch(e){console.error(e);toast('No se pudo crear el PDF')}}
+function rutImprimir(){document.body.classList.add('rut-imp');const tit=document.title;document.title=rutArch();const fin=()=>{document.title=tit;removeEventListener('afterprint',fin)};addEventListener('afterprint',fin);try{window.print()}catch(e){}setTimeout(fin,4000)}
 /* botón ATRÁS del teléfono: primero cierra el PDF o la hoja abierta */
 function rutAtras(){const o=document.getElementById('rutPdf');if(o&&o.classList.contains('on')){o.classList.remove('on');document.body.classList.remove('rut-imp');return true}
  if(RUT.root&&rutR('#velo').classList.contains('on')){rutCerrar();return true}return false}
