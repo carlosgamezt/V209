@@ -30,11 +30,18 @@ const FAKE = fs.readFileSync(path.join(__dirname, 'fake_supabase.js'), 'utf8');
   ok(pags === 1, 'Imprimir desde el menú del navegador: 1 hoja carta (' + pags + ')');
   await fin(); ok(await ev(() => !document.querySelector('#arqPdf')), 'y no deja restos en la pantalla');
   // sin observaciones ni depósito la hoja conserva su tamaño normal; con observaciones largas sigue siendo una hoja
-  await ev(() => { ARQ.d.data.obs = ''; ARQ.det = { firmas: [], audit: [], dep: [], vers: [] }; arqHoja(ARQ.d, ARQ.det) }); const zn = await ev(() => document.querySelector('#arqPdf .aqsheet').style.zoom); const p1 = await page.pdf({ preferCSSPageSize: true }); ok(!zn && (p1.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length === 1, 'arqueo normal: 1 hoja a tamaño completo'); await fin();
+  await ev(() => { ARQ.d.data.obs = ''; ARQ.det = { firmas: [], audit: [], dep: [], vers: [] }; arqHoja(ARQ.d, ARQ.det) }); const zn = await ev(() => document.querySelector('#arqPdf .aqsheet').style.zoom); const p1 = await page.pdf({ preferCSSPageSize: true }); ok(Number(zn) === .9 && (p1.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length === 1, 'arqueo normal: 1 hoja al 90 %'); await fin();
   await ev(() => { ARQ.d.data.obs = 'Observación larga del supervisor. '.repeat(25) }); const p2 = await page.pdf({ preferCSSPageSize: true }); ok((p2.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length === 1, 'con observaciones largas: 1 hoja'); await fin();
+  const ord = await ev(() => { const p = document.querySelector('.aqprev .aqsheet'), y = s => p.querySelector(s).getBoundingClientRect(), n = y('.aqnm'), o = y('.aqobs'), f = y('.aqsg'); return { ok: o.top >= n.bottom && f.top >= o.bottom - 1, sello: p.querySelector('.aqsl').offsetHeight } });
+  ok(ord.ok && ord.sello >= 80, 'observaciones debajo de los nombres y espacio de firma y sello abajo');
   const b = await abrir('pend_supervisor'); await page.keyboard.press('Control+p'); await page.clock.runFor(200);
   ok(b && await ev(() => __pr.length === 0 && [...document.querySelectorAll('.toast')].some(t => /firmas completas/.test(t.textContent))), 'arqueo sin firmas: mismo aviso que el botón');
   await ev(() => { ARQ.d = null; go('plans') }); await page.clock.runFor(500); const libre = await ev(() => { const e = new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, bubbles: true, cancelable: true }); document.body.dispatchEvent(e); return !e.defaultPrevented }); ok(libre, 'en otras pantallas Ctrl+P sigue como siempre');
+  // caso real 22-dic: usuario de sucursal, modo oscuro, firma en papel
+  await page.evaluate(() => { document.documentElement.setAttribute('data-tema', 'oscuro') });
+  await abrir('completo'); await ev(() => { const u = db.users.find(x => x.role === 'sucursal'); me = u; ARQ.d.modo_firma = 'papel'; ARQ.d.data.obs = 'El sobrante será depositado a la cuenta de SISTEGUA y se adjuntará el comprobante de confirmación a este arqueo'; ARQ.det = { firmas: [], audit: [], dep: [], vers: [] }; render() });
+  await ev(() => { if (!ARQ.d) throw new Error('sin arqueo') }).catch(() => {}); const abierto = await ev(() => !!ARQ.d);
+  if (abierto) { await page.keyboard.press('Control+p'); await page.clock.runFor(200); const p3 = await page.pdf({ preferCSSPageSize: true }); if (process.env.PDF) fs.writeFileSync(process.env.PDF.replace('.pdf', '-oscuro.pdf'), p3); ok(p3.length > 8000 && (p3.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length === 1, 'sucursal en modo oscuro con firma en papel: Ctrl+P imprime 1 hoja'); await fin() } else ok(false, 'el arqueo debía seguir abierto');
   ok(!errs.length, 'sin errores de JavaScript' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   console.log(fallo ? 'ARQUEO CTRL+P FALLO ' + fallo : 'ARQUEO CTRL+P OK'); await browser.close(); srv.close(); process.exit(fallo ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1) });
