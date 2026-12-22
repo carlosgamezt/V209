@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><script src="apple/tema.js?v=588" data-oscuro="apple/oscuro-pos.css"></script><script src="apple/nx-carga.js?v=674"></script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f5f5f7">
-<link rel="icon" href="icon-192.png?v=424"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>NEXA POS</title><meta name="nx-ver" content="v707">
+<link rel="icon" href="icon-192.png?v=424"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>NEXA POS</title><meta name="nx-ver" content="v708">
 <style>
 @font-face{font-family:"InterVariable";src:url("apple/InterVariable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
 :root{color-scheme:light;--pri:#0071e3;--bg:#f5f5f7;--card:#fff;--ink:#1d1d1f;--mut:#6e6e73;--line:#e5e5ea;--ok:#1f9d55;--warn:#b76e00;--bad:#d70015;--okb:#e8f6ee;--warnb:#fff4e0;--badb:#ffebee;--prib:#e8f1fc}
@@ -136,6 +136,7 @@ tr.clic:hover td{background:#fafafc}
 .rem label{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:#fff;font-size:14px}
 .rem input{width:18px;height:18px;accent-color:var(--pri)}
 dialog{border:0;border-radius:20px;padding:20px;width:min(560px,calc(100vw - 32px));max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+dialog.ancho{width:min(900px,calc(100vw - 32px))}
 dialog::backdrop{background:rgba(0,0,0,.32)}
 dialog h2{margin:0 0 4px;font-size:20px}
 .pl{display:grid;grid-template-columns:150px minmax(0,1fr) 40px;gap:8px;margin-top:8px;align-items:center}
@@ -297,6 +298,7 @@ const REAL={
   anularVenta:(v,m)=>REAL.ok(REAL.sb().rpc('anular_venta',{p_venta:v,p_motivo:m})),
   guardar(tabla,campos,id){const sb=this.sb().from(tabla);return this.ok(id?sb.update(campos).eq('id',id):sb.insert(Object.assign({empresa_id:S.emp},campos)))},
   movimiento:m=>REAL.ok(REAL.sb().from('kardex').insert(Object.assign({empresa_id:S.emp},m))),
+  ajustes:t=>REAL.ok(REAL.sb().from('kardex').select('id,producto_id,tipo,cantidad,costo_unit,referencia,motivo,creado_en').eq('tienda_id',t).in('tipo',['ajuste','merma']).order('creado_en',{ascending:false}).limit(300)),
   config:d=>REAL.ok(REAL.sb().from('config').update({datos:d}).eq('empresa_id',S.emp)),
   leido:cs=>REAL.ok(REAL.sb().from('avisos_leidos').insert(cs.map(c=>({clave:c,empresa_id:S.emp})))),
   /* v703 · auditoría: turnos y cierre de caja, clave del encargado, devoluciones, reporte por rango, conteo físico y factura FEL (pos-fel) */
@@ -368,7 +370,8 @@ const DEMO={st:null,
     v.estado='anulada';v.anulada_motivo=m;if(c)c.estado='anulado';v._l.forEach(l=>{const p=this.st.productos.find(x=>x.nombre===l.descripcion);if(p)p._ex[v.tienda_id]=r2((p._ex[v.tienda_id]||0)+l.cantidad)})},
   async guardar(tabla,campos,id){const L=this.st[tabla];if(id){Object.assign(L.find(x=>x.id===id),campos);return}
     if(tabla==='productos'&&L.some(x=>x.codigo===campos.codigo))this.err('duplicate key');const n=Object.assign({id:Math.max(0,...L.map(x=>x.id))+1,activo:true},campos);if(tabla==='productos')Object.assign(n,{_ex:{},_vd:0});L.push(n)},
-  async movimiento(m){const p=this.st.productos.find(x=>x.id===m.producto_id);if((m.tipo==='ajuste'||m.tipo==='merma')&&!m.motivo)this.err('POS_MOTIVO: un ajuste o merma requiere motivo');p._ex[m.tienda_id]=r2((p._ex[m.tienda_id]||0)+m.cantidad)},
+  async movimiento(m){const p=this.st.productos.find(x=>x.id===m.producto_id);if((m.tipo==='ajuste'||m.tipo==='merma')&&!m.motivo)this.err('POS_MOTIVO: un ajuste o merma requiere motivo');p._ex[m.tienda_id]=r2((p._ex[m.tienda_id]||0)+m.cantidad);(this.st.kx=this.st.kx||[]).unshift(Object.assign({id:Date.now()+Math.random(),creado_en:new Date().toISOString()},m))},
+  async ajustes(t){return(this.st.kx||[]).filter(k=>k.tienda_id===t&&(k.tipo==='ajuste'||k.tipo==='merma'))},
   async config(d){this.st.cfg=d},
   async leido(cs){cs.forEach(c=>S.leidos.add(c))},
   /* v703 · lo nuevo de la auditoría, con las mismas reglas que P03 (clave de prueba del encargado: 2580) */
@@ -398,7 +401,7 @@ const DEMO={st:null,
     const lin={};ok.forEach(v=>v._l.forEach(l=>{const o=lin[l.producto_id]=lin[l.producto_id]||{producto_id:l.producto_id,nombre:l.descripcion,unidades:0,monto:0};o.unidades=r2(o.unidades+l.cantidad);o.monto=r2(o.monto+l.subtotal)}));const met={};ok.forEach(v=>v._p.forEach(p=>{const o=met[p.metodo]=met[p.metodo]||{metodo:p.metodo,monto:0,ventas:0};o.monto=r2(o.monto+p.monto);o.ventas++}));
     const sum=(xs,k)=>r2(xs.reduce((t,x)=>t+x[k],0));return{desde:a,hasta:b,vendido:sum(neto,'vendido'),costo:sum(neto,'costo'),ganancia:r2(sum(neto,'vendido')-sum(neto,'costo')),ventas:ok.length,ticket:ok.length?r2(sum(ok,'total')/ok.length):0,a_credito:sum(ok,'a_credito'),anuladas:vs.length-ok.length,anulado:sum(vs.filter(v=>v.estado==='anulada'),'total'),devoluciones:s.devol.filter(d=>ok.some(v=>v.id===d.venta_id)).length,devuelto:r2(ok.reduce((t,v)=>t+(v.devuelto||0),0)),
       por_dia:Object.entries(G(neto,x=>dia(x.v))).sort().map(([d,xs])=>({dia:d,vendido:sum(xs,'vendido'),ventas:xs.length})),por_cajero:Object.entries(G(neto,x=>x.cajero)).map(([c,xs])=>({cajero:c,vendido:sum(xs,'vendido'),ventas:xs.length,ganancia:r2(sum(xs,'vendido')-sum(xs,'costo'))})).sort((x,y)=>y.vendido-x.vendido),por_metodo:Object.values(met).sort((x,y)=>y.monto-x.monto),top:Object.values(lin).sort((x,y)=>y.monto-x.monto).slice(0,10)}},
-  async ajustarConteo(t,items,m){if(!String(m||'').trim())this.err('POS_MOTIVO: el conteo requiere motivo');let n=0,f=0,so=0;items.forEach(it=>{const p=this.st.productos.find(x=>x.id===it.producto_id),ex=r2(p._ex[t]||0),c=r2(it.contado);if(!(c>=0))this.err('POS_CONTEO: cantidad contada no válida');if(c!==ex){n++;if(c<ex)f+=(ex-c)*p.costo;else so+=(c-ex)*p.costo;p._ex[t]=c}});return{ajustados:n,faltante:r2(f),sobrante:r2(so)}},
+  async ajustarConteo(t,items,m){if(!String(m||'').trim())this.err('POS_MOTIVO: el conteo requiere motivo');let n=0,f=0,so=0;items.forEach(it=>{const p=this.st.productos.find(x=>x.id===it.producto_id),ex=r2(p._ex[t]||0),c=r2(it.contado);if(!(c>=0))this.err('POS_CONTEO: cantidad contada no válida');if(c!==ex){n++;if(c<ex)f+=(ex-c)*p.costo;else so+=(c-ex)*p.costo;(this.st.kx=this.st.kx||[]).unshift({id:Date.now()+Math.random(),creado_en:new Date().toISOString(),tienda_id:t,producto_id:p.id,tipo:'ajuste',cantidad:r2(c-ex),costo_unit:p.costo,referencia:'Conteo físico',motivo:String(m).trim()});p._ex[t]=c}});return{ajustados:n,faltante:r2(f),sobrante:r2(so)}},
   async nuevoCliente(nit,nombre){const c={id:Math.max(0,...this.st.clientes.map(x=>x.id))+1,nit,nombre,telefono:null,limite_credito:0,plazo_dias:30,activo:true};this.st.clientes.push(c);return c},
   async fel(b){if(b.accion==='estado'&&b.venta==null)return{ok:true,habilitado:true,puedeCertificar:true,whatsapp:true,ambiente:'test'};if(b.accion==='nit')return{ok:true,nombre:'CLIENTE DE PRUEBA, S.A.'};if(b.accion==='cui')return{ok:true,encontrado:true,nombre:'PERSONA DE PRUEBA'};
     const v=this.st.ventas.find(x=>x.id===b.venta);if(b.accion==='estado')return{ok:true,documento:v&&v.fel_serie?{estadoFiscal:'certificado',serie:v.fel_serie,numero:v.fel_numero,total:String(v.total),receptor:v._rec||{}}:null};
@@ -513,7 +516,7 @@ inventario(){const inv=D().inv||[],c=cfg(),cnt=k=>inv.filter(i=>k==='todos'||i.e
     <label><span class="lab" style="margin-top:0">Días de seguridad</span><input id="pSeg" inputmode="numeric" value="${seg}" aria-label="Días de seguridad"></label>
     <button class="btn pri" data-act="parametros" style="flex:0 0 auto">Aplicar</button>`:`<span class="gl">Cubre ${cob} días con ${seg} días de seguridad. Lo cambia el encargado o el administrador.</span>`}</div>
    <div class="formula">Mínimo = venta diaria × (días de entrega + ${seg}) · Máximo = mínimo + venta diaria × ${cob} · Venta diaria = últimos 30 días. Para un producto especial, fija su mínimo y máximo en Catálogo.</div></div>
-  <div class="two"><div class="card"><div class="row" style="align-items:center;margin-bottom:10px"><h2 style="margin:0">Existencias</h2>${puede('inventario.ajustar')?'<button class="btn sm" data-act="conteo" style="flex:0 0 auto">Conteo físico</button><button class="btn sm pri" data-act="movimiento" style="flex:0 0 auto">Registrar entrada o ajuste</button>':''}</div>
+  <div class="two"><div class="card"><div class="row" style="align-items:center;margin-bottom:10px"><h2 style="margin:0">Existencias</h2>${puede('inventario.ajustar')?'<button class="btn sm" data-act="conteo" style="flex:0 0 auto">Conteo físico</button><button class="btn sm pri" data-act="movimiento" style="flex:0 0 auto">Registrar entrada o ajuste</button>':''}<button class="btn sm" data-act="histAj" style="flex:0 0 auto">Historial de ajustes</button></div>
    <div class="herr"><input id="iq" type="search" placeholder="Buscar producto o código" value="${esc(S.iq)}" aria-label="Buscar en inventario"><select id="invO" aria-label="Ordenar por">${[['prioridad','Prioridad (pedir primero)'],['nombre','Nombre'],['existencia','Existencia'],['sugerido','Pedido sugerido'],['venta','Venta diaria']].map(([k,l])=>`<option value="${k}"${S.invO===k?' selected':''}>${l}</option>`).join('')}</select><button class="ord" data-act="invAsc" aria-label="Cambiar orden">${S.invAsc?'Ascendente ↑':'Descendente ↓'}</button></div>
    <div id="invTabla">${tablaInv()}</div></div>
   <div class="card"><h2>Pedido sugerido</h2><div class="kpis" style="grid-template-columns:1fr 1fr;margin-bottom:10px"><div class="kpi"><div class="l">Total al costo</div><div class="v money" style="font-size:22px">${Q(totPed)}</div></div><div class="kpi"><div class="l">Valor del inventario</div><div class="v money" style="font-size:22px">${Q(valor)}</div></div></div>
@@ -649,7 +652,7 @@ async function camara(){if(!('BarcodeDetector' in window))return toast('Este equ
 
 /* ---------- diálogos ---------- */
 const dlg=$('#dlg');
-function abrir(h){dlg.innerHTML=h;if(!dlg.open)dlg.showModal();const f=dlg.querySelector('input:not([type=checkbox]),select');if(f&&window.innerWidth>820)f.focus()}
+function abrir(h){dlg.classList.remove('ancho');dlg.innerHTML=h;if(!dlg.open)dlg.showModal();const f=dlg.querySelector('input:not([type=checkbox]),select');if(f&&window.innerWidth>820)f.focus()}
 function cerrar(){if(dlg.open)dlg.close();dlg.innerHTML=''}
 const pie=(ok,extra='')=>`<p class="err" id="dErr" role="alert"></p><div class="row" style="margin-top:6px">${extra}<button type="button" class="btn" data-act="cerrar">Cancelar</button><button type="submit" class="btn pri">${ok}</button></div>`;
 const dErr=e=>{const x=$('#dErr');if(x)x.textContent=msgErr(e)};
@@ -720,6 +723,13 @@ function formMovimiento(){abrir(`<form id="fMov"><h2>Registrar entrada o ajuste<
   <span class="lab">Producto</span><select name="producto_id" required>${D().productos.filter(p=>p.activo).map(p=>`<option value="${p.id}">${esc(p.nombre)} · ${esc(p.codigo)}</option>`).join('')}</select>
   <div class="row"><label><span class="lab">Cantidad</span><input name="cantidad" required inputmode="decimal" placeholder="Ej.: 24 (en ajuste usa − para restar)"></label><label><span class="lab">Costo unitario (Q)</span><input name="costo_unit" inputmode="decimal"></label></div>
   <span class="lab">Factura o referencia / motivo</span><input name="texto" maxlength="200" placeholder="Ej.: FAC 1234 · o motivo del ajuste">${pie('Registrar')}</form>`)}
+function histAjustes(L){L=(L||[]).map(k=>{const p=prod(k.producto_id)||{},cu=Number(k.costo_unit??p.costo??0),q=Number(k.cantidad);return Object.assign({},k,{nom:p.nombre||'Producto '+k.producto_id,cu,q,val:Math.round(q*cu*100)/100})});
+  const falt=L.filter(k=>k.q<0).reduce((t,k)=>t-k.val,0),sobr=L.filter(k=>k.q>0).reduce((t,k)=>t+k.val,0),fd=x=>new Date(x).toLocaleString('es-GT',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+  abrir(`<h2>Historial de ajustes</h2><div class="gl">${esc((D().tiendas.find(t=>t.id===S.tienda)||{}).nombre)} · conteos, ajustes y mermas (últimos ${L.length})</div>
+  <div class="kpis" style="grid-template-columns:repeat(3,1fr);margin:12px 0"><div class="kpi"><div class="l">Faltante</div><div class="v money" style="font-size:20px;color:var(--bad)">${Q(falt)}</div></div><div class="kpi"><div class="l">Sobrante</div><div class="v money" style="font-size:20px;color:var(--ok)">${Q(sobr)}</div></div><div class="kpi"><div class="l">Neto</div><div class="v money" style="font-size:20px">${sobr-falt<0?'−':''}${Q(Math.abs(sobr-falt))}</div></div></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Producto</th><th>Resultado</th><th>Cantidad</th><th>Costo</th><th>Equivale</th><th>Motivo</th></tr></thead><tbody>
+  ${L.map(k=>`<tr><td data-l="Fecha" style="white-space:nowrap">${fd(k.creado_en)}</td><td data-l="Producto"><b>${esc(k.nom)}</b></td><td data-l="Resultado"><span class="tag ${k.q>0?'t-ok':'t-bad'}">${k.tipo==='merma'?'Merma':k.q>0?'Sobrante':'Faltante'}</span></td><td data-l="Cantidad" class="money">${k.q>0?'+':''}${k.q}</td><td data-l="Costo" class="money">${Q(k.cu)}</td><td data-l="Equivale" class="money"><b style="color:var(${k.q>0?'--ok':'--bad'})">${k.q>0?'+':'−'}${Q(Math.abs(k.val))}</b></td><td data-l="Motivo">${esc([k.referencia,k.motivo].filter(Boolean).join(' · '))||'—'}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">Todavía no hay ajustes en esta tienda.</td></tr>'}
+  </tbody></table></div><div class="row" style="margin-top:14px"><button class="btn" data-act="cerrar">Cerrar</button></div>`);dlg.classList.add('ancho')}
 function formCatProv(){abrir(`<h2>Categorías y proveedores</h2><form id="fCat" class="row" style="align-items:end"><label><span class="lab">Nueva categoría</span><input name="n" required maxlength="60"></label><button class="btn pri" style="flex:0 0 auto">Agregar</button></form><div class="gl" style="margin-top:6px">${D().categorias.map(c=>esc(c.nombre)).join(' · ')||'Sin categorías'}</div>
   <form id="fProv" style="margin-top:16px"><div class="row" style="align-items:end"><label><span class="lab">Nuevo proveedor</span><input name="n" required maxlength="100"></label><label style="flex:0 1 120px"><span class="lab">Días de entrega</span><input name="d" inputmode="numeric" value="3"></label><button class="btn pri" style="flex:0 0 auto">Agregar</button></div></form><div class="gl" style="margin-top:6px">${D().proveedores.map(p=>esc(p.nombre)+' ('+p.dias_entrega+' d)').join(' · ')||'Sin proveedores'}</div><p class="err" id="dErr"></p><div class="row"><button class="btn" data-act="cerrar">Cerrar</button></div>`)}
 function formCliente(id){const c=id?D().clientes.find(x=>x.id===id):{nit:'',nombre:'',telefono:'',limite_credito:0,plazo_dias:30},au=puede('credito.autorizar');
@@ -796,6 +806,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tab
     case'exacto':{const pag=pagosJSON().slice(0,-1).reduce((s,l)=>s+l.monto,0);PAY[PAY.length-1].v=Math.max(0,r2(total()-pag)).toFixed(2);return pintaCobro()}
     case'producto':return formProducto(null);
     case'movimiento':return formMovimiento();
+    case'histAj':{el.disabled=true;try{histAjustes(await API().ajustes(S.tienda))}catch(x){toast(msgErr(x))}el.disabled=false;return}
     case'catprov':return formCatProv();
     case'clientes':return listaClientes();
     case'clienteNuevo':return formCliente(null);
@@ -860,7 +871,7 @@ document.addEventListener('submit',async e=>{const f=e.target;e.preventDefault()
     if(!(c.precio>=0))return dErr('POS_: escribe el precio');if(c.minimo_manual!=null&&c.maximo_manual!=null&&c.maximo_manual<c.minimo_manual)return dErr('POS_: el máximo no puede ser menor que el mínimo');
     if(await run(()=>API().guardar('productos',c,id),id?'Producto actualizado.':'Producto creado.')){cerrar();S.D=Object.assign(D(),await API().base());olvidar('inv','av');await refrescar();render()}return}
   if(f.id==='fMov'){const tipo=F.get('tipo');let q=numOrNull(F.get('cantidad'));if(!q)return dErr('POS_: escribe la cantidad');if(tipo==='merma')q=-Math.abs(q);if(tipo==='compra'||tipo==='inicial')q=Math.abs(q);const tx=String(F.get('texto')||'').trim()||null;
-    if(await run(()=>API().movimiento({tienda_id:S.tienda,producto_id:Number(F.get('producto_id')),tipo,cantidad:q,costo_unit:numOrNull(F.get('costo_unit')),referencia:tipo==='compra'||tipo==='inicial'?tx:null,motivo:tipo==='ajuste'||tipo==='merma'?tx:null}),'Movimiento registrado.')){cerrar();olvidar('av');await traer('inv',true);render()}return}
+    if(await run(()=>API().movimiento({tienda_id:S.tienda,producto_id:Number(F.get('producto_id')),tipo,cantidad:q,costo_unit:numOrNull(F.get('costo_unit'))??((tipo==='ajuste'||tipo==='merma')?(prod(Number(F.get('producto_id')))||{}).costo??null:null),referencia:tipo==='compra'||tipo==='inicial'?tx:null,motivo:tipo==='ajuste'||tipo==='merma'?tx:null}),'Movimiento registrado.')){cerrar();olvidar('av');await traer('inv',true);render()}return}
   if(f.id==='fCat'||f.id==='fProv'){const n=String(F.get('n')||'').trim();if(!n)return;if(await run(()=>API().guardar(f.id==='fCat'?'categorias':'proveedores',f.id==='fCat'?{nombre:n}:{nombre:n,dias_entrega:Number(F.get('d'))||0}),'Agregado.')){S.D=Object.assign(D(),await API().base());formCatProv()}return}
   if(f.id==='fCliente'){const id=Number(f.dataset.id)||null,c={nit:String(F.get('nit')).trim().toUpperCase()||'CF',nombre:String(F.get('nombre')).trim(),telefono:String(F.get('telefono')||'').trim()||null};if(puede('credito.autorizar')){c.limite_credito=numOrNull(F.get('limite_credito'))||0;c.plazo_dias=Number(F.get('plazo_dias'))||30}
     if(await run(()=>API().guardar('clientes',c,id),id?'Cliente actualizado.':'Cliente creado.')){cerrar();S.D=Object.assign(D(),await API().base());if(!id){const n=D().clientes.find(x=>x.nit===c.nit&&x.nombre===c.nombre);if(n&&S.tab==='vender')S.cli=n.id}render()}return}

@@ -5,7 +5,7 @@ const TIPOS={html:'text/html',css:'text/css',js:'text/javascript',json:'applicat
 const lit=v=>v===null||v===undefined?'null':typeof v==='number'?String(v):typeof v==='boolean'?String(v):"'"+(typeof v==='object'?JSON.stringify(v):String(v)).replace(/'/g,"''")+"'";
 const id=s=>{if(!/^[a-z_][a-z0-9_]*$/.test(s))throw new Error('identificador no válido '+s);return s};
 const SRF=new Set(['inventario_estado','avisos']);
-function sql(q){const s=id(q.schema),w=(q.f||[]).map(([k,v])=>`${id(k)} = ${lit(v)}`).join(' and ')||'true';
+function sql(q){const s=id(q.schema),w=(q.f||[]).map(([k,v,o])=>o==='in'?`${id(k)} in (${[].concat(v).map(lit).join(',')||'null'})`:`${id(k)} = ${lit(v)}`).join(' and ')||'true';
   if(q.op==='rpc'){const a=Object.entries(q.args).map(([k,v])=>`${id(k)} => ${lit(v)}`).join(', ');return SRF.has(q.fn)?`select coalesce(json_agg(x), '[]') from ${s}.${id(q.fn)}(${a}) x`:`select json_build_array(${s}.${id(q.fn)}(${a}))`}
   if(q.op==='select'){const c=(q.cols||'*').split(',').map(x=>id(x.trim())).join(', ');return `select coalesce(json_agg(x), '[]') from (select ${c} from ${s}.${id(q.t)} where ${w}${q.order?` order by ${id(q.order[0])} ${q.order[1]?'asc':'desc'}`:''}${q.limit?' limit '+Number(q.limit):''}) x`}
   if(q.op==='insert'){const ks=Object.keys(q.rows[0]).map(id);if(q.ret)return `with x as (insert into ${s}.${id(q.t)} (${ks.join(', ')}) select ${ks.join(', ')} from json_populate_recordset(null::${s}.${id(q.t)}, ${lit(q.rows)}) returning ${q.ret.split(',').map(c=>id(c.trim())).join(', ')}) select coalesce(json_agg(x), '[]') from x`;return `insert into ${s}.${id(q.t)} (${ks.join(', ')}) select ${ks.join(', ')} from json_populate_recordset(null::${s}.${id(q.t)}, ${lit(q.rows)}); select json_build_array(1)`}
