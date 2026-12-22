@@ -32,6 +32,32 @@ function rutTramos(x,y,m,ws){const ok=d=>{const dw=new Date(y,m-1,d).getDay();re
  return ws.map(w=>{let a=null,b=null;for(let d=w.ini;d<=w.fin;d++)if(ok(d)){if(a==null)a=d;b=d}return{...w,a,b}})}
 const rutGastos=()=>{try{return localStorage.getItem('nx_rut_gastos_'+(me&&me.id))!=='0'}catch(e){return true}};
 const rutRegion=()=>{const r=RUT.x&&RUT.x.region||me.region||(Object.values(RUT.rows).find(z=>z.region)||{}).region;if(r)return String(r);try{return localStorage.getItem('nx_rut_reg_'+me.id)||focusR()}catch(e){return ''}};
+/* v711 · el administrador elige otra región arriba: la pantalla muestra las rutas guardadas de esa región, solo para consulta (función pa_rutas_region, solo admin).
+   Sus propias rutas no cambian. Una lectura por región elegida, se reutiliza 2 minutos. */
+const RUT_ADMIN_VE=true;
+const rutPropias=()=>new Set([me.region,...Object.values(RUT.rows).map(r=>r.region)].filter(Boolean).map(String));
+function rutVer(){if(!me||me.role!=='admin'||!RUT.loaded||RUT.sucio)return'';const f=focusR(),p=rutPropias();return f&&p.size&&!p.has(f)&&!(RUT.x&&!RUT.x.id&&String(RUT.x.region)===f)?f:''}
+const rutSubt=()=>{const r=rutVer()||rutRegion();return'Programación de rutas'+(rutGastos()?' y monto de acreditación':'')+(r?' · Región '+r:'')};
+async function rutVerLoad(reg){const V=RUT.v={reg,rows:[],t:Date.now(),loading:true,err:''};
+ try{const{data,error}=await Supa.sb.rpc('pa_rutas_region',{p_region:reg,p_desde:rutMin()});if(error)throw error;V.rows=data||[]}catch(e){V.err=String(e&&e.message||e)}
+ V.loading=false;if(view==='rut'&&RUT.v===V&&rutVer()===reg)rutPinta()}
+function rutVerHtml(reg){const g=rutGastos(),[y,m]=RUT.mes.split('-').map(Number),n=new Date(y,m,0).getDate(),ws=rutSemanas(RUT.mes),V=RUT.v||{rows:[]},L=V.rows.filter(r=>r.mes===RUT.mes),mes=rutNombreMes(RUT.mes).toLowerCase();
+ let h=`<div class="aviso az" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:200px"><b>${esc(regLbl(reg))}</b> · ${RUT_ADMIN_VE?'Solo consulta.':'Cada supervisor ve solo sus propias rutas.'}</span><button class="btn sec" id="vMias">Ver mis rutas (Región ${esc([...rutPropias()][0]||'')})</button></div>`;
+ if(!RUT_ADMIN_VE)return h;
+ h+=`<div class="barra"><span class="mes"><button id="mAnt" aria-label="Mes anterior" ${RUT.mes<=rutMin()?'disabled':''}>‹</button><b>${rutNombreMes(RUT.mes)}</b><button id="mSig" aria-label="Mes siguiente" ${RUT.mes>=rutMax()?'disabled':''}>›</button></span><button class="btn sec" id="bGas">${rutIc(RUT_I.q)}${g?'Quitar gastos':'Mostrar gastos'}</button></div>`;
+ if(V.loading)return h+'<div class="card vacio">Cargando…</div>';
+ if(V.err)return h+`<div class="err">No se pudieron cargar las rutas de la Región ${esc(reg)}: ${esc(V.err)}</div>`;
+ if(!L.length)h+=`<div class="card vacio">La Región ${esc(reg)} no tiene rutas guardadas en ${mes}.</div>`;
+ L.forEach(r=>{const x={filas:(r.filas||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''})),montos:r.montos||{}},st=rutStats(x);
+  h+=`<div class="card"><h2>${esc(r.user_name||'Supervisor')}</h2><div class="ayuda">${g?rutQ(st.monto)+' solicitados · ':''}${st.dias} días en ruta · ${st.lug} lugares</div><div class="solo-pc">${rutTabla(x,y,m,n,ws,g)}</div><div class="solo-cel">${rutSemCel(x,y,m,ws,g)}</div></div>`});
+ const R={};V.rows.forEach((r,i)=>{const z=R[r.mes]=R[r.mes]||{filas:[],montos:{}};z.filas=z.filas.concat(r.filas||[]);for(const[k,v]of Object.entries(r.montos||{}))z.montos[i+'_'+k]=v});
+ return h+rutResumen(g,R,'Rutas guardadas de la Región '+esc(reg)+'. Toca un mes para verlo.')}
+function rutVerPinta(w,reg){const V=RUT.v;if(RUT_ADMIN_VE&&(!V||V.reg!==reg||(!V.loading&&Date.now()-V.t>120000)))rutVerLoad(reg);
+ w.innerHTML=rutVerHtml(reg);w.querySelectorAll('tr.nueva,.grip,[data-del],.ch,#addLug2,datalist').forEach(e=>e.remove());w.querySelectorAll('input').forEach(e=>{e.readOnly=true;e.tabIndex=-1});
+ const ir=k=>{if(k<rutMin()||k>rutMax())return;rutAbrir(k);rutPinta()},on=(s,f)=>{const e=w.querySelector(s);if(e)e.onclick=f};
+ on('#mAnt',()=>ir(rutMover(RUT.mes,-1)));on('#mSig',()=>ir(rutMover(RUT.mes,1)));on('#vMias',()=>setFocus([...rutPropias()][0]));
+ on('#bGas',()=>{try{localStorage.setItem('nx_rut_gastos_'+me.id,rutGastos()?'0':'1')}catch(e){}rutPinta()});
+ w.querySelectorAll('tr[data-mes]').forEach(t=>t.onclick=()=>ir(t.dataset.mes))}
 const rutSucs=()=>{const r=rutRegion();return[...new Set((db.users||[]).filter(u=>u.role==='sucursal'&&String(u.region)===r&&u.branch).map(u=>u.branch))].sort((a,b)=>a.localeCompare(b,'es'))};
 function rutStats(x){const dias=new Set(),lug=new Set();if(!x)return{dias:0,lug:0,monto:0};
  for(const r of x.filas||[])for(const[d,t]of Object.entries(r.d||{}))if(t==='act'){dias.add(d);lug.add(r.l)}
@@ -56,7 +82,7 @@ const rutCambio=()=>{RUT.sucio=true;clearTimeout(RUT._bt);RUT._bt=setTimeout(rut
 addEventListener('pagehide',()=>{rutBorGuardar();rutBorNube()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){rutBorGuardar();rutBorNube()}});
 /* al entrar: si hay borrador de algún mes, pregunta si se guardan los cambios */
 function rutBorDe(k){const l=rutBorLeer(k),r=RUT.rows[k],n=r&&r.borrador?{x:{filas:r.borrador.filas||[],montos:r.borrador.montos||{}},t:Date.parse(r.borrador_at)||0}:null;return!l?n:!n?l:(n.t>l.t?n:l)}
-function rutBorPreguntar(){if(RUT.sucio||RUT._preg||!RUT.root)return;const ms=[...new Set([...rutBorMeses(),...Object.keys(RUT.rows).filter(k=>RUT.rows[k].borrador)])].filter(k=>k>=rutMin()&&k<=rutMax()).sort();
+function rutBorPreguntar(){if(RUT.sucio||RUT._preg||!RUT.root||rutVer())return;const ms=[...new Set([...rutBorMeses(),...Object.keys(RUT.rows).filter(k=>RUT.rows[k].borrador)])].filter(k=>k>=rutMin()&&k<=rutMax()).sort();
  const k=ms.includes(RUT.mes)?RUT.mes:ms[0];if(!k)return;const b=rutBorDe(k);if(!b){rutBorQuitar(k);return}
  const r=RUT.rows[k],nf=a=>(a||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''})),igual=JSON.stringify({f:nf(b.x.filas),m:b.x.montos||{}})===JSON.stringify({f:nf(r&&r.filas),m:(r&&r.montos)||{}});if(igual){rutBorQuitar(k);return rutBorPreguntar()}
  RUT._preg=1;const cu=new Date(b.t);
@@ -96,7 +122,7 @@ const RUT_I={pdf:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2
 
 /* ---------- vista ---------- */
 function rutView(){
- const g=rutGastos(),sub='Programación de rutas'+(g?' y monto de acreditación':'')+(rutRegion()?' · Región '+esc(rutRegion()):'');
+ const sub=esc(rutSubt());
  if(!Supa.on)return hd('rut','Rutas y gastos',sub,'')+'<div class="card">Rutas y gastos necesita la conexión con la nube.</div>';
  if(!RUT.mes)RUT.mes=rutKey(rutHoy());
  if(!RUT.loading&&(!RUT.loaded||(!RUT.sucio&&Date.now()-(RUT._t||0)>120000))){RUT._t=Date.now();rutLoad()}
@@ -109,8 +135,9 @@ function rutMount(){const ph=document.getElementById('rutHost');if(!ph)return;
   RUT.root.innerHTML='<style>'+RUT_CSS+'</style><div id="w"></div><div class="velo" id="velo"><div class="hoja" id="hoja"></div></div>';
   rutR('#velo').onclick=e=>{if(e.target.id==='velo')rutCerrar()}}
  ph.replaceWith(RUT.host);rutTema();rutPinta();if(RUT.loaded)rutBorPreguntar()}
-function rutPinta(){if(!RUT.root||!RUT.host.isConnected)return;focusSync();const w=rutR('#w');
+function rutPinta(){if(!RUT.root||!RUT.host.isConnected)return;focusSync();const w=rutR('#w'),sp=document.querySelector('main .ph p');if(sp&&view==='rut')sp.textContent=rutSubt();
  if(!RUT.loaded){w.innerHTML='<div class="card vacio">Cargando…</div>';return}
+ const ver=rutVer();if(ver)return rutVerPinta(w,ver);
  w.innerHTML=(RUT.err?`<div class="err">${esc(RUT.err)}</div>`:'')+rutSup();rutEnlaza()}
 function rutSup(){const x=RUT.x,st=rutStats(x),[y,m]=RUT.mes.split('-').map(Number),n=new Date(y,m,0).getDate(),ws=rutSemanas(RUT.mes),g=rutGastos();
  const pm=RUT_MESES[+rutMover(RUT.mes,-1).slice(5)-1];
@@ -157,9 +184,9 @@ function rutSemCel(x,y,m,ws,g){const tr=rutTramos(x,y,m,ws);return ws.map((w,j)=
   if(dw%6===0&&!it)continue;
   h+=`<div class="dia ${dw%6===0?'fin':''}" data-dia="${d}"><span class="n"><b>${d}</b>${RUT_DN[dw].slice(0,3)}</span><span class="l">${it||'<span class="vac">Sin ruta</span>'}</span><span class="ch">›</span></div>`}
  return h+'</div>'}).join('')+`<button class="btn" id="addLug2" style="width:100%;justify-content:center;min-height:44px">＋ Agregar lugar</button>`}
-function rutResumen(g){const ks=[];let k=rutMin();while(k<=rutMax()){ks.push(k);k=rutMover(k,1)}ks.reverse();
- let t={d:0,m:0},h=`<div class="card"><h2>Resumen por mes</h2><div class="ayuda">Tus programaciones guardadas. Toca un mes para abrirlo.</div><div class="xgw"><table class="xg"><thead><tr><th>Mes</th><th class="num">Días en ruta</th><th class="num">Lugares</th>${g?'<th class="num">Monto solicitado</th><th class="num">Por día en ruta</th>':''}<th>Estado</th></tr></thead><tbody>`;
- for(const k of ks){const r=RUT.rows[k],s=r?rutStats(r):null,v=!s||(!s.dias&&!s.monto&&!(r.filas||[]).length);if(s){t.d+=s.dias;t.m+=s.monto}
+function rutResumen(g,R=RUT.rows,txt='Tus programaciones guardadas. Toca un mes para abrirlo.'){const ks=[];let k=rutMin();while(k<=rutMax()){ks.push(k);k=rutMover(k,1)}ks.reverse();
+ let t={d:0,m:0},h=`<div class="card"><h2>Resumen por mes</h2><div class="ayuda">${txt}</div><div class="xgw"><table class="xg"><thead><tr><th>Mes</th><th class="num">Días en ruta</th><th class="num">Lugares</th>${g?'<th class="num">Monto solicitado</th><th class="num">Por día en ruta</th>':''}<th>Estado</th></tr></thead><tbody>`;
+ for(const k of ks){const r=R[k],s=r?rutStats(r):null,v=!s||(!s.dias&&!s.monto&&!(r.filas||[]).length);if(s){t.d+=s.dias;t.m+=s.monto}
   h+=`<tr data-mes="${k}" style="cursor:pointer${k===RUT.mes?';background:var(--azul-suave)':''}"><td>${rutNombreMes(k)}</td><td class="num">${v?'—':s.dias}</td><td class="num">${v?'—':s.lug}</td>${g?`<td class="num">${v?'—':rutQ(s.monto)}</td><td class="num">${s&&s.dias?rutQ(s.monto/s.dias):'—'}</td>`:''}<td>${v?'<span class="dot c-gr">Sin programación</span>':'<span class="dot c-ok">Programada</span>'}</td></tr>`}
  return h+`</tbody><tfoot><tr><td>Total ${ks.length} meses</td><td class="num">${t.d}</td><td></td>${g?`<td class="num">${rutQ(t.m)}</td><td class="num">${t.d?rutQ(t.m/t.d):''}</td>`:''}<td></td></tr></tfoot></table></div></div>`}
 
