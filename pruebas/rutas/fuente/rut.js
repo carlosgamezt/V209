@@ -31,7 +31,7 @@ function rutSemanas(k){const[y,m]=k.split('-').map(Number),n=new Date(y,m,0).get
 function rutTramos(x,y,m,ws){const ok=d=>{const dw=new Date(y,m-1,d).getDay();return(dw>0&&dw<6)||(x.filas||[]).some(r=>r.d&&r.d[d])};
  return ws.map(w=>{let a=null,b=null;for(let d=w.ini;d<=w.fin;d++)if(ok(d)){if(a==null)a=d;b=d}return{...w,a,b}})}
 const rutGastos=()=>{try{return localStorage.getItem('nx_rut_gastos_'+(me&&me.id))!=='0'}catch(e){return true}};
-const rutRegion=()=>{const r=RUT.x&&RUT.x.region||me.region||(Object.values(RUT.rows).find(z=>z.region)||{}).region;if(r)return String(r);try{return localStorage.getItem('nx_rut_reg_'+me.id)||''}catch(e){return ''}};
+const rutRegion=()=>{const r=RUT.x&&RUT.x.region||me.region||(Object.values(RUT.rows).find(z=>z.region)||{}).region;if(r)return String(r);try{return localStorage.getItem('nx_rut_reg_'+me.id)||focusR()}catch(e){return ''}};
 const rutSucs=()=>{const r=rutRegion();return[...new Set((db.users||[]).filter(u=>u.role==='sucursal'&&String(u.region)===r&&u.branch).map(u=>u.branch))].sort((a,b)=>a.localeCompare(b,'es'))};
 function rutStats(x){const dias=new Set(),lug=new Set();if(!x)return{dias:0,lug:0,monto:0};
  for(const r of x.filas||[])for(const[d,t]of Object.entries(r.d||{}))if(t==='act'){dias.add(d);lug.add(r.l)}
@@ -61,7 +61,7 @@ function rutBorPreguntar(){if(RUT.sucio||RUT._preg||!RUT.root)return;const ms=[.
  const r=RUT.rows[k],nf=a=>(a||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''})),igual=JSON.stringify({f:nf(b.x.filas),m:b.x.montos||{}})===JSON.stringify({f:nf(r&&r.filas),m:(r&&r.montos)||{}});if(igual){rutBorQuitar(k);return rutBorPreguntar()}
  RUT._preg=1;const cu=new Date(b.t);
  rutHoja(`<h3>¿Guardar los cambios?</h3><div class="sub">Quedaron cambios sin guardar en ${rutNombreMes(k).toLowerCase()}${r&&(r.filas||[]).length?'':' (mes nuevo)'} el ${cu.toLocaleDateString('es-GT')} a las ${cu.toLocaleTimeString('es-GT',{hour:'numeric',minute:'2-digit'})}, cuando se cerró la página o se salió de Rutas y gastos.</div><div class="pie" style="flex-wrap:wrap"><button class="btn" id="bbNo" style="color:var(--nx-rojo)">Descartar</button><button class="btn" id="bbVer">Revisar</button><button class="btn pri" id="bbSi">Guardar</button></div>`);
- const usar=()=>{RUT._preg=0;rutAbrir(k);const z=JSON.parse(JSON.stringify(b.x));RUT.x.filas=(z.filas||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''}));RUT.x.montos=z.montos||{};RUT.sucio=true;rutCerrar()};
+ const usar=()=>{RUT._preg=0;rutAbrir(k);const z=JSON.parse(JSON.stringify(b.x));RUT.x.filas=(z.filas||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''}));RUT.x.montos=z.montos||{};if(!RUT.x.id&&z.region)RUT.x.region=z.region;RUT.sucio=true;rutCerrar()};
  rutR('#bbNo').onclick=()=>{rutBorQuitar(k);rutCerrar();RUT._preg=0;rutPinta();toast('Borrador descartado');setTimeout(rutBorPreguntar,50)};
  rutR('#bbVer').onclick=()=>{usar();rutPinta();toast('Cambios recuperados: revisa y toca Guardar')};
  rutR('#bbSi').onclick=async()=>{usar();rutPinta();if(await rutGuardar())setTimeout(rutBorPreguntar,50)}}
@@ -109,7 +109,7 @@ function rutMount(){const ph=document.getElementById('rutHost');if(!ph)return;
   RUT.root.innerHTML='<style>'+RUT_CSS+'</style><div id="w"></div><div class="velo" id="velo"><div class="hoja" id="hoja"></div></div>';
   rutR('#velo').onclick=e=>{if(e.target.id==='velo')rutCerrar()}}
  ph.replaceWith(RUT.host);rutTema();rutPinta();if(RUT.loaded)rutBorPreguntar()}
-function rutPinta(){if(!RUT.root||!RUT.host.isConnected)return;const w=rutR('#w');
+function rutPinta(){if(!RUT.root||!RUT.host.isConnected)return;focusSync();const w=rutR('#w');
  if(!RUT.loaded){w.innerHTML='<div class="card vacio">Cargando…</div>';return}
  w.innerHTML=(RUT.err?`<div class="err">${esc(RUT.err)}</div>`:'')+rutSup();rutEnlaza()}
 function rutSup(){const x=RUT.x,st=rutStats(x),[y,m]=RUT.mes.split('-').map(Number),n=new Date(y,m,0).getDate(),ws=rutSemanas(RUT.mes),g=rutGastos();
@@ -186,7 +186,7 @@ function rutEnlaza(){const x=RUT.x,ir2=k=>{if(k>rutMax())return toast('Solo se p
  t.addEventListener('pointerover',e=>{if(!RUT_ARR.on)return;if(!(e.buttons&1)){rutFinArr();return}const c=e.target.closest('td.d');if(c&&c!==RUT_ARR.ult&&c.dataset.r===RUT_ARR.ult.dataset.r){RUT_ARR.ult=c;ap(c,false)}})}
 function rutBarraEv(){const ir2=k=>{if(k>rutMax())return toast('Solo se programa hasta el mes siguiente');if(k<rutMin())return;rutSalir(()=>{rutAbrir(k);rutPinta()},rutNombreMes(k).toLowerCase())};
  rutR('#mAnt').onclick=()=>ir2(rutMover(RUT.mes,-1));rutR('#mSig').onclick=()=>ir2(rutMover(RUT.mes,1));
- const rg=rutR('#rReg');if(rg)rg.onchange=()=>{try{localStorage.setItem('nx_rut_reg_'+me.id,rg.value)}catch(e){}rutPinta()};
+ const rg=rutR('#rReg');if(rg)rg.onchange=()=>{try{localStorage.setItem('nx_rut_reg_'+me.id,rg.value)}catch(e){}RUT.x.region=rg.value||null;render()};
  const bd=rutR('#bDescartar');if(bd)bd.onclick=()=>{rutDescartar();toast('Cambios descartados')};
  const bg=rutR('#bGuardar');if(bg)bg.onclick=()=>rutGuardar();
  const bc=rutR('#bCopiar');if(bc)bc.onclick=()=>{const p=RUT.rows[rutMover(RUT.mes,-1)];if(!p)return;rutCambio();RUT.x.filas=(p.filas||[]).map(r=>({l:r.l,d:{},obs:''}));rutPinta();toast('Lugares copiados: marca los días')};

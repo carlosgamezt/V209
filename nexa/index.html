@@ -16,7 +16,7 @@ window.PA_CONFIG = {
   /* v578 · C22: verificación en dos pasos EN PAUSA (Carlos 8-dic-2026); se reemplazará por un PIN de 4 dígitos. Reactivar: 'admin'. */
   mfaUi: false
 };
-</script><title>Nexa v709</title>
+</script><title>Nexa v710</title>
 <style>
 :root{--nexa-primary:#4654F5;--nexa-secondary:#747CF5;--nexa-background:#EDEEF9;--nexa-neutral:#D0D2DC;--nexa-surface:#FFFFFF;--nexa-text:#19191D;--nexa-text-secondary:#8B8D9B;--nexa-success:#79ED91;--nexa-danger:#FF5967;--nexa-logo-background:#C1FF72;--nexa-logo-symbol:#000000;--ink:#19191D;--mut:#8B8D9B;--line:#E7E8F3;--pri:#4654F5;--soft:#E8EAFF;--ok:#16a34a;--bad:#ef233c;--warn:#f59e0b}
 *{box-sizing:border-box}button,input,select,textarea{font-family:inherit}body{margin:0;font:14px/1.5 'Plus Jakarta Sans',Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(135deg,#f9fbff,#f1f6fd);color:var(--ink);letter-spacing:-.01em}
@@ -2430,7 +2430,8 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v689 · Rutas y gastos: si se cierra la página o se sale con Home con cambios sin guardar, quedan como borrador en este equipo (localStorage, sin consultas extra) y al volver a Rutas y gastos pregunta «¿Guardar los cambios?» (Descartar / Revisar / Guardar). */
 /* v691 · Rutas y gastos: el borrador de cambios sin guardar también se guarda en la nube (columna borrador de pa_rutas, una escritura cada pocos segundos mientras se edita) y la pregunta «¿Guardar los cambios?» sale en cualquier dispositivo. */
 /* v709 · Rutas y gastos: «Descargar PDF» baja el archivo directo (PDF real carta horizontal, sin abrir el panel de impresoras) y hay un botón «Imprimir» aparte. */
-const APP_VER='v709';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+/* v710 · Selector de región del administrador: coincide con la región de Nuevo plan y de Rutas y gastos; en un mes nuevo de Rutas la región elegida sí se aplica. */
+const APP_VER='v710';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
@@ -2854,7 +2855,14 @@ const xRegs=()=>{if(!me||me.role!=='supervisor')return[];const a=accOf(me);retur
 const apTag=p=>{const m=xMode(p);return m==='own'||!m?'':` <span class="tag apy">Apoyo${m==='ver'?' · solo ver':''}</span>`};
 const roMsg=()=>toast('Solo tienes permiso para ver los planes de esa región');
 function focusR(){if(!me||me.role!=='admin')return'';try{const v=localStorage.getItem('nx_focus_'+me.id);if(v!==null)return v}catch(e){}return regIds().map(String).includes('2')?'2':''}
-function setFocus(v){try{localStorage.setItem('nx_focus_'+me.id,v)}catch(e){}cur=null;render()}
+/* v710 · el selector de región de arriba dice siempre la región de lo que está en pantalla. Nuevo plan (borrador) y Rutas y gastos tienen región propia:
+   si el borrador o el mes guardado es de otra región no se cambia en silencio; se avisa y el selector queda en la región real. «Todas» no se toca. */
+function regPant(){if(view==='nuevo')return($('#nr')||{}).value||'';if(view==='rut'&&typeof rutRegion==='function')return rutRegion();return''}
+function focusSync(){const s=$('#fcs');if(!s)return;const f=focusR(),v=f&&regPant()||f;if(s.value!==v&&[...s.options].some(o=>o.value===v))s.value=v}
+function setFocus(v){const guarda=()=>{try{localStorage.setItem('nx_focus_'+me.id,v)}catch(e){}},no=t=>{toast(t);focusSync()};
+ if(view==='nuevo'){const d=Draft.read();if(d){if(v&&v!==String(d.region))return no('Tu borrador'+(d.branch?' de '+d.branch:'')+' es de la Región '+d.region+'. Termínalo o descártalo para crear uno en la Región '+v);guarda();return focusSync()}}
+ if(view==='rut'&&RUT.x){if(v&&v!==rutRegion()){if(RUT.x.id||me.region)return no('Tus rutas de '+rutNombreMes(RUT.mes).toLowerCase()+' son de la Región '+rutRegion());RUT.x.region=v}}
+ guarda();cur=null;render()}
 const mine=p=>{const s=PERMS[me.role].scope;return(s==='all'&&(me.role!=='admin'||!focusR()||(view==='dash'&&!window.NVC)||(window.PKALL&&!window.NVC)||String(p.region)===focusR()))||(s==='region'&&(p.region===me.region||(me.role==='supervisor'&&!!xMode(p))))||(s==='branch'&&p.branch===me.branch&&p.region===me.region)||(s==='assigned'&&p.type==='Inventarios'&&invCan(me,p))};
 const myPlans=()=>db.plans.filter(mine);
 const usersWhere=f=>db.users.filter(f).map(u=>u.id);
@@ -3378,7 +3386,7 @@ async function sweepNotifs(){if(SWP_B||Date.now()-SWP_T<5000)return;SWP_B=1;SWP_
 function appBadge(){try{sweepNotifs();pendSend(document.hidden);if(!navigator.setAppBadge||!me||!db)return;const n=pendN();if(n>0)navigator.setAppBadge(n);else navigator.clearAppBadge()}catch(e){}}
 window.__BS={};function updBadges(){appBadge();if(!me||!db)return;document.querySelectorAll('aside .nv[onclick^="navTo("]').forEach(b=>{const v=(b.getAttribute('onclick').match(/(?:go|navTo)\('(\w+)'/)||[])[1],c=v?navCount(v):0,S=window.__BS[v]||(window.__BS[v]={c:0,last:null,shown:0});if(S.last===c)S.shown=c;S.last=c;const n=S.shown;let e=b.querySelector('.bdg');if(!n){if(e)e.remove();return}if(!e){e=document.createElement('i');e.className='bdg';b.appendChild(e)}e.textContent=n>99?'99+':n})}
 setInterval(()=>{try{if(document.visibilityState==='visible')updBadges()}catch(e){}},1200);
-const _render0=render;render=function(){_render0.apply(this,arguments);updBadges()};
+const _render0=render;render=function(){_render0.apply(this,arguments);updBadges();focusSync()};
 /* Fecha en que la sucursal cumplió el plan = último envío de evidencia de sus actividades (o el cierre manual en Externos) */
 const cumplP=p=>{if(!p.acts.length)return null;let ts=0;for(const a of p.acts){const e=(a.tl||[]).filter(x=>x[0]==='e').pop();if(!e){if(a.st==='Aprobada'||a.st==='Enviada')continue;return p.closedAt?cumplFin(p,p.closedAt):null}ts=Math.max(ts,e[1])}
  if(!ts){if(p.closedAt)return cumplFin(p,p.closedAt);return null}return cumplFin(p,ts)};
@@ -3582,7 +3590,7 @@ const readAll=()=>{unread().forEach(n=>n.read.push(me.id));save();render()};
 window.updTT=()=>{const e=$('#ntt');if(e){const n=[...document.querySelectorAll('#na .at')].filter(x=>x.value.trim()).length;if(e.textContent!=n)e.textContent=n}};setInterval(()=>{try{updTT()}catch(e){}},400);document.addEventListener('input',()=>updTT(),true);document.addEventListener('change',()=>updTT(),true);
 const invBranches=r=>branchesOf(r).filter(b=>invCan(me,{region:String(r),branch:b}));
 function invBtns(){const e=$('#ibt');if(!e)return;e.innerHTML=invMode(($('#nr')||{}).value)==='dir'?'<button onclick="savePlan(\'directo\')">Crear y enviar</button>':'<button onclick="savePlan(\'validar\')">Crear y pedir validación</button>'}
-function fillBr(){invBtns();setTimeout(encFill,0);$('#nb').innerHTML='<option value="">Selecciona…</option>'+(me.role==='sucursal'?[me.branch]:invLike(me.role)?invBranches($('#nr').value):branchesOf($('#nr').value)).map(b=>`<option>${esc(b)}</option>`).join('')}
+function fillBr(){invBtns();setTimeout(encFill,0);$('#nb').innerHTML='<option value="">Selecciona…</option>'+(me.role==='sucursal'?[me.branch]:invLike(me.role)?invBranches($('#nr').value):branchesOf($('#nr').value)).map(b=>`<option>${esc(b)}</option>`).join('');focusSync()}
 
 /* BORRADOR del plan nuevo: se guarda solo mientras escribes (local al instante + nube en Supabase) y se recupera al volver */
 const Draft={t:null,restoring:false,
@@ -5642,7 +5650,7 @@ function rutSemanas(k){const[y,m]=k.split('-').map(Number),n=new Date(y,m,0).get
 function rutTramos(x,y,m,ws){const ok=d=>{const dw=new Date(y,m-1,d).getDay();return(dw>0&&dw<6)||(x.filas||[]).some(r=>r.d&&r.d[d])};
  return ws.map(w=>{let a=null,b=null;for(let d=w.ini;d<=w.fin;d++)if(ok(d)){if(a==null)a=d;b=d}return{...w,a,b}})}
 const rutGastos=()=>{try{return localStorage.getItem('nx_rut_gastos_'+(me&&me.id))!=='0'}catch(e){return true}};
-const rutRegion=()=>{const r=RUT.x&&RUT.x.region||me.region||(Object.values(RUT.rows).find(z=>z.region)||{}).region;if(r)return String(r);try{return localStorage.getItem('nx_rut_reg_'+me.id)||''}catch(e){return ''}};
+const rutRegion=()=>{const r=RUT.x&&RUT.x.region||me.region||(Object.values(RUT.rows).find(z=>z.region)||{}).region;if(r)return String(r);try{return localStorage.getItem('nx_rut_reg_'+me.id)||focusR()}catch(e){return ''}};
 const rutSucs=()=>{const r=rutRegion();return[...new Set((db.users||[]).filter(u=>u.role==='sucursal'&&String(u.region)===r&&u.branch).map(u=>u.branch))].sort((a,b)=>a.localeCompare(b,'es'))};
 function rutStats(x){const dias=new Set(),lug=new Set();if(!x)return{dias:0,lug:0,monto:0};
  for(const r of x.filas||[])for(const[d,t]of Object.entries(r.d||{}))if(t==='act'){dias.add(d);lug.add(r.l)}
@@ -5672,7 +5680,7 @@ function rutBorPreguntar(){if(RUT.sucio||RUT._preg||!RUT.root)return;const ms=[.
  const r=RUT.rows[k],nf=a=>(a||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''})),igual=JSON.stringify({f:nf(b.x.filas),m:b.x.montos||{}})===JSON.stringify({f:nf(r&&r.filas),m:(r&&r.montos)||{}});if(igual){rutBorQuitar(k);return rutBorPreguntar()}
  RUT._preg=1;const cu=new Date(b.t);
  rutHoja(`<h3>¿Guardar los cambios?</h3><div class="sub">Quedaron cambios sin guardar en ${rutNombreMes(k).toLowerCase()}${r&&(r.filas||[]).length?'':' (mes nuevo)'} el ${cu.toLocaleDateString('es-GT')} a las ${cu.toLocaleTimeString('es-GT',{hour:'numeric',minute:'2-digit'})}, cuando se cerró la página o se salió de Rutas y gastos.</div><div class="pie" style="flex-wrap:wrap"><button class="btn" id="bbNo" style="color:var(--nx-rojo)">Descartar</button><button class="btn" id="bbVer">Revisar</button><button class="btn pri" id="bbSi">Guardar</button></div>`);
- const usar=()=>{RUT._preg=0;rutAbrir(k);const z=JSON.parse(JSON.stringify(b.x));RUT.x.filas=(z.filas||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''}));RUT.x.montos=z.montos||{};RUT.sucio=true;rutCerrar()};
+ const usar=()=>{RUT._preg=0;rutAbrir(k);const z=JSON.parse(JSON.stringify(b.x));RUT.x.filas=(z.filas||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''}));RUT.x.montos=z.montos||{};if(!RUT.x.id&&z.region)RUT.x.region=z.region;RUT.sucio=true;rutCerrar()};
  rutR('#bbNo').onclick=()=>{rutBorQuitar(k);rutCerrar();RUT._preg=0;rutPinta();toast('Borrador descartado');setTimeout(rutBorPreguntar,50)};
  rutR('#bbVer').onclick=()=>{usar();rutPinta();toast('Cambios recuperados: revisa y toca Guardar')};
  rutR('#bbSi').onclick=async()=>{usar();rutPinta();if(await rutGuardar())setTimeout(rutBorPreguntar,50)}}
@@ -5720,7 +5728,7 @@ function rutMount(){const ph=document.getElementById('rutHost');if(!ph)return;
   RUT.root.innerHTML='<style>'+RUT_CSS+'</style><div id="w"></div><div class="velo" id="velo"><div class="hoja" id="hoja"></div></div>';
   rutR('#velo').onclick=e=>{if(e.target.id==='velo')rutCerrar()}}
  ph.replaceWith(RUT.host);rutTema();rutPinta();if(RUT.loaded)rutBorPreguntar()}
-function rutPinta(){if(!RUT.root||!RUT.host.isConnected)return;const w=rutR('#w');
+function rutPinta(){if(!RUT.root||!RUT.host.isConnected)return;focusSync();const w=rutR('#w');
  if(!RUT.loaded){w.innerHTML='<div class="card vacio">Cargando…</div>';return}
  w.innerHTML=(RUT.err?`<div class="err">${esc(RUT.err)}</div>`:'')+rutSup();rutEnlaza()}
 function rutSup(){const x=RUT.x,st=rutStats(x),[y,m]=RUT.mes.split('-').map(Number),n=new Date(y,m,0).getDate(),ws=rutSemanas(RUT.mes),g=rutGastos();
@@ -5797,7 +5805,7 @@ function rutEnlaza(){const x=RUT.x,ir2=k=>{if(k>rutMax())return toast('Solo se p
  t.addEventListener('pointerover',e=>{if(!RUT_ARR.on)return;if(!(e.buttons&1)){rutFinArr();return}const c=e.target.closest('td.d');if(c&&c!==RUT_ARR.ult&&c.dataset.r===RUT_ARR.ult.dataset.r){RUT_ARR.ult=c;ap(c,false)}})}
 function rutBarraEv(){const ir2=k=>{if(k>rutMax())return toast('Solo se programa hasta el mes siguiente');if(k<rutMin())return;rutSalir(()=>{rutAbrir(k);rutPinta()},rutNombreMes(k).toLowerCase())};
  rutR('#mAnt').onclick=()=>ir2(rutMover(RUT.mes,-1));rutR('#mSig').onclick=()=>ir2(rutMover(RUT.mes,1));
- const rg=rutR('#rReg');if(rg)rg.onchange=()=>{try{localStorage.setItem('nx_rut_reg_'+me.id,rg.value)}catch(e){}rutPinta()};
+ const rg=rutR('#rReg');if(rg)rg.onchange=()=>{try{localStorage.setItem('nx_rut_reg_'+me.id,rg.value)}catch(e){}RUT.x.region=rg.value||null;render()};
  const bd=rutR('#bDescartar');if(bd)bd.onclick=()=>{rutDescartar();toast('Cambios descartados')};
  const bg=rutR('#bGuardar');if(bg)bg.onclick=()=>rutGuardar();
  const bc=rutR('#bCopiar');if(bc)bc.onclick=()=>{const p=RUT.rows[rutMover(RUT.mes,-1)];if(!p)return;rutCambio();RUT.x.filas=(p.filas||[]).map(r=>({l:r.l,d:{},obs:''}));rutPinta();toast('Lugares copiados: marca los días')};

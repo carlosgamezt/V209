@@ -17,6 +17,8 @@ run arqueos node arqueos_test.cjs --root $R --out $T/a.json $X --caps "$C"
 run guardado_parcial node parcial_test.cjs --root $R --out $T/p.json $X --caps "$C"
 run informe_enviado node informe_enviado_test.cjs --root $R
 run evidencias_region node evidencias_region_test.cjs --root $R
+run region_selector node ../rutas/region_test.cjs
+run rutas_pantalla node ../rutas/prueba.cjs
 for m in cors nocors exp; do run descarga_$m node descarga_test.cjs --root $R --out $T/d.json --od $m --directo $X --caps "$C"; done
 for m in cors nocors mid; do run subida_$m node subida_test.cjs --root $R --out $T/s.json --od $m $X --caps "$C"; done
 run descarga_apagada node descarga_test.cjs --root $R --out $T/d.json --odoff $X --caps "$C"
