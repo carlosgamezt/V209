@@ -16,7 +16,7 @@ window.PA_CONFIG = {
   /* v578 · C22: verificación en dos pasos EN PAUSA (Carlos 8-dic-2026); se reemplazará por un PIN de 4 dígitos. Reactivar: 'admin'. */
   mfaUi: false
 };
-</script><title>Nexa v714</title>
+</script><title>Nexa v716</title>
 <style>
 :root{--nexa-primary:#4654F5;--nexa-secondary:#747CF5;--nexa-background:#EDEEF9;--nexa-neutral:#D0D2DC;--nexa-surface:#FFFFFF;--nexa-text:#19191D;--nexa-text-secondary:#8B8D9B;--nexa-success:#79ED91;--nexa-danger:#FF5967;--nexa-logo-background:#C1FF72;--nexa-logo-symbol:#000000;--ink:#19191D;--mut:#8B8D9B;--line:#E7E8F3;--pri:#4654F5;--soft:#E8EAFF;--ok:#16a34a;--bad:#ef233c;--warn:#f59e0b}
 *{box-sizing:border-box}button,input,select,textarea{font-family:inherit}body{margin:0;font:14px/1.5 'Plus Jakarta Sans',Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(135deg,#f9fbff,#f1f6fd);color:var(--ink);letter-spacing:-.01em}
@@ -1037,7 +1037,7 @@ html:root body main .card.sq.cpd .sqc button.sec{color:#1f7a35!important;box-sha
 .aqtab{position:absolute;left:0;top:0;width:58px;height:58px;background:#2b46f5;display:grid;place-items:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}.aqtab b{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#C6FF6B;color:#19191D;font:800 19px system-ui}
 .aqtag{position:absolute;right:0;top:8px;text-align:right;font:700 9px system-ui;letter-spacing:.16em;color:#2b46f5;line-height:1.7}.aqtag i{display:block;width:60px;height:3px;background:#C6FF6B;margin:5px 0 0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .aqlogo{text-align:center;height:58px}.aqlogo img{height:54px}
-.aqfirm>.aqobs{grid-column:1/-1;margin-top:8px}/* v714 · observaciones debajo de los nombres; firma y sello quedan abajo */.aqfirm{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:22px;padding-top:10px}/* v684 · firmas siguen a la tabla; el espacio libre queda abajo */.aqfr{font-size:11px}.aqnm{margin:3px 0 4px}.aqnm span{display:inline-block;min-width:180px;padding:1px 6px}
+.aqfirm>.aqobs{grid-column:1/-1;margin-top:8px}/* v716 · observaciones debajo de los nombres; firma y sello quedan abajo */.aqfirm{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:22px;padding-top:10px}/* v684 · firmas siguen a la tabla; el espacio libre queda abajo */.aqfr{font-size:11px}.aqnm{margin:3px 0 4px}.aqnm span{display:inline-block;min-width:180px;padding:1px 6px}
 .aqsg{position:relative}.aqsl{position:relative;height:88px;margin:6px 0 2px 16px}.aqsep{height:50px}/* v684 · se conserva el espacio de la línea de firma y del sello (sin dibujarlos) para que «Responsable» y «Realizado por» queden a la altura de antes *//* v675: sin línea «F.» ni recuadro «Sello» (Carlos) */.aqsl img{position:absolute;left:20px;bottom:-2px;height:84px;width:auto;max-width:310px;object-fit:contain;object-position:left bottom}.aqsl span{position:absolute;left:-16px;bottom:0}
 .aqsc{font:9.5px system-ui;color:#333;margin-left:16px}.aqsello{margin:4px 0 0 16px;width:92px;height:46px;border:1px dashed #777;border-radius:6px;font:9px system-ui;color:#777;text-align:center;padding-top:3px}
 .aqsw{display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin-right:10px}.aqsw span{color:var(--mut)}.aqsw span.on{color:var(--tx,#111);font-weight:700}.aqsw input{display:none}.aqsw i{width:40px;height:22px;border-radius:12px;background:#4654F5;position:relative;transition:.2s}.aqsw i:after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}.aqsw input:checked+i{background:#9aa0b4}.aqsw input:checked+i:after{left:21px}
@@ -2433,8 +2433,8 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v710 · Selector de región del administrador: coincide con la región de Nuevo plan y de Rutas y gastos; en un mes nuevo de Rutas la región elegida sí se aplica. */
 /* v711 · Rutas y gastos: el administrador elige otra región arriba, queda seleccionada y ve las rutas guardadas de esa región solo para consulta (función pa_rutas_region); las suyas no cambian. */
 /* v713 · Nuevo plan: el borrador de un plan ya publicado desde otro equipo ya no vuelve a salir (ver Draft.pub). Sin SQL ni consultas nuevas. */
-/* v714 · Arqueos: Ctrl+P imprime la misma hoja que el botón «Imprimir / PDF definitivo»; observaciones debajo de los nombres y la hoja impresa al 90 %. */
-const APP_VER='v714';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+/* v716 · Arqueos: Ctrl+P imprime la misma hoja que el botón «Imprimir / PDF definitivo»; observaciones debajo de los nombres y la hoja impresa al 90 %. */
+const APP_VER='v716';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
@@ -4338,9 +4338,9 @@ async function arqPrint(){const d=ARQ.d,det=ARQ.det||{};if(d.estado!=='completo'
 /* prepara la hoja carta del arqueo para imprimir y la quita al terminar */
 function arqHoja(d,det){arqFn({action:'pdf',folio:d.folio,version:d.version});
  const div=document.createElement('div');div.id='arqPdf';div.innerHTML=arqSheet(d,det.firmas||[],det.dep||[],false,true);document.body.appendChild(div);document.body.classList.add('arq-printing');
- const s=div.firstElementChild,H=(279.4-16)/25.4*96;/* v714 · se mide visible (oculta medía 0 y con observaciones + depósito salía una segunda hoja) */div.style.cssText='display:block;position:absolute;left:0;top:0;visibility:hidden;width:'+(215.9-16)/25.4*96+'px';s.style.minHeight='0';const h=s.offsetHeight;div.style.cssText='';/* todo el arqueo al 90 % (Carlos); menos solo si no cabe en una hoja */s.style.zoom=Math.min(.9,(H-4)/h);
+ const s=div.firstElementChild,H=(279.4-16)/25.4*96;/* v716 · se mide visible (oculta medía 0 y con observaciones + depósito salía una segunda hoja) */div.style.cssText='display:block;position:absolute;left:0;top:0;visibility:hidden;width:'+(215.9-16)/25.4*96+'px';s.style.minHeight='0';const h=s.offsetHeight;div.style.cssText='';/* todo el arqueo al 90 % (Carlos); menos solo si no cabe en una hoja */s.style.zoom=Math.min(.9,(H-4)/h);
  const done=()=>{document.body.classList.remove('arq-printing');div.remove();removeEventListener('afterprint',done)};addEventListener('afterprint',done)}
-/* v714 · Ctrl+P (o ⌘P) con un arqueo abierto imprime la misma hoja que el botón; si imprimen desde el menú del navegador, también */
+/* v716 · Ctrl+P (o ⌘P) con un arqueo abierto imprime la misma hoja que el botón; si imprimen desde el menú del navegador, también */
 document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||String(e.key).toLowerCase()!=='p'||!me||view!=='arqueos'||!ARQ.d)return;e.preventDefault();if(!e.repeat&&!document.body.classList.contains('arq-printing'))arqPrint()},true);
 addEventListener('beforeprint',()=>{if(me&&view==='arqueos'&&ARQ.d&&ARQ.d.estado==='completo'&&!document.body.classList.contains('arq-printing'))arqHoja(ARQ.d,ARQ.det||{})});
 async function arqCorr(){const d=ARQ.d;if(ARQ.busy)return;ARQ.busy=true;toast('Creando corrección…');/* v684 · sin ventana de motivo (Carlos): los cambios se detallan solos al guardar */const r=await arqFn({action:'correccion',folio:d.folio,version:d.version,motivo:'Corrección (ver cambios realizados)'});ARQ.busy=false;if(r.ok)ARQ.corrBase={folio:d.folio,version:d.version,data:JSON.parse(JSON.stringify(d.data)),fondo:Number(d.fondo)};if(!r.ok){toast(r.error||'No se pudo crear la corrección');return}toast('Corrección creada');await arqLoad();const n=ARQ.list.find(x=>x.folio===r.folio&&x.version===r.version);if(n)await arqOpen(n.folio,n.version);else arqClose()}
