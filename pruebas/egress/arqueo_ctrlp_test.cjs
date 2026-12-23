@@ -1,4 +1,4 @@
-/* v712 · Ctrl+P con un arqueo abierto imprime la misma hoja que el botón «Imprimir / PDF definitivo» (SIMULADO).
+/* v714 · Ctrl+P con un arqueo abierto imprime la misma hoja que el botón «Imprimir / PDF definitivo» (SIMULADO).
    Uso: node arqueo_ctrlp_test.cjs [--root carpeta] */
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d };

@@ -16,7 +16,7 @@ window.PA_CONFIG = {
   /* v578 · C22: verificación en dos pasos EN PAUSA (Carlos 8-dic-2026); se reemplazará por un PIN de 4 dígitos. Reactivar: 'admin'. */
   mfaUi: false
 };
-</script><title>Nexa v712</title>
+</script><title>Nexa v714</title>
 <style>
 :root{--nexa-primary:#4654F5;--nexa-secondary:#747CF5;--nexa-background:#EDEEF9;--nexa-neutral:#D0D2DC;--nexa-surface:#FFFFFF;--nexa-text:#19191D;--nexa-text-secondary:#8B8D9B;--nexa-success:#79ED91;--nexa-danger:#FF5967;--nexa-logo-background:#C1FF72;--nexa-logo-symbol:#000000;--ink:#19191D;--mut:#8B8D9B;--line:#E7E8F3;--pri:#4654F5;--soft:#E8EAFF;--ok:#16a34a;--bad:#ef233c;--warn:#f59e0b}
 *{box-sizing:border-box}button,input,select,textarea{font-family:inherit}body{margin:0;font:14px/1.5 'Plus Jakarta Sans',Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(135deg,#f9fbff,#f1f6fd);color:var(--ink);letter-spacing:-.01em}
@@ -1037,7 +1037,7 @@ html:root body main .card.sq.cpd .sqc button.sec{color:#1f7a35!important;box-sha
 .aqtab{position:absolute;left:0;top:0;width:58px;height:58px;background:#2b46f5;display:grid;place-items:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}.aqtab b{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#C6FF6B;color:#19191D;font:800 19px system-ui}
 .aqtag{position:absolute;right:0;top:8px;text-align:right;font:700 9px system-ui;letter-spacing:.16em;color:#2b46f5;line-height:1.7}.aqtag i{display:block;width:60px;height:3px;background:#C6FF6B;margin:5px 0 0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .aqlogo{text-align:center;height:58px}.aqlogo img{height:54px}
-.aqfirm>.aqobs{grid-column:1/-1;margin-top:8px}/* v712 · observaciones debajo de los nombres; firma y sello quedan abajo */.aqfirm{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:22px;padding-top:10px}/* v684 · firmas siguen a la tabla; el espacio libre queda abajo */.aqfr{font-size:11px}.aqnm{margin:3px 0 4px}.aqnm span{display:inline-block;min-width:180px;padding:1px 6px}
+.aqfirm>.aqobs{grid-column:1/-1;margin-top:8px}/* v714 · observaciones debajo de los nombres; firma y sello quedan abajo */.aqfirm{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:22px;padding-top:10px}/* v684 · firmas siguen a la tabla; el espacio libre queda abajo */.aqfr{font-size:11px}.aqnm{margin:3px 0 4px}.aqnm span{display:inline-block;min-width:180px;padding:1px 6px}
 .aqsg{position:relative}.aqsl{position:relative;height:88px;margin:6px 0 2px 16px}.aqsep{height:50px}/* v684 · se conserva el espacio de la línea de firma y del sello (sin dibujarlos) para que «Responsable» y «Realizado por» queden a la altura de antes *//* v675: sin línea «F.» ni recuadro «Sello» (Carlos) */.aqsl img{position:absolute;left:20px;bottom:-2px;height:84px;width:auto;max-width:310px;object-fit:contain;object-position:left bottom}.aqsl span{position:absolute;left:-16px;bottom:0}
 .aqsc{font:9.5px system-ui;color:#333;margin-left:16px}.aqsello{margin:4px 0 0 16px;width:92px;height:46px;border:1px dashed #777;border-radius:6px;font:9px system-ui;color:#777;text-align:center;padding-top:3px}
 .aqsw{display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin-right:10px}.aqsw span{color:var(--mut)}.aqsw span.on{color:var(--tx,#111);font-weight:700}.aqsw input{display:none}.aqsw i{width:40px;height:22px;border-radius:12px;background:#4654F5;position:relative;transition:.2s}.aqsw i:after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}.aqsw input:checked+i{background:#9aa0b4}.aqsw input:checked+i:after{left:21px}
@@ -2432,8 +2432,9 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v709 · Rutas y gastos: «Descargar PDF» baja el archivo directo (PDF real carta horizontal, sin abrir el panel de impresoras) y hay un botón «Imprimir» aparte. */
 /* v710 · Selector de región del administrador: coincide con la región de Nuevo plan y de Rutas y gastos; en un mes nuevo de Rutas la región elegida sí se aplica. */
 /* v711 · Rutas y gastos: el administrador elige otra región arriba, queda seleccionada y ve las rutas guardadas de esa región solo para consulta (función pa_rutas_region); las suyas no cambian. */
-/* v712 · Arqueos: Ctrl+P imprime la misma hoja que el botón «Imprimir / PDF definitivo»; observaciones debajo de los nombres y la hoja impresa al 90 %. */
-const APP_VER='v712';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+/* v713 · Nuevo plan: el borrador de un plan ya publicado desde otro equipo ya no vuelve a salir (ver Draft.pub). Sin SQL ni consultas nuevas. */
+/* v714 · Arqueos: Ctrl+P imprime la misma hoja que el botón «Imprimir / PDF definitivo»; observaciones debajo de los nombres y la hoja impresa al 90 %. */
+const APP_VER='v714';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
@@ -2883,7 +2884,7 @@ async function seqSync(y,cnt){cnt=cnt||1;if(!(typeof Supa!=='undefined'&&Supa.on
 const nextSeq=y=>{const loc=Math.max(0,...db.plans.map(p=>{const m=String(p.id).match(new RegExp('^PA-'+y+'-(\\d+)'));return m?+m[1]:0}))+1,n=Math.max(loc,window.SEQ_SRV[y]||1);window.SEQ_SRV[y]=n+1;return String(n).padStart(3,'0')};
 function createPlan(f){if(invLike(me.role)){f.type='Inventarios';f.val=invMode(f.region)!=='dir'}const year=f.visit.slice(0,4),seq=nextSeq(year),com=!!PERMS[me.role].needAuth,auto=me.role==='sucursal',
  sup=db.users.find(u=>u.role==='supervisor'&&u.region===f.region),val=invLike(me.role)&&!!f.val,pend=val||(com&&sup&&sup.preAuth);
- const p={created:Date.now(),id:'PA-'+year+'-'+seq+(com?' - COM':auto?' - AUTO':''),resumen:f.resumen||'',auto:auto?1:0,region:f.region,branch:f.branch,type:f.type,visit:f.visit,deadline:f.deadline,status:pend?'Pendiente de autorización':'En proceso',by:me.role==='admin'?'Carlos Gamez':me.name,byId:me.id,...(f.invNum&&f.type==='Inventarios'?{invNum:String(f.invNum)}:{}),val:val?1:0,acts:f.acts.map(a=>({text:a.text,deadline:a.deadline||f.deadline,st:'Pendiente',ref:a.ref||null,enc:a.enc||encOf(f.region,f.branch)}))};
+ const p={created:Date.now(),id:'PA-'+year+'-'+seq+(com?' - COM':auto?' - AUTO':''),resumen:f.resumen||'',auto:auto?1:0,region:f.region,branch:f.branch,type:f.type,visit:f.visit,deadline:f.deadline,status:pend?'Pendiente de autorización':'En proceso',by:me.role==='admin'?'Carlos Gamez':me.name,byId:me.id,...(f.invNum&&f.type==='Inventarios'?{invNum:String(f.invNum)}:{}),val:val?1:0,...(f.bid?{bid:f.bid}:{}),acts:f.acts.map(a=>({text:a.text,deadline:a.deadline||f.deadline,st:'Pendiente',ref:a.ref||null,enc:a.enc||encOf(f.region,f.branch)}))};
  db.plans.push(p);
  if(auto&&sup)notify(`${p.branch} creó el plan automático ${p.id}`,[sup.id]);else if(val)notify(`Inventarios pide validar el plan ${p.id} de ${p.branch}`,(sup?[sup.id]:[]).concat(usersWhere(u=>u.role==='gerencia'||u.role==='analista')));else if(pend)notify(`Plan ${p.id} de ${p.branch} espera tu autorización`,[sup.id]);else notify(`Nuevo plan ${p.id} asignado a ${p.branch}`,branchUsers(p));
  save()}
@@ -3597,24 +3598,38 @@ const invBranches=r=>branchesOf(r).filter(b=>invCan(me,{region:String(r),branch:
 function invBtns(){const e=$('#ibt');if(!e)return;e.innerHTML=invMode(($('#nr')||{}).value)==='dir'?'<button onclick="savePlan(\'directo\')">Crear y enviar</button>':'<button onclick="savePlan(\'validar\')">Crear y pedir validación</button>'}
 function fillBr(){invBtns();setTimeout(encFill,0);$('#nb').innerHTML='<option value="">Selecciona…</option>'+(me.role==='sucursal'?[me.branch]:invLike(me.role)?invBranches($('#nr').value):branchesOf($('#nr').value)).map(b=>`<option>${esc(b)}</option>`).join('');focusSync()}
 
-/* BORRADOR del plan nuevo: se guarda solo mientras escribes (local al instante + nube en Supabase) y se recupera al volver */
-const Draft={t:null,restoring:false,
+/* BORRADOR del plan nuevo: se guarda solo mientras escribes (local al instante + nube en Supabase) y se recupera al volver.
+   v713 · si el plan se publicó desde otro equipo, la copia local de este equipo ya no revive: cada borrador lleva un código (bid) que queda en el plan creado.
+   Solo se quita si el plan publicado lo contiene (pub); lo que no esté en un plan publicado se conserva. */
+const Draft={t:null,restoring:false,bid:null,fin:null,/* formulario ya publicado o descartado: al quitarlo de pantalla el navegador dispara «change» y eso volvía a guardar el borrador */q:Promise.resolve(),
+ cerrar(){Draft.fin=document.getElementById('na');return Draft.drop()},
+ cola(f){return Draft.q=Draft.q.then(f,f)},/* guardar y borrar en la nube van en orden: un guardado atrasado no revive un borrador ya borrado */
+ pub(d){if(!d||!me||!db||!Array.isArray(db.plans))return false;const N=t=>String(t||'').trim().replace(/\s+/g,' ').toLowerCase(),A=(d.acts||[]).filter(a=>N(a.text)||a.ref),K=a=>a.ref&&a.ref.k;
+  return db.plans.some(p=>{if(p.byId!==me.id)return false;const antes=(d.ts||0)<=(p.created||0)+15000;
+   if(d.bid&&p.bid===d.bid&&d.nube&&antes)return true;
+   if(!A.length||String(p.region)!==String(d.region)||p.branch!==d.branch)return false;
+   const foto=a=>K(a)&&p.acts.some(x=>K(x)===K(a)),txt=a=>N(a.text)&&p.acts.some(x=>N(x.text)===N(a.text));
+   return antes?A.every(a=>foto(a)||(!K(a)&&txt(a))):A.every(a=>txt(a)&&(!K(a)||foto(a)))&&A.some(foto)})},
  lk(){return 'pa_draft_'+(me&&me.id)},
- read(){const g=document.getElementById.bind(document);if(!g('na'))return null;const acts=[...document.querySelectorAll('#na .arow')].map(r=>({text:r.querySelector('.at').value,ref:r._ph||null})).filter(a=>a.text.trim()||a.ref);const br=g('nb')?g('nb').value:'';if(!acts.length&&!br)return null;return{region:g('nr').value,branch:br,type:g('nt').value,visit:g('nv').value,deadline:g('nd').value,acts,ts:Date.now()}},
+ read(){const g=document.getElementById.bind(document);if(!g('na'))return null;const acts=[...document.querySelectorAll('#na .arow')].map(r=>({text:r.querySelector('.at').value,ref:r._ph||null})).filter(a=>a.text.trim()||a.ref);const br=g('nb')?g('nb').value:'';if(!acts.length&&!br)return null;return{bid:Draft.bid||(Draft.bid=Date.now().toString(36)+Math.random().toString(36).slice(2,8)),region:g('nr').value,branch:br,type:g('nt').value,visit:g('nv').value,deadline:g('nd').value,acts,ts:Date.now()}},
  mark(on){Draft.has=on;const b=document.querySelector('aside .nv[onclick*="\'nuevo\'"]');if(b)b.classList.toggle('hasdraft',!!on)},
- save(){if(Draft.restoring||!me)return;const d=Draft.read();clearTimeout(Draft.t);
+ save(){if(Draft.restoring||!me)return;const na=document.getElementById('na');if(na&&na===Draft.fin)return;const d=Draft.read();clearTimeout(Draft.t);
   if(!d){Draft.drop();return}
   try{localStorage.setItem(Draft.lk(),JSON.stringify(d))}catch(e){}
   Draft.mark(1);Draft.t=setTimeout(()=>Draft.push(d),900)},
- async push(d){if(!(Supa.on&&Supa.sb))return;try{const{error}=await Supa.sb.from('pa_drafts').upsert({user_id:me.id,data:d,updated_at:new Date().toISOString()});if(error)throw error;Draft.err=0}catch(e){if(!Draft.err){Draft.err=1;console.warn('Borrador solo local:',e.message||e)}}},
+ push(d){const id=me&&me.id;return Draft.cola(()=>Draft.subir(d,id))},
+ async subir(d,id){if(!(Supa.on&&Supa.sb&&id&&me&&me.id===id))return;try{const{error}=await Supa.sb.from('pa_drafts').upsert({user_id:id,data:d,updated_at:new Date().toISOString()});if(error)throw error;Draft.err=0;try{const l=JSON.parse(localStorage.getItem(Draft.lk())||'null');if(l&&l.ts===d.ts&&l.bid===d.bid){l.nube=1;localStorage.setItem(Draft.lk(),JSON.stringify(l))}}catch(e){}}catch(e){if(!Draft.err){Draft.err=1;console.warn('Borrador solo local:',e.message||e)}}},
  flush(){if(Draft.t){clearTimeout(Draft.t);Draft.t=null;const d=Draft.read();if(d)Draft.push(d)}},
- async get(){let loc=null,cl=null;try{loc=JSON.parse(localStorage.getItem(Draft.lk())||'null')}catch(e){}
+ async get(){await Promise.race([Draft.q,new Promise(r=>setTimeout(r,4000))]);let loc=null,cl=null;try{loc=JSON.parse(localStorage.getItem(Draft.lk())||'null')}catch(e){}
   if(Supa.on&&Supa.sb){try{const{data}=await Supa.sb.from('pa_drafts').select('data').eq('user_id',me.id).maybeSingle();cl=data&&data.data||null}catch(e){}}
+  if(cl)cl.nube=1;const pl=Draft.pub(loc),pc=Draft.pub(cl);
+  if((pl||pc)&&(!loc||pl)&&(!cl||pc)){Draft.drop();return null}
+  if(pl){loc=null;try{localStorage.removeItem(Draft.lk())}catch(e){}}if(pc)cl=null;
   return(cl&&(!loc||(cl.ts||0)>=(loc.ts||0)))?cl:loc},
- async drop(){clearTimeout(Draft.t);Draft.t=null;try{localStorage.removeItem(Draft.lk())}catch(e){}Draft.mark(0);
-  if(Supa.on&&Supa.sb){try{await Supa.sb.from('pa_drafts').delete().eq('user_id',me.id)}catch(e){}}},
+ async drop(){clearTimeout(Draft.t);Draft.t=null;Draft.bid=null;const id=me&&me.id;try{localStorage.removeItem(Draft.lk())}catch(e){}Draft.mark(0);
+  if(Supa.on&&Supa.sb&&id)await Draft.cola(async()=>{try{await Supa.sb.from('pa_drafts').delete().eq('user_id',id)}catch(e){}})},
  async restore(){const d=await Draft.get();if(!d||view!=='nuevo'||!document.getElementById('na'))return;
-  Draft.restoring=true;
+  Draft.bid=d.bid||null;Draft.restoring=true;
   try{const g=document.getElementById.bind(document);
    if(!g('nr').disabled&&d.region)g('nr').value=d.region;fillBr();
    if(d.branch)g('nb').value=d.branch;if(d.type)g('nt').value=d.type;tipoColor();if(d.visit)g('nv').value=d.visit;if(d.deadline){g('nd').value=d.deadline;if(d.deadline!==plus5(d.visit))g('nd').dataset.m=1}
@@ -3628,7 +3643,7 @@ const Draft={t:null,restoring:false,
  async check(){if(!me||me.role==='sucursal'||!PERMS[me.role].views.includes('nuevo'))return;const d=await Draft.get();Draft.mark(!!d)}
 };
 function tipoColor(){const e=document.getElementById('nt');if(!e)return;const iw=document.getElementById('invw');if(iw)iw.style.display=e.value==='Inventarios'?'':'none';const c=TCOL[e.value]||TCOL.Otro;e.style.setProperty('--tc',c[1]);e.style.background=c[0];e.style.color=c[1];e.style.borderColor=c[1];e.style.fontWeight='700'}
-function discardDraft(){if(!confirm('¿Descartar el borrador? Se pierden las actividades que llevas escritas.'))return;Draft.drop();view='nuevo';render();toast('Borrador descartado')}
+function discardDraft(){if(!confirm('¿Descartar el borrador? Se pierden las actividades que llevas escritas.'))return;Draft.cerrar();view='nuevo';render();toast('Borrador descartado')}
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#na,#nb,#nr,#nt,#nv,#nd'))Draft.save()});
 document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('#na,#nb,#nr,#nt,#nv,#nd'))Draft.save()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)Draft.flush()});
@@ -3652,7 +3667,7 @@ function savePlan(mode){if(Up.pending.size){waitUp().then(()=>savePlan(mode));re
  if(sinTexto.length){$('#nm').textContent='La actividad '+sinTexto.map(a=>a.i+1).join(', ')+' tiene foto pero le falta la descripción. Escríbela (la foto sola no crea la actividad).';sinTexto[0].el.scrollIntoView({behavior:'smooth',block:'center'});sinTexto[0].el.focus({preventScroll:true});return}
  if(bad){$('#nm').textContent='Falta completar '+bad+' campo'+(bad>1?'s':'')+' obligatorio'+(bad>1?'s':'')+' (marcados en rojo).';return}
  const isInv=invLike(me.role)||$('#nt').value==='Inventarios',ni=(($('#ninv')||{}).value||'').trim();if(isInv&&!/^\d+$/.test(ni)){const e=$('#ninv');if(e){e.classList.add('bad');e.scrollIntoView({behavior:'smooth',block:'center'});e.focus({preventScroll:true})}$('#nm').textContent='Escribe el número de inventario (solo números, sin espacios ni puntos). Es obligatorio en los planes de Inventarios.';return}
- if(window.__crPlan)return;window.__crPlan=1;seqSync(($('#nv').value||today()).slice(0,4)).then(ok=>{if(!ok){window.__crPlan=0;toast('No se pudo reservar el número del plan. Revisa tu conexión e inténtalo de nuevo (lo que escribiste sigue aquí).');return}try{createPlan({invNum:isInv?ni:'',region:$('#nr').value,branch:br.value,type:invLike(me.role)?'Inventarios':$('#nt').value,visit:$('#nv').value||today(),deadline:$('#nd').value||today(),resumen:(($('#nrs')||{}).value||'').trim(),val:invLike(me.role)&&mode==='validar',acts});Draft.drop();view='plans';cur=null;render()}finally{window.__crPlan=0}})}
+ if(window.__crPlan)return;window.__crPlan=1;seqSync(($('#nv').value||today()).slice(0,4)).then(ok=>{if(!ok){window.__crPlan=0;toast('No se pudo reservar el número del plan. Revisa tu conexión e inténtalo de nuevo (lo que escribiste sigue aquí).');return}const bd=Draft.read();try{createPlan({bid:bd&&bd.bid,invNum:isInv?ni:'',region:$('#nr').value,branch:br.value,type:invLike(me.role)?'Inventarios':$('#nt').value,visit:$('#nv').value||today(),deadline:$('#nd').value||today(),resumen:(($('#nrs')||{}).value||'').trim(),val:invLike(me.role)&&mode==='validar',acts});Draft.cerrar();view='plans';cur=null;render()}finally{window.__crPlan=0}})}
 function exportDb(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='planes_respaldo_'+today()+'.json';a.click()}
 async function importDb(f){if(!f)return;try{const j=JSON.parse(await f.text());if(j.schema!==1||!Array.isArray(j.plans))throw 0;if(!confirm('Esto reemplaza los datos actuales. ¿Continuar?'))return;db=j;save();logout()}catch(e){alert('El archivo no es un respaldo válido.')}}
 function resetDb(){if(confirm('Se borran planes y notificaciones de prueba.'+(ADAPTER!==Local?' OJO: como estás conectado a la nube, se borran en TODOS los equipos.':'')+' ¿Continuar?')){db=seed();save();logout()}}
@@ -4323,9 +4338,9 @@ async function arqPrint(){const d=ARQ.d,det=ARQ.det||{};if(d.estado!=='completo'
 /* prepara la hoja carta del arqueo para imprimir y la quita al terminar */
 function arqHoja(d,det){arqFn({action:'pdf',folio:d.folio,version:d.version});
  const div=document.createElement('div');div.id='arqPdf';div.innerHTML=arqSheet(d,det.firmas||[],det.dep||[],false,true);document.body.appendChild(div);document.body.classList.add('arq-printing');
- const s=div.firstElementChild,H=(279.4-16)/25.4*96;/* v712 · se mide visible (oculta medía 0 y con observaciones + depósito salía una segunda hoja) */div.style.cssText='display:block;position:absolute;left:0;top:0;visibility:hidden;width:'+(215.9-16)/25.4*96+'px';s.style.minHeight='0';const h=s.offsetHeight;div.style.cssText='';/* todo el arqueo al 90 % (Carlos); menos solo si no cabe en una hoja */s.style.zoom=Math.min(.9,(H-4)/h);
+ const s=div.firstElementChild,H=(279.4-16)/25.4*96;/* v714 · se mide visible (oculta medía 0 y con observaciones + depósito salía una segunda hoja) */div.style.cssText='display:block;position:absolute;left:0;top:0;visibility:hidden;width:'+(215.9-16)/25.4*96+'px';s.style.minHeight='0';const h=s.offsetHeight;div.style.cssText='';/* todo el arqueo al 90 % (Carlos); menos solo si no cabe en una hoja */s.style.zoom=Math.min(.9,(H-4)/h);
  const done=()=>{document.body.classList.remove('arq-printing');div.remove();removeEventListener('afterprint',done)};addEventListener('afterprint',done)}
-/* v712 · Ctrl+P (o ⌘P) con un arqueo abierto imprime la misma hoja que el botón; si imprimen desde el menú del navegador, también */
+/* v714 · Ctrl+P (o ⌘P) con un arqueo abierto imprime la misma hoja que el botón; si imprimen desde el menú del navegador, también */
 document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||String(e.key).toLowerCase()!=='p'||!me||view!=='arqueos'||!ARQ.d)return;e.preventDefault();if(!e.repeat&&!document.body.classList.contains('arq-printing'))arqPrint()},true);
 addEventListener('beforeprint',()=>{if(me&&view==='arqueos'&&ARQ.d&&ARQ.d.estado==='completo'&&!document.body.classList.contains('arq-printing'))arqHoja(ARQ.d,ARQ.det||{})});
 async function arqCorr(){const d=ARQ.d;if(ARQ.busy)return;ARQ.busy=true;toast('Creando corrección…');/* v684 · sin ventana de motivo (Carlos): los cambios se detallan solos al guardar */const r=await arqFn({action:'correccion',folio:d.folio,version:d.version,motivo:'Corrección (ver cambios realizados)'});ARQ.busy=false;if(r.ok)ARQ.corrBase={folio:d.folio,version:d.version,data:JSON.parse(JSON.stringify(d.data)),fondo:Number(d.fondo)};if(!r.ok){toast(r.error||'No se pudo crear la corrección');return}toast('Corrección creada');await arqLoad();const n=ARQ.list.find(x=>x.folio===r.folio&&x.version===r.version);if(n)await arqOpen(n.folio,n.version);else arqClose()}
