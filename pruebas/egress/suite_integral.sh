@@ -17,6 +17,10 @@ run arqueos node arqueos_test.cjs --root $R --out $T/a.json $X --caps "$C"
 run guardado_parcial node parcial_test.cjs --root $R --out $T/p.json $X --caps "$C"
 run informe_enviado node informe_enviado_test.cjs --root $R
 run evidencias_region node evidencias_region_test.cjs --root $R
+run region_selector node ../rutas/region_test.cjs
+run borrador_publicado node ../sistegua/borrador_test.cjs
+run rutas_pantalla node ../rutas/prueba.cjs
+run rutas_sql ../rutas/test_rutas_sql.sh
 for m in cors nocors exp; do run descarga_$m node descarga_test.cjs --root $R --out $T/d.json --od $m --directo $X --caps "$C"; done
 for m in cors nocors mid; do run subida_$m node subida_test.cjs --root $R --out $T/s.json --od $m $X --caps "$C"; done
 run descarga_apagada node descarga_test.cjs --root $R --out $T/d.json --odoff $X --caps "$C"
@@ -38,6 +42,12 @@ run creador_restaurantes ../creador/test_creador_interfaz.sh
 run creador_grupos_interfaz ../creador/test_grupos_interfaz.sh
 run creador_pisos ../creador/test_creador_pisos.sh
 run creador_hotel node ../creador/interfaz/hotel.cjs
+run pos_sql ../pos/test_pos_p00_p02.sh
+run pos_auto ../pos/test_pos_auto.sh
+run pos_p03 ../pos/test_pos_p03.sh
+run pos_fel ../pos/test_pos_fel.sh
+run pos_pantalla ../pos/test_pos_interfaz.sh
+run pos_apps node ../pos/apps_mosaico.cjs
 run aviso_actualizar node ../actualizar/prueba.cjs
 run cache_movil node cache_test.cjs --root $R --out $T/c.json --cache true --movil $X --caps "$C"
 [ $fall = 0 ] && echo "SUITE INTEGRAL OK" || echo "SUITE INTEGRAL CON FALLOS"; exit $fall

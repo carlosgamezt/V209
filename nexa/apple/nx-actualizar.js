@@ -1,4 +1,4 @@
-/* NEXA · v677 · Aviso «Nueva versión» en Hotel, Restaurantes, Pisos y Herrería (Planes de Acción tiene el suyo en index.html, con la misma lógica).
+/* NEXA · v677 · Aviso «Nueva versión» en Hotel, Restaurantes, Pisos, Herrería y POS (Planes de Acción tiene el suyo en index.html, con la misma lógica).
    - La versión de esta pantalla viene en <meta name="nx-ver"> (el flujo «Publicar Nexa» la sella al publicar, igual que version.json).
    - Revisa version.json (archivo estático, sin caché). Cero consultas a Supabase.
    - «Actualizar ahora» lleva SIEMPRE a la última versión publicada (aunque haya muchas en medio): antes de recargar confirma
