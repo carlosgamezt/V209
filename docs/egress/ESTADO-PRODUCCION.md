@@ -15,6 +15,12 @@ Aplicado mediante el flujo «Publicar Supabase (SQL y funciones)» (archivos de 
 - **Otras apps:** `nexa/apple/nx-actualizar.js` (Hotel, Restaurantes, Pisos, Herrería) con `<meta name="nx-ver">` que «Publicar Nexa» sella con la versión de `index.html`; no se actualizan solas (solo al tocar). `nx-volver.js` muestra la versión de la pantalla abierta. Cero consultas a Supabase.
 - **Pruebas:** `pruebas/actualizar/prueba.cjs` (en la suite integral).
 
+## v719 — Hotel: fallas halladas con 4 celulares simulados (25-dic-2026, rama `claude/project-thread-fhygdm`, sin publicar)
+- Al reservar para hoy se avisa si el huésped anterior sigue en la habitación («Sale hoy: …» / «Aún no sale: …»; no se bloquea, porque la habitación queda libre tras el check-out); Inicio ya no dice «habitación lista» en ese caso.
+- La etiqueta del check-in muestra la habitación que se entrega («104 Doble · cambio, era 103»). «Marcar lista» y el monto de Caja → Movimientos quedan fijos a la derecha en el teléfono. Las ventanas nuevas abren arriba.
+- SIMULADO: `pruebas/hotel/interfaz/celulares_v719.cjs` (4 teléfonos, claro y oscuro) en verde; con v717 falla. Sin cambios en Supabase. Va después de la v718 (PR #190).
+- Pendiente: decisión de Carlos sobre el anticipo de 30 % que viene lleno. Siguiente paso exacto: su autorización para publicar.
+
 ## Pruebas finales previas a v515 (locales, sobre el código publicado)
 Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y con E1+E3; recuperación de Realtime 6/6; caché, Arqueos (con/sin E1 y con alias JSON rechazado), descarga (OneDrive apagado por omisión = 23.3 MB como v513; encendido = 0), guardado parcial con/sin E3; SQL 29, RLS reales 15, SQL automáticos 16 — todo verde.
 ## NEXA Mesa — app Restaurantes con factura FEL (4/10-dic-2026, rama `claude/project-thread-2hf8nt`, PR #32)

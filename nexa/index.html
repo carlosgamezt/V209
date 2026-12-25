@@ -2435,7 +2435,7 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v713 · Nuevo plan: el borrador de un plan ya publicado desde otro equipo ya no vuelve a salir (ver Draft.pub). Sin SQL ni consultas nuevas. */
 /* v716 · Arqueos: Ctrl+P imprime la misma hoja que el botón «Imprimir / PDF definitivo»; observaciones debajo de los nombres y la hoja impresa al 90 %. */
 /* v717 · «Actualizar» lleva directo a la ÚLTIMA versión publicada (aunque haya varias seguidas) y el aviso no vuelve con la misma; aviso también en Hotel, Restaurantes, Pisos, Herrería y POS (apple/nx-actualizar.js). Sin consultas a Supabase. */
-const APP_VER='v717';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+const APP_VER='v719';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
