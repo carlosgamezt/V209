@@ -54,7 +54,11 @@ h2{font-size:24px;margin:22px 0 10px}
 .Acción{background:#e0eaff;color:#4654F5}.Faltan{background:#ffe9d6;color:#c2410c}.Listo{background:#cffafe;color:#0e7490}
 .emsg{display:none;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;border-radius:10px;padding:10px 12px;margin:8px 0;font-weight:600;font-size:14px}.emsg.on{display:block}.miss{outline:2px solid var(--bad);outline-offset:3px;border-radius:12px}
 .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:8px;margin-top:10px}.bchip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:6px 8px 6px 12px;background:#fff}.bchip .nm{flex:1;min-width:0}.bchip b{display:block;font-size:13.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bchip small{display:block;color:var(--mut);font-size:12px;line-height:1.2}.bchip button{padding:5px 11px;font-size:12px;border-radius:9px}.bedit{grid-column:1/-1;border:1px solid var(--pri);border-radius:14px;padding:12px;background:var(--soft)}.tb.cmp th{padding:8px 10px}.tb.cmp td{padding:6px 10px;font-size:13.5px}.tb.cmp button{padding:5px 11px;font-size:12px;border-radius:9px}.tb.cmp input{padding:6px 10px}
-.an{min-width:28px;font-size:16px;color:var(--pri)}.actc{scroll-margin-top:84px}.hl{outline:3px solid var(--pri);outline-offset:3px;border-radius:20px;transition:outline-color .4s}
+.an{min-width:28px;font-size:16px;color:var(--pri)}
+/* v718 · Nuevo plan: la casilla de la actividad crece con el texto; en teléfono ocupa todo el ancho */
+#na .at{flex:3;min-width:0;resize:none;overflow:hidden;line-height:1.4;overflow-wrap:anywhere;field-sizing:content}
+@media(max-width:600px){#na .arow>.row:first-child .an{flex:1}#na .at{order:3;flex:1 0 100%}}
+.actc{scroll-margin-top:84px}.hl{outline:3px solid var(--pri);outline-offset:3px;border-radius:20px;transition:outline-color .4s}
 .dgrid{display:grid;gap:16px;margin:16px 0}.dg4{grid-template-columns:repeat(4,1fr)}.dg21{grid-template-columns:2fr 1fr}
 @media(max-width:1000px){.dg4{grid-template-columns:repeat(2,1fr)}.dg21{grid-template-columns:1fr}}@media(max-width:560px){.dg4{grid-template-columns:repeat(2,1fr)}.kc .v{font-size:26px}.kc.sm .v{font-size:20px}}
 .dgfr{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:8px 10px;align-items:end}.dgf{min-width:0}.dgf label{margin-top:0}.dgf select{font-size:12.5px;padding:6px 8px}.dgf label{font-size:11px}
@@ -2587,7 +2591,7 @@ addEventListener('focusout',()=>setTimeout(()=>{if(pendR&&!isEd()){pendR=false;i
 /* FOTOS Y ACCIONES DE SERVIDOR: la app solo habla con la función de Supabase, siempre con la sesión de quien está dentro. */
 const PA_FN='super-api';
 const PhotoCloud={memo:{},warned:false,
- async call(b,retry){try{const c=Supa.cfg();let tk=c.key;try{const s=await Supa.session();if(s)tk=s.access_token}catch(e){}const r=await fetch(c.url+'/functions/v1/'+PA_FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:c.key,Authorization:'Bearer '+tk},body:JSON.stringify(b)});const j=await r.json();if(r.status===401||(j&&j.error==='Inicia sesión para continuar')){try{nxLog('función '+(b&&b.action||'?')+': 401 '+(j&&j.error||'')+(retry?' (reintento)':''))}catch(x){}if(!retry&&Supa.sb){try{const{data,error}=await Supa.sb.auth.refreshSession();if(!error&&data&&data.session)return await this.call(b,1)}catch(e){}}PhotoCloud.expiredFlag=true;sessionExpired();j.expired=true}return j}catch(e){return{ok:false,error:'No se pudo contactar el servidor ('+(e.message||e)+')'}}},
+ async call(b,retry){try{const c=Supa.cfg();let tk=c.key;try{const s=await Supa.session();if(s)tk=s.access_token}catch(e){}const r=await fetch(c.url+'/functions/v1/'+PA_FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:c.key,Authorization:'Bearer '+tk},body:JSON.stringify(b)});const j=await r.json();if(r.status===401||(j&&j.error==='Inicia sesión para continuar')){try{nxLog('función '+(b&&b.action||'?')+': 401 '+(j&&j.error||'')+(retry?' (reintento)':''))}catch(x){}if(!retry&&Supa.sb){try{const{data,error}=await Supa.sb.auth.refreshSession();if(!error&&data&&data.session)return await this.call(b,1)}catch(e){}}PhotoCloud.expiredFlag=true;sessionExpired();j.expired=true}return j}catch(e){return{ok:false,red:1,error:'No se pudo contactar el servidor ('+(e.message||e)+')'}}},
  async url(name){const m=this.memo[name];if(m&&Date.now()<m.exp)return m.url;const j=await this.call({action:'get',name});if(j.ok&&j.url){this.memo[name]={url:j.url,exp:Date.now()+40*60000};this.last=null;return j.url}this.last={name,err:j.ok?(j.exists?'OneDrive tiene el archivo pero no pudo entregarlo (revisa la función super-api)':'ese archivo NO existe en OneDrive'):(j.error||'sin respuesta')};return null},
  async status(){return this.call({action:'status'})}};
 const Fn=PhotoCloud;
@@ -2766,10 +2770,20 @@ function busy(msg){const o=document.createElement('div');o.className='ov';o.inne
 async function putOriginal(k,f,say,prog){const x=origExt(f);
  if(f.size>MAXORIG){toast('La foto original pesa más de 60 MB: se guardó solo una versión reducida.');return null}
  if(!Supa.on||!me){try{const u=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ko(r.error);r.readAsDataURL(f)});await _lp(k+'~orig',u);return{o:1,x}}catch(e){return null}}
- try{if(await odPutBlob(origName(k,x),f,say,prog))return{o:1,x};const b=await Fn.call({action:'put_begin',name:origName(k,x),size:f.size});if(!b.ok)throw new Error(b.error||'no se pudo abrir la carga');
-  const ch=b.chunk||OCHUNK,n=Math.ceil(f.size/ch);
-  for(let i=0;i<n;i++){say&&say('Subiendo la foto en alta resolución… '+(i+1)+' de '+n);const off=i*ch,buf=new Uint8Array(await f.slice(off,Math.min(off+ch,f.size)).arrayBuffer()),r=await Fn.call({action:'put_chunk',uploadUrl:b.uploadUrl,start:off,total:f.size,data:bytesToB64(buf)});if(!r.ok)throw new Error(r.error||'falló un tramo');prog&&prog((i+1)/n)}
-  return{o:1,x}}catch(e){if(!PhotoCloud.expiredFlag)toast('No se pudo subir la foto original ('+(e.message||e)+'). Se guardó una versión reducida.');return null}}
+ /* v718: un corte de señal (o abrir la cámara para la siguiente foto) ya no descarta la original: cada tramo se reintenta, si el servidor falla se abre otra carga, y si sigue sin señal devuelve {red:1} y la foto queda en cola (Up.luego). */
+ let err='';
+ for(let v=0;v<3;v++){if(v){await upEspera(2000*v);try{const g=await _lg(k+'~src');if(g instanceof Blob)f=g}catch(e){}}
+  try{if(await odPutBlob(origName(k,x),f,say,prog))return{o:1,x};const b=await fnRed({action:'put_begin',name:origName(k,x),size:f.size});if(!b.ok)throw b;
+   const ch=b.chunk||OCHUNK,n=Math.ceil(f.size/ch);
+   for(let i=0;i<n;i++){say&&say('Subiendo la foto en alta resolución… '+(i+1)+' de '+n);const off=i*ch,buf=new Uint8Array(await f.slice(off,Math.min(off+ch,f.size)).arrayBuffer()),r=await fnRed({action:'put_chunk',uploadUrl:b.uploadUrl,start:off,total:f.size,data:bytesToB64(buf)});if(!r.ok)throw r;prog&&prog((i+1)/n)}
+   return{o:1,x}}
+  catch(e){err=String(e&&(e.error||e.message)||e||'error');try{nxLog('foto original, intento '+(v+1)+': '+err)}catch(_){}
+   if(PhotoCloud.expiredFlag)return null;if(e&&e.red)return{red:1};if(e&&e.denied)break}}
+ toast('No se pudo subir la foto original ('+err+'). Se guardó una versión reducida.');return null}
+/* Espera antes de reintentar; sin señal, hasta que vuelva (máximo 15 s). */
+async function upEspera(ms){if(navigator.onLine===false)await new Promise(r=>{const f=()=>{clearTimeout(t);removeEventListener('online',f);r()},t=setTimeout(f,15000);addEventListener('online',f)});await new Promise(r=>setTimeout(r,ms))}
+/* Llama a la función y repite solo si no hubo respuesta (corte de red). */
+async function fnRed(b){let j=await Fn.call(b);for(const ms of [1500,4000]){if(j.ok||!j.red)break;await upEspera(ms);j=await Fn.call(b)}return j}
 /* FOTOS RÁPIDAS (v198): la foto aparece al instante (se guarda en este equipo) y sube a OneDrive en segundo plano */
 async function shrinkBoth(f){const b=await createImageBitmap(f);const mk=(src,sw,sh,m)=>{const z=Math.min(1,m/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.round(sw*z);c.height=Math.round(sh*z);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c};
  const big=mk(b,b.width,b.height,1280),sm=mk(big,big.width,big.height,480);if(b.close)b.close();return{full:big.toDataURL('image/jpeg',.7),t:sm.toDataURL('image/jpeg',.72)}}
@@ -2779,7 +2793,7 @@ const Up={pending:new Map(),
  prog:new Map(),total:0,doneN:0,
  setp(k,v){Up.prog.set(k,v);Up.ui()},
  pct(){if(!Up.total)return 100;let a=Up.doneN;Up.prog.forEach(v=>a+=v);return Math.min(99,Math.round(a/Up.total*100))},
- ui(){let e=document.getElementById('upbadge');const n=Up.pending.size;if(Up.hold||document.querySelector('.ov')){if(e)e.remove();return}
+ ui(){let e=document.getElementById('upbadge');const n=Up.pending.size;if((!n&&Up.esp)||Up.hold||document.querySelector('.ov')){if(e)e.remove();return}
   if(!n){if(Up.flash&&!(e&&e.dataset.ok)){Up.flash=0;if(!e){e=document.createElement('div');e.id='upbadge';e.style.cssText='position:fixed;left:10px;bottom:10px;z-index:90;pointer-events:none;opacity:.94;background:#1e293b;color:#fff;border-radius:18px;padding:5px 12px 5px 6px;display:flex;gap:10px;align-items:center;font:600 13px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25)';document.body.appendChild(e)}e.dataset.ok=1;e.innerHTML='<div style="font-size:22px">✅</div><div>Fotos subidas<br><small style="font-weight:400">Todo listo</small></div>';e.style.background='#166534';setTimeout(()=>{if(!Up.pending.size&&e.isConnected)e.remove()},2500)}return}
   if(!e||e.dataset.ok){if(e)e.remove();e=document.createElement('div');e.id='upbadge';e.style.cssText='position:fixed;left:10px;bottom:10px;z-index:90;pointer-events:none;opacity:.94;background:#1e293b;color:#fff;border-radius:18px;padding:5px 12px 5px 6px;display:flex;gap:10px;align-items:center;font:600 13px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25)';document.body.appendChild(e)}
   const p=Up.pct(),C=100.5;
@@ -2788,13 +2802,17 @@ const Up={pending:new Map(),
   const d=document.createElement('div');d.style.cssText='position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:120;background:#fef2f2;border:2px solid #dc2626;color:#7f1d1d;border-radius:12px;padding:14px 18px;max-width:min(92vw,560px);font:600 14px system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.25)';
   d.innerHTML='⚠️ Una foto NO se subió a OneDrive y otras personas no la verán grande.<br><small style="font-weight:400">Motivo: '+esc(msg)+'</small><br><button style="margin-top:8px" onclick="this.parentNode.remove()">Entendido</button>';document.body.appendChild(d)},
  async run(k,f){const cloud=Supa.on&&me;Up.setp(k,.02);
-  if(cloud){const full=await _lg(k);if(full){let j=null;{const bl=ouOn()?dataUrlBlob(full):null;if(bl&&await odPutBlob(Supa.path(k),bl))j={ok:true}}if(!j)j=await PhotoCloud.call({action:'put',name:Supa.path(k),data:full});if(!j.ok){await new Promise(r=>setTimeout(r,1200));j=await PhotoCloud.call({action:'put',name:Supa.path(k),data:full})}if(!j.ok){if(j.expired)throw new Error('SESION');Up.fail(k,j.error||'sin respuesta')}}}
-  Up.setp(k,.15);const o=await putOriginal(k,f,()=>{},v=>Up.setp(k,.15+.85*v));if(!o){if(PhotoCloud.expiredFlag)throw new Error('SESION');fixFlag(k,1)}},
+  if(cloud){const full=await _lg(k);if(full){let j=null;{const bl=ouOn()?dataUrlBlob(full):null;if(bl&&await odPutBlob(Supa.path(k),bl))j={ok:true}}if(!j)j=await fnRed({action:'put',name:Supa.path(k),data:full});if(!j.ok&&!j.red&&!j.expired){await new Promise(r=>setTimeout(r,1200));j=await fnRed({action:'put',name:Supa.path(k),data:full})}if(!j.ok){if(j.expired)throw new Error('SESION');if(j.red)throw new Error('RED');Up.fail(k,j.error||'sin respuesta')}}}
+  Up.setp(k,.15);const o=await putOriginal(k,f,()=>{},v=>Up.setp(k,.15+.85*v));if(o&&o.red)throw new Error('RED');if(!o){if(PhotoCloud.expiredFlag)throw new Error('SESION');fixFlag(k,1)}},
  start(k,f){if(Up.pending.has(k))return;const l=Up.q();if(!l.includes(k)){l.push(k);Up.setq(l)}
-  Up.total++;let keep=false;const p=Up.run(k,f).catch(e=>{if(e&&e.message==='SESION')keep=true;else Up.fail(k,e&&e.message||String(e))}).finally(()=>{Up.pending.delete(k);Up.prog.delete(k);Up.doneN++;if(!Up.pending.size){Up.total=0;Up.doneN=0;Up.flash=1}if(!keep){Up.setq(Up.q().filter(x=>x!==k));try{indexedDBdel(k+'~src')}catch(e){}}Up.ui()});Up.pending.set(k,p);Up.ui()},
+  Up.total++;let keep=false;const p=Up.run(k,f).catch(async e=>{if(e&&e.message==='SESION')keep=true;else if(e&&e.message==='RED'){let g=null;try{g=await _lg(k+'~src')}catch(_){}if(g instanceof Blob){keep=true;Up.luego()}else{fixFlag(k,1);Up.fail(k,'sin conexión con el servidor')}}else Up.fail(k,e&&e.message||String(e))}).finally(()=>{Up.pending.delete(k);Up.prog.delete(k);Up.doneN++;if(!Up.pending.size){Up.total=0;Up.doneN=0;Up.flash=Up.esp?0:1}if(!keep){Up.ms=0;Up.setq(Up.q().filter(x=>x!==k));try{indexedDBdel(k+'~src')}catch(e){}}Up.ui()});Up.pending.set(k,p);Up.ui()},
+ /* Sin señal: la foto queda guardada en este equipo y en cola; se reintenta al volver la señal, al volver a la app o cada cierto tiempo (30 s a 5 min). */
+ esp:false,ms:0,tm:0,luego(){if(!Up.esp)toast('Se cortó la señal. La foto quedó guardada en este equipo y se subirá sola cuando vuelva.');Up.esp=true;Up.ms=Math.min((Up.ms||15000)*2,300000);clearTimeout(Up.tm);Up.tm=setTimeout(Up.otra,Up.ms)},
+ otra(){if(!Up.esp)return;clearTimeout(Up.tm);if(!Supa.on||!me||Up.pending.size||document.hidden||navigator.onLine===false){Up.tm=setTimeout(Up.otra,30000);return}Up.esp=false;Up.resumed=false;return Up.resume()},
  whenDone(){return Promise.allSettled([...Up.pending.values()])},
  async resume(){if(Up.resumed||!Supa.on||!me)return;Up.resumed=true;PhotoCloud.expiredFlag=false;for(const k of Up.q()){try{const f=await _lg(k+'~src');if(f instanceof Blob)Up.start(k,f);else Up.setq(Up.q().filter(x=>x!==k))}catch(e){}}}
 };
+addEventListener('online',()=>Up.otra());document.addEventListener('visibilitychange',()=>{if(!document.hidden)Up.otra()});
 async function waitUp(){if(!Up.pending.size)return;Up.hold=true;Up.ui();const w=busy('Terminando de subir las fotos… 0%');const card=document.querySelector('.ov:last-of-type .card')||document.querySelector('.ov .card');
  if(card)card.insertAdjacentHTML('beforeend','<div style="height:12px;background:#e2e8f0;border-radius:99px;margin-top:14px;overflow:hidden"><div id="bzbar" style="height:100%;width:0;background:#4654F5;border-radius:99px;transition:width .3s"></div></div><small style="color:#64748b">No cierres la página</small>');
  const t=setInterval(()=>{const p=Up.pct();w.say('Terminando de subir las fotos… '+p+'%');const b=document.getElementById('bzbar');if(b)b.style.width=p+'%'},200);
@@ -2806,7 +2824,7 @@ function sessionExpired(){if(window.__sx||!Supa.on||!me)return;window.__sx=1;
  document.body.appendChild(o);
  o.querySelector('#sxb').onclick=async()=>{window.__lo=1;LOGIN_ERR='Tu sesión venció. Entra de nuevo con tu usuario y contraseña.';window.__sx=0;o.remove();try{await Supa.sb.auth.signOut({scope:'local'})}catch(e){}nxSinSesion();
   if(me){try{Supa.cleanup()}catch(e){}me=null;db=null;view='dash';cur=null;pnOpen=false;render()}}}
-function fixFlag(k,save_){let ch=false;try{db.plans.forEach(p=>p.acts.forEach(a=>['ev','ref'].forEach(w=>{if(a[w]&&a[w].k===k&&a[w].o){delete a[w].o;delete a[w].x;ch=true}})))}catch(e){}if(ch)save()}
+function fixFlag(k,save_){let ch=false;try{document.querySelectorAll('#na .arow').forEach(r=>{if(r._ph&&r._ph.k===k&&r._ph.o){delete r._ph.o;delete r._ph.x;Draft.save()}})}catch(e){}try{db.plans.forEach(p=>p.acts.forEach(a=>['ev','ref'].forEach(w=>{if(a[w]&&a[w].k===k&&a[w].o){delete a[w].o;delete a[w].x;ch=true}})))}catch(e){}if(ch)save()}
 async function indexedDBdel(key){try{const d=await Photos.open();d.transaction('p','readwrite').objectStore('p').delete(key)}catch(e){}}
 async function procPhoto(f,pre){const k=pre+'#'+Date.now(),{full,t}=await shrinkBoth(f);await _lp(k,full);const ph={k,t};try{TH.put(k,t)}catch(e){}
  if(f.size>MAXORIG){toast('La foto original pesa más de 60 MB: se guardó solo una versión reducida.')}else{ph.o=1;ph.x=origExt(f);try{await _lp(k+'~src',f)}catch(e){}}
@@ -3652,7 +3670,7 @@ window.addEventListener('pagehide',()=>Draft.flush());
 
 function delAct(btn){const r=btn.closest('.arow'),rows=document.querySelectorAll('#na .arow'),at=r.querySelector('.at');
  if((at.value.trim()||r._ph)&&!confirm('¿Eliminar esta actividad?'))return;
- if(rows.length<=1){at.value='';r._ph=null;r.querySelector('.pv').innerHTML=''}
+ if(rows.length<=1){at.value='';atFit(at);r._ph=null;r.querySelector('.pv').innerHTML=''}
  else{r.remove();document.querySelectorAll('#na .arow').forEach((x,i)=>{x.querySelector('.an').textContent=(i+1)+'.';x.querySelector('.at').placeholder='Descripción de la actividad '+(i+1);if(x._ph)x.querySelector('.pv').innerHTML=thumb(x._ph,'Antes',x.querySelector('.at').value,i+1)})}
  Draft.save()}
 const encOf=(r,b)=>(db['enc_'+r]||{})[b]||((db.cfg&&db.cfg.enc)||{})[r+'|'+b]||'';
@@ -3660,7 +3678,15 @@ const encCard=()=>{if(!['admin','supervisor'].includes(me.role))return'';const r
 function encSave(){if(!['admin','supervisor'].includes(me.role))return;const by={};document.querySelectorAll('.encin').forEach(i=>{const[r,b]=i.dataset.k.split('|');if(me.role!=='admin'&&r!==me.region)return;by[r]=by[r]||{...(db['enc_'+r]||{})};const v=i.value.trim();if(v)by[r][b]=v;else delete by[r][b]});Object.keys(by).forEach(r=>{db['enc_'+r]=by[r]});save();toast('Encargados guardados')}
 function encEdit(id,i){const p=db.plans.find(x=>x.id===id);if(!p||!canEditPlan(p))return;const a=p.acts[i];const v=prompt('Encargado de la actividad '+(i+1),a.enc||'');if(v===null)return;a.enc=v.trim();save();render()}
 function encFill(){const r=$('#nr')?$('#nr').value:'',b=$('#nb')?$('#nb').value:'';document.querySelectorAll('#na .ae').forEach(e=>{if(!e.dataset.m)e.value=encOf(r,b)})}
-const addAct=foco=>{const n=document.querySelectorAll('#na .arow').length+1;$('#na').insertAdjacentHTML('beforeend',`<div class="arow card"><div class="row"><b class="an">${n}.</b><input class="at" placeholder="Descripción de la actividad ${n}" style="flex:3"><button type="button" class="sec" title="Eliminar esta actividad" onclick="delAct(this)" style="flex:0 0 auto;width:auto;padding:8px 12px">🗑 Eliminar</button></div><label>Foto de referencia (antes), opcional</label>${picker('refPick(this,@)')}<div class="pv"></div><label>Encargado</label><input class="ae" value="${esc(encOf(($('#nr')||{}).value,($('#nb')||{}).value))}" oninput="this.dataset.m=1" placeholder="Nombre del encargado"></div>`);if(foco){const r=document.querySelectorAll('#na .arow'),l=r[r.length-1];l.scrollIntoView({behavior:'smooth',block:'center'});l.querySelector('.at').focus({preventScroll:true})}};
+const addAct=foco=>{const n=document.querySelectorAll('#na .arow').length+1;$('#na').insertAdjacentHTML('beforeend',`<div class="arow card"><div class="row"><b class="an">${n}.</b><textarea class="at" rows="1" placeholder="Descripción de la actividad ${n}"></textarea><button type="button" class="sec" title="Eliminar esta actividad" onclick="delAct(this)" style="flex:0 0 auto;width:auto;padding:8px 12px">🗑 Eliminar</button></div><label>Foto de referencia (antes), opcional</label>${picker('refPick(this,@)')}<div class="pv"></div><label>Encargado</label><input class="ae" value="${esc(encOf(($('#nr')||{}).value,($('#nb')||{}).value))}" oninput="this.dataset.m=1" placeholder="Nombre del encargado"></div>`);if(foco){const r=document.querySelectorAll('#na .arow'),l=r[r.length-1];l.scrollIntoView({behavior:'smooth',block:'center'});l.querySelector('.at').focus({preventScroll:true})}atFitAll()};
+/* Alto de la casilla según el texto. Los navegadores con field-sizing lo hacen solos; en los demás se mide. El texto sigue siendo de una sola línea lógica (sin saltos). */
+const AT_CSS=!!(window.CSS&&CSS.supports&&CSS.supports('field-sizing','content'));
+function atFit(e){if(AT_CSS||!e||!e.offsetParent)return;e.style.height='auto';e.style.height=(e.scrollHeight+e.offsetHeight-e.clientHeight)+'px'}
+function atFitAll(){if(!AT_CSS)requestAnimationFrame(()=>document.querySelectorAll('#na .at').forEach(atFit))}
+const esAt=e=>!!(e&&e.matches&&e.matches('#na .at'));
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&esAt(e.target))e.preventDefault()});
+document.addEventListener('input',e=>{const t=e.target;if(!esAt(t))return;if(/[\r\n]/.test(t.value)){const f=x=>x.replace(/\s*[\r\n]+\s*/g,' '),p=f(t.value.slice(0,t.selectionStart)).length;t.value=f(t.value);t.setSelectionRange(p,p)}atFit(t)},true);
+addEventListener('resize',atFitAll);
 async function refPick(inp,f){if(!f)return;const r=inp.closest('.arow'),ph=await procPhoto(f,'ref');r._ph=ph;r.querySelector('.pv').innerHTML=thumb(ph,'Antes',r.querySelector('.at').value,+(r.querySelector('.an').textContent)||0);Draft.save()}
 function savePlan(mode){if(Up.pending.size){waitUp().then(()=>savePlan(mode));return}const br=$('#nb'),rows=[...document.querySelectorAll('#na .arow')].map((r,i)=>({i,el:r.querySelector('.at'),enc:(r.querySelector('.ae')||{value:''}).value.trim(),text:r.querySelector('.at').value.trim(),ref:r._ph||null})),acts=rows.filter(a=>a.text).map(a=>({text:a.text,ref:a.ref,enc:a.enc})),sinTexto=rows.filter(a=>!a.text&&a.ref);let bad=0;
  br.classList.toggle('bad',!br.value);if(!br.value)bad++;if(!acts.length&&!sinTexto.length){$('#na .at').classList.add('bad');bad++}
