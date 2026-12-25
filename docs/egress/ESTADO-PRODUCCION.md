@@ -19,7 +19,7 @@ Aplicado mediante el flujo «Publicar Supabase (SQL y funciones)» (archivos de 
 - Al reservar para hoy se avisa si el huésped anterior sigue en la habitación («Sale hoy: …» / «Aún no sale: …»; no se bloquea, porque la habitación queda libre tras el check-out); Inicio ya no dice «habitación lista» en ese caso.
 - La etiqueta del check-in muestra la habitación que se entrega («104 Doble · cambio, era 103»). «Marcar lista» y el monto de Caja → Movimientos quedan fijos a la derecha en el teléfono. Las ventanas nuevas abren arriba.
 - SIMULADO: `pruebas/hotel/interfaz/celulares_v719.cjs` (4 teléfonos, claro y oscuro) en verde; con v717 falla. Sin cambios en Supabase. Va después de la v718 (PR #190).
-- Pendiente: decisión de Carlos sobre el anticipo de 30 % que viene lleno. Siguiente paso exacto: su autorización para publicar.
+- Anticipo: empieza vacío también en la ventana «Nueva reservación» y en grupos (Carlos, 25-dic: «Vacío, se escribe si pagó»); los botones 30 % y Todo siguen. Siguiente paso exacto: su autorización para publicar.
 
 ## Pruebas finales previas a v515 (locales, sobre el código publicado)
 Funcional 5 roles × vistas (PC y teléfono) idéntico a v512 con base actual y con E1+E3; recuperación de Realtime 6/6; caché, Arqueos (con/sin E1 y con alias JSON rechazado), descarga (OneDrive apagado por omisión = 23.3 MB como v513; encendido = 0), guardado parcial con/sin E3; SQL 29, RLS reales 15, SQL automáticos 16 — todo verde.

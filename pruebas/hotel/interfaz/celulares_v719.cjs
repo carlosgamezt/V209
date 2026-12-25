@@ -1,7 +1,7 @@
 /* Hotel v719 · fallas halladas con 4 celulares simulados (25-dic-2026):
    1) al reservar para hoy se avisa si el huésped anterior sigue en la habitación; 2) Inicio no dice «habitación lista» si está ocupada;
    3) la etiqueta del check-in muestra la habitación que se entrega; 4) última columna siempre visible en Limpieza y Caja → Movimientos;
-   5) la ventana de la estadía abre arriba.   Uso: node pruebas/hotel/interfaz/celulares_v719.cjs [carpeta-capturas] */
+   5) la ventana de la estadía abre arriba; 6) el anticipo empieza vacío (Carlos 25-dic).   Uso: node pruebas/hotel/interfaz/celulares_v719.cjs [carpeta-capturas] */
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium, devices } = require('playwright');
 const ROOT = path.resolve(process.env.NEXA_ROOT || path.join(__dirname, '../../../nexa')), CAP = process.argv[2];
 let fallos = 0; const ok = (c, m) => { if (!c) { fallos++; console.log('FALLO ' + m) } else console.log('OK    ' + m) };
@@ -24,6 +24,9 @@ const EQ = [['Moto G4', 'light'], ['Galaxy S24', 'light'], ['Pixel 8', 'light'],
     const bt = p.locator(`#dlg [data-rphab="${e.h}"], #resPanel [data-rphab="${e.h}"]`).first();
     ok(new RegExp('Sale hoy: ' + e.nom).test(await bt.innerText()), `${eq}: la lista avisa «Sale hoy: ${e.nom}» y no solo «Libre»`); await bt.scrollIntoViewIfNeeded(); await cap('1-lista');
     await bt.click(); await p.waitForTimeout(150); ok(/Sale hoy.*check-out/.test(await p.locator('.rp-habsel').innerText()), `${eq}: con la habitación elegida el aviso sigue visible`); await cap('1-elegida');
+    const an = await p.evaluate(() => { const f = $('#fRes'); return [f.ant.value, $('#resTot').innerText, D().movs.length] }); ok(an[0] === '' && /sin anticipo/.test(an[1]), `${eq}: el anticipo empieza vacío («${an[1]}»)`);
+    await p.fill('#fRes [name=hun]', 'Prueba Sin Anticipo'); await p.evaluate(() => { const g = $('#huSug'); if (g) g.hidden = true; $('#fRes').ant.scrollIntoView({ block: 'center' }) }); await cap('6-anticipo'); const pd = p.locator('#fRes [data-antq="30"]'); await pd.click(); ok(await p.evaluate(() => { const f = $('#fRes'); return Math.abs(Number(f.ant.value) - Math.round(f.dataset.tot * 30) / 100) < .01 }), `${eq}: «30 %» sigue disponible con un toque`); await p.click('#fRes [data-antq="0"]');
+    await p.click('#fRes [type=submit]'); await p.waitForTimeout(400); ok(await p.evaluate(n => { const r = D().reservas.find(x => hues(x.huesped).nombre === 'Prueba Sin Anticipo'); const b = r && D().movs.length === n; if (r) D().reservas = D().reservas.filter(x => x !== r); return b }, an[2]), `${eq}: crear sin anticipo no suma nada a la caja`);
     const rid = await p.evaluate(e => { dlg.close(); const o = D().reservas.find(x => x.id === e.id), n = { ...o, id: 99001, codigo: 'R-PRUEBA', estado: 'confirmada', pn: HOY, un: HOY }; D().reservas.push(n); ir('inicio'); return n.id }, e);
     const fila = await p.evaluate(id => [...document.querySelectorAll('[data-res="' + id + '"]')].map(x => (x.closest('.line,tr,li') || x.parentElement).innerText).join(' '), rid);
     ok(/Sale hoy/.test(fila) && !/habitación lista/.test(fila), `${eq}: Inicio no dice «habitación lista» con el huésped anterior adentro`); await cap('2-inicio');
