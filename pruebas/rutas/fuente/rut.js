@@ -31,7 +31,33 @@ function rutSemanas(k){const[y,m]=k.split('-').map(Number),n=new Date(y,m,0).get
 function rutTramos(x,y,m,ws){const ok=d=>{const dw=new Date(y,m-1,d).getDay();return(dw>0&&dw<6)||(x.filas||[]).some(r=>r.d&&r.d[d])};
  return ws.map(w=>{let a=null,b=null;for(let d=w.ini;d<=w.fin;d++)if(ok(d)){if(a==null)a=d;b=d}return{...w,a,b}})}
 const rutGastos=()=>{try{return localStorage.getItem('nx_rut_gastos_'+(me&&me.id))!=='0'}catch(e){return true}};
-const rutRegion=()=>{const r=RUT.x&&RUT.x.region||me.region||(Object.values(RUT.rows).find(z=>z.region)||{}).region;if(r)return String(r);try{return localStorage.getItem('nx_rut_reg_'+me.id)||''}catch(e){return ''}};
+const rutRegion=()=>{const r=RUT.x&&RUT.x.region||me.region||(Object.values(RUT.rows).find(z=>z.region)||{}).region;if(r)return String(r);try{return localStorage.getItem('nx_rut_reg_'+me.id)||focusR()}catch(e){return ''}};
+/* v711 · el administrador elige otra región arriba: la pantalla muestra las rutas guardadas de esa región, solo para consulta (función pa_rutas_region, solo admin).
+   Sus propias rutas no cambian. Una lectura por región elegida, se reutiliza 2 minutos. */
+const RUT_ADMIN_VE=true;
+const rutPropias=()=>new Set([me.region,...Object.values(RUT.rows).map(r=>r.region)].filter(Boolean).map(String));
+function rutVer(){if(!me||me.role!=='admin'||!RUT.loaded||RUT.sucio)return'';const f=focusR(),p=rutPropias();return f&&p.size&&!p.has(f)&&!(RUT.x&&!RUT.x.id&&String(RUT.x.region)===f)?f:''}
+const rutSubt=()=>{const r=rutVer()||rutRegion();return'Programación de rutas'+(rutGastos()?' y monto de acreditación':'')+(r?' · Región '+r:'')};
+async function rutVerLoad(reg){const V=RUT.v={reg,rows:[],t:Date.now(),loading:true,err:''};
+ try{const{data,error}=await Supa.sb.rpc('pa_rutas_region',{p_region:reg,p_desde:rutMin()});if(error)throw error;V.rows=data||[]}catch(e){V.err=String(e&&e.message||e)}
+ V.loading=false;if(view==='rut'&&RUT.v===V&&rutVer()===reg)rutPinta()}
+function rutVerHtml(reg){const g=rutGastos(),[y,m]=RUT.mes.split('-').map(Number),n=new Date(y,m,0).getDate(),ws=rutSemanas(RUT.mes),V=RUT.v||{rows:[]},L=V.rows.filter(r=>r.mes===RUT.mes),mes=rutNombreMes(RUT.mes).toLowerCase();
+ let h=`<div class="aviso az" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:200px"><b>${esc(regLbl(reg))}</b> · ${RUT_ADMIN_VE?'Solo consulta.':'Cada supervisor ve solo sus propias rutas.'}</span><button class="btn sec" id="vMias">Ver mis rutas (Región ${esc([...rutPropias()][0]||'')})</button></div>`;
+ if(!RUT_ADMIN_VE)return h;
+ h+=`<div class="barra"><span class="mes"><button id="mAnt" aria-label="Mes anterior" ${RUT.mes<=rutMin()?'disabled':''}>‹</button><b>${rutNombreMes(RUT.mes)}</b><button id="mSig" aria-label="Mes siguiente" ${RUT.mes>=rutMax()?'disabled':''}>›</button></span><button class="btn sec" id="bGas">${rutIc(RUT_I.q)}${g?'Quitar gastos':'Mostrar gastos'}</button></div>`;
+ if(V.loading)return h+'<div class="card vacio">Cargando…</div>';
+ if(V.err)return h+`<div class="err">No se pudieron cargar las rutas de la Región ${esc(reg)}: ${esc(V.err)}</div>`;
+ if(!L.length)h+=`<div class="card vacio">La Región ${esc(reg)} no tiene rutas guardadas en ${mes}.</div>`;
+ L.forEach(r=>{const x={filas:(r.filas||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''})),montos:r.montos||{}},st=rutStats(x);
+  h+=`<div class="card"><h2>${esc(r.user_name||'Supervisor')}</h2><div class="ayuda">${g?rutQ(st.monto)+' solicitados · ':''}${st.dias} días en ruta · ${st.lug} lugares</div><div class="solo-pc">${rutTabla(x,y,m,n,ws,g)}</div><div class="solo-cel">${rutSemCel(x,y,m,ws,g)}</div></div>`});
+ const R={};V.rows.forEach((r,i)=>{const z=R[r.mes]=R[r.mes]||{filas:[],montos:{}};z.filas=z.filas.concat(r.filas||[]);for(const[k,v]of Object.entries(r.montos||{}))z.montos[i+'_'+k]=v});
+ return h+rutResumen(g,R,'Rutas guardadas de la Región '+esc(reg)+'. Toca un mes para verlo.')}
+function rutVerPinta(w,reg){const V=RUT.v;if(RUT_ADMIN_VE&&(!V||V.reg!==reg||(!V.loading&&Date.now()-V.t>120000)))rutVerLoad(reg);
+ w.innerHTML=rutVerHtml(reg);w.querySelectorAll('tr.nueva,.grip,[data-del],.ch,#addLug2,datalist').forEach(e=>e.remove());w.querySelectorAll('input').forEach(e=>{e.readOnly=true;e.tabIndex=-1});
+ const ir=k=>{if(k<rutMin()||k>rutMax())return;rutAbrir(k);rutPinta()},on=(s,f)=>{const e=w.querySelector(s);if(e)e.onclick=f};
+ on('#mAnt',()=>ir(rutMover(RUT.mes,-1)));on('#mSig',()=>ir(rutMover(RUT.mes,1)));on('#vMias',()=>setFocus([...rutPropias()][0]));
+ on('#bGas',()=>{try{localStorage.setItem('nx_rut_gastos_'+me.id,rutGastos()?'0':'1')}catch(e){}rutPinta()});
+ w.querySelectorAll('tr[data-mes]').forEach(t=>t.onclick=()=>ir(t.dataset.mes))}
 const rutSucs=()=>{const r=rutRegion();return[...new Set((db.users||[]).filter(u=>u.role==='sucursal'&&String(u.region)===r&&u.branch).map(u=>u.branch))].sort((a,b)=>a.localeCompare(b,'es'))};
 function rutStats(x){const dias=new Set(),lug=new Set();if(!x)return{dias:0,lug:0,monto:0};
  for(const r of x.filas||[])for(const[d,t]of Object.entries(r.d||{}))if(t==='act'){dias.add(d);lug.add(r.l)}
@@ -56,12 +82,12 @@ const rutCambio=()=>{RUT.sucio=true;clearTimeout(RUT._bt);RUT._bt=setTimeout(rut
 addEventListener('pagehide',()=>{rutBorGuardar();rutBorNube()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){rutBorGuardar();rutBorNube()}});
 /* al entrar: si hay borrador de algún mes, pregunta si se guardan los cambios */
 function rutBorDe(k){const l=rutBorLeer(k),r=RUT.rows[k],n=r&&r.borrador?{x:{filas:r.borrador.filas||[],montos:r.borrador.montos||{}},t:Date.parse(r.borrador_at)||0}:null;return!l?n:!n?l:(n.t>l.t?n:l)}
-function rutBorPreguntar(){if(RUT.sucio||RUT._preg||!RUT.root)return;const ms=[...new Set([...rutBorMeses(),...Object.keys(RUT.rows).filter(k=>RUT.rows[k].borrador)])].filter(k=>k>=rutMin()&&k<=rutMax()).sort();
+function rutBorPreguntar(){if(RUT.sucio||RUT._preg||!RUT.root||rutVer())return;const ms=[...new Set([...rutBorMeses(),...Object.keys(RUT.rows).filter(k=>RUT.rows[k].borrador)])].filter(k=>k>=rutMin()&&k<=rutMax()).sort();
  const k=ms.includes(RUT.mes)?RUT.mes:ms[0];if(!k)return;const b=rutBorDe(k);if(!b){rutBorQuitar(k);return}
  const r=RUT.rows[k],nf=a=>(a||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''})),igual=JSON.stringify({f:nf(b.x.filas),m:b.x.montos||{}})===JSON.stringify({f:nf(r&&r.filas),m:(r&&r.montos)||{}});if(igual){rutBorQuitar(k);return rutBorPreguntar()}
  RUT._preg=1;const cu=new Date(b.t);
  rutHoja(`<h3>¿Guardar los cambios?</h3><div class="sub">Quedaron cambios sin guardar en ${rutNombreMes(k).toLowerCase()}${r&&(r.filas||[]).length?'':' (mes nuevo)'} el ${cu.toLocaleDateString('es-GT')} a las ${cu.toLocaleTimeString('es-GT',{hour:'numeric',minute:'2-digit'})}, cuando se cerró la página o se salió de Rutas y gastos.</div><div class="pie" style="flex-wrap:wrap"><button class="btn" id="bbNo" style="color:var(--nx-rojo)">Descartar</button><button class="btn" id="bbVer">Revisar</button><button class="btn pri" id="bbSi">Guardar</button></div>`);
- const usar=()=>{RUT._preg=0;rutAbrir(k);const z=JSON.parse(JSON.stringify(b.x));RUT.x.filas=(z.filas||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''}));RUT.x.montos=z.montos||{};RUT.sucio=true;rutCerrar()};
+ const usar=()=>{RUT._preg=0;rutAbrir(k);const z=JSON.parse(JSON.stringify(b.x));RUT.x.filas=(z.filas||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''}));RUT.x.montos=z.montos||{};if(!RUT.x.id&&z.region)RUT.x.region=z.region;RUT.sucio=true;rutCerrar()};
  rutR('#bbNo').onclick=()=>{rutBorQuitar(k);rutCerrar();RUT._preg=0;rutPinta();toast('Borrador descartado');setTimeout(rutBorPreguntar,50)};
  rutR('#bbVer').onclick=()=>{usar();rutPinta();toast('Cambios recuperados: revisa y toca Guardar')};
  rutR('#bbSi').onclick=async()=>{usar();rutPinta();if(await rutGuardar())setTimeout(rutBorPreguntar,50)}}
@@ -96,7 +122,7 @@ const RUT_I={pdf:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2
 
 /* ---------- vista ---------- */
 function rutView(){
- const g=rutGastos(),sub='Programación de rutas'+(g?' y monto de acreditación':'')+(rutRegion()?' · Región '+esc(rutRegion()):'');
+ const sub=esc(rutSubt());
  if(!Supa.on)return hd('rut','Rutas y gastos',sub,'')+'<div class="card">Rutas y gastos necesita la conexión con la nube.</div>';
  if(!RUT.mes)RUT.mes=rutKey(rutHoy());
  if(!RUT.loading&&(!RUT.loaded||(!RUT.sucio&&Date.now()-(RUT._t||0)>120000))){RUT._t=Date.now();rutLoad()}
@@ -109,8 +135,9 @@ function rutMount(){const ph=document.getElementById('rutHost');if(!ph)return;
   RUT.root.innerHTML='<style>'+RUT_CSS+'</style><div id="w"></div><div class="velo" id="velo"><div class="hoja" id="hoja"></div></div>';
   rutR('#velo').onclick=e=>{if(e.target.id==='velo')rutCerrar()}}
  ph.replaceWith(RUT.host);rutTema();rutPinta();if(RUT.loaded)rutBorPreguntar()}
-function rutPinta(){if(!RUT.root||!RUT.host.isConnected)return;const w=rutR('#w');
+function rutPinta(){if(!RUT.root||!RUT.host.isConnected)return;focusSync();const w=rutR('#w'),sp=document.querySelector('main .ph p');if(sp&&view==='rut')sp.textContent=rutSubt();
  if(!RUT.loaded){w.innerHTML='<div class="card vacio">Cargando…</div>';return}
+ const ver=rutVer();if(ver)return rutVerPinta(w,ver);
  w.innerHTML=(RUT.err?`<div class="err">${esc(RUT.err)}</div>`:'')+rutSup();rutEnlaza()}
 function rutSup(){const x=RUT.x,st=rutStats(x),[y,m]=RUT.mes.split('-').map(Number),n=new Date(y,m,0).getDate(),ws=rutSemanas(RUT.mes),g=rutGastos();
  const pm=RUT_MESES[+rutMover(RUT.mes,-1).slice(5)-1];
@@ -157,9 +184,9 @@ function rutSemCel(x,y,m,ws,g){const tr=rutTramos(x,y,m,ws);return ws.map((w,j)=
   if(dw%6===0&&!it)continue;
   h+=`<div class="dia ${dw%6===0?'fin':''}" data-dia="${d}"><span class="n"><b>${d}</b>${RUT_DN[dw].slice(0,3)}</span><span class="l">${it||'<span class="vac">Sin ruta</span>'}</span><span class="ch">›</span></div>`}
  return h+'</div>'}).join('')+`<button class="btn" id="addLug2" style="width:100%;justify-content:center;min-height:44px">＋ Agregar lugar</button>`}
-function rutResumen(g){const ks=[];let k=rutMin();while(k<=rutMax()){ks.push(k);k=rutMover(k,1)}ks.reverse();
- let t={d:0,m:0},h=`<div class="card"><h2>Resumen por mes</h2><div class="ayuda">Tus programaciones guardadas. Toca un mes para abrirlo.</div><div class="xgw"><table class="xg"><thead><tr><th>Mes</th><th class="num">Días en ruta</th><th class="num">Lugares</th>${g?'<th class="num">Monto solicitado</th><th class="num">Por día en ruta</th>':''}<th>Estado</th></tr></thead><tbody>`;
- for(const k of ks){const r=RUT.rows[k],s=r?rutStats(r):null,v=!s||(!s.dias&&!s.monto&&!(r.filas||[]).length);if(s){t.d+=s.dias;t.m+=s.monto}
+function rutResumen(g,R=RUT.rows,txt='Tus programaciones guardadas. Toca un mes para abrirlo.'){const ks=[];let k=rutMin();while(k<=rutMax()){ks.push(k);k=rutMover(k,1)}ks.reverse();
+ let t={d:0,m:0},h=`<div class="card"><h2>Resumen por mes</h2><div class="ayuda">${txt}</div><div class="xgw"><table class="xg"><thead><tr><th>Mes</th><th class="num">Días en ruta</th><th class="num">Lugares</th>${g?'<th class="num">Monto solicitado</th><th class="num">Por día en ruta</th>':''}<th>Estado</th></tr></thead><tbody>`;
+ for(const k of ks){const r=R[k],s=r?rutStats(r):null,v=!s||(!s.dias&&!s.monto&&!(r.filas||[]).length);if(s){t.d+=s.dias;t.m+=s.monto}
   h+=`<tr data-mes="${k}" style="cursor:pointer${k===RUT.mes?';background:var(--azul-suave)':''}"><td>${rutNombreMes(k)}</td><td class="num">${v?'—':s.dias}</td><td class="num">${v?'—':s.lug}</td>${g?`<td class="num">${v?'—':rutQ(s.monto)}</td><td class="num">${s&&s.dias?rutQ(s.monto/s.dias):'—'}</td>`:''}<td>${v?'<span class="dot c-gr">Sin programación</span>':'<span class="dot c-ok">Programada</span>'}</td></tr>`}
  return h+`</tbody><tfoot><tr><td>Total ${ks.length} meses</td><td class="num">${t.d}</td><td></td>${g?`<td class="num">${rutQ(t.m)}</td><td class="num">${t.d?rutQ(t.m/t.d):''}</td>`:''}<td></td></tr></tfoot></table></div></div>`}
 
@@ -186,7 +213,7 @@ function rutEnlaza(){const x=RUT.x,ir2=k=>{if(k>rutMax())return toast('Solo se p
  t.addEventListener('pointerover',e=>{if(!RUT_ARR.on)return;if(!(e.buttons&1)){rutFinArr();return}const c=e.target.closest('td.d');if(c&&c!==RUT_ARR.ult&&c.dataset.r===RUT_ARR.ult.dataset.r){RUT_ARR.ult=c;ap(c,false)}})}
 function rutBarraEv(){const ir2=k=>{if(k>rutMax())return toast('Solo se programa hasta el mes siguiente');if(k<rutMin())return;rutSalir(()=>{rutAbrir(k);rutPinta()},rutNombreMes(k).toLowerCase())};
  rutR('#mAnt').onclick=()=>ir2(rutMover(RUT.mes,-1));rutR('#mSig').onclick=()=>ir2(rutMover(RUT.mes,1));
- const rg=rutR('#rReg');if(rg)rg.onchange=()=>{try{localStorage.setItem('nx_rut_reg_'+me.id,rg.value)}catch(e){}rutPinta()};
+ const rg=rutR('#rReg');if(rg)rg.onchange=()=>{try{localStorage.setItem('nx_rut_reg_'+me.id,rg.value)}catch(e){}RUT.x.region=rg.value||null;render()};
  const bd=rutR('#bDescartar');if(bd)bd.onclick=()=>{rutDescartar();toast('Cambios descartados')};
  const bg=rutR('#bGuardar');if(bg)bg.onclick=()=>rutGuardar();
  const bc=rutR('#bCopiar');if(bc)bc.onclick=()=>{const p=RUT.rows[rutMover(RUT.mes,-1)];if(!p)return;rutCambio();RUT.x.filas=(p.filas||[]).map(r=>({l:r.l,d:{},obs:''}));rutPinta();toast('Lugares copiados: marca los días')};
@@ -294,12 +321,52 @@ function rutPdf(){const x=RUT.x,[y,m]=RUT.mes.split('-').map(Number),n=new Date(
  <tr><td></td>${Array.from({length:n},(_,i)=>{const dw=new Date(y,m-1,i+1).getDay();return`<td class="pd" style="background:${dw%6===0?'#fff':'#ffff00'}">${RUT_DL[dw]}</td>`}).join('')}<td class="pd"></td></tr>
  <tr><td class="pa"><b>Lugares de visita o sucursal</b></td>${Array.from({length:n},(_,i)=>`<td class="pd pa">${i+1}</td>`).join('')}<td class="pd pa">Observaciones</td></tr>
  ${x.filas.map(r=>`<tr><td>${esc(r.l.toUpperCase())}</td>${Array.from({length:n},(_,i)=>`<td ${r.d[i+1]?`style="background:${C(r.d[i+1])}"`:''}></td>`).join('')}<td>${esc(r.obs)}</td></tr>`).join('')}</table>`;
- o.innerHTML=`<div class="pbar"><b>${esc(rutArch())}.pdf</b><span style="margin-left:auto;display:flex;gap:8px"><button class="pri" id="rpDesc">Descargar PDF</button><button id="rpCer">Cerrar</button></span></div>
+ o.innerHTML=`<div class="pbar"><b>${esc(rutArch())}.pdf</b><span style="margin-left:auto;display:flex;gap:8px"><button class="pri" id="rpDesc">Descargar PDF</button><button id="rpImp">Imprimir</button><button id="rpCer">Cerrar</button></span></div>
  <div class="pscroll"><div class="hojapdf"><div class="pk">PROGRAMACIÓN DEPARTAMENTO: <span>${esc(rutDepto())}</span></div><div class="pk">MES: <span>${esc(rutNombreMes(RUT.mes).toUpperCase())}</span></div><div class="pk">SUPERVISOR: <span>${esc(String(me.name||'').toUpperCase())}${rutRegion()?' · REGIÓN '+esc(rutRegion()):''}</span></div>
  <div class="pley"><b>ASIGNACIÓN</b>${RUT_TIPOS.map(([k,tt])=>`<span><i style="background:${C(k)}"></i>${tt}</span>`).join('')}</div>
  <div class="ptit">FECHAS DE RUTA</div>${t}</div></div>`;
  o.classList.add('on');const cer=()=>{o.classList.remove('on');document.body.classList.remove('rut-imp')};document.getElementById('rpCer').onclick=cer;
- document.getElementById('rpDesc').onclick=()=>{document.body.classList.add('rut-imp');const tit=document.title;document.title=rutArch();const fin=()=>{document.title=tit;removeEventListener('afterprint',fin)};addEventListener('afterprint',fin);try{window.print()}catch(e){}setTimeout(fin,4000)}}
+ document.getElementById('rpDesc').onclick=rutPdfBajar;document.getElementById('rpImp').onclick=rutImprimir}
+/* v709 · PDF real (vectorial, carta horizontal, una página) que se descarga directo sin abrir el panel de impresoras */
+const RUT_HW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584],
+ RUT_HB=[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+function rutPdfDoc(){const x=RUT.x,[y,m]=RUT.mes.split('-').map(Number),n=new Date(y,m,0).getDate(),ws=rutSemanas(RUT.mes),st=rutStats(x),g=rutGastos();
+ const PW=792,PH=612,M=24,W=PW-2*M,o=[];let s='';
+ const lat=t=>String(t==null?'':t).normalize('NFC').replace(/…/g,'\x85').replace(/[^\x20-\xff]/g,c=>{const b=c.normalize('NFD')[0];return b&&b.charCodeAt(0)<256?b:'?'});
+ const anc=(t,b,sz)=>{let w=0;for(const c of lat(t)){const k=(c.normalize('NFD')[0]||c).charCodeAt(0);w+=k===133?1000:(b?RUT_HB:RUT_HW)[k>=32&&k<=126?k-32:16]||556}return w*sz/1000};
+ const pe=t=>lat(t).replace(/[\\()]/g,'\\$&').replace(/[\x80-\xff]/g,c=>'\\'+c.charCodeAt(0).toString(8).padStart(3,'0'));
+ const rgb=h=>[0,2,4].map(i=>(parseInt(h.substr(i,2),16)/255).toFixed(3)).join(' ');
+ const Y=v=>(PH-v).toFixed(2),f2=v=>v.toFixed(2);
+ const rect=(x0,y0,w,h,fill,borde)=>{if(fill)o.push(`${rgb(fill)} rg ${f2(x0)} ${Y(y0+h)} ${f2(w)} ${f2(h)} re f`);if(borde!==false)o.push(`0 0 0 RG 0.5 w ${f2(x0)} ${Y(y0+h)} ${f2(w)} ${f2(h)} re S`)};
+ const corta=(t,b,sz,w)=>{t=lat(t);if(anc(t,b,sz)<=w)return t;while(t&&anc(t+'…',b,sz)>w)t=t.slice(0,-1);return t+'…'};
+ const txt=(t,x0,yb,b,sz,col)=>{if(t==null||t==='')return;o.push(`${col?rgb(col):'0 0 0'} rg BT /${b?'F2':'F1'} ${sz} Tf ${f2(x0)} ${Y(yb)} Td (${pe(t)}) Tj ET`)};
+ const celda=(t,x0,y0,w,h,{fill,b,sz,al,col}={})=>{rect(x0,y0,w,h,fill);if(t==null||t==='')return;const tt=corta(t,b,sz,w-3),tw=anc(tt,b,sz);txt(tt,al==='c'?x0+(w-tw)/2:x0+1.5,y0+h/2+sz*.36,b,sz,col)};
+ /* encabezado */
+ const enc=(lb,v,yb)=>{txt(lb,M,yb,1,8.5);const x1=M+anc(lb,1,8.5)+4,vw=Math.max(anc(v,0,8.5)+24,120);txt(v,x1+4,yb,0,8.5);o.push(`0 0 0 RG 0.6 w ${f2(x1)} ${Y(yb+1.6)} m ${f2(x1+vw)} ${Y(yb+1.6)} l S`)};
+ enc('PROGRAMACIÓN DEPARTAMENTO:',rutDepto(),M+9);enc('MES:',rutNombreMes(RUT.mes).toUpperCase(),M+21);
+ enc('SUPERVISOR:',String(me.name||'').toUpperCase()+(rutRegion()?' · REGIÓN '+rutRegion():''),M+33);
+ let lx=M,ly=M+48;txt('ASIGNACIÓN',lx,ly,1,7.5);lx+=anc('ASIGNACIÓN',1,7.5)+10;
+ for(const[k,tt]of RUT_TIPOS){rect(lx,ly-6.5,18,7,RUT_XC[k]);lx+=22;txt(tt,lx,ly,0,7.5);lx+=anc(tt,0,7.5)+12}
+ /* tabla */
+ const filas=x.filas||[],nr=filas.length+(g?3:2),top=M+60,hd=Math.min(12,(PH-M-top-12)/nr),sz=Math.max(4,Math.min(6.8,hd*.6));
+ const c0=128,cL=74,cd=(W-c0-cL)/n,cx=d=>M+c0+(d-1)*cd;
+ celda('FECHAS DE RUTA',M,top,W,12,{fill:'BDD7EE',b:1,sz:7.5,al:'c'});let ry=top+12;
+ if(g){celda('MONTO ACREDITACIÓN SOLICITADO',M,ry,c0,hd,{b:1,sz});
+  for(const w of rutTramos(x,y,m,ws)){for(let d=w.ini;d<=w.fin;d++)if(w.a==null||d<w.a||d>w.b)rect(cx(d),ry,cd,hd);
+   if(w.a!=null)celda(x.montos[w.ini]?rutQ(x.montos[w.ini]):'',cx(w.a),ry,cd*(w.b-w.a+1),hd,{b:1,sz,al:'c'})}
+  celda(rutQ(st.monto),M+c0+n*cd,ry,cL,hd,{fill:'E7E6E6',b:1,sz,al:'c'});ry+=hd}
+ rect(M,ry,c0,hd);for(let d=1;d<=n;d++){const dw=new Date(y,m-1,d).getDay();celda(RUT_DL[dw],cx(d),ry,cd,hd,{fill:dw%6===0?null:'FFFF00',b:1,sz,al:'c'})}rect(M+c0+n*cd,ry,cL,hd);ry+=hd;
+ celda('LUGARES DE VISITA O SUCURSAL',M,ry,c0,hd,{fill:'BDD7EE',b:1,sz});for(let d=1;d<=n;d++)celda(d,cx(d),ry,cd,hd,{fill:'BDD7EE',b:1,sz,al:'c'});celda('OBSERVACIONES',M+c0+n*cd,ry,cL,hd,{fill:'BDD7EE',b:1,sz,al:'c'});ry+=hd;
+ for(const r of filas){celda(String(r.l||'').toUpperCase(),M,ry,c0,hd,{sz});for(let d=1;d<=n;d++)rect(cx(d),ry,cd,hd,r.d&&r.d[d]?RUT_XC[r.d[d]]:null);celda(r.obs||'',M+c0+n*cd,ry,cL,hd,{sz});ry+=hd}
+ s=o.join('\n');
+ const ob=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>`,
+  `<< /Length ${s.length} >>\nstream\n${s}\nendstream`,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+  `<< /Title (${pe(rutArch())}) /Producer (Nexa) >>`];
+ let out='%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';const off=[];ob.forEach((b,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${b}\nendobj\n`});
+ const xr=out.length;out+=`xref\n0 ${ob.length+1}\n0000000000 65535 f \n`+off.map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${ob.length+1} /Root 1 0 R /Info ${ob.length} 0 R >>\nstartxref\n${xr}\n%%EOF\n`;
+ const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;return u}
+function rutPdfBajar(){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rutPdfDoc()],{type:'application/pdf'}));a.download=rutArch()+'.pdf';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('PDF descargado')}catch(e){console.error(e);toast('No se pudo crear el PDF')}}
+function rutImprimir(){document.body.classList.add('rut-imp');const tit=document.title;document.title=rutArch();const fin=()=>{document.title=tit;removeEventListener('afterprint',fin)};addEventListener('afterprint',fin);try{window.print()}catch(e){}setTimeout(fin,4000)}
 /* botón ATRÁS del teléfono: primero cierra el PDF o la hoja abierta */
 function rutAtras(){const o=document.getElementById('rutPdf');if(o&&o.classList.contains('on')){o.classList.remove('on');document.body.classList.remove('rut-imp');return true}
  if(RUT.root&&rutR('#velo').classList.contains('on')){rutCerrar();return true}return false}

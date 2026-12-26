@@ -18,7 +18,9 @@ export interface Deps {
 }
 export interface Salida { status: number; json: Record<string, unknown> }
 
-export const CUERPO = "Hola {{1}}, {{2}} certificó tu factura serie {{3}} número {{4}} por un total de {{5}}. Te la enviamos para tus registros.";
+// Texto de UTILIDAD (Meta): sobre UNA transacción que el cliente hizo, sin promociones, sin llamados a comprar, sin enlaces ni botones. El pie no promociona.
+export const CUERPO = "Hola {{1}}, {{2}} certificó tu factura electrónica serie {{3}} número {{4}} por un total de {{5}}. Te la enviamos para tus registros.";
+export const PIE = "Factura electrónica · Nexa FEL";
 export const EJEMPLO = ["Juan Pérez", "Hotel Del Río", "A1B2C3D4", "123456789", "Q150.00"];
 const RE_NOMBRE = /^[a-z][a-z0-9_]{2,59}$/;
 
@@ -54,6 +56,20 @@ async function subirEjemplo(m: Meta): Promise<string | { error: string }> {
   const h = String(u.j.h ?? ""); return h ? h : { error: errorMeta(u) };
 }
 
+/** Guarda un cambio cada vez que Meta cambia el estado, la categoría o la calidad de una plantilla (se compara con la última foto al abrir la pantalla). */
+export async function fotoPlantillas(d: Deps, data: Record<string, unknown>[]): Promise<void> {
+  const ult = new Map((await d.filas<{ plantilla: string; detalle: Record<string, string | null> }>(
+    `select distinct on (plantilla) plantilla, detalle from wamon.plantillas_eventos where campo = 'foto' order by plantilla, id desc`)).map((r) => [r.plantilla, r.detalle]));
+  const NOM: Record<string, string> = { estado: "estado", categoria: "categoría", calidad: "calidad" };
+  for (const p of data.slice(0, 100)) {
+    const nombre = String(p.name ?? "").slice(0, 512); if (!nombre) continue;
+    const f = { estado: p.status == null ? null : String(p.status), categoria: p.category == null ? null : String(p.category), calidad: (p.quality_score as { score?: string } | undefined)?.score ?? null };
+    const a = ult.get(nombre);
+    const cambios = a ? (Object.keys(f) as (keyof typeof f)[]).filter((k) => (a[k] ?? null) !== f[k]).map((k) => `${NOM[k]} ${a[k] ?? "—"} → ${f[k] ?? "—"}`) : ["primera vez"];
+    if (!cambios.length) continue;
+    await d.filas(`insert into wamon.plantillas_eventos (campo, plantilla, evento, detalle) values ('foto', $1, $2, $3::text::jsonb)`, [nombre, cambios.join(" · ").slice(0, 60), JSON.stringify(f)]);
+  }
+}
 async function estado(d: Deps, m: Meta | { motivo: string }): Promise<Record<string, unknown>> {
   const pruebas = await d.filas(`select e.mensaje_id, e.plantilla, e.con_pdf, e.pdf_kb, e.telefono_fin, e.ms_pdf, e.ms_mensaje, e.estado_envio, e.creado_en,
       (select jsonb_object_agg(s.evento, jsonb_build_object('t', s.ocurrido, 'r', s.recibido_en, 'cat', s.categoria, 'cob', s.cobrable, 'err', s.error)) from wamon.estados s where s.mensaje_id = e.mensaje_id) as est
@@ -65,13 +81,14 @@ async function estado(d: Deps, m: Meta | { motivo: string }): Promise<Record<str
     select m.mensaje_id, ${union ? "o.app, o.creado_en" : "null::text as app, null::timestamptz as creado_en"},
       (select jsonb_object_agg(s.evento, jsonb_build_object('t', s.ocurrido, 'r', s.recibido_en, 'cat', s.categoria, 'cob', s.cobrable, 'err', s.error)) from wamon.estados s where s.mensaje_id = m.mensaje_id) as est
     from m ${union ? "left join o on o.mensaje_id = m.mensaje_id" : ""} order by m.u desc`);
-  const avisos = await d.filas(`select campo, plantilla, evento, detalle, recibido_en from wamon.plantillas_eventos order by recibido_en desc limit 20`);
+  const avisos = await d.filas(`select campo, plantilla, evento, detalle, recibido_en from wamon.plantillas_eventos order by recibido_en desc limit 40`);
   const base: Record<string, unknown> = { pruebas, reales, avisos, secretoApp: (await d.tokenVerificacion()) !== null };
   if (!("get" in m)) return { ...base, whatsapp: false, motivo: m.motivo };
   const [num, pl, wh] = await Promise.all([
     m.get(`${m.numero}?fields=display_phone_number,verified_name,quality_rating,messaging_limit_tier,throughput,status,name_status`),
     m.get(`${m.waba}/message_templates?fields=name,status,category,previous_category,rejected_reason,quality_score,language,components&limit=100`),
     m.get(`${m.numero}?fields=webhook_configuration`)]);
+  if (pl.status === 200) await fotoPlantillas(d, (pl.j.data ?? []) as Record<string, unknown>[]);
   const wc = (wh.j.webhook_configuration ?? {}) as { phone_number?: string; application?: string; whatsapp_business_account?: string };
   const n = num.j as Record<string, unknown>, tel = String(n.display_phone_number ?? "").replace(/\D/g, "");
   return { ...base, whatsapp: true, ambiente: m.prod ? "PRODUCCION" : "PRUEBAS", plantillaActual: m.plantillaActual,
@@ -104,10 +121,10 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
     const components: Record<string, unknown>[] = [];
     if (pdf) { const h = await subirEjemplo(m); if (typeof h !== "string") return { status: 502, json: { ok: false, error: "No se pudo subir el PDF de ejemplo. " + h.error } };
       components.push({ type: "HEADER", format: "DOCUMENT", example: { header_handle: [h] } }); }
-    components.push({ type: "BODY", text: CUERPO, example: { body_text: [EJEMPLO] } }, { type: "FOOTER", text: "Nexa FEL" });
+    components.push({ type: "BODY", text: CUERPO, example: { body_text: [EJEMPLO] } }, { type: "FOOTER", text: PIE });
     const r = await m.post(`${m.waba}/message_templates`, JSON.stringify({ name: nombre, language: "es", category: "UTILITY", components }), true);
     if (r.status < 200 || r.status >= 300) return { status: 502, json: { ok: false, error: errorMeta(r) } };
-    await d.filas(`insert into wamon.plantillas_eventos (campo, plantilla, evento, detalle) values ('creada', $1, $2, $3::jsonb)`, [nombre, String(r.j.status ?? ""), JSON.stringify({ categoria: r.j.category ?? null, pdf, ms: r.ms, por: actor })]);
+    await d.filas(`insert into wamon.plantillas_eventos (campo, plantilla, evento, detalle) values ('creada', $1, $2, $3::text::jsonb)`, [nombre, String(r.j.status ?? ""), JSON.stringify({ categoria: r.j.category ?? null, pdf, ms: r.ms, por: actor })]);
     return { status: 200, json: { ok: true, nombre, estado: r.j.status ?? null, categoria: r.j.category ?? null, ms: r.ms } };
   }
 
@@ -150,11 +167,11 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps): Pro
     if (wc.phone_number && wc.phone_number !== d.webhookPropio) return { status: 409, json: { ok: false, error: "El número ya tiene otro webhook propio; no se toca." } };
     const r = await m.post(m.numero, JSON.stringify({ webhook_configuration: { override_callback_uri: d.webhookPropio, verify_token: vt } }), true);
     if (r.status < 200 || r.status >= 300) return { status: 502, json: { ok: false, error: errorMeta(r) } };
-    await d.filas(`insert into wamon.plantillas_eventos (campo, evento, detalle) values ('monitor', 'conectado', $1::jsonb)`, [JSON.stringify({ por: actor })]);
+    await d.filas(`insert into wamon.plantillas_eventos (campo, evento, detalle) values ('monitor', 'conectado', $1::text::jsonb)`, [JSON.stringify({ por: actor })]);
     return { status: 200, json: { ok: true, conectado: true } };
   }
   const r = await m.post(m.numero, JSON.stringify({ webhook_configuration: { override_callback_uri: "" } }), true);
   if (r.status < 200 || r.status >= 300) return { status: 502, json: { ok: false, error: errorMeta(r) } };
-  await d.filas(`insert into wamon.plantillas_eventos (campo, evento, detalle) values ('monitor', 'desconectado', $1::jsonb)`, [JSON.stringify({ por: actor })]);
+  await d.filas(`insert into wamon.plantillas_eventos (campo, evento, detalle) values ('monitor', 'desconectado', $1::text::jsonb)`, [JSON.stringify({ por: actor })]);
   return { status: 200, json: { ok: true, conectado: false } };
 }

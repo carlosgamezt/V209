@@ -56,7 +56,7 @@ html[data-tema="oscuro"] .toast{background:#f5f5f7;color:#1d1d1f}
 <div class="toast" id="toast" role="status"></div>
 <script src="config.js"></script><script src="supabase.js"></script>
 <script>
-/* NEXA · Monitor de WhatsApp (v697, W01, 19-dic-2026, pedido de Carlos): por qué Meta tarda ~1 min en enviar las facturas.
+/* NEXA · Monitor de WhatsApp (v721, W01, 19-dic-2026, pedido de Carlos): por qué Meta tarda ~1 min en enviar las facturas.
    Muestra, en vivo desde Meta, el número y las plantillas (revisión, categoría, calidad, motivo de rechazo); crea plantillas nuevas de UTILIDAD; manda pruebas y mide cada paso;
    y, con el webhook propio conectado, los tiempos reales de cada mensaje (enviado / entregado / leído) y la categoría con que Meta lo cobró. Solo el creador (lo decide el servidor).
    Una consulta al abrir y otra al tocar «Actualizar» (más una sola, 75 s después de una prueba); sin consultas periódicas. */
@@ -65,7 +65,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),3200)};
 const gate=(t,h)=>{$('#app').innerHTML=`<div class="gate"><h2>${esc(t)}</h2><p>${h}</p></div>`};
 const hora=t=>t?new Date(t).toLocaleString('es-GT',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',second:'2-digit'}):'—';
-const CUERPO='Hola {{1}}, {{2}} certificó tu factura serie {{3}} número {{4}} por un total de {{5}}. Te la enviamos para tus registros.\n\nNexa FEL';
+const CUERPO='Hola {{1}}, {{2}} certificó tu factura electrónica serie {{3}} número {{4}} por un total de {{5}}. Te la enviamos para tus registros.\n\nFactura electrónica · Nexa FEL';
 const EST={APPROVED:['ok','Aprobada'],PENDING:['warn','En revisión'],REJECTED:['bad','Rechazada'],PAUSED:['bad','Pausada'],DISABLED:['bad','Desactivada'],IN_APPEAL:['warn','En apelación'],LIMIT_EXCEEDED:['bad','Límite']};
 const CAT={UTILITY:'Utilidad',MARKETING:'Marketing',AUTHENTICATION:'Autenticación',utility:'Utilidad',marketing:'Marketing',service:'Servicio',authentication:'Autenticación',referral_conversion:'Referido'};
 const CAL={GREEN:['ok','Alta'],YELLOW:['warn','Media'],RED:['bad','Baja'],UNKNOWN:['','Sin dato']};
@@ -93,6 +93,9 @@ function pintar(){const d=D,pr=d.pruebas||[],re=d.reales||[],todos=[...pr.map(p=
   $('#app').innerHTML=`<header><h1>Monitor de WhatsApp</h1><span data-nxv></span></header>
   <p class="sub">Por qué tarda el envío de facturas: lo que Meta dice de cada plantilla y de cada mensaje, medido por nosotros.</p>
   ${d.whatsapp===false?`<div class="card"><b>WhatsApp no está disponible en el servidor.</b><p class="nota">${esc(d.motivo||'')}</p></div>`:''}
+  ${(()=>{const u=pl.find(p=>p.nombre===d.plantillaActual);if(!u)return '';const mk=u.categoria==='MARKETING',ok=u.estado==='APPROVED'&&u.categoria==='UTILITY';
+    return `<div class="card" style="border:1px solid ${mk?'var(--bad)':ok?'var(--linea)':'var(--warn)'}"><h2>Plantilla en uso: ${esc(u.nombre)} <span class="pill ${mk?'bad':ok?'ok':'warn'}">${esc(CAT[u.categoria]||u.categoria)} · ${esc((EST[u.estado]||['',u.estado])[1])}</span></h2>
+     <p class="nota" style="margin:0">${mk?'Meta la tiene como <b>Marketing</b>: esos mensajes Meta los puede retener y los cobra más caros. Hay que pasar a una plantilla nueva de Utilidad.':ok?'Meta la tiene como Utilidad y aprobada.':'Revisa su estado en la tabla de abajo.'}${u.categoriaAnterior&&u.categoriaAnterior!==u.categoria?` Antes era ${esc(CAT[u.categoriaAnterior]||u.categoriaAnterior)}.`:''}</p></div>`})()}
   <div class="kpis">
    <div class="card"><div class="k">Meta tarda en enviar</div><div class="v ${clsS(sEnv)}">${fmtS(sEnv)}</div><div class="k">mediana, pedido → enviado</div></div>
    <div class="card"><div class="k">Llega al teléfono</div><div class="v ${clsS(sEnt)}">${fmtS(sEnt)}</div><div class="k">mediana, pedido → entregado</div></div>
@@ -130,8 +133,8 @@ function pintar(){const d=D,pr=d.pruebas||[],re=d.reales||[],todos=[...pr.map(p=
     return `<tr><td>${esc(r.app||'NEXA FEL / otra')}</td><td>${esc(hora(r.creado_en))}</td><td class="n ${clsS(s1)}">${r.creado_en?fmtS(s1):esc(hora(e.sent&&e.sent.t))}</td><td class="n ${clsS(s2)}">${r.creado_en?fmtS(s2):esc(hora(e.delivered&&e.delivered.t))}</td>
      <td class="n">${r.creado_en?fmtS(s3):esc(hora(e.read&&e.read.t))}</td><td>${esc(e.sent&&e.sent.cat?CAT[e.sent.cat]||e.sent.cat:'—')}</td><td>${esc(e.failed?e.failed.err||'falló':'')}</td></tr>`}).join('')}</table></div>`
    :`<p class="vacio">${mon.conectado?'Aún no ha salido ninguna factura desde que se conectó.':'Se llena al conectar los tiempos reales.'}</p>`}</div>
-  ${(d.avisos||[]).length?`<div class="card"><h2>Avisos de Meta</h2><div class="xgw"><table class="xg"><tr><th>Hora</th><th>Tipo</th><th>Plantilla</th><th>Qué pasó</th><th>Detalle</th></tr>
-   ${d.avisos.map(a=>`<tr><td>${esc(hora(a.recibido_en))}</td><td>${esc(a.campo)}</td><td>${esc(a.plantilla||'')}</td><td>${esc(a.evento||'')}</td><td>${esc(Object.entries(a.detalle||{}).filter(([k])=>k!=='por').map(([k,v])=>k+': '+v).join(' · '))}</td></tr>`).join('')}</table></div></div>`:''}`;
+  ${(d.avisos||[]).length?`<div class="card"><h2>Historial de plantillas</h2><div class="xgw"><table class="xg"><tr><th>Hora</th><th>Tipo</th><th>Plantilla</th><th>Qué cambió</th><th>Detalle</th></tr>
+   ${d.avisos.map(a=>`<tr><td>${esc(hora(a.recibido_en))}</td><td>${esc({foto:'Revisión',creada:'Creada',monitor:'Monitor',message_template_status_update:'Estado',template_category_update:'Categoría',message_template_quality_update:'Calidad'}[a.campo]||a.campo)}</td><td>${esc(a.plantilla||'')}</td><td class="${/MARKETING$/.test(a.evento||'')?'lento':''}">${esc(a.evento||'')}</td><td>${esc(Object.entries(a.detalle||{}).filter(([k])=>k!=='por').map(([k,v])=>k+': '+v).join(' · '))}</td></tr>`).join('')}</table></div></div>`:''}`;
 }
 async function accion(b,cuerpo,ok){b.disabled=true;const t=b.textContent;b.textContent='…';try{const j=await fn(cuerpo);toast(ok(j));await cargar()}catch(e){toast(e.message);b.disabled=false;b.textContent=t}}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a],[data-probar]');if(!b||b.disabled)return;

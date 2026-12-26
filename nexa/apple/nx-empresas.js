@@ -14,7 +14,9 @@
   var PL = {
     restaurante: [['mesero', 'Meseros', 'mesero', 'Mesero', 2], ['cocina', 'Cocina', 'cocina', 'Cocina', 1], ['barra', 'Barra', 'bartender', 'Bartender', 1], ['caja', 'Caja', 'cajero', 'Cajero', 1], ['encargado', 'Encargado', 'encargado', 'Encargado de turno', 1], ['gerente', 'Gerente', 'administrador', 'Gerente', 1]],
     hotel: [['recepcion', 'Recepción', 'recepcion', 'Recepción', 2], ['caja', 'Caja', 'cajero', 'Cajero', 1], ['limpieza', 'Limpieza', 'limpieza', 'Limpieza', 2], ['gerente', 'Gerente', 'gerente', 'Gerente', 1]],
-    pisos: [['vendedor', 'Vendedores', 'vendedor', 'Vendedor', 2], ['bodega', 'Bodega', 'bodega', 'Bodega', 1], ['gerente', 'Gerente', 'gerente', 'Gerente', 1]]
+    pisos: [['vendedor', 'Vendedores', 'vendedor', 'Vendedor', 2], ['bodega', 'Bodega', 'bodega', 'Bodega', 1], ['gerente', 'Gerente', 'gerente', 'Gerente', 1]],
+    /* v700 · NEXA POS: cajas, bodega, cobros, encargado de tienda y administrador (Carlos 21-dic: «no me aparece agregar o crear usuarios») */
+    pos: [['caja', 'Caja', 'cajero', 'Cajero', 2], ['bodega', 'Bodega', 'bodega', 'Bodega', 1], ['cobros', 'Cobros', 'cobros', 'Cobros', 1], ['encargado', 'Encargado', 'encargado', 'Encargado de tienda', 1], ['admin', 'Administrador', 'administrador', 'Administrador', 1]]
   };
   var TINT = [['#fbd9d6', '#c4302b', '#4a1e1b', '#ff8179'], ['#ffe3b8', '#9a5b00', '#4a3410', '#ffb340'], ['#cdeed6', '#1a7f37', '#163d22', '#30d158'], ['#dcdbf7', '#4b48c8', '#2e2d5a', '#a3a1ff'], ['#cfe3fb', '#0058b0', '#1f3a5c', '#5daeff'], ['#c8edf2', '#0b7285', '#123d45', '#40c8e0']];
   var ICO = {
@@ -23,7 +25,7 @@
     pisos: '<svg viewBox="0 0 48 48" width="32" height="32"><rect x="6" y="6" width="17" height="17" rx="3" fill="#0fa3b8"/><rect x="25" y="6" width="17" height="17" rx="3" fill="#c8edf2"/><rect x="6" y="25" width="17" height="17" rx="3" fill="#c8edf2"/><rect x="25" y="25" width="17" height="17" rx="3" fill="#0fa3b8"/></svg>'
   };
   var ADM = { restaurante: 'administrador', hotel: 'administrador', pisos: 'gerente' };
-  var NOM = { restaurante: ['restaurante', 'restaurantes', 'Nuevo restaurante'], hotel: ['empresa', 'empresas', 'Nueva empresa'], pisos: ['empresa', 'empresas', 'Nueva empresa'] };
+  var NOM = { restaurante: ['restaurante', 'restaurantes', 'Nuevo restaurante'], hotel: ['empresa', 'empresas', 'Nueva empresa'], pisos: ['empresa', 'empresas', 'Nueva empresa'], pos: ['empresa', 'empresas', 'Nueva empresa'] };
   function nom(m, i) { return (NOM[m] || NOM.pisos)[i] }
   var USR = /^[a-z0-9][a-z0-9._-]{2,39}$/;
   var X = { o: null, lista: null, actual: null, abierta: null, cb: null };
@@ -352,7 +354,7 @@
     };
     var nombres = function () { var out = []; pl.forEach(function (p) { var d = desde[pre + p.k] || 0; for (var i = 1; i <= p.c; i++) out.push({ u: pre + p.k + (d + i), base: pre + p.k, rol: p.rol, rn: p.rn }) }); return out };
     var el = abrir('<div class="grab"></div><div class="hd"><h2>Usuarios de inicio<small>' + esc(emp.nombre) + ' · ' + esc(o.app) + '</small></h2><button class="x" data-nxe="x" aria-label="Cerrar">✕</button></div><div class="bd">'
-      + '<p class="tx">Cada usuario lleva delante el nombre corto de la empresa, porque un usuario no se repite en todo Nexa. Cada uno recibe una contraseña de 6 números (del 1 al 6 en desorden) que ves al crearlos; cada persona puede cambiarla dentro de la app (toca su nombre arriba).</p>'
+      + '<p class="tx">Cada usuario lleva delante el nombre corto de la empresa, porque un usuario no se repite en todo Nexa. Cada uno recibe una contraseña de 6 números al azar que ves al crearlos; cada persona puede cambiarla dentro de la app (toca su nombre arriba).</p>'
       + '<div class="g">Nombre corto</div><label class="pf"><input class="mono" data-nxe="pre" value="' + esc(pre) + '" maxlength="14" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Nombre corto"><span data-nxe="ej"></span></label><div data-nxe="lib" style="margin:-8px 18px 12px;font-size:13px"></div>'
       + '<div class="g">Cuántos de cada uno</div><div class="l" data-nxe="pl"></div><div class="err" hidden></div>'
       + '<div class="g">Ya creados</div><div data-nxe="selbar" hidden style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><button class="b2" data-nxe="todos" style="width:auto;margin:0;padding:6px 10px;font-size:13px">Seleccionar todos</button><button class="b2" data-nxe="ncv" disabled style="flex:1;margin:0;padding:6px 10px;font-size:13px">Nueva contraseña a 0</button></div><div class="l" data-nxe="ya"><div class="i" style="cursor:default"><div class="t"><small>Cargando…</small></div></div></div></div><button class="b1" data-nxe="crear"></button>', true);
@@ -376,15 +378,19 @@
        Encargado (sin ser gerente ni dueño): solo meseros, cocina, barra y caja. Nunca dueños ni gerentes desde esta hoja. */
     var OPER = o.encargado ? ['mesero', 'cocina', 'bartender', 'cajero'] : ['mesero', 'cocina', 'bartender', 'cajero', 'encargado', 'lector'];
     var reiniciable = function (m) { var r = (m.roles || []).map(String); if (m.estado === 'baja' || (o.yo && m.user_id === o.yo)) return false; if (!o.gerente) return r.length > 0 && r.every(function (x) { return x.indexOf('core.') !== 0 }); return r.length > 0 && r.every(function (x) { return x.indexOf(o.modulo + '.') === 0 && OPER.indexOf(x.slice(o.modulo.length + 1)) >= 0 }) };
+    /* v704 · Eliminar: solo el creador de Nexa (lista de plataforma), nunca a sí mismo; el servidor vuelve a comprobar (api.pla_miembro_estado: plataforma maestro, no deja sin propietario) */
+    var yoId = o.yo || null; if (!o.gerente && !yoId) o.sb.auth.getSession().then(function (r) { yoId = r && r.data && r.data.session && r.data.session.user ? r.data.session.user.id : null; eYa.querySelectorAll('[data-nxe=del]').forEach(function (b) { var m = ya[+b.dataset.i]; if (m && m.user_id === yoId) b.remove() }) }).catch(function () {});
+    var eliminable = function (m) { return !o.gerente && m.estado === 'activa' && !(yoId && m.user_id === yoId) };
     var eBar = el.querySelector('[data-nxe=selbar]'), eNcv = el.querySelector('[data-nxe=ncv]');
     var cuenta = function () { var n = el.querySelectorAll('[data-nxe=sel]:checked').length; eNcv.disabled = !n; eNcv.dataset.ok = ''; eNcv.textContent = 'Nueva contraseña a ' + n; return n };
     el.addEventListener('change', function (e) { if (e.target.closest('[data-nxe=sel]')) cuenta() });
     var nada = function (t, c) { eYa.innerHTML = '<div class="i" style="cursor:default"><div class="t"><small' + (c ? ' style="color:#d70015"' : '') + '>' + esc(t) + '</small></div></div>' };
     (o.gerente ? o.sb.schema('api').rpc('gerente_miembros', { p_empresa: emp.id }) : o.sb.schema('api').rpc('pla_miembros_listar', { p_empresa: emp.id, p_limite: 200 })).then(function (r) {
       if (r.error) return nada(msg(r.error), 1);
-      ya = (r.data || []).filter(function (m) { return m.estado !== 'baja' });
+      /* v704 · «Eliminar» deja a la persona suspendida en la empresa (no entra, su historial queda); ya no sale en la lista. Los números siguen contando a todos para no repetir usuarios. */
+      var todos = r.data || []; ya = todos.filter(function (m) { return m.estado === 'activa' });
       ya.sort(function (x, y) { var a = orden(x), b = orden(y); return a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0) });
-      ya.forEach(function (m) { var mm = usrDe(m.email).match(/^([a-z0-9_-]*?[a-z_-])(\d+)$/); if (mm) desde[mm[1]] = Math.max(desde[mm[1]] || 0, +mm[2]) });
+      todos.forEach(function (m) { var mm = usrDe(m.email).match(/^([a-z0-9_-]*?[a-z_-])(\d+)$/); if (mm) desde[mm[1]] = Math.max(desde[mm[1]] || 0, +mm[2]) });
       /* C29 · si la empresa ya tiene usuarios de inicio, su nombre corto es el que ya usa (p. ej. Restaurante Mayor sigue con «casa») */
       if (!tPre) { var cu = {}, mejor = ''; ya.forEach(function (m) { var u = usrDe(m.email), k = pl.map(function (p) { return p.k }).join('|'), mm = u.match(new RegExp('^([a-z0-9][a-z0-9_-]{1,13}?)(' + k + ')\\d+$')); if (mm) { cu[mm[1]] = (cu[mm[1]] || 0) + 1; if (!mejor || cu[mm[1]] > cu[mejor]) mejor = mm[1] } });
         if (mejor) { prePropio = true; if (mejor !== pre) { pre = mejor; ePre.value = pre; revisar() } } }
@@ -393,7 +399,7 @@
       pinta();
       if (!ya.length) return nada('Todavía no hay usuarios en esta empresa.');
       var nSel = ya.filter(reiniciable).length; eBar.hidden = !nSel;
-      eYa.innerHTML = ya.map(function (m, i) { return '<div class="i" style="cursor:default">' + (reiniciable(m) ? '<input type="checkbox" data-nxe="sel" data-i="' + i + '" aria-label="Seleccionar" style="width:22px;height:22px;margin:0 10px 0 0;flex:none">' : '<span style="width:32px;flex:none"></span>') + '<div class="t mono">' + esc(usrDe(m.email)) + '<small style="white-space:normal">' + esc(rolesDe(m) || 'Sin rol') + (m.estado === 'activa' ? '' : ' · ' + esc(m.estado)) + '</small></div><button class="b2" style="width:auto;margin:0;padding:6px 10px;font-size:13px" data-nxe="nc" data-i="' + i + '">Nueva contraseña</button></div>' }).join('');
+      eYa.innerHTML = ya.map(function (m, i) { return '<div class="i" style="cursor:default">' + (reiniciable(m) ? '<input type="checkbox" data-nxe="sel" data-i="' + i + '" aria-label="Seleccionar" style="width:22px;height:22px;margin:0 10px 0 0;flex:none">' : '<span style="width:32px;flex:none"></span>') + '<div class="t mono">' + esc(usrDe(m.email)) + '<small style="white-space:normal">' + esc(rolesDe(m) || 'Sin rol') + (m.estado === 'activa' ? '' : ' · ' + esc(m.estado)) + '</small></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none"><button class="b2" style="width:auto;margin:0;padding:6px 10px;font-size:13px" data-nxe="nc" data-i="' + i + '">Nueva contraseña</button>' + (eliminable(m) ? '<button class="b2" style="width:auto;margin:0;padding:4px 10px;font-size:13px;color:#d70015" data-nxe="del" data-i="' + i + '">Eliminar</button>' : '') + '</div></div>' }).join('');
     }, function (e) { nada(msg(e), 1) });
     ePre.addEventListener('input', function () { pre = ePre.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''); if (pre !== ePre.value) ePre.value = pre; tPre = 1; prePropio = false; libre = null; pinta(); clearTimeout(revisar.t); revisar.t = setTimeout(revisar, 350) });
     el.addEventListener('click', function (e) {
@@ -412,6 +418,13 @@
       if (k === 'nc') { var m = ya[+b.dataset.i]; if (!m) return; if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = '¿Seguro? Toca otra vez'; return }
         b.disabled = true; b.textContent = 'Generando…'; err.hidden = true;
         return invocar(o, { accion: 'restablecer', empresa: emp.id, user: m.user_id, inicio: orden(m)[0] < 999 }).then(function (r) { fin(o, emp, [{ u: usrDe(m.email), rn: rolesDe(m), clave: r.clave }], true) }, function (e) { b.disabled = false; b.dataset.ok = ''; b.textContent = 'Nueva contraseña'; err.textContent = msg(e); err.hidden = false });
+      }
+      if (k === 'del') { var md = ya[+b.dataset.i]; if (!md) return; if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = '¿Eliminar ' + usrDe(md.email) + '? Toca otra vez'; return }
+        b.disabled = true; b.textContent = 'Eliminando…'; err.hidden = true;
+        return o.sb.schema('api').rpc('pla_miembro_estado', { p_empresa: emp.id, p_user: md.user_id, p_estado: 'suspendida' }).then(function (r) {
+          if (r.error) { b.disabled = false; b.dataset.ok = ''; b.textContent = 'Eliminar'; err.textContent = /ULTIMO_PROPIETARIO/.test(r.error.message || '') ? 'No se puede: es el único propietario de la empresa.' : msg(r.error); err.hidden = false; return }
+          md.estado = 'suspendida'; var fila = b.closest('.i'); if (fila) { var cb = fila.querySelector('[data-nxe=sel]'); if (cb) cb.checked = false; fila.remove() } cuenta();
+          if (!eYa.querySelector('.i')) nada('Todavía no hay usuarios en esta empresa.') }, function (e) { b.disabled = false; b.dataset.ok = ''; b.textContent = 'Eliminar'; err.textContent = msg(e); err.hidden = false });
       }
       if (k === 'crear') crearLote(o, emp, nombres().filter(function (x) { return USR.test(x.u) }), bt, err);
     });

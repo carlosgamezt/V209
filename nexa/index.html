@@ -16,7 +16,7 @@ window.PA_CONFIG = {
   /* v578 · C22: verificación en dos pasos EN PAUSA (Carlos 8-dic-2026); se reemplazará por un PIN de 4 dígitos. Reactivar: 'admin'. */
   mfaUi: false
 };
-</script><title>Nexa v697</title>
+</script><title>Nexa v721</title>
 <style>
 :root{--nexa-primary:#4654F5;--nexa-secondary:#747CF5;--nexa-background:#EDEEF9;--nexa-neutral:#D0D2DC;--nexa-surface:#FFFFFF;--nexa-text:#19191D;--nexa-text-secondary:#8B8D9B;--nexa-success:#79ED91;--nexa-danger:#FF5967;--nexa-logo-background:#C1FF72;--nexa-logo-symbol:#000000;--ink:#19191D;--mut:#8B8D9B;--line:#E7E8F3;--pri:#4654F5;--soft:#E8EAFF;--ok:#16a34a;--bad:#ef233c;--warn:#f59e0b}
 *{box-sizing:border-box}button,input,select,textarea{font-family:inherit}body{margin:0;font:14px/1.5 'Plus Jakarta Sans',Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(135deg,#f9fbff,#f1f6fd);color:var(--ink);letter-spacing:-.01em}
@@ -54,7 +54,11 @@ h2{font-size:24px;margin:22px 0 10px}
 .Acción{background:#e0eaff;color:#4654F5}.Faltan{background:#ffe9d6;color:#c2410c}.Listo{background:#cffafe;color:#0e7490}
 .emsg{display:none;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;border-radius:10px;padding:10px 12px;margin:8px 0;font-weight:600;font-size:14px}.emsg.on{display:block}.miss{outline:2px solid var(--bad);outline-offset:3px;border-radius:12px}
 .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:8px;margin-top:10px}.bchip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:6px 8px 6px 12px;background:#fff}.bchip .nm{flex:1;min-width:0}.bchip b{display:block;font-size:13.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bchip small{display:block;color:var(--mut);font-size:12px;line-height:1.2}.bchip button{padding:5px 11px;font-size:12px;border-radius:9px}.bedit{grid-column:1/-1;border:1px solid var(--pri);border-radius:14px;padding:12px;background:var(--soft)}.tb.cmp th{padding:8px 10px}.tb.cmp td{padding:6px 10px;font-size:13.5px}.tb.cmp button{padding:5px 11px;font-size:12px;border-radius:9px}.tb.cmp input{padding:6px 10px}
-.an{min-width:28px;font-size:16px;color:var(--pri)}.actc{scroll-margin-top:84px}.hl{outline:3px solid var(--pri);outline-offset:3px;border-radius:20px;transition:outline-color .4s}
+.an{min-width:28px;font-size:16px;color:var(--pri)}
+/* v718 · Nuevo plan: la casilla de la actividad crece con el texto; en teléfono ocupa todo el ancho */
+#na .at{flex:3;min-width:0;resize:none;overflow:hidden;line-height:1.4;overflow-wrap:anywhere;field-sizing:content}
+@media(max-width:600px){#na .arow>.row:first-child .an{flex:1}#na .at{order:3;flex:1 0 100%}}
+.actc{scroll-margin-top:84px}.hl{outline:3px solid var(--pri);outline-offset:3px;border-radius:20px;transition:outline-color .4s}
 .dgrid{display:grid;gap:16px;margin:16px 0}.dg4{grid-template-columns:repeat(4,1fr)}.dg21{grid-template-columns:2fr 1fr}
 @media(max-width:1000px){.dg4{grid-template-columns:repeat(2,1fr)}.dg21{grid-template-columns:1fr}}@media(max-width:560px){.dg4{grid-template-columns:repeat(2,1fr)}.kc .v{font-size:26px}.kc.sm .v{font-size:20px}}
 .dgfr{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:8px 10px;align-items:end}.dgf{min-width:0}.dgf label{margin-top:0}.dgf select{font-size:12.5px;padding:6px 8px}.dgf label{font-size:11px}
@@ -1037,7 +1041,7 @@ html:root body main .card.sq.cpd .sqc button.sec{color:#1f7a35!important;box-sha
 .aqtab{position:absolute;left:0;top:0;width:58px;height:58px;background:#2b46f5;display:grid;place-items:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}.aqtab b{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#C6FF6B;color:#19191D;font:800 19px system-ui}
 .aqtag{position:absolute;right:0;top:8px;text-align:right;font:700 9px system-ui;letter-spacing:.16em;color:#2b46f5;line-height:1.7}.aqtag i{display:block;width:60px;height:3px;background:#C6FF6B;margin:5px 0 0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .aqlogo{text-align:center;height:58px}.aqlogo img{height:54px}
-.aqfirm{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px;padding-top:10px}/* v684 · firmas siguen a la tabla; el espacio libre queda abajo */.aqfr{font-size:11px}.aqnm{margin:3px 0 4px}.aqnm span{display:inline-block;min-width:180px;padding:1px 6px}
+.aqfirm>.aqobs{grid-column:1/-1;margin-top:8px}/* v716 · observaciones debajo de los nombres; firma y sello quedan abajo */.aqfirm{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:22px;padding-top:10px}/* v684 · firmas siguen a la tabla; el espacio libre queda abajo */.aqfr{font-size:11px}.aqnm{margin:3px 0 4px}.aqnm span{display:inline-block;min-width:180px;padding:1px 6px}
 .aqsg{position:relative}.aqsl{position:relative;height:88px;margin:6px 0 2px 16px}.aqsep{height:50px}/* v684 · se conserva el espacio de la línea de firma y del sello (sin dibujarlos) para que «Responsable» y «Realizado por» queden a la altura de antes *//* v675: sin línea «F.» ni recuadro «Sello» (Carlos) */.aqsl img{position:absolute;left:20px;bottom:-2px;height:84px;width:auto;max-width:310px;object-fit:contain;object-position:left bottom}.aqsl span{position:absolute;left:-16px;bottom:0}
 .aqsc{font:9.5px system-ui;color:#333;margin-left:16px}.aqsello{margin:4px 0 0 16px;width:92px;height:46px;border:1px dashed #777;border-radius:6px;font:9px system-ui;color:#777;text-align:center;padding-top:3px}
 .aqsw{display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin-right:10px}.aqsw span{color:var(--mut)}.aqsw span.on{color:var(--tx,#111);font-weight:700}.aqsw input{display:none}.aqsw i{width:40px;height:22px;border-radius:12px;background:#4654F5;position:relative;transition:.2s}.aqsw i:after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}.aqsw input:checked+i{background:#9aa0b4}.aqsw input:checked+i:after{left:21px}
@@ -1675,7 +1679,11 @@ html[data-tema=oscuro] .nxgh{color:#98989d}
 html[data-tema=oscuro] body.nxbar #app aside .nv.nxpfn .nxav3{background:#1c3a5e;color:#409cff}
 html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn{background:rgba(10,132,255,.18)!important;color:#409cff!important}html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn .lb{background:none!important;color:#409cff!important}
 html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn svg,html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn svg *{stroke:#409cff!important}
-</style><script id="nx-apps-js">/* v697 · mosaico «Monitor WhatsApp» (solo el creador): plantillas de Meta, pruebas con tiempos y webhook propio (W01). v696 · FEL STG sin el nombre del certificador en pantalla, mensajes ni PDF (Carlos). v695 · FEL STG certifica en PRUEBAS (Digifact TEST) y envía por WhatsApp (API de Meta) con la función stg-fel. v694 · FEL STG consulta REAL de NIT/DPI por Digifact de pruebas (función de Pisos o Restaurantes, sesión de NEXA). v693 · mosaico FEL STG (solo el creador): demostración de facturación desde el teléfono para STG con datos de ejemplo (fel-stg.html, sin consultas). v603 · barra inferior (teléfono): Inicio · Planes · Nuevo · Evidencias · Apps · Perfil, como la referencia; «Más» pasa a ser la pantalla Apps con un mosaico por sección (Vacaciones, EPP, Ausencias, Arqueos…) además de las otras apps. Solo datos ya cargados, cero consultas. v601 · mosaico Demos (solo el creador): qué vio cada cliente en el enlace de demostración de Hotel (demos.html, H22). v600 · mosaico Herrería (solo el creador; Damián entra directo a herreria.html). v578 · el botón ATRÁS del teléfono cierra Apps y Mi cuenta (estilo en línea que reconoce el manejador v387). v575 · Apps estilo lanzador + menú Perfil. Usa solo datos ya cargados (window.__HOTEL/__PLAT de mi_contexto, navCount): sin consultas nuevas. */
+</style><script id="nx-apps-js">/* v721 · mosaico «Monitor WhatsApp» (solo el creador): plantillas de Meta (categoría, estado, calidad e historial de cambios), pruebas con tiempos y webhook propio (W01). v708 · POS Inventario: «Historial de ajustes» (sobrante/faltante/merma con su valor en Q, totales y motivo); ajustes guardan el costo del producto.
+   v707 · POS: botón «Duplicar» junto a Editar (copia todo menos el código); código de barras repetido → aviso con el producto actual y no deja guardar; Enter del lector en Código no guarda; números gigantes con mensaje claro.
+   v706 · POS Catálogo: tarjetas Invertido en inventario, Venta esperada y Ganancia sobre lo invertido (Q y %).
+   v705 · POS: botón «Abrir caja / Cerrar caja» fijo arriba en todas las pestañas; «Editar» en cada producto de Inventario; Margen en quetzales y %; columnas Disponible y Mín. / Máx. en el Catálogo.
+   v704 · «Usuarios: crear y ver» (todas las apps): botón Eliminar en «Ya creados» (solo el creador; deja a la persona suspendida en la empresa, sin borrar su historial). v703 · NEXA POS (auditoría): abrir y cerrar caja por turno con conteo de billetes, cobro con NIT (factura FEL de pruebas o recibo), billetes rápidos y vuelto grande, comprobante para imprimir y WhatsApp, venta en espera, descuento con tope y precio por mayor, devoluciones y anulaciones con la clave del encargado, reporte por rango y por cajero, conteo físico. v702 · NEXA POS: la existencia baja en pantalla al agregar a la venta (Quedan N de M), antes de cobrar. v701 · NEXA POS: existencia visible en cada producto de la venta (en rojo si no alcanza). v700 · NEXA POS: «Usuarios: crear y ver» en el selector de empresa (cajas, bodega, cobros, encargado, administrador). v698 · NEXA POS en Apps (mosaico «POS» para quien tiene el módulo pos o es creador; entrada directa si solo tiene POS). v696 · FEL STG sin el nombre del certificador en pantalla, mensajes ni PDF (Carlos). v695 · FEL STG certifica en PRUEBAS (Digifact TEST) y envía por WhatsApp (API de Meta) con la función stg-fel. v694 · FEL STG consulta REAL de NIT/DPI por Digifact de pruebas (función de Pisos o Restaurantes, sesión de NEXA). v693 · mosaico FEL STG (solo el creador): demostración de facturación desde el teléfono para STG con datos de ejemplo (fel-stg.html, sin consultas). v603 · barra inferior (teléfono): Inicio · Planes · Nuevo · Evidencias · Apps · Perfil, como la referencia; «Más» pasa a ser la pantalla Apps con un mosaico por sección (Vacaciones, EPP, Ausencias, Arqueos…) además de las otras apps. Solo datos ya cargados, cero consultas. v601 · mosaico Demos (solo el creador): qué vio cada cliente en el enlace de demostración de Hotel (demos.html, H22). v600 · mosaico Herrería (solo el creador; Damián entra directo a herreria.html). v578 · el botón ATRÁS del teléfono cierra Apps y Mi cuenta (estilo en línea que reconoce el manejador v387). v575 · Apps estilo lanzador + menú Perfil. Usa solo datos ya cargados (window.__HOTEL/__PLAT de mi_contexto, navCount): sin consultas nuevas. */
 (function(){
 const IC={
 sg:'<svg viewBox="0 0 48 48"><rect x="10" y="8" width="28" height="34" rx="6" fill="var(--nxb2)"/><rect x="17" y="5" width="14" height="7" rx="3.5" fill="var(--nxb1)"/><path d="M17 26l5 5 9-10" fill="none" stroke="var(--nxb1)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -1686,7 +1694,7 @@ hr:'<svg viewBox="0 0 48 48"><rect x="8" y="5" width="5" height="38" rx="2.5" fi
 ga:'<svg viewBox="0 0 48 48"><rect x="6" y="13" width="36" height="27" rx="7" fill="var(--nxg2)"/><path d="M10 14l20-7a3 3 0 0 1 3.8 1.9L35.5 13z" fill="var(--nxg1)"/><rect x="28" y="22" width="14" height="10" rx="5" fill="var(--nxg1)"/><circle cx="33" cy="27" r="2" fill="var(--nxg2)"/></svg>',
 dm:'<svg viewBox="0 0 48 48"><rect x="5" y="8" width="38" height="26" rx="6" fill="var(--nxi2)"/><path d="M12 27l7-7 6 5 10-10" fill="none" stroke="var(--nxi1)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="16" y="37" width="16" height="4" rx="2" fill="var(--nxi1)"/></svg>',
 ac:'<svg viewBox="0 0 48 48"><circle cx="19" cy="16" r="8" fill="var(--nxp2)"/><path d="M4 40c0-8 6.7-13 15-13s15 5 15 13z" fill="var(--nxp2)"/><circle cx="36" cy="30" r="9" fill="var(--nxp1)"/><path d="M36 25.5v9M31.5 30h9" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>',
-pi:'<svg viewBox="0 0 48 48"><rect x="6" y="6" width="17" height="17" rx="4" fill="var(--nxp1)"/><rect x="25" y="6" width="17" height="17" rx="4" fill="var(--nxp2)"/><rect x="6" y="25" width="17" height="17" rx="4" fill="var(--nxp2)"/><rect x="25" y="25" width="17" height="17" rx="4" fill="var(--nxp1)"/></svg>',
+pi:'<svg viewBox="0 0 48 48"><rect x="6" y="6" width="17" height="17" rx="4" fill="var(--nxp1)"/><rect x="25" y="6" width="17" height="17" rx="4" fill="var(--nxp2)"/><rect x="6" y="25" width="17" height="17" rx="4" fill="var(--nxp2)"/><rect x="25" y="25" width="17" height="17" rx="4" fill="var(--nxp1)"/></svg>',po:'<svg viewBox="0 0 48 48"><rect x="5" y="9" width="38" height="30" rx="7" fill="var(--nxt2)"/><g fill="var(--nxt1)"><rect x="11" y="15" width="2.6" height="18" rx="1"/><rect x="16" y="15" width="1.6" height="18" rx=".8"/><rect x="20" y="15" width="3.4" height="18" rx="1"/><rect x="25.6" y="15" width="1.6" height="18" rx=".8"/><rect x="29.6" y="15" width="2.6" height="18" rx="1"/><rect x="34.6" y="15" width="2.4" height="18" rx="1"/></g></svg>',
 rs:'<svg viewBox="0 0 48 48"><circle cx="24" cy="27" r="15" fill="var(--nxg2)"/><circle cx="24" cy="27" r="9" fill="var(--nxg1)"/><rect x="5" y="6" width="4" height="36" rx="2" fill="var(--nxg1)"/><rect x="39" y="6" width="4" height="36" rx="2" fill="var(--nxg1)"/></svg>',
 co:'<svg viewBox="0 0 48 48"><rect x="6" y="6" width="16" height="16" rx="5" fill="var(--nxt1)"/><rect x="26" y="6" width="16" height="16" rx="5" fill="var(--nxt2)"/><rect x="6" y="26" width="16" height="16" rx="5" fill="var(--nxt2)"/><rect x="26" y="26" width="16" height="16" rx="5" fill="var(--nxt2)"/><path d="M34 29.5v9M29.5 34h9" stroke="var(--nxt1)" stroke-width="3" stroke-linecap="round"/></svg>'};
 const LK='<svg viewBox="0 0 24 24" fill="none" stroke="#86868b" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -1696,9 +1704,10 @@ function lista(){const L=[];let b=0;try{if(typeof navCount==='function')b=+navCo
  if(window.__HOTEL)L.push({k:'ht',n:'Hotel',u:'hotel.html'});
  if(window.__MESA||window.__PLAT)L.push({k:'rs',n:'Restaurantes',u:'restaurante.html'});
  if(window.__PISOS||window.__PLAT)L.push({k:'pi',n:'Pisos',u:'pisos.html'});
+ if(window.__POS||window.__PLAT)L.push({k:'po',n:'POS',u:'pos.html'});
  if(window.__PLAT){L.push({k:'hr',n:'Herrería',u:'herreria.html'});L.push({k:'fs',n:'FEL STG',u:'fel-stg.html'});L.push({k:'wm',n:'Monitor WhatsApp',u:'whatsapp-monitor.html',lk:1});L.push({k:'ga',n:'Gastos',u:'gastos.html',lk:1});L.push({k:'dm',n:'Demos',u:'demos.html',lk:1});L.push({k:'ac',n:'Dar acceso',u:'core.html#/acceso'});L.push({k:'co',n:'Panel CORE',u:'core.html'})}
  return L}
-window.nxAppsVarias=()=>!!(window.__HOTEL||window.__MESA||window.__PISOS||window.__PLAT);
+window.nxAppsVarias=()=>!!(window.__HOTEL||window.__MESA||window.__PISOS||window.__POS||window.__PLAT);
 const MOV=()=>matchMedia('(max-width:760px)').matches;
 const PAL={vac:['#0a84ff','#d7e9ff'],epp:['#248a3d','#d4f0dc'],aus:['#d70015','#fadadd'],arqueos:['#b25000','#fbe7c6'],sup:['#8944ab','#eedcf6'],datosmes:['#8944ab','#eedcf6'],hist:['#0e7490','#d2eef5'],suc:['#c93400','#fde4d3'],users:['#0071e3','#d6e6fb'],data:['#00796b','#cdeee8'],roles:['#5e5ce6','#e2e1fb'],review:['#0071e3','#d6e6fb'],todo:['#0071e3','#d6e6fb'],rev:['#b25000','#fbe7c6'],fin:['#248a3d','#d4f0dc'],plans:['#0071e3','#d6e6fb'],nuevo:['#248a3d','#d4f0dc'],dash:['#0071e3','#d6e6fb']};
 /* secciones de Planes que en el teléfono estaban en «Más» (se leen de la barra ya pintada) */
@@ -1728,7 +1737,7 @@ window.nxApps=function(modo,btn){cerrar('nxpf');cerrar('nxap');const full=modo==
  d.innerHTML=full?`<div class="nxapbox"><div class="nxtop"><img src="icon-192.png?v=473" alt=""><b>Nexa</b><button type="button" class="nxav" data-pf aria-label="Mi cuenta">${ini()}</button></div><h1>Apps</h1><p class="nxhi">${nom?'Hola, '+E(nom)+'. ':''}Elige con qué quieres trabajar.</p>${tiles(false,true)}</div>`
   :`<div class="nxdim"></div><div class="nxapbox"><div class="nxgrab"></div><h3 class="nxh3">Tus apps</h3>${tiles(true)}</div>`;
  document.body.appendChild(d);posicion(d,btn);
- d.addEventListener('click',ev=>{const t=ev.target;if(t.closest('[data-pf]')){nxPerfil(t.closest('[data-pf]'));return}const a=t.closest('.nxapp');if(a&&a.dataset.v){nxUlt(null);cerrar('nxap');navTo(a.dataset.v);return}if(a){const x=lista().find(z=>z.k===a.dataset.k);if(x&&x.u){try{sessionStorage.setItem('nx_desde_apps','1');sessionStorage.setItem('nxe_pregunta',x.u.replace(/\.html.*$/,''))}catch(_){}nxUlt(/^(hotel|restaurante|pisos|herreria)\.html$/.test(x.u)?x.u:null);location.href=x.u;return}nxUlt(null);cerrar('nxap');return}if(t.classList.contains('nxdim'))cerrar('nxap')});
+ d.addEventListener('click',ev=>{const t=ev.target;if(t.closest('[data-pf]')){nxPerfil(t.closest('[data-pf]'));return}const a=t.closest('.nxapp');if(a&&a.dataset.v){nxUlt(null);cerrar('nxap');navTo(a.dataset.v);return}if(a){const x=lista().find(z=>z.k===a.dataset.k);if(x&&x.u){try{sessionStorage.setItem('nx_desde_apps','1');sessionStorage.setItem('nxe_pregunta',x.u.replace(/\.html.*$/,''))}catch(_){}nxUlt(/^(hotel|restaurante|pisos|herreria|pos)\.html$/.test(x.u)?x.u:null);location.href=x.u;return}nxUlt(null);cerrar('nxap');return}if(t.classList.contains('nxdim'))cerrar('nxap')});
  document.addEventListener('keydown',esc);const f=d.querySelector('.nxapp');if(f&&!full)try{f.focus({preventScroll:true})}catch(_){}};
 window.nxPerfil=function(btn){cerrar('nxpf');const d=document.createElement('div');d.id='nxpf';d.style.cssText='position:fixed;inset:0';d.setAttribute('role','dialog');d.setAttribute('aria-label','Mi cuenta');
  const st=matchMedia('(display-mode: standalone)').matches||navigator.standalone;const pon=typeof Push!=='undefined'&&!!Push.on;const mfa=typeof MFA!=='undefined'&&!!(MFA.ok&&MFA.ok());
@@ -2394,7 +2403,7 @@ html[data-tema=oscuro]:root body .aw .kp-SR{box-shadow:inset 0 0 0 1px #7a4b2a88
 html:root:root body .aw .lg.z{opacity:1!important}html:root:root body .aw .lg.z span:not(.k),html:root:root body .aw .lg.z b{color:var(--a-mu)!important}
 </style></head><body><script>/* v530: tras «Salir» (Hotel u otra app) se borra cualquier sesión guardada antes de arrancar, para no volver a entrar sola */try{const t=+localStorage.getItem('nx_salio');if(t){localStorage.removeItem('nx_salio');localStorage.removeItem('nx_ultima');if(Date.now()-t<300000)Object.keys(localStorage).filter(k=>/^sb-.*-auth-token/.test(k)).forEach(k=>localStorage.removeItem(k))}}catch(_){}
 /* v649 · Nexa abre directo en la última app que se usó (Carlos 14-dic: «mantener esa aplicación abierta»). Solo al abrir Nexa (no al volver con #apps ni al recargar en la misma sesión) y solo con sesión guardada. Desde la app, «‹ NEXA» lleva a Apps y ahí se elige. */
-try{const u=localStorage.getItem('nx_ultima');if(u&&!location.hash&&!sessionStorage.getItem('nx_ult_ya')&&/^(hotel|restaurante|pisos|herreria)\.html$/.test(u)&&Object.keys(localStorage).some(k=>/^sb-.*-auth-token$/.test(k))){sessionStorage.setItem('nx_ult_ya','1');sessionStorage.setItem('nx_desde_apps','1');sessionStorage.setItem('nx_reanuda',u.replace('.html',''));location.replace(u)}else sessionStorage.setItem('nx_ult_ya','1')}catch(_){}
+try{const u=localStorage.getItem('nx_ultima');if(u&&!location.hash&&!sessionStorage.getItem('nx_ult_ya')&&/^(hotel|restaurante|pisos|herreria|pos)\.html$/.test(u)&&Object.keys(localStorage).some(k=>/^sb-.*-auth-token$/.test(k))){sessionStorage.setItem('nx_ult_ya','1');sessionStorage.setItem('nx_desde_apps','1');sessionStorage.setItem('nx_reanuda',u.replace('.html',''));location.replace(u)}else sessionStorage.setItem('nx_ult_ya','1')}catch(_){}
 /* Fechas visibles siempre como dd/mm/aaaa */
 (function(){const re=/\b(\d{4})-(\d{2})-(\d{2})\b/g,fix=n=>{if(n.nodeType===3){const v=n.nodeValue;re.lastIndex=0;if(re.test(v)){re.lastIndex=0;n.nodeValue=v.replace(re,'$3/$2/$1')}re.lastIndex=0;return}if(n.nodeType!==1)return;const t=n.tagName;if(t==='SCRIPT'||t==='STYLE'||t==='TEXTAREA'||t==='INPUT')return;n.childNodes.forEach(fix)};
 new MutationObserver(ms=>{ms.forEach(m=>{m.addedNodes.forEach(fix);if(m.type==='characterData')fix(m.target)})}).observe(document.documentElement,{childList:true,subtree:true,characterData:true});fix(document.body)})();</script>
@@ -2425,7 +2434,13 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v687 · Rutas y gastos: la tecla ESC cierra la vista del PDF y las hojas abiertas. */
 /* v689 · Rutas y gastos: si se cierra la página o se sale con Home con cambios sin guardar, quedan como borrador en este equipo (localStorage, sin consultas extra) y al volver a Rutas y gastos pregunta «¿Guardar los cambios?» (Descartar / Revisar / Guardar). */
 /* v691 · Rutas y gastos: el borrador de cambios sin guardar también se guarda en la nube (columna borrador de pa_rutas, una escritura cada pocos segundos mientras se edita) y la pregunta «¿Guardar los cambios?» sale en cualquier dispositivo. */
-const APP_VER='v697';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+/* v709 · Rutas y gastos: «Descargar PDF» baja el archivo directo (PDF real carta horizontal, sin abrir el panel de impresoras) y hay un botón «Imprimir» aparte. */
+/* v710 · Selector de región del administrador: coincide con la región de Nuevo plan y de Rutas y gastos; en un mes nuevo de Rutas la región elegida sí se aplica. */
+/* v711 · Rutas y gastos: el administrador elige otra región arriba, queda seleccionada y ve las rutas guardadas de esa región solo para consulta (función pa_rutas_region); las suyas no cambian. */
+/* v713 · Nuevo plan: el borrador de un plan ya publicado desde otro equipo ya no vuelve a salir (ver Draft.pub). Sin SQL ni consultas nuevas. */
+/* v716 · Arqueos: Ctrl+P imprime la misma hoja que el botón «Imprimir / PDF definitivo»; observaciones debajo de los nombres y la hoja impresa al 90 %. */
+/* v717 · «Actualizar» lleva directo a la ÚLTIMA versión publicada (aunque haya varias seguidas) y el aviso no vuelve con la misma; aviso también en Hotel, Restaurantes, Pisos, Herrería y POS (apple/nx-actualizar.js). Sin consultas a Supabase. */
+const APP_VER='v721';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
@@ -2523,6 +2538,7 @@ const Supa={on:false,sb:null,snap:new Map(),q:Promise.resolve(),profile:null,pro
    if(((c&&c.empresas)||[]).some(e=>(e.modulos||[]).some(m=>m&&m.modulo==='hotel')&&(e.roles||[]).some(r=>String(r).startsWith('hotel.')))){location.replace('hotel.html');await new Promise(()=>{})}
    if(((c&&c.empresas)||[]).some(e=>(e.modulos||[]).some(m=>m&&m.modulo==='restaurante')&&(e.roles||[]).some(r=>String(r).startsWith('restaurante.')))){location.replace('restaurante.html');await new Promise(()=>{})}
    if(((c&&c.empresas)||[]).some(e=>(e.modulos||[]).some(m=>m&&m.modulo==='pisos')&&(e.roles||[]).some(r=>String(r).startsWith('pisos.')))){location.replace('pisos.html');await new Promise(()=>{})}
+   if(((c&&c.empresas)||[]).some(e=>(e.modulos||[]).some(m=>m&&m.modulo==='pos')&&(e.roles||[]).some(r=>String(r).startsWith('pos.')))){location.replace('pos.html');await new Promise(()=>{})}
    if(!c&&/CORE_SESION_NO_VIVA|CORE_NO_AUTENTICADO/.test(ce))throw new Error('Tu sesión se cerró antes de terminar de entrar. Entra de nuevo con tu usuario y tu contraseña.');
    throw new Error('Tu cuenta todavía no tiene permisos en Planes de Acción. Pide al administrador que te cree el acceso.')}
   window.__idle=0;this.profile=p;await this.probeLite();db=await this.loadAll();const u=db.users.find(x=>x.id===p.user_id);if(!u)throw new Error('Tu usuario no existe en la app. Avisa al administrador.');
@@ -2576,7 +2592,7 @@ addEventListener('focusout',()=>setTimeout(()=>{if(pendR&&!isEd()){pendR=false;i
 /* FOTOS Y ACCIONES DE SERVIDOR: la app solo habla con la función de Supabase, siempre con la sesión de quien está dentro. */
 const PA_FN='super-api';
 const PhotoCloud={memo:{},warned:false,
- async call(b,retry){try{const c=Supa.cfg();let tk=c.key;try{const s=await Supa.session();if(s)tk=s.access_token}catch(e){}const r=await fetch(c.url+'/functions/v1/'+PA_FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:c.key,Authorization:'Bearer '+tk},body:JSON.stringify(b)});const j=await r.json();if(r.status===401||(j&&j.error==='Inicia sesión para continuar')){try{nxLog('función '+(b&&b.action||'?')+': 401 '+(j&&j.error||'')+(retry?' (reintento)':''))}catch(x){}if(!retry&&Supa.sb){try{const{data,error}=await Supa.sb.auth.refreshSession();if(!error&&data&&data.session)return await this.call(b,1)}catch(e){}}PhotoCloud.expiredFlag=true;sessionExpired();j.expired=true}return j}catch(e){return{ok:false,error:'No se pudo contactar el servidor ('+(e.message||e)+')'}}},
+ async call(b,retry){try{const c=Supa.cfg();let tk=c.key;try{const s=await Supa.session();if(s)tk=s.access_token}catch(e){}const r=await fetch(c.url+'/functions/v1/'+PA_FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:c.key,Authorization:'Bearer '+tk},body:JSON.stringify(b)});const j=await r.json();if(r.status===401||(j&&j.error==='Inicia sesión para continuar')){try{nxLog('función '+(b&&b.action||'?')+': 401 '+(j&&j.error||'')+(retry?' (reintento)':''))}catch(x){}if(!retry&&Supa.sb){try{const{data,error}=await Supa.sb.auth.refreshSession();if(!error&&data&&data.session)return await this.call(b,1)}catch(e){}}PhotoCloud.expiredFlag=true;sessionExpired();j.expired=true}return j}catch(e){return{ok:false,red:1,error:'No se pudo contactar el servidor ('+(e.message||e)+')'}}},
  async url(name){const m=this.memo[name];if(m&&Date.now()<m.exp)return m.url;const j=await this.call({action:'get',name});if(j.ok&&j.url){this.memo[name]={url:j.url,exp:Date.now()+40*60000};this.last=null;return j.url}this.last={name,err:j.ok?(j.exists?'OneDrive tiene el archivo pero no pudo entregarlo (revisa la función super-api)':'ese archivo NO existe en OneDrive'):(j.error||'sin respuesta')};return null},
  async status(){return this.call({action:'status'})}};
 const Fn=PhotoCloud;
@@ -2617,7 +2633,7 @@ async function secLogin(){const raw=$('#lu').value.trim().toLowerCase(),pw=$('#l
  const pg=$('#lpg'),pi=$('#lpi'),pp=$('#lpp'),pm=$('#lpm');let lv=0;const lset=(v,m)=>{lv=Math.max(lv,v);if(pi){pi.style.width=lv+'%';pp.textContent=Math.round(lv)+'%';if(m)pm.textContent=m}};if(pg){pg.style.display='block';lset(8,'Verificando tus datos…')}const lt=setInterval(()=>{if(lv<92)lset(lv+(92-lv)*.06)},250);window.__lstop=()=>{clearInterval(lt);if(pg)pg.style.display='none'};
  const{error}=await Supa.sb.auth.signInWithPassword({email,password:pw});lset(45,'Cargando tu información…');if(error){window.__lstop();e.textContent=(error.status===401||/api key|apikey/i.test(error.message||''))?'La conexión con el servidor no es válida (clave de Supabase incorrecta). Avisa al administrador.':'Usuario o contraseña incorrectos.';b.disabled=false;return}
  try{await Supa.afterLogin()}catch(x){window.__lstop();LOGIN_ERR=x.message||String(x);try{await Supa.sb.auth.signOut({scope:'local'})}catch(_){}nxSinSesion();render();return}
- lset(100,'¡Listo!');window.__lstop();/* v676 · al volver a entrar (p. ej. tras el cierre por inactividad en la PC) se abre la última app usada */try{const u=localStorage.getItem('nx_ultima');if(u&&!location.hash&&/^(hotel|restaurante|pisos|herreria)\.html$/.test(u)){sessionStorage.setItem('nx_desde_apps','1');sessionStorage.setItem('nx_reanuda',u.replace('.html',''));location.replace(u);return}}catch(_){}
+ lset(100,'¡Listo!');window.__lstop();/* v676 · al volver a entrar (p. ej. tras el cierre por inactividad en la PC) se abre la última app usada */try{const u=localStorage.getItem('nx_ultima');if(u&&!location.hash&&/^(hotel|restaurante|pisos|herreria|pos)\.html$/.test(u)){sessionStorage.setItem('nx_desde_apps','1');sessionStorage.setItem('nx_reanuda',u.replace('.html',''));location.replace(u);return}}catch(_){}
  await new Promise(r=>setTimeout(r,250));view='dash';cur=null;pnOpen=false;render();window.__HOTEL=undefined;window.__INVIT=0;setTimeout(()=>{hotelEnlace();invitEnlace()},0)}
 function chgView(){$('#app').innerHTML=`<main style="margin:auto"><div class="card lgc" style="max-width:421px;margin:70px auto">${logoHtml}<h3>Cambia tu contraseña</h3><p>Es tu primer ingreso (o te restablecieron la contraseña). Elige una nueva de al menos 8 caracteres.</p><label>Contraseña nueva</label><input id="n1" type="password" autocomplete="new-password"><label>Repítela</label><input id="n2" type="password" autocomplete="new-password" onkeydown="if(event.key==='Enter')chgSave()"><p id="le" style="color:var(--bad)"></p><button onclick="chgSave()">GUARDAR Y ENTRAR</button></div></main>`}
 async function chgSave(){const a=$('#n1').value,b=$('#n2').value,e=$('#le');if(a.length<8){e.textContent='Mínimo 8 caracteres.';return}if(a!==b){e.textContent='Las dos contraseñas no coinciden.';return}
@@ -2755,10 +2771,20 @@ function busy(msg){const o=document.createElement('div');o.className='ov';o.inne
 async function putOriginal(k,f,say,prog){const x=origExt(f);
  if(f.size>MAXORIG){toast('La foto original pesa más de 60 MB: se guardó solo una versión reducida.');return null}
  if(!Supa.on||!me){try{const u=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ko(r.error);r.readAsDataURL(f)});await _lp(k+'~orig',u);return{o:1,x}}catch(e){return null}}
- try{if(await odPutBlob(origName(k,x),f,say,prog))return{o:1,x};const b=await Fn.call({action:'put_begin',name:origName(k,x),size:f.size});if(!b.ok)throw new Error(b.error||'no se pudo abrir la carga');
-  const ch=b.chunk||OCHUNK,n=Math.ceil(f.size/ch);
-  for(let i=0;i<n;i++){say&&say('Subiendo la foto en alta resolución… '+(i+1)+' de '+n);const off=i*ch,buf=new Uint8Array(await f.slice(off,Math.min(off+ch,f.size)).arrayBuffer()),r=await Fn.call({action:'put_chunk',uploadUrl:b.uploadUrl,start:off,total:f.size,data:bytesToB64(buf)});if(!r.ok)throw new Error(r.error||'falló un tramo');prog&&prog((i+1)/n)}
-  return{o:1,x}}catch(e){if(!PhotoCloud.expiredFlag)toast('No se pudo subir la foto original ('+(e.message||e)+'). Se guardó una versión reducida.');return null}}
+ /* v718: un corte de señal (o abrir la cámara para la siguiente foto) ya no descarta la original: cada tramo se reintenta, si el servidor falla se abre otra carga, y si sigue sin señal devuelve {red:1} y la foto queda en cola (Up.luego). */
+ let err='';
+ for(let v=0;v<3;v++){if(v){await upEspera(2000*v);try{const g=await _lg(k+'~src');if(g instanceof Blob)f=g}catch(e){}}
+  try{if(await odPutBlob(origName(k,x),f,say,prog))return{o:1,x};const b=await fnRed({action:'put_begin',name:origName(k,x),size:f.size});if(!b.ok)throw b;
+   const ch=b.chunk||OCHUNK,n=Math.ceil(f.size/ch);
+   for(let i=0;i<n;i++){say&&say('Subiendo la foto en alta resolución… '+(i+1)+' de '+n);const off=i*ch,buf=new Uint8Array(await f.slice(off,Math.min(off+ch,f.size)).arrayBuffer()),r=await fnRed({action:'put_chunk',uploadUrl:b.uploadUrl,start:off,total:f.size,data:bytesToB64(buf)});if(!r.ok)throw r;prog&&prog((i+1)/n)}
+   return{o:1,x}}
+  catch(e){err=String(e&&(e.error||e.message)||e||'error');try{nxLog('foto original, intento '+(v+1)+': '+err)}catch(_){}
+   if(PhotoCloud.expiredFlag)return null;if(e&&e.red)return{red:1};if(e&&e.denied)break}}
+ toast('No se pudo subir la foto original ('+err+'). Se guardó una versión reducida.');return null}
+/* Espera antes de reintentar; sin señal, hasta que vuelva (máximo 15 s). */
+async function upEspera(ms){if(navigator.onLine===false)await new Promise(r=>{const f=()=>{clearTimeout(t);removeEventListener('online',f);r()},t=setTimeout(f,15000);addEventListener('online',f)});await new Promise(r=>setTimeout(r,ms))}
+/* Llama a la función y repite solo si no hubo respuesta (corte de red). */
+async function fnRed(b){let j=await Fn.call(b);for(const ms of [1500,4000]){if(j.ok||!j.red)break;await upEspera(ms);j=await Fn.call(b)}return j}
 /* FOTOS RÁPIDAS (v198): la foto aparece al instante (se guarda en este equipo) y sube a OneDrive en segundo plano */
 async function shrinkBoth(f){const b=await createImageBitmap(f);const mk=(src,sw,sh,m)=>{const z=Math.min(1,m/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.round(sw*z);c.height=Math.round(sh*z);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c};
  const big=mk(b,b.width,b.height,1280),sm=mk(big,big.width,big.height,480);if(b.close)b.close();return{full:big.toDataURL('image/jpeg',.7),t:sm.toDataURL('image/jpeg',.72)}}
@@ -2768,7 +2794,7 @@ const Up={pending:new Map(),
  prog:new Map(),total:0,doneN:0,
  setp(k,v){Up.prog.set(k,v);Up.ui()},
  pct(){if(!Up.total)return 100;let a=Up.doneN;Up.prog.forEach(v=>a+=v);return Math.min(99,Math.round(a/Up.total*100))},
- ui(){let e=document.getElementById('upbadge');const n=Up.pending.size;if(Up.hold||document.querySelector('.ov')){if(e)e.remove();return}
+ ui(){let e=document.getElementById('upbadge');const n=Up.pending.size;if((!n&&Up.esp)||Up.hold||document.querySelector('.ov')){if(e)e.remove();return}
   if(!n){if(Up.flash&&!(e&&e.dataset.ok)){Up.flash=0;if(!e){e=document.createElement('div');e.id='upbadge';e.style.cssText='position:fixed;left:10px;bottom:10px;z-index:90;pointer-events:none;opacity:.94;background:#1e293b;color:#fff;border-radius:18px;padding:5px 12px 5px 6px;display:flex;gap:10px;align-items:center;font:600 13px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25)';document.body.appendChild(e)}e.dataset.ok=1;e.innerHTML='<div style="font-size:22px">✅</div><div>Fotos subidas<br><small style="font-weight:400">Todo listo</small></div>';e.style.background='#166534';setTimeout(()=>{if(!Up.pending.size&&e.isConnected)e.remove()},2500)}return}
   if(!e||e.dataset.ok){if(e)e.remove();e=document.createElement('div');e.id='upbadge';e.style.cssText='position:fixed;left:10px;bottom:10px;z-index:90;pointer-events:none;opacity:.94;background:#1e293b;color:#fff;border-radius:18px;padding:5px 12px 5px 6px;display:flex;gap:10px;align-items:center;font:600 13px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25)';document.body.appendChild(e)}
   const p=Up.pct(),C=100.5;
@@ -2777,13 +2803,17 @@ const Up={pending:new Map(),
   const d=document.createElement('div');d.style.cssText='position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:120;background:#fef2f2;border:2px solid #dc2626;color:#7f1d1d;border-radius:12px;padding:14px 18px;max-width:min(92vw,560px);font:600 14px system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.25)';
   d.innerHTML='⚠️ Una foto NO se subió a OneDrive y otras personas no la verán grande.<br><small style="font-weight:400">Motivo: '+esc(msg)+'</small><br><button style="margin-top:8px" onclick="this.parentNode.remove()">Entendido</button>';document.body.appendChild(d)},
  async run(k,f){const cloud=Supa.on&&me;Up.setp(k,.02);
-  if(cloud){const full=await _lg(k);if(full){let j=null;{const bl=ouOn()?dataUrlBlob(full):null;if(bl&&await odPutBlob(Supa.path(k),bl))j={ok:true}}if(!j)j=await PhotoCloud.call({action:'put',name:Supa.path(k),data:full});if(!j.ok){await new Promise(r=>setTimeout(r,1200));j=await PhotoCloud.call({action:'put',name:Supa.path(k),data:full})}if(!j.ok){if(j.expired)throw new Error('SESION');Up.fail(k,j.error||'sin respuesta')}}}
-  Up.setp(k,.15);const o=await putOriginal(k,f,()=>{},v=>Up.setp(k,.15+.85*v));if(!o){if(PhotoCloud.expiredFlag)throw new Error('SESION');fixFlag(k,1)}},
+  if(cloud){const full=await _lg(k);if(full){let j=null;{const bl=ouOn()?dataUrlBlob(full):null;if(bl&&await odPutBlob(Supa.path(k),bl))j={ok:true}}if(!j)j=await fnRed({action:'put',name:Supa.path(k),data:full});if(!j.ok&&!j.red&&!j.expired){await new Promise(r=>setTimeout(r,1200));j=await fnRed({action:'put',name:Supa.path(k),data:full})}if(!j.ok){if(j.expired)throw new Error('SESION');if(j.red)throw new Error('RED');Up.fail(k,j.error||'sin respuesta')}}}
+  Up.setp(k,.15);const o=await putOriginal(k,f,()=>{},v=>Up.setp(k,.15+.85*v));if(o&&o.red)throw new Error('RED');if(!o){if(PhotoCloud.expiredFlag)throw new Error('SESION');fixFlag(k,1)}},
  start(k,f){if(Up.pending.has(k))return;const l=Up.q();if(!l.includes(k)){l.push(k);Up.setq(l)}
-  Up.total++;let keep=false;const p=Up.run(k,f).catch(e=>{if(e&&e.message==='SESION')keep=true;else Up.fail(k,e&&e.message||String(e))}).finally(()=>{Up.pending.delete(k);Up.prog.delete(k);Up.doneN++;if(!Up.pending.size){Up.total=0;Up.doneN=0;Up.flash=1}if(!keep){Up.setq(Up.q().filter(x=>x!==k));try{indexedDBdel(k+'~src')}catch(e){}}Up.ui()});Up.pending.set(k,p);Up.ui()},
+  Up.total++;let keep=false;const p=Up.run(k,f).catch(async e=>{if(e&&e.message==='SESION')keep=true;else if(e&&e.message==='RED'){let g=null;try{g=await _lg(k+'~src')}catch(_){}if(g instanceof Blob){keep=true;Up.luego()}else{fixFlag(k,1);Up.fail(k,'sin conexión con el servidor')}}else Up.fail(k,e&&e.message||String(e))}).finally(()=>{Up.pending.delete(k);Up.prog.delete(k);Up.doneN++;if(!Up.pending.size){Up.total=0;Up.doneN=0;Up.flash=Up.esp?0:1}if(!keep){Up.ms=0;Up.setq(Up.q().filter(x=>x!==k));try{indexedDBdel(k+'~src')}catch(e){}}Up.ui()});Up.pending.set(k,p);Up.ui()},
+ /* Sin señal: la foto queda guardada en este equipo y en cola; se reintenta al volver la señal, al volver a la app o cada cierto tiempo (30 s a 5 min). */
+ esp:false,ms:0,tm:0,luego(){if(!Up.esp)toast('Se cortó la señal. La foto quedó guardada en este equipo y se subirá sola cuando vuelva.');Up.esp=true;Up.ms=Math.min((Up.ms||15000)*2,300000);clearTimeout(Up.tm);Up.tm=setTimeout(Up.otra,Up.ms)},
+ otra(){if(!Up.esp)return;clearTimeout(Up.tm);if(!Supa.on||!me||Up.pending.size||document.hidden||navigator.onLine===false){Up.tm=setTimeout(Up.otra,30000);return}Up.esp=false;Up.resumed=false;return Up.resume()},
  whenDone(){return Promise.allSettled([...Up.pending.values()])},
  async resume(){if(Up.resumed||!Supa.on||!me)return;Up.resumed=true;PhotoCloud.expiredFlag=false;for(const k of Up.q()){try{const f=await _lg(k+'~src');if(f instanceof Blob)Up.start(k,f);else Up.setq(Up.q().filter(x=>x!==k))}catch(e){}}}
 };
+addEventListener('online',()=>Up.otra());document.addEventListener('visibilitychange',()=>{if(!document.hidden)Up.otra()});
 async function waitUp(){if(!Up.pending.size)return;Up.hold=true;Up.ui();const w=busy('Terminando de subir las fotos… 0%');const card=document.querySelector('.ov:last-of-type .card')||document.querySelector('.ov .card');
  if(card)card.insertAdjacentHTML('beforeend','<div style="height:12px;background:#e2e8f0;border-radius:99px;margin-top:14px;overflow:hidden"><div id="bzbar" style="height:100%;width:0;background:#4654F5;border-radius:99px;transition:width .3s"></div></div><small style="color:#64748b">No cierres la página</small>');
  const t=setInterval(()=>{const p=Up.pct();w.say('Terminando de subir las fotos… '+p+'%');const b=document.getElementById('bzbar');if(b)b.style.width=p+'%'},200);
@@ -2795,7 +2825,7 @@ function sessionExpired(){if(window.__sx||!Supa.on||!me)return;window.__sx=1;
  document.body.appendChild(o);
  o.querySelector('#sxb').onclick=async()=>{window.__lo=1;LOGIN_ERR='Tu sesión venció. Entra de nuevo con tu usuario y contraseña.';window.__sx=0;o.remove();try{await Supa.sb.auth.signOut({scope:'local'})}catch(e){}nxSinSesion();
   if(me){try{Supa.cleanup()}catch(e){}me=null;db=null;view='dash';cur=null;pnOpen=false;render()}}}
-function fixFlag(k,save_){let ch=false;try{db.plans.forEach(p=>p.acts.forEach(a=>['ev','ref'].forEach(w=>{if(a[w]&&a[w].k===k&&a[w].o){delete a[w].o;delete a[w].x;ch=true}})))}catch(e){}if(ch)save()}
+function fixFlag(k,save_){let ch=false;try{document.querySelectorAll('#na .arow').forEach(r=>{if(r._ph&&r._ph.k===k&&r._ph.o){delete r._ph.o;delete r._ph.x;Draft.save()}})}catch(e){}try{db.plans.forEach(p=>p.acts.forEach(a=>['ev','ref'].forEach(w=>{if(a[w]&&a[w].k===k&&a[w].o){delete a[w].o;delete a[w].x;ch=true}})))}catch(e){}if(ch)save()}
 async function indexedDBdel(key){try{const d=await Photos.open();d.transaction('p','readwrite').objectStore('p').delete(key)}catch(e){}}
 async function procPhoto(f,pre){const k=pre+'#'+Date.now(),{full,t}=await shrinkBoth(f);await _lp(k,full);const ph={k,t};try{TH.put(k,t)}catch(e){}
  if(f.size>MAXORIG){toast('La foto original pesa más de 60 MB: se guardó solo una versión reducida.')}else{ph.o=1;ph.x=origExt(f);try{await _lp(k+'~src',f)}catch(e){}}
@@ -2848,7 +2878,17 @@ const xRegs=()=>{if(!me||me.role!=='supervisor')return[];const a=accOf(me);retur
 const apTag=p=>{const m=xMode(p);return m==='own'||!m?'':` <span class="tag apy">Apoyo${m==='ver'?' · solo ver':''}</span>`};
 const roMsg=()=>toast('Solo tienes permiso para ver los planes de esa región');
 function focusR(){if(!me||me.role!=='admin')return'';try{const v=localStorage.getItem('nx_focus_'+me.id);if(v!==null)return v}catch(e){}return regIds().map(String).includes('2')?'2':''}
-function setFocus(v){try{localStorage.setItem('nx_focus_'+me.id,v)}catch(e){}cur=null;render()}
+/* v710 · el selector de región de arriba dice siempre la región de lo que está en pantalla. En Nuevo plan, si el borrador es de otra región
+   no se cambia en silencio: se avisa y el selector queda en la región real. v711 · en Rutas y gastos, otra región se queda elegida y se muestra solo para consulta. «Todas» no se toca. */
+function regPant(){if(view==='nuevo')return($('#nr')||{}).value||'';if(view==='rut'&&typeof rutRegion==='function')return rutVer()||rutRegion();return''}
+function focusSync(){const s=$('#fcs');if(!s)return;const f=focusR(),v=f&&regPant()||f;if(s.value!==v&&[...s.options].some(o=>o.value===v))s.value=v}
+function setFocus(v){const guarda=()=>{try{localStorage.setItem('nx_focus_'+me.id,v)}catch(e){}},no=t=>{toast(t);focusSync()};
+ if(view==='nuevo'){const d=Draft.read();if(d){if(v&&v!==String(d.region))return no('Tu borrador'+(d.branch?' de '+d.branch:'')+' es de la Región '+d.region+'. Termínalo o descártalo para crear uno en la Región '+v);guarda();return focusSync()}}
+ if(view==='rut'&&RUT.x&&v){const p=rutPropias();
+  if(!RUT.x.id&&!me.region&&(!p.size||p.has(v)))RUT.x.region=v;
+  else if(v!==rutRegion()||rutVer()){if(RUT.sucio){focusSync();return rutSalir(()=>setFocus(v),'Región '+v)}
+   if(p.has(v)&&v!==rutRegion()){const k=Object.keys(RUT.rows).filter(k=>String(RUT.rows[k].region)===v).sort().pop();if(k)rutAbrir(k)}}}
+ guarda();cur=null;render()}
 const mine=p=>{const s=PERMS[me.role].scope;return(s==='all'&&(me.role!=='admin'||!focusR()||(view==='dash'&&!window.NVC)||(window.PKALL&&!window.NVC)||String(p.region)===focusR()))||(s==='region'&&(p.region===me.region||(me.role==='supervisor'&&!!xMode(p))))||(s==='branch'&&p.branch===me.branch&&p.region===me.region)||(s==='assigned'&&p.type==='Inventarios'&&invCan(me,p))};
 const myPlans=()=>db.plans.filter(mine);
 const usersWhere=f=>db.users.filter(f).map(u=>u.id);
@@ -2864,7 +2904,7 @@ async function seqSync(y,cnt){cnt=cnt||1;if(!(typeof Supa!=='undefined'&&Supa.on
 const nextSeq=y=>{const loc=Math.max(0,...db.plans.map(p=>{const m=String(p.id).match(new RegExp('^PA-'+y+'-(\\d+)'));return m?+m[1]:0}))+1,n=Math.max(loc,window.SEQ_SRV[y]||1);window.SEQ_SRV[y]=n+1;return String(n).padStart(3,'0')};
 function createPlan(f){if(invLike(me.role)){f.type='Inventarios';f.val=invMode(f.region)!=='dir'}const year=f.visit.slice(0,4),seq=nextSeq(year),com=!!PERMS[me.role].needAuth,auto=me.role==='sucursal',
  sup=db.users.find(u=>u.role==='supervisor'&&u.region===f.region),val=invLike(me.role)&&!!f.val,pend=val||(com&&sup&&sup.preAuth);
- const p={created:Date.now(),id:'PA-'+year+'-'+seq+(com?' - COM':auto?' - AUTO':''),resumen:f.resumen||'',auto:auto?1:0,region:f.region,branch:f.branch,type:f.type,visit:f.visit,deadline:f.deadline,status:pend?'Pendiente de autorización':'En proceso',by:me.role==='admin'?'Carlos Gamez':me.name,byId:me.id,...(f.invNum&&f.type==='Inventarios'?{invNum:String(f.invNum)}:{}),val:val?1:0,acts:f.acts.map(a=>({text:a.text,deadline:a.deadline||f.deadline,st:'Pendiente',ref:a.ref||null,enc:a.enc||encOf(f.region,f.branch)}))};
+ const p={created:Date.now(),id:'PA-'+year+'-'+seq+(com?' - COM':auto?' - AUTO':''),resumen:f.resumen||'',auto:auto?1:0,region:f.region,branch:f.branch,type:f.type,visit:f.visit,deadline:f.deadline,status:pend?'Pendiente de autorización':'En proceso',by:me.role==='admin'?'Carlos Gamez':me.name,byId:me.id,...(f.invNum&&f.type==='Inventarios'?{invNum:String(f.invNum)}:{}),val:val?1:0,...(f.bid?{bid:f.bid}:{}),acts:f.acts.map(a=>({text:a.text,deadline:a.deadline||f.deadline,st:'Pendiente',ref:a.ref||null,enc:a.enc||encOf(f.region,f.branch)}))};
  db.plans.push(p);
  if(auto&&sup)notify(`${p.branch} creó el plan automático ${p.id}`,[sup.id]);else if(val)notify(`Inventarios pide validar el plan ${p.id} de ${p.branch}`,(sup?[sup.id]:[]).concat(usersWhere(u=>u.role==='gerencia'||u.role==='analista')));else if(pend)notify(`Plan ${p.id} de ${p.branch} espera tu autorización`,[sup.id]);else notify(`Nuevo plan ${p.id} asignado a ${p.branch}`,branchUsers(p));
  save()}
@@ -3372,7 +3412,7 @@ async function sweepNotifs(){if(SWP_B||Date.now()-SWP_T<5000)return;SWP_B=1;SWP_
 function appBadge(){try{sweepNotifs();pendSend(document.hidden);if(!navigator.setAppBadge||!me||!db)return;const n=pendN();if(n>0)navigator.setAppBadge(n);else navigator.clearAppBadge()}catch(e){}}
 window.__BS={};function updBadges(){appBadge();if(!me||!db)return;document.querySelectorAll('aside .nv[onclick^="navTo("]').forEach(b=>{const v=(b.getAttribute('onclick').match(/(?:go|navTo)\('(\w+)'/)||[])[1],c=v?navCount(v):0,S=window.__BS[v]||(window.__BS[v]={c:0,last:null,shown:0});if(S.last===c)S.shown=c;S.last=c;const n=S.shown;let e=b.querySelector('.bdg');if(!n){if(e)e.remove();return}if(!e){e=document.createElement('i');e.className='bdg';b.appendChild(e)}e.textContent=n>99?'99+':n})}
 setInterval(()=>{try{if(document.visibilityState==='visible')updBadges()}catch(e){}},1200);
-const _render0=render;render=function(){_render0.apply(this,arguments);updBadges()};
+const _render0=render;render=function(){_render0.apply(this,arguments);updBadges();focusSync()};
 /* Fecha en que la sucursal cumplió el plan = último envío de evidencia de sus actividades (o el cierre manual en Externos) */
 const cumplP=p=>{if(!p.acts.length)return null;let ts=0;for(const a of p.acts){const e=(a.tl||[]).filter(x=>x[0]==='e').pop();if(!e){if(a.st==='Aprobada'||a.st==='Enviada')continue;return p.closedAt?cumplFin(p,p.closedAt):null}ts=Math.max(ts,e[1])}
  if(!ts){if(p.closedAt)return cumplFin(p,p.closedAt);return null}return cumplFin(p,ts)};
@@ -3551,7 +3591,7 @@ async function invitEnlace(){if(!Supa.on||!me||window.__INVIT)return;window.__IN
  const d=document.createElement('div');d.className='nxbox nxinv';d.setAttribute('role','dialog');d.setAttribute('aria-label','Invitación pendiente');d.innerHTML='<div class="nxb-t">Te invitaron a '+esc(i.empresa)+'</div><div class="nxb-d">Como '+esc((i.roles||[]).join(', ')||'miembro')+'. Al aceptar tendrás acceso con esos permisos.</div><div class="nxb-a"><button class="nxb-ghost" data-n>Ahora no</button><button class="nxb-pri" data-s>Aceptar</button></div>';document.body.appendChild(d);
  d.querySelector('[data-n]').onclick=()=>{om.push(i.id);try{sessionStorage.setItem('nx_inv_omit',JSON.stringify(om))}catch(_){}d.remove();window.__INVIT=0;invitEnlace()};
  d.querySelector('[data-s]').onclick=async ev=>{const b=ev.currentTarget;b.disabled=true;let a;try{a=await Supa.sb.schema('api').rpc('invitacion_aceptar',{p_id:i.id})}catch(e){a={error:e}}if(a.error){b.disabled=false;toast('No se pudo aceptar la invitación. Intenta de nuevo.');return}d.remove();toast('Listo: ya eres parte de '+i.empresa+'.');window.__HOTEL=undefined;window.__INVIT=0;hotelEnlace();invitEnlace()}}catch(_){}}
-async function hotelEnlace(){if(!Supa.on||!me||window.__HOTEL!==undefined)return;window.__HOTEL=false;try{const r=await Supa.sb.schema('api').rpc('mi_contexto');const es=(r&&r.data&&r.data.empresas)||[];window.__PLAT=!!(r&&r.data&&r.data.plataforma);if(es.some(e=>(e.modulos||[]).some(m=>m&&m.modulo==='hotel')&&(e.roles||[]).some(r=>String(r).startsWith('hotel.'))))window.__HOTEL=true;window.__MESA=es.some(e=>(e.modulos||[]).some(m=>m&&m.modulo==='restaurante')&&(e.roles||[]).some(r=>String(r).startsWith('restaurante.')));window.__PISOS=es.some(e=>(e.modulos||[]).some(m=>m&&m.modulo==='pisos')&&(e.roles||[]).some(r=>String(r).startsWith('pisos.')));if(window.__HOTEL||window.__MESA||window.__PISOS||window.__PLAT){render();nxAppsAuto()}}catch(_){}}
+async function hotelEnlace(){if(!Supa.on||!me||window.__HOTEL!==undefined)return;window.__HOTEL=false;try{const r=await Supa.sb.schema('api').rpc('mi_contexto');const es=(r&&r.data&&r.data.empresas)||[];window.__PLAT=!!(r&&r.data&&r.data.plataforma);if(es.some(e=>(e.modulos||[]).some(m=>m&&m.modulo==='hotel')&&(e.roles||[]).some(r=>String(r).startsWith('hotel.'))))window.__HOTEL=true;window.__MESA=es.some(e=>(e.modulos||[]).some(m=>m&&m.modulo==='restaurante')&&(e.roles||[]).some(r=>String(r).startsWith('restaurante.')));window.__PISOS=es.some(e=>(e.modulos||[]).some(m=>m&&m.modulo==='pisos')&&(e.roles||[]).some(r=>String(r).startsWith('pisos.')));window.__POS=es.some(e=>(e.modulos||[]).some(m=>m&&m.modulo==='pos')&&(e.roles||[]).some(r=>String(r).startsWith('pos.')));if(window.__HOTEL||window.__MESA||window.__PISOS||window.__POS||window.__PLAT){render();nxAppsAuto()}}catch(_){}}
 async function mfaPanelLink(){try{const r=await Supa.sb.schema('api').rpc('mi_contexto');if(r&&r.data&&r.data.plataforma===true){const b=$('#mfab');if(b&&!$('#mfapl'))b.insertAdjacentHTML('beforeend','<a id="mfapl" href="core.html"><button class="sec" style="width:100%;margin-top:12px">Abrir el panel maestro de NEXA CORE</button></a>')}}catch(_){}}
 async function mfaEnroll(){const b=$('#mfa1');if(b)b.disabled=true;const a=Supa.sb.auth.mfa;
  try{/* limpia inscripciones abandonadas (sin verificar) para poder iniciar una nueva */const r=await a.listFactors();for(const f of((r.data&&r.data.all)||[]))if(f.factor_type==='totp'&&f.status==='unverified')await a.unenroll({factorId:f.id})}catch(_){}
@@ -3576,26 +3616,40 @@ const readAll=()=>{unread().forEach(n=>n.read.push(me.id));save();render()};
 window.updTT=()=>{const e=$('#ntt');if(e){const n=[...document.querySelectorAll('#na .at')].filter(x=>x.value.trim()).length;if(e.textContent!=n)e.textContent=n}};setInterval(()=>{try{updTT()}catch(e){}},400);document.addEventListener('input',()=>updTT(),true);document.addEventListener('change',()=>updTT(),true);
 const invBranches=r=>branchesOf(r).filter(b=>invCan(me,{region:String(r),branch:b}));
 function invBtns(){const e=$('#ibt');if(!e)return;e.innerHTML=invMode(($('#nr')||{}).value)==='dir'?'<button onclick="savePlan(\'directo\')">Crear y enviar</button>':'<button onclick="savePlan(\'validar\')">Crear y pedir validación</button>'}
-function fillBr(){invBtns();setTimeout(encFill,0);$('#nb').innerHTML='<option value="">Selecciona…</option>'+(me.role==='sucursal'?[me.branch]:invLike(me.role)?invBranches($('#nr').value):branchesOf($('#nr').value)).map(b=>`<option>${esc(b)}</option>`).join('')}
+function fillBr(){invBtns();setTimeout(encFill,0);$('#nb').innerHTML='<option value="">Selecciona…</option>'+(me.role==='sucursal'?[me.branch]:invLike(me.role)?invBranches($('#nr').value):branchesOf($('#nr').value)).map(b=>`<option>${esc(b)}</option>`).join('');focusSync()}
 
-/* BORRADOR del plan nuevo: se guarda solo mientras escribes (local al instante + nube en Supabase) y se recupera al volver */
-const Draft={t:null,restoring:false,
+/* BORRADOR del plan nuevo: se guarda solo mientras escribes (local al instante + nube en Supabase) y se recupera al volver.
+   v713 · si el plan se publicó desde otro equipo, la copia local de este equipo ya no revive: cada borrador lleva un código (bid) que queda en el plan creado.
+   Solo se quita si el plan publicado lo contiene (pub); lo que no esté en un plan publicado se conserva. */
+const Draft={t:null,restoring:false,bid:null,fin:null,/* formulario ya publicado o descartado: al quitarlo de pantalla el navegador dispara «change» y eso volvía a guardar el borrador */q:Promise.resolve(),
+ cerrar(){Draft.fin=document.getElementById('na');return Draft.drop()},
+ cola(f){return Draft.q=Draft.q.then(f,f)},/* guardar y borrar en la nube van en orden: un guardado atrasado no revive un borrador ya borrado */
+ pub(d){if(!d||!me||!db||!Array.isArray(db.plans))return false;const N=t=>String(t||'').trim().replace(/\s+/g,' ').toLowerCase(),A=(d.acts||[]).filter(a=>N(a.text)||a.ref),K=a=>a.ref&&a.ref.k;
+  return db.plans.some(p=>{if(p.byId!==me.id)return false;const antes=(d.ts||0)<=(p.created||0)+15000;
+   if(d.bid&&p.bid===d.bid&&d.nube&&antes)return true;
+   if(!A.length||String(p.region)!==String(d.region)||p.branch!==d.branch)return false;
+   const foto=a=>K(a)&&p.acts.some(x=>K(x)===K(a)),txt=a=>N(a.text)&&p.acts.some(x=>N(x.text)===N(a.text));
+   return antes?A.every(a=>foto(a)||(!K(a)&&txt(a))):A.every(a=>txt(a)&&(!K(a)||foto(a)))&&A.some(foto)})},
  lk(){return 'pa_draft_'+(me&&me.id)},
- read(){const g=document.getElementById.bind(document);if(!g('na'))return null;const acts=[...document.querySelectorAll('#na .arow')].map(r=>({text:r.querySelector('.at').value,ref:r._ph||null})).filter(a=>a.text.trim()||a.ref);const br=g('nb')?g('nb').value:'';if(!acts.length&&!br)return null;return{region:g('nr').value,branch:br,type:g('nt').value,visit:g('nv').value,deadline:g('nd').value,acts,ts:Date.now()}},
+ read(){const g=document.getElementById.bind(document);if(!g('na'))return null;const acts=[...document.querySelectorAll('#na .arow')].map(r=>({text:r.querySelector('.at').value,ref:r._ph||null})).filter(a=>a.text.trim()||a.ref);const br=g('nb')?g('nb').value:'';if(!acts.length&&!br)return null;return{bid:Draft.bid||(Draft.bid=Date.now().toString(36)+Math.random().toString(36).slice(2,8)),region:g('nr').value,branch:br,type:g('nt').value,visit:g('nv').value,deadline:g('nd').value,acts,ts:Date.now()}},
  mark(on){Draft.has=on;const b=document.querySelector('aside .nv[onclick*="\'nuevo\'"]');if(b)b.classList.toggle('hasdraft',!!on)},
- save(){if(Draft.restoring||!me)return;const d=Draft.read();clearTimeout(Draft.t);
+ save(){if(Draft.restoring||!me)return;const na=document.getElementById('na');if(na&&na===Draft.fin)return;const d=Draft.read();clearTimeout(Draft.t);
   if(!d){Draft.drop();return}
   try{localStorage.setItem(Draft.lk(),JSON.stringify(d))}catch(e){}
   Draft.mark(1);Draft.t=setTimeout(()=>Draft.push(d),900)},
- async push(d){if(!(Supa.on&&Supa.sb))return;try{const{error}=await Supa.sb.from('pa_drafts').upsert({user_id:me.id,data:d,updated_at:new Date().toISOString()});if(error)throw error;Draft.err=0}catch(e){if(!Draft.err){Draft.err=1;console.warn('Borrador solo local:',e.message||e)}}},
+ push(d){const id=me&&me.id;return Draft.cola(()=>Draft.subir(d,id))},
+ async subir(d,id){if(!(Supa.on&&Supa.sb&&id&&me&&me.id===id))return;try{const{error}=await Supa.sb.from('pa_drafts').upsert({user_id:id,data:d,updated_at:new Date().toISOString()});if(error)throw error;Draft.err=0;try{const l=JSON.parse(localStorage.getItem(Draft.lk())||'null');if(l&&l.ts===d.ts&&l.bid===d.bid){l.nube=1;localStorage.setItem(Draft.lk(),JSON.stringify(l))}}catch(e){}}catch(e){if(!Draft.err){Draft.err=1;console.warn('Borrador solo local:',e.message||e)}}},
  flush(){if(Draft.t){clearTimeout(Draft.t);Draft.t=null;const d=Draft.read();if(d)Draft.push(d)}},
- async get(){let loc=null,cl=null;try{loc=JSON.parse(localStorage.getItem(Draft.lk())||'null')}catch(e){}
+ async get(){await Promise.race([Draft.q,new Promise(r=>setTimeout(r,4000))]);let loc=null,cl=null;try{loc=JSON.parse(localStorage.getItem(Draft.lk())||'null')}catch(e){}
   if(Supa.on&&Supa.sb){try{const{data}=await Supa.sb.from('pa_drafts').select('data').eq('user_id',me.id).maybeSingle();cl=data&&data.data||null}catch(e){}}
+  if(cl)cl.nube=1;const pl=Draft.pub(loc),pc=Draft.pub(cl);
+  if((pl||pc)&&(!loc||pl)&&(!cl||pc)){Draft.drop();return null}
+  if(pl){loc=null;try{localStorage.removeItem(Draft.lk())}catch(e){}}if(pc)cl=null;
   return(cl&&(!loc||(cl.ts||0)>=(loc.ts||0)))?cl:loc},
- async drop(){clearTimeout(Draft.t);Draft.t=null;try{localStorage.removeItem(Draft.lk())}catch(e){}Draft.mark(0);
-  if(Supa.on&&Supa.sb){try{await Supa.sb.from('pa_drafts').delete().eq('user_id',me.id)}catch(e){}}},
+ async drop(){clearTimeout(Draft.t);Draft.t=null;Draft.bid=null;const id=me&&me.id;try{localStorage.removeItem(Draft.lk())}catch(e){}Draft.mark(0);
+  if(Supa.on&&Supa.sb&&id)await Draft.cola(async()=>{try{await Supa.sb.from('pa_drafts').delete().eq('user_id',id)}catch(e){}})},
  async restore(){const d=await Draft.get();if(!d||view!=='nuevo'||!document.getElementById('na'))return;
-  Draft.restoring=true;
+  Draft.bid=d.bid||null;Draft.restoring=true;
   try{const g=document.getElementById.bind(document);
    if(!g('nr').disabled&&d.region)g('nr').value=d.region;fillBr();
    if(d.branch)g('nb').value=d.branch;if(d.type)g('nt').value=d.type;tipoColor();if(d.visit)g('nv').value=d.visit;if(d.deadline){g('nd').value=d.deadline;if(d.deadline!==plus5(d.visit))g('nd').dataset.m=1}
@@ -3609,7 +3663,7 @@ const Draft={t:null,restoring:false,
  async check(){if(!me||me.role==='sucursal'||!PERMS[me.role].views.includes('nuevo'))return;const d=await Draft.get();Draft.mark(!!d)}
 };
 function tipoColor(){const e=document.getElementById('nt');if(!e)return;const iw=document.getElementById('invw');if(iw)iw.style.display=e.value==='Inventarios'?'':'none';const c=TCOL[e.value]||TCOL.Otro;e.style.setProperty('--tc',c[1]);e.style.background=c[0];e.style.color=c[1];e.style.borderColor=c[1];e.style.fontWeight='700'}
-function discardDraft(){if(!confirm('¿Descartar el borrador? Se pierden las actividades que llevas escritas.'))return;Draft.drop();view='nuevo';render();toast('Borrador descartado')}
+function discardDraft(){if(!confirm('¿Descartar el borrador? Se pierden las actividades que llevas escritas.'))return;Draft.cerrar();view='nuevo';render();toast('Borrador descartado')}
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#na,#nb,#nr,#nt,#nv,#nd'))Draft.save()});
 document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('#na,#nb,#nr,#nt,#nv,#nd'))Draft.save()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)Draft.flush()});
@@ -3617,7 +3671,7 @@ window.addEventListener('pagehide',()=>Draft.flush());
 
 function delAct(btn){const r=btn.closest('.arow'),rows=document.querySelectorAll('#na .arow'),at=r.querySelector('.at');
  if((at.value.trim()||r._ph)&&!confirm('¿Eliminar esta actividad?'))return;
- if(rows.length<=1){at.value='';r._ph=null;r.querySelector('.pv').innerHTML=''}
+ if(rows.length<=1){at.value='';atFit(at);r._ph=null;r.querySelector('.pv').innerHTML=''}
  else{r.remove();document.querySelectorAll('#na .arow').forEach((x,i)=>{x.querySelector('.an').textContent=(i+1)+'.';x.querySelector('.at').placeholder='Descripción de la actividad '+(i+1);if(x._ph)x.querySelector('.pv').innerHTML=thumb(x._ph,'Antes',x.querySelector('.at').value,i+1)})}
  Draft.save()}
 const encOf=(r,b)=>(db['enc_'+r]||{})[b]||((db.cfg&&db.cfg.enc)||{})[r+'|'+b]||'';
@@ -3625,7 +3679,15 @@ const encCard=()=>{if(!['admin','supervisor'].includes(me.role))return'';const r
 function encSave(){if(!['admin','supervisor'].includes(me.role))return;const by={};document.querySelectorAll('.encin').forEach(i=>{const[r,b]=i.dataset.k.split('|');if(me.role!=='admin'&&r!==me.region)return;by[r]=by[r]||{...(db['enc_'+r]||{})};const v=i.value.trim();if(v)by[r][b]=v;else delete by[r][b]});Object.keys(by).forEach(r=>{db['enc_'+r]=by[r]});save();toast('Encargados guardados')}
 function encEdit(id,i){const p=db.plans.find(x=>x.id===id);if(!p||!canEditPlan(p))return;const a=p.acts[i];const v=prompt('Encargado de la actividad '+(i+1),a.enc||'');if(v===null)return;a.enc=v.trim();save();render()}
 function encFill(){const r=$('#nr')?$('#nr').value:'',b=$('#nb')?$('#nb').value:'';document.querySelectorAll('#na .ae').forEach(e=>{if(!e.dataset.m)e.value=encOf(r,b)})}
-const addAct=foco=>{const n=document.querySelectorAll('#na .arow').length+1;$('#na').insertAdjacentHTML('beforeend',`<div class="arow card"><div class="row"><b class="an">${n}.</b><input class="at" placeholder="Descripción de la actividad ${n}" style="flex:3"><button type="button" class="sec" title="Eliminar esta actividad" onclick="delAct(this)" style="flex:0 0 auto;width:auto;padding:8px 12px">🗑 Eliminar</button></div><label>Foto de referencia (antes), opcional</label>${picker('refPick(this,@)')}<div class="pv"></div><label>Encargado</label><input class="ae" value="${esc(encOf(($('#nr')||{}).value,($('#nb')||{}).value))}" oninput="this.dataset.m=1" placeholder="Nombre del encargado"></div>`);if(foco){const r=document.querySelectorAll('#na .arow'),l=r[r.length-1];l.scrollIntoView({behavior:'smooth',block:'center'});l.querySelector('.at').focus({preventScroll:true})}};
+const addAct=foco=>{const n=document.querySelectorAll('#na .arow').length+1;$('#na').insertAdjacentHTML('beforeend',`<div class="arow card"><div class="row"><b class="an">${n}.</b><textarea class="at" rows="1" placeholder="Descripción de la actividad ${n}"></textarea><button type="button" class="sec" title="Eliminar esta actividad" onclick="delAct(this)" style="flex:0 0 auto;width:auto;padding:8px 12px">🗑 Eliminar</button></div><label>Foto de referencia (antes), opcional</label>${picker('refPick(this,@)')}<div class="pv"></div><label>Encargado</label><input class="ae" value="${esc(encOf(($('#nr')||{}).value,($('#nb')||{}).value))}" oninput="this.dataset.m=1" placeholder="Nombre del encargado"></div>`);if(foco){const r=document.querySelectorAll('#na .arow'),l=r[r.length-1];l.scrollIntoView({behavior:'smooth',block:'center'});l.querySelector('.at').focus({preventScroll:true})}atFitAll()};
+/* Alto de la casilla según el texto. Los navegadores con field-sizing lo hacen solos; en los demás se mide. El texto sigue siendo de una sola línea lógica (sin saltos). */
+const AT_CSS=!!(window.CSS&&CSS.supports&&CSS.supports('field-sizing','content'));
+function atFit(e){if(AT_CSS||!e||!e.offsetParent)return;e.style.height='auto';e.style.height=(e.scrollHeight+e.offsetHeight-e.clientHeight)+'px'}
+function atFitAll(){if(!AT_CSS)requestAnimationFrame(()=>document.querySelectorAll('#na .at').forEach(atFit))}
+const esAt=e=>!!(e&&e.matches&&e.matches('#na .at'));
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&esAt(e.target))e.preventDefault()});
+document.addEventListener('input',e=>{const t=e.target;if(!esAt(t))return;if(/[\r\n]/.test(t.value)){const f=x=>x.replace(/\s*[\r\n]+\s*/g,' '),p=f(t.value.slice(0,t.selectionStart)).length;t.value=f(t.value);t.setSelectionRange(p,p)}atFit(t)},true);
+addEventListener('resize',atFitAll);
 async function refPick(inp,f){if(!f)return;const r=inp.closest('.arow'),ph=await procPhoto(f,'ref');r._ph=ph;r.querySelector('.pv').innerHTML=thumb(ph,'Antes',r.querySelector('.at').value,+(r.querySelector('.an').textContent)||0);Draft.save()}
 function savePlan(mode){if(Up.pending.size){waitUp().then(()=>savePlan(mode));return}const br=$('#nb'),rows=[...document.querySelectorAll('#na .arow')].map((r,i)=>({i,el:r.querySelector('.at'),enc:(r.querySelector('.ae')||{value:''}).value.trim(),text:r.querySelector('.at').value.trim(),ref:r._ph||null})),acts=rows.filter(a=>a.text).map(a=>({text:a.text,ref:a.ref,enc:a.enc})),sinTexto=rows.filter(a=>!a.text&&a.ref);let bad=0;
  br.classList.toggle('bad',!br.value);if(!br.value)bad++;if(!acts.length&&!sinTexto.length){$('#na .at').classList.add('bad');bad++}
@@ -3633,7 +3695,7 @@ function savePlan(mode){if(Up.pending.size){waitUp().then(()=>savePlan(mode));re
  if(sinTexto.length){$('#nm').textContent='La actividad '+sinTexto.map(a=>a.i+1).join(', ')+' tiene foto pero le falta la descripción. Escríbela (la foto sola no crea la actividad).';sinTexto[0].el.scrollIntoView({behavior:'smooth',block:'center'});sinTexto[0].el.focus({preventScroll:true});return}
  if(bad){$('#nm').textContent='Falta completar '+bad+' campo'+(bad>1?'s':'')+' obligatorio'+(bad>1?'s':'')+' (marcados en rojo).';return}
  const isInv=invLike(me.role)||$('#nt').value==='Inventarios',ni=(($('#ninv')||{}).value||'').trim();if(isInv&&!/^\d+$/.test(ni)){const e=$('#ninv');if(e){e.classList.add('bad');e.scrollIntoView({behavior:'smooth',block:'center'});e.focus({preventScroll:true})}$('#nm').textContent='Escribe el número de inventario (solo números, sin espacios ni puntos). Es obligatorio en los planes de Inventarios.';return}
- if(window.__crPlan)return;window.__crPlan=1;seqSync(($('#nv').value||today()).slice(0,4)).then(ok=>{if(!ok){window.__crPlan=0;toast('No se pudo reservar el número del plan. Revisa tu conexión e inténtalo de nuevo (lo que escribiste sigue aquí).');return}try{createPlan({invNum:isInv?ni:'',region:$('#nr').value,branch:br.value,type:invLike(me.role)?'Inventarios':$('#nt').value,visit:$('#nv').value||today(),deadline:$('#nd').value||today(),resumen:(($('#nrs')||{}).value||'').trim(),val:invLike(me.role)&&mode==='validar',acts});Draft.drop();view='plans';cur=null;render()}finally{window.__crPlan=0}})}
+ if(window.__crPlan)return;window.__crPlan=1;seqSync(($('#nv').value||today()).slice(0,4)).then(ok=>{if(!ok){window.__crPlan=0;toast('No se pudo reservar el número del plan. Revisa tu conexión e inténtalo de nuevo (lo que escribiste sigue aquí).');return}const bd=Draft.read();try{createPlan({bid:bd&&bd.bid,invNum:isInv?ni:'',region:$('#nr').value,branch:br.value,type:invLike(me.role)?'Inventarios':$('#nt').value,visit:$('#nv').value||today(),deadline:$('#nd').value||today(),resumen:(($('#nrs')||{}).value||'').trim(),val:invLike(me.role)&&mode==='validar',acts});Draft.cerrar();view='plans';cur=null;render()}finally{window.__crPlan=0}})}
 function exportDb(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='planes_respaldo_'+today()+'.json';a.click()}
 async function importDb(f){if(!f)return;try{const j=JSON.parse(await f.text());if(j.schema!==1||!Array.isArray(j.plans))throw 0;if(!confirm('Esto reemplaza los datos actuales. ¿Continuar?'))return;db=j;save();logout()}catch(e){alert('El archivo no es un respaldo válido.')}}
 function resetDb(){if(confirm('Se borran planes y notificaciones de prueba.'+(ADAPTER!==Local?' OJO: como estás conectado a la nube, se borran en TODOS los equipos.':'')+' ¿Continuar?')){db=seed();save();logout()}}
@@ -4175,7 +4237,7 @@ function arqStepper(){const d=ARQ.d,max={borrador:4,pend_supervisor:5,pend_encar
  const pap=(d.estado==='completo'?d.modo_firma==='papel':ARQ.modo==='papel'&&d.estado!=='pend_encargado');/* v681 · firma en papel: sin pasos de firma en pantalla; PDF queda como paso 5 */
  return`<div class="aqst">${N.map((n,i)=>{const s=i+1;if(pap&&(s===5||s===6))return'';const vis=pap&&s===7?5:s,on=s===ARQ.step||(pap&&s===4&&(ARQ.step===5||ARQ.step===6)),ok=(d.estado==='completo')||(s<ARQ.step),can=d.estado==='borrador'?s<=4:s===ARQ.step||s<max&&false;return`<div class="aqs ${on?'on':''} ${ok&&!on?'ok':''}" ${d.estado==='borrador'&&s<=4&&(d.folio||s===1||d.branch_user_id)?`onclick="arqGo(${s})"`:''}><i>${vis}</i><span>${n}</span></div>`}).join('')}</div>`}
 function arqWizard(){const d=ARQ.d,c=aqCalc(d.data,d.fondo);
- arqPersist();const head=`<div class="aqtopl"><button class="aqvol" onclick="arqLeave()">‹ Historial de arqueos</button><img class="aqmarca" src="${AQ_LOGO}" alt="Sistegua"></div><div class="aqh"><div style="flex:1"><h1 style="margin:0;font-size:22px">Arqueo de caja${d.branch?' · '+esc(d.branch):''}</h1><small style="color:var(--mut)">${d.folio?esc(d.folio)+(d.version>1?' · versión '+d.version:'')+' · ':''}${aqD(d.fecha)} · ${arqEstChip(d)}</small></div>${me.role==='sucursal'?'':arqModoSw()}${me.role==='admin'&&d.folio?`<button class="sec" onclick="arqDel('${esc(d.folio)}',${d.version})">Eliminar arqueo</button>`:''}</div>`;
+ arqPersist();const head=`<div class="aqtopl"><button class="aqvol" onclick="arqLeave()">‹ Historial de arqueos</button><img class="aqmarca" src="${AQ_LOGO}" alt="Sistegua"></div><div class="aqh"><div style="flex:1"><h1 style="margin:0;font-size:22px">Arqueo de caja${d.branch?' · '+esc(d.branch):''}</h1><small style="color:var(--mut)">${d.folio?esc(d.folio)+(d.version>1?' · versión '+d.version:'')+' · ':''}${aqD(d.fecha)} · ${arqEstChip(d)}</small></div>${me.role==='sucursal'?'':arqModoSw()}${d.folio&&arqCanDel(d)?`<button class="sec" onclick="arqDel('${esc(d.folio)}',${d.version})">Eliminar arqueo</button>`:''}</div>`;
  const body=[null,arqS1,arqS2,arqS3,arqS4,arqS5,arqS6,arqS7][ARQ.step](d,c);
  const stick=(d.branch_user_id||d.folio)?`<div id="aq-sticky" class="aqres aqstick ${c.tipo}">${arqPill(c)}</div>`:'';setTimeout(()=>{arqTopVar();arqPin()},0);
  return head+(me.role==='sucursal'?'':arqStepper())+stick+arqCorrCard(d)+`<div class="aqw">${body}</div>`}
@@ -4216,13 +4278,13 @@ function arqDen(k,v){const n=Math.max(0,Math.floor(Number(v)||0));if(n)ARQ.d.dat
 const AQ_TIPOS={docs:['Voucher BAC','Voucher Neonet','Depósito'],caja:['Liquidación','Recibo']};
 const arqTipoSel=(a,i,r)=>{const v=r.tipo||'',o=AQ_TIPOS[a]||[];return`<select class="aqi aqsel ${v?'':'aqph'}" onchange="arqTipo('${a}',${i},this)"><option value="">Elegir tipo</option>${o.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}${v&&!o.includes(v)?`<option selected>${esc(v)}</option>`:''}<option value="__otro">Otro…</option></select>`};
 function arqTipo(a,i,el){if(el.value==='__otro'){const t=prompt('Escribe el tipo de documento');if(t&&t.trim())ARQ.d.data[a][i].tipo=t.trim().slice(0,40);render();return}arqRow(a,i,'tipo',el.value);el.classList.toggle('aqph',!el.value)}
-function arqTbl(a,tit,sub,cols,max,lab){const d=ARQ.d,rows=d.data[a];return`<div class="card aqcc"><div class="ch" style="display:flex;justify-content:space-between;align-items:baseline"><h3>${tit}</h3><small style="color:var(--mut)">${sub}</small></div><div class="aqedw"><table class="aqxg aqed aqed-${a}"><thead><tr>${cols.map(c=>`<th class="${c[2]||''}">${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map((r,i)=>`<tr>${cols.map(c=>`<td data-k="${c[0]}" class="aqin ${c[2]||''}">${c[0]==='tipo'?arqTipoSel(a,i,r):`${c[0]==='fecha'?'<div class="aqdw">':''}<input class="aqi ${c[2]||''}" ${c[0]==='tipo'&&a==='docs'?'list="aqdl"':''} ${c[0]==='fecha'?'type="date" required':''} ${c[0]==='valor'?'inputmode="decimal"':''} value="${esc(c[0]==='valor'?(r.valor||''):(r[c[0]]||''))}" placeholder="${c[3]||''}" oninput="arqRow('${a}',${i},'${c[0]}',this.value)">${c[0]==='fecha'?'<span>Fecha</span></div>':''}`}</td>`).join('')}<td class="aqxc"><a class="aqx" title="Quitar" onclick="arqDel('${a}',${i})">✕</a></td></tr>`).join('')}</tbody><tfoot><tr><td colspan="${cols.length-1}"><button class="aqadd" ${rows.length>=max?'disabled':''} onclick="arqAdd('${a}')">＋ ${lab} (${rows.length} de ${max})</button></td><td class="rt" id="aq-tot-${a}">${aqQ(aqCalc(d.data,0)[{docs:'docs',caja:'caja',fact:'fact'}[a]])}</td><td></td></tr></tfoot></table></div></div>`}
+function arqTbl(a,tit,sub,cols,max,lab){const d=ARQ.d,rows=d.data[a];return`<div class="card aqcc"><div class="ch" style="display:flex;justify-content:space-between;align-items:baseline"><h3>${tit}</h3><small style="color:var(--mut)">${sub}</small></div><div class="aqedw"><table class="aqxg aqed aqed-${a}"><thead><tr>${cols.map(c=>`<th class="${c[2]||''}">${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map((r,i)=>`<tr>${cols.map(c=>`<td data-k="${c[0]}" class="aqin ${c[2]||''}">${c[0]==='tipo'?arqTipoSel(a,i,r):`${c[0]==='fecha'?'<div class="aqdw">':''}<input class="aqi ${c[2]||''}" ${c[0]==='tipo'&&a==='docs'?'list="aqdl"':''} ${c[0]==='fecha'?'type="date" required':''} ${c[0]==='valor'?'inputmode="decimal"':''} value="${esc(c[0]==='valor'?(r.valor||''):(r[c[0]]||''))}" placeholder="${c[3]||''}" oninput="arqRow('${a}',${i},'${c[0]}',this.value)">${c[0]==='fecha'?'<span>Fecha</span></div>':''}`}</td>`).join('')}<td class="aqxc"><a class="aqx" title="Quitar" onclick="arqRowDel('${a}',${i})">✕</a></td></tr>`).join('')}</tbody><tfoot><tr><td colspan="${cols.length-1}"><button class="aqadd" ${rows.length>=max?'disabled':''} onclick="arqAdd('${a}')">＋ ${lab} (${rows.length} de ${max})</button></td><td class="rt" id="aq-tot-${a}">${aqQ(aqCalc(d.data,0)[{docs:'docs',caja:'caja',fact:'fact'}[a]])}</td><td></td></tr></tfoot></table></div></div>`}
 function arqS3(d,c){return`<datalist id="aqdl"><option value="Voucher Neonet"><option value="Voucher BAC"><option value="Depósito"></datalist><div class="aqcols"><div>${arqTbl('docs','Depósitos y vouchers','Voucher Neonet, BAC o depósito',[['tipo','Tipo de documento','','Voucher / depósito'],['no','No. doc.','','No.'],['valor','Valor','rt','0.00']],11,'Agregar documento')}${arqTbl('caja','Gastos de fondo fijo','Liquidaciones',[['tipo','Tipo','','Liquidación…'],['fecha','Fecha',''],['valor','Valor','rt','0.00']],6,'Agregar documento')}${arqTbl('fact','Ticket de venta','Número o rango de tickets',[['no','No.','','BE13040 al BE13049'],['fecha','Fecha',''],['valor','Valor','rt','0.00']],6,'Agregar ticket')}
  <div class="card aqcc"><h3>Recibo provisional</h3>${d.recFrom?`<p class="aqwarn" id="aq-recnote">⚠ Estos datos se tomaron del último arqueo de esta sucursal (${esc(d.recFrom.folio)} · ${aqD(d.recFrom.fecha)}). Revísalos y actualízalos si cambió algo.</p>`:''}<div class="aqedw"><table class="aqxg aqed"><thead><tr><th>Fecha</th><th>Último emitido</th><th>En blanco</th></tr></thead><tbody><tr><td class="aqin"><div class="aqdw"><input type="date" required value="${esc(aqIso(d.data.recibo.fecha))}" onchange="ARQ.d.data.recibo.fecha=this.value;arqRecEdit()"><span>Fecha del recibo</span></div></td><td class="aqin"><input placeholder="Número" value="${esc(d.data.recibo.ultimo||'')}" oninput="ARQ.d.data.recibo.ultimo=this.value;arqRecEdit()"></td><td class="aqin"><input placeholder="Cantidad" value="${esc(d.data.recibo.blanco||'')}" oninput="ARQ.d.data.recibo.blanco=this.value;arqRecEdit()"></td></tr></tbody></table></div></div></div>
  <div>${arqSum(c)}<div class="aqnav"><button onclick="arqGo(4)">Continuar a la revisión →</button></div></div></div>`}
 function arqRow(a,i,k,v){const r=ARQ.d.data[a][i];if(!r)return;r[k]=k==='valor'?aqNum(v):v;arqLive()}
 function arqAdd(a){const m={docs:11,caja:6,fact:6}[a];if(ARQ.d.data[a].length>=m)return;ARQ.d.data[a].push({valor:0});render()}
-function arqDel(a,i){ARQ.d.data[a].splice(i,1);render()}
+function arqRowDel(a,i){ARQ.d.data[a].splice(i,1);render()}
 function arqS4(d,c){const need=c.tipo!=='cuadrado',lbl=c.tipo==='faltante'?'Cómo se procedió con el faltante':c.tipo==='sobrante'?'Qué se hizo con el sobrante':'Observaciones';
  return`<div class="aqcols"><div class="card"><h3 style="margin-top:0">Revisión del resultado</h3><div class="kv"><span>Ventas + fondo fijo</span><b>${aqQ(c.ventasFF)}</b></div><div class="kv"><span>Efectivo + depósitos y vouchers</span><b>${aqQ(c.efDocs)}</b></div><div class="aqres ${c.tipo}" style="margin:12px 0">${arqResTxt(c)}</div>
  <label>${lbl} ${need?'<span class="aqreq">Obligatorio</span>':'<span class="aqopt">Opcional</span>'}</label><textarea id="aq-obs" rows="5" placeholder="${c.tipo==='faltante'?'Ej.: El faltante fue reintegrado en efectivo en la visita, se deja constancia firmada por la parte responsable del fondo fijo.':c.tipo==='sobrante'?'Ej.: El sobrante será depositado a la cuenta de Sistegua y se adjunta el comprobante.':'Escribe algo solo si lo necesitas…'}" oninput="ARQ.d.data.obs=this.value">${esc(d.data.obs||'')}</textarea>
@@ -4293,18 +4355,26 @@ function arqSheet(r,firmas,dep,draft,limpio){limpio=limpio||!draft;const d=r.dat
  <tr class="b"><td colspan="2" class="bd">EFECTIVO + DEP. Y VOUCHERS</td><td class="r bd">${Q(c.efDocs)}</td><td colspan="3" class="c bd" style="font-weight:400"></td></tr>
  <tr class="b"><td colspan="2" class="bd">RESULTADO</td><td class="r bd" style="${c.resultado<0?'color:#c00':''}">${Q(c.resultado)}</td><td style="font-weight:400">ULTIMO EMITIDO</td><td colspan="2" class="c" style="font-weight:400">EN BLANCO</td></tr>
  <tr><td></td><td></td><td></td><td class="c">${esc(aqD((d.recibo||{}).fecha))}</td><td class="c">${esc((d.recibo||{}).ultimo||'')}</td><td class="c">${esc((d.recibo||{}).blanco||'')}</td></tr></table>
- <div class="aqfirm"><div class="aqfr"><div>RESPONSABLE</div><div class="aqnm">NOMBRE: <span class="dbl b c">${esc(String(r.ff_name||'').toUpperCase())}</span></div>${sg(fs('encargado'),r.ff_name,'Encargado de fondo fijo','Pendiente de firma del encargado de fondo fijo')}</div>
- <div class="aqfr"><div>REALIZADO POR:</div><div class="aqnm">NOMBRE <span class="dbl b c">${esc(String(r.supervisor_name||'').toUpperCase())}</span></div>${sg(fs('supervisor'),r.supervisor_name,'Supervisor','Pendiente de firma del supervisor')}</div></div>
+ <div class="aqfirm"><div class="aqfr"><div>RESPONSABLE</div><div class="aqnm">NOMBRE: <span class="dbl b c">${esc(String(r.ff_name||'').toUpperCase())}</span></div></div>
+ <div class="aqfr"><div>REALIZADO POR:</div><div class="aqnm">NOMBRE <span class="dbl b c">${esc(String(r.supervisor_name||'').toUpperCase())}</span></div></div>
  ${String(d.obs||'').trim()?`<div class="aqobs"><b>OBSERVACIONES:</b> ${esc(d.obs).replace(/\n/g,'<br>')}</div>`:''}
+ <div class="aqfr">${sg(fs('encargado'),r.ff_name,'Encargado de fondo fijo','Pendiente de firma del encargado de fondo fijo')}</div><div class="aqfr">${sg(fs('supervisor'),r.supervisor_name,'Supervisor','Pendiente de firma del supervisor')}</div></div>
  ${(nums.length||comps)&&limpio?`<div class="aqobs aqanx"><b>DEPÓSITO DEL SOBRANTE:</b> ${nums.length?'No. de confirmación '+esc(nums[nums.length-1]):'comprobante adjunto'}</div>`:(nums.length||comps)?`<div class="aqobs aqanx"><b>DATOS AGREGADOS DESPUÉS DE LA FIRMA (depósito del sobrante):</b> ${nums.length?'No. de confirmación '+esc(nums[nums.length-1]):''}${nums.length&&comps?' · ':''}${comps?'comprobante adjunto en Nexa':''} · ${aqDT(ld&&ld.agregado_at)}</div>`:''}
 </div>`}
 function arqPreview(){const d=ARQ.d,o=document.createElement('div');o.className='ov';o.innerHTML=`<div style="max-width:780px;margin:20px auto"><div class="row" style="margin-bottom:8px"><button class="sec" onclick="this.closest('.ov').remove()">Cerrar vista previa</button></div><div class="aqprev">${arqSheet(d,(ARQ.det&&ARQ.det.firmas)||[],[],true)}</div></div>`;document.body.appendChild(o);arqFit();setTimeout(arqFit,150)}
-async function arqPrint(){const d=ARQ.d,det=ARQ.det||{};if(d.estado!=='completo'){toast('El PDF definitivo solo existe con las firmas completas o en modo papel');return}arqFn({action:'pdf',folio:d.folio,version:d.version});
+async function arqPrint(){const d=ARQ.d,det=ARQ.det||{};if(d.estado!=='completo'){toast('El PDF definitivo solo existe con las firmas completas o en modo papel');return}arqHoja(d,det);setTimeout(()=>window.print(),60)}
+/* prepara la hoja carta del arqueo para imprimir y la quita al terminar */
+function arqHoja(d,det){arqFn({action:'pdf',folio:d.folio,version:d.version});
  const div=document.createElement('div');div.id='arqPdf';div.innerHTML=arqSheet(d,det.firmas||[],det.dep||[],false,true);document.body.appendChild(div);document.body.classList.add('arq-printing');
- const s=div.firstElementChild,H=(279.4-16)/25.4*96;s.style.zoom='';s.style.minHeight=Math.floor(H-2)+'px';const z=Math.min(1,H/s.scrollHeight);if(z<1)s.style.zoom=z;
- const done=()=>{document.body.classList.remove('arq-printing');div.remove();removeEventListener('afterprint',done)};addEventListener('afterprint',done);setTimeout(()=>window.print(),60)}
+ const s=div.firstElementChild,H=(279.4-16)/25.4*96;/* v716 · se mide visible (oculta medía 0 y con observaciones + depósito salía una segunda hoja) */div.style.cssText='display:block;position:absolute;left:0;top:0;visibility:hidden;width:'+(215.9-16)/25.4*96+'px';s.style.minHeight='0';const h=s.offsetHeight;div.style.cssText='';/* todo el arqueo al 90 % (Carlos); menos solo si no cabe en una hoja */s.style.zoom=Math.min(.9,(H-4)/h);
+ const done=()=>{document.body.classList.remove('arq-printing');div.remove();removeEventListener('afterprint',done)};addEventListener('afterprint',done)}
+/* v716 · Ctrl+P (o ⌘P) con un arqueo abierto imprime la misma hoja que el botón; si imprimen desde el menú del navegador, también */
+document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||String(e.key).toLowerCase()!=='p'||!me||view!=='arqueos'||!ARQ.d)return;e.preventDefault();if(!e.repeat&&!document.body.classList.contains('arq-printing'))arqPrint()},true);
+addEventListener('beforeprint',()=>{if(me&&view==='arqueos'&&ARQ.d&&ARQ.d.estado==='completo'&&!document.body.classList.contains('arq-printing'))arqHoja(ARQ.d,ARQ.det||{})});
 async function arqCorr(){const d=ARQ.d;if(ARQ.busy)return;ARQ.busy=true;toast('Creando corrección…');/* v684 · sin ventana de motivo (Carlos): los cambios se detallan solos al guardar */const r=await arqFn({action:'correccion',folio:d.folio,version:d.version,motivo:'Corrección (ver cambios realizados)'});ARQ.busy=false;if(r.ok)ARQ.corrBase={folio:d.folio,version:d.version,data:JSON.parse(JSON.stringify(d.data)),fondo:Number(d.fondo)};if(!r.ok){toast(r.error||'No se pudo crear la corrección');return}toast('Corrección creada');await arqLoad();const n=ARQ.list.find(x=>x.folio===r.folio&&x.version===r.version);if(n)await arqOpen(n.folio,n.version);else arqClose()}
-async function arqDel(f,v){if(me.role!=='admin'){toast('Solo el administrador elimina arqueos');return}
+/* v699 · eliminar arqueos: administrador y supervisores en su región (o región con acceso «editar»), igual que la función «arqueos» */
+const arqCanDel=d=>!!me&&!!d&&(me.role==='admin'||(me.role==='supervisor'&&['own','editar'].includes(xMode({region:d.region}))));
+async function arqDel(f,v){const r0=ARQ.list.find(x=>x.folio===f&&x.version===v)||ARQ.list.find(x=>x.folio===f)||ARQ.d;if(!arqCanDel(r0)){toast('No tienes permiso para eliminar este arqueo');return}
  const r=ARQ.list.find(x=>x.folio===f&&x.version===v)||ARQ.list.find(x=>x.folio===f);if(!r)return;const nv=ARQ.list.filter(x=>x.folio===f).length;
  if(!confirm('Se eliminará el arqueo '+f+' ('+r.branch+' · '+aqD(r.fecha)+(nv>1?', con sus '+nv+' versiones':'')+'). Dejará de verse en Nexa para todos y no se podrá recuperar desde la app. ¿Continuar?'))return;
  let m='';if(ARQ.list.some(x=>x.folio===f&&x.estado!=='borrador')){m=prompt('Motivo de la eliminación (queda en el registro interno de Nexa):')||'';if(!m.trim()){toast('Escribe el motivo para eliminar');return}}
@@ -4551,20 +4621,34 @@ const IDLE_MIN={admin:120,supervisor:120,def:30},UPD_CHECK_MIN=0.25,UPD_IDLE_SEG
  const busy=()=>{try{return !!(Up&&Up.pending&&Up.pending.size)}catch(e){return false}};
  const lim=()=>{const r=me&&me.role;const m=IDLE_MIN[r]!==undefined?IDLE_MIN[r]:IDLE_MIN.def;return m*60000};
  const box=(html)=>{const d=document.createElement('div');d.className='nxbox';d.setAttribute('role','status');d.innerHTML=html;document.body.appendChild(d);return d};
- async function applyUpdate(){try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}const rg=await navigator.serviceWorker.getRegistrations();await Promise.all(rg.map(r=>r.update().catch(()=>{})))}catch(e){}try{if(me)sessionStorage.setItem('pa_resume',JSON.stringify({v:view,c:cur,t:Date.now()}))}catch(e){}location.reload()}
+ /* v677 · «Actualizar» lleva siempre a la ÚLTIMA versión publicada (aunque haya muchas en medio) y el aviso no vuelve con la misma:
+    antes de recargar se confirma que el servidor ya entrega esa versión (version.json puede ir adelante del index.html unos segundos tras publicar)
+    y se abre ?nxv=vNNN, una dirección que ninguna caché (service worker, navegador o Cloudflare) tiene guardada. Sin consultas a Supabase. */
+ const vn=v=>parseInt(String(v||'').replace(/\D/g,''),10)||0;
+ try{const q=new URL(location.href);if(q.searchParams.has('nxv')){q.searchParams.delete('nxv');history.replaceState(history.state,'',q.pathname+q.search+q.hash)}}catch(e){}
+ async function ultimaVer(){try{const r=await fetch(new URL('version.json',location.href).href+'?_='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&/^v\d+$/.test(j.v))return j.v}}catch(e){}return null}
+ async function verServidor(v){try{const u=new URL(location.pathname,location.href);u.searchParams.set('nxv',v);const r=await fetch(u.href,{cache:'reload'});if(!r.ok)return null;const m=(await r.text()).match(/APP_VER='(v\d+)'/);return m?m[1]:null}catch(e){return null}}
+ let aplicando=false,autoNo=0;
+ async function applyUpdate(auto){if(aplicando||(auto&&Date.now()<autoNo))return;aplicando=true;const bt=updBox&&updBox.querySelector('#__upd');if(bt){bt.disabled=true;bt.textContent='Actualizando…'}
+  const meta=(await ultimaVer())||newVer;let got=null;
+  for(let i=0;i<(auto?1:5);i++){if(i)await new Promise(r=>setTimeout(r,i*3000));got=await verServidor(meta);if(got&&vn(got)>=vn(meta))break;got=null}
+  if(!got){aplicando=false;autoNo=Date.now()+180000;if(bt){bt.disabled=false;bt.textContent='Actualizar ahora'}if(!auto)toast('La versión '+VER_LBL(meta)+' todavía se está publicando. Intenta de nuevo en un minuto.');return}
+  try{const rg=await navigator.serviceWorker.getRegistration();if(rg)rg.update().catch(()=>{})}catch(e){}
+  try{if(me)sessionStorage.setItem('pa_resume',JSON.stringify({v:view,c:cur,t:Date.now()}))}catch(e){}
+  const u=new URL(location.href);u.searchParams.set('nxv',got);location.replace(u.href)}
  function tick(){
   if(busy())last=Date.now();
   const idle=Date.now()-last;
   if(me&&Supa.on){const L=lim();if(L>0){
     if(idle>=L&&!busy()){if(warn){warn.__fin=1;warn.remove();warn=null}LOGIN_ERR='Tu sesión se cerró por inactividad. Entra de nuevo.';nxLog('cierre por inactividad');window.__idle=1;logout();last=Date.now();return}
     if(idle>=L-60000&&!warn&&!busy()){warn=box('<div class="nxb-t">Sesión por cerrarse</div><div class="nxb-d">Tu sesión se cerrará en 1 minuto por inactividad.</div><div class="nxb-a"><button class="nxb-pri" id="__keep">Seguir conectado</button></div>');warn.querySelector('#__keep').onclick=act}}}
-  if(newVer&&idle>=UPD_IDLE_SEG*1000&&!busy()){applyUpdate()}
+  if(newVer&&idle>=UPD_IDLE_SEG*1000&&!busy()){applyUpdate(true)}
  }
  let updBox=null;
- async function chk(manual){if(document.hidden&&!manual)return;try{try{const rg=await navigator.serviceWorker.getRegistration();if(rg)rg.update().catch(()=>{})}catch(e){}let rv=null;try{const r0=await fetch(new URL('version.json',location.href).href+'?_='+Date.now(),{cache:'no-store'});if(r0.ok){const j=await r0.json();if(j&&/^v\d+$/.test(j.v))rv=j.v}}catch(e){}
+ async function chk(manual){if((document.hidden&&!manual)||aplicando)return;try{try{const rg=await navigator.serviceWorker.getRegistration();if(rg)rg.update().catch(()=>{})}catch(e){}let rv=await ultimaVer();
   if(!rv){const r=await fetch(new URL('index.html',location.href).href+'?_='+Date.now(),{cache:'no-store'});if(!r.ok){if(manual)toast('No se pudo revisar la versión. Intenta de nuevo.');return}const t=await r.text(),m0=t.match(/APP_VER='(v\d+)'/);if(!m0){if(manual)toast('No se pudo leer la versión nueva.');return}rv=m0[1]}
   const m=[0,rv];
-  if(m[1]===APP_VER){if(manual)toast('Ya tienes la última versión ('+VER_LBL(APP_VER)+')');return}
+  if(vn(m[1])<=vn(APP_VER)){if(manual)toast('Ya tienes la última versión ('+VER_LBL(APP_VER)+')');return}
   if(newVer===m[1]&&updBox&&updBox.isConnected&&!manual)return;if(updBox)updBox.remove();newVer=m[1];
   const b=box('<div class="nxb-t">Nueva versión disponible</div><div class="nxb-d">Nexa '+VER_LBL(newVer)+' está lista. Se actualizará sola cuando dejes de usar la app.</div><div class="nxb-a"><button class="nxb-ghost" id="__later">Más tarde</button><button class="nxb-pri" id="__upd">Actualizar ahora</button></div>');updBox=b;b.querySelector('#__later').onclick=()=>b.remove();b.querySelector('#__upd').onclick=()=>{if(busy()&&!confirm('Se están subiendo fotos. ¿Actualizar de todos modos?'))return;applyUpdate()}}catch(e){try{nxLog('revisión de versión: '+(e&&e.message||e))}catch(_){}if(manual)toast('No se pudo revisar la versión. Revisa tu conexión.')}}
  window.nxCheckUpdate=chk;
@@ -5634,7 +5718,33 @@ function rutSemanas(k){const[y,m]=k.split('-').map(Number),n=new Date(y,m,0).get
 function rutTramos(x,y,m,ws){const ok=d=>{const dw=new Date(y,m-1,d).getDay();return(dw>0&&dw<6)||(x.filas||[]).some(r=>r.d&&r.d[d])};
  return ws.map(w=>{let a=null,b=null;for(let d=w.ini;d<=w.fin;d++)if(ok(d)){if(a==null)a=d;b=d}return{...w,a,b}})}
 const rutGastos=()=>{try{return localStorage.getItem('nx_rut_gastos_'+(me&&me.id))!=='0'}catch(e){return true}};
-const rutRegion=()=>{const r=RUT.x&&RUT.x.region||me.region||(Object.values(RUT.rows).find(z=>z.region)||{}).region;if(r)return String(r);try{return localStorage.getItem('nx_rut_reg_'+me.id)||''}catch(e){return ''}};
+const rutRegion=()=>{const r=RUT.x&&RUT.x.region||me.region||(Object.values(RUT.rows).find(z=>z.region)||{}).region;if(r)return String(r);try{return localStorage.getItem('nx_rut_reg_'+me.id)||focusR()}catch(e){return ''}};
+/* v711 · el administrador elige otra región arriba: la pantalla muestra las rutas guardadas de esa región, solo para consulta (función pa_rutas_region, solo admin).
+   Sus propias rutas no cambian. Una lectura por región elegida, se reutiliza 2 minutos. */
+const RUT_ADMIN_VE=true;
+const rutPropias=()=>new Set([me.region,...Object.values(RUT.rows).map(r=>r.region)].filter(Boolean).map(String));
+function rutVer(){if(!me||me.role!=='admin'||!RUT.loaded||RUT.sucio)return'';const f=focusR(),p=rutPropias();return f&&p.size&&!p.has(f)&&!(RUT.x&&!RUT.x.id&&String(RUT.x.region)===f)?f:''}
+const rutSubt=()=>{const r=rutVer()||rutRegion();return'Programación de rutas'+(rutGastos()?' y monto de acreditación':'')+(r?' · Región '+r:'')};
+async function rutVerLoad(reg){const V=RUT.v={reg,rows:[],t:Date.now(),loading:true,err:''};
+ try{const{data,error}=await Supa.sb.rpc('pa_rutas_region',{p_region:reg,p_desde:rutMin()});if(error)throw error;V.rows=data||[]}catch(e){V.err=String(e&&e.message||e)}
+ V.loading=false;if(view==='rut'&&RUT.v===V&&rutVer()===reg)rutPinta()}
+function rutVerHtml(reg){const g=rutGastos(),[y,m]=RUT.mes.split('-').map(Number),n=new Date(y,m,0).getDate(),ws=rutSemanas(RUT.mes),V=RUT.v||{rows:[]},L=V.rows.filter(r=>r.mes===RUT.mes),mes=rutNombreMes(RUT.mes).toLowerCase();
+ let h=`<div class="aviso az" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:200px"><b>${esc(regLbl(reg))}</b> · ${RUT_ADMIN_VE?'Solo consulta.':'Cada supervisor ve solo sus propias rutas.'}</span><button class="btn sec" id="vMias">Ver mis rutas (Región ${esc([...rutPropias()][0]||'')})</button></div>`;
+ if(!RUT_ADMIN_VE)return h;
+ h+=`<div class="barra"><span class="mes"><button id="mAnt" aria-label="Mes anterior" ${RUT.mes<=rutMin()?'disabled':''}>‹</button><b>${rutNombreMes(RUT.mes)}</b><button id="mSig" aria-label="Mes siguiente" ${RUT.mes>=rutMax()?'disabled':''}>›</button></span><button class="btn sec" id="bGas">${rutIc(RUT_I.q)}${g?'Quitar gastos':'Mostrar gastos'}</button></div>`;
+ if(V.loading)return h+'<div class="card vacio">Cargando…</div>';
+ if(V.err)return h+`<div class="err">No se pudieron cargar las rutas de la Región ${esc(reg)}: ${esc(V.err)}</div>`;
+ if(!L.length)h+=`<div class="card vacio">La Región ${esc(reg)} no tiene rutas guardadas en ${mes}.</div>`;
+ L.forEach(r=>{const x={filas:(r.filas||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''})),montos:r.montos||{}},st=rutStats(x);
+  h+=`<div class="card"><h2>${esc(r.user_name||'Supervisor')}</h2><div class="ayuda">${g?rutQ(st.monto)+' solicitados · ':''}${st.dias} días en ruta · ${st.lug} lugares</div><div class="solo-pc">${rutTabla(x,y,m,n,ws,g)}</div><div class="solo-cel">${rutSemCel(x,y,m,ws,g)}</div></div>`});
+ const R={};V.rows.forEach((r,i)=>{const z=R[r.mes]=R[r.mes]||{filas:[],montos:{}};z.filas=z.filas.concat(r.filas||[]);for(const[k,v]of Object.entries(r.montos||{}))z.montos[i+'_'+k]=v});
+ return h+rutResumen(g,R,'Rutas guardadas de la Región '+esc(reg)+'. Toca un mes para verlo.')}
+function rutVerPinta(w,reg){const V=RUT.v;if(RUT_ADMIN_VE&&(!V||V.reg!==reg||(!V.loading&&Date.now()-V.t>120000)))rutVerLoad(reg);
+ w.innerHTML=rutVerHtml(reg);w.querySelectorAll('tr.nueva,.grip,[data-del],.ch,#addLug2,datalist').forEach(e=>e.remove());w.querySelectorAll('input').forEach(e=>{e.readOnly=true;e.tabIndex=-1});
+ const ir=k=>{if(k<rutMin()||k>rutMax())return;rutAbrir(k);rutPinta()},on=(s,f)=>{const e=w.querySelector(s);if(e)e.onclick=f};
+ on('#mAnt',()=>ir(rutMover(RUT.mes,-1)));on('#mSig',()=>ir(rutMover(RUT.mes,1)));on('#vMias',()=>setFocus([...rutPropias()][0]));
+ on('#bGas',()=>{try{localStorage.setItem('nx_rut_gastos_'+me.id,rutGastos()?'0':'1')}catch(e){}rutPinta()});
+ w.querySelectorAll('tr[data-mes]').forEach(t=>t.onclick=()=>ir(t.dataset.mes))}
 const rutSucs=()=>{const r=rutRegion();return[...new Set((db.users||[]).filter(u=>u.role==='sucursal'&&String(u.region)===r&&u.branch).map(u=>u.branch))].sort((a,b)=>a.localeCompare(b,'es'))};
 function rutStats(x){const dias=new Set(),lug=new Set();if(!x)return{dias:0,lug:0,monto:0};
  for(const r of x.filas||[])for(const[d,t]of Object.entries(r.d||{}))if(t==='act'){dias.add(d);lug.add(r.l)}
@@ -5659,12 +5769,12 @@ const rutCambio=()=>{RUT.sucio=true;clearTimeout(RUT._bt);RUT._bt=setTimeout(rut
 addEventListener('pagehide',()=>{rutBorGuardar();rutBorNube()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){rutBorGuardar();rutBorNube()}});
 /* al entrar: si hay borrador de algún mes, pregunta si se guardan los cambios */
 function rutBorDe(k){const l=rutBorLeer(k),r=RUT.rows[k],n=r&&r.borrador?{x:{filas:r.borrador.filas||[],montos:r.borrador.montos||{}},t:Date.parse(r.borrador_at)||0}:null;return!l?n:!n?l:(n.t>l.t?n:l)}
-function rutBorPreguntar(){if(RUT.sucio||RUT._preg||!RUT.root)return;const ms=[...new Set([...rutBorMeses(),...Object.keys(RUT.rows).filter(k=>RUT.rows[k].borrador)])].filter(k=>k>=rutMin()&&k<=rutMax()).sort();
+function rutBorPreguntar(){if(RUT.sucio||RUT._preg||!RUT.root||rutVer())return;const ms=[...new Set([...rutBorMeses(),...Object.keys(RUT.rows).filter(k=>RUT.rows[k].borrador)])].filter(k=>k>=rutMin()&&k<=rutMax()).sort();
  const k=ms.includes(RUT.mes)?RUT.mes:ms[0];if(!k)return;const b=rutBorDe(k);if(!b){rutBorQuitar(k);return}
  const r=RUT.rows[k],nf=a=>(a||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''})),igual=JSON.stringify({f:nf(b.x.filas),m:b.x.montos||{}})===JSON.stringify({f:nf(r&&r.filas),m:(r&&r.montos)||{}});if(igual){rutBorQuitar(k);return rutBorPreguntar()}
  RUT._preg=1;const cu=new Date(b.t);
  rutHoja(`<h3>¿Guardar los cambios?</h3><div class="sub">Quedaron cambios sin guardar en ${rutNombreMes(k).toLowerCase()}${r&&(r.filas||[]).length?'':' (mes nuevo)'} el ${cu.toLocaleDateString('es-GT')} a las ${cu.toLocaleTimeString('es-GT',{hour:'numeric',minute:'2-digit'})}, cuando se cerró la página o se salió de Rutas y gastos.</div><div class="pie" style="flex-wrap:wrap"><button class="btn" id="bbNo" style="color:var(--nx-rojo)">Descartar</button><button class="btn" id="bbVer">Revisar</button><button class="btn pri" id="bbSi">Guardar</button></div>`);
- const usar=()=>{RUT._preg=0;rutAbrir(k);const z=JSON.parse(JSON.stringify(b.x));RUT.x.filas=(z.filas||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''}));RUT.x.montos=z.montos||{};RUT.sucio=true;rutCerrar()};
+ const usar=()=>{RUT._preg=0;rutAbrir(k);const z=JSON.parse(JSON.stringify(b.x));RUT.x.filas=(z.filas||[]).map(f=>({l:f.l,d:f.d||{},obs:f.obs||''}));RUT.x.montos=z.montos||{};if(!RUT.x.id&&z.region)RUT.x.region=z.region;RUT.sucio=true;rutCerrar()};
  rutR('#bbNo').onclick=()=>{rutBorQuitar(k);rutCerrar();RUT._preg=0;rutPinta();toast('Borrador descartado');setTimeout(rutBorPreguntar,50)};
  rutR('#bbVer').onclick=()=>{usar();rutPinta();toast('Cambios recuperados: revisa y toca Guardar')};
  rutR('#bbSi').onclick=async()=>{usar();rutPinta();if(await rutGuardar())setTimeout(rutBorPreguntar,50)}}
@@ -5699,7 +5809,7 @@ const RUT_I={pdf:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2
 
 /* ---------- vista ---------- */
 function rutView(){
- const g=rutGastos(),sub='Programación de rutas'+(g?' y monto de acreditación':'')+(rutRegion()?' · Región '+esc(rutRegion()):'');
+ const sub=esc(rutSubt());
  if(!Supa.on)return hd('rut','Rutas y gastos',sub,'')+'<div class="card">Rutas y gastos necesita la conexión con la nube.</div>';
  if(!RUT.mes)RUT.mes=rutKey(rutHoy());
  if(!RUT.loading&&(!RUT.loaded||(!RUT.sucio&&Date.now()-(RUT._t||0)>120000))){RUT._t=Date.now();rutLoad()}
@@ -5712,8 +5822,9 @@ function rutMount(){const ph=document.getElementById('rutHost');if(!ph)return;
   RUT.root.innerHTML='<style>'+RUT_CSS+'</style><div id="w"></div><div class="velo" id="velo"><div class="hoja" id="hoja"></div></div>';
   rutR('#velo').onclick=e=>{if(e.target.id==='velo')rutCerrar()}}
  ph.replaceWith(RUT.host);rutTema();rutPinta();if(RUT.loaded)rutBorPreguntar()}
-function rutPinta(){if(!RUT.root||!RUT.host.isConnected)return;const w=rutR('#w');
+function rutPinta(){if(!RUT.root||!RUT.host.isConnected)return;focusSync();const w=rutR('#w'),sp=document.querySelector('main .ph p');if(sp&&view==='rut')sp.textContent=rutSubt();
  if(!RUT.loaded){w.innerHTML='<div class="card vacio">Cargando…</div>';return}
+ const ver=rutVer();if(ver)return rutVerPinta(w,ver);
  w.innerHTML=(RUT.err?`<div class="err">${esc(RUT.err)}</div>`:'')+rutSup();rutEnlaza()}
 function rutSup(){const x=RUT.x,st=rutStats(x),[y,m]=RUT.mes.split('-').map(Number),n=new Date(y,m,0).getDate(),ws=rutSemanas(RUT.mes),g=rutGastos();
  const pm=RUT_MESES[+rutMover(RUT.mes,-1).slice(5)-1];
@@ -5760,9 +5871,9 @@ function rutSemCel(x,y,m,ws,g){const tr=rutTramos(x,y,m,ws);return ws.map((w,j)=
   if(dw%6===0&&!it)continue;
   h+=`<div class="dia ${dw%6===0?'fin':''}" data-dia="${d}"><span class="n"><b>${d}</b>${RUT_DN[dw].slice(0,3)}</span><span class="l">${it||'<span class="vac">Sin ruta</span>'}</span><span class="ch">›</span></div>`}
  return h+'</div>'}).join('')+`<button class="btn" id="addLug2" style="width:100%;justify-content:center;min-height:44px">＋ Agregar lugar</button>`}
-function rutResumen(g){const ks=[];let k=rutMin();while(k<=rutMax()){ks.push(k);k=rutMover(k,1)}ks.reverse();
- let t={d:0,m:0},h=`<div class="card"><h2>Resumen por mes</h2><div class="ayuda">Tus programaciones guardadas. Toca un mes para abrirlo.</div><div class="xgw"><table class="xg"><thead><tr><th>Mes</th><th class="num">Días en ruta</th><th class="num">Lugares</th>${g?'<th class="num">Monto solicitado</th><th class="num">Por día en ruta</th>':''}<th>Estado</th></tr></thead><tbody>`;
- for(const k of ks){const r=RUT.rows[k],s=r?rutStats(r):null,v=!s||(!s.dias&&!s.monto&&!(r.filas||[]).length);if(s){t.d+=s.dias;t.m+=s.monto}
+function rutResumen(g,R=RUT.rows,txt='Tus programaciones guardadas. Toca un mes para abrirlo.'){const ks=[];let k=rutMin();while(k<=rutMax()){ks.push(k);k=rutMover(k,1)}ks.reverse();
+ let t={d:0,m:0},h=`<div class="card"><h2>Resumen por mes</h2><div class="ayuda">${txt}</div><div class="xgw"><table class="xg"><thead><tr><th>Mes</th><th class="num">Días en ruta</th><th class="num">Lugares</th>${g?'<th class="num">Monto solicitado</th><th class="num">Por día en ruta</th>':''}<th>Estado</th></tr></thead><tbody>`;
+ for(const k of ks){const r=R[k],s=r?rutStats(r):null,v=!s||(!s.dias&&!s.monto&&!(r.filas||[]).length);if(s){t.d+=s.dias;t.m+=s.monto}
   h+=`<tr data-mes="${k}" style="cursor:pointer${k===RUT.mes?';background:var(--azul-suave)':''}"><td>${rutNombreMes(k)}</td><td class="num">${v?'—':s.dias}</td><td class="num">${v?'—':s.lug}</td>${g?`<td class="num">${v?'—':rutQ(s.monto)}</td><td class="num">${s&&s.dias?rutQ(s.monto/s.dias):'—'}</td>`:''}<td>${v?'<span class="dot c-gr">Sin programación</span>':'<span class="dot c-ok">Programada</span>'}</td></tr>`}
  return h+`</tbody><tfoot><tr><td>Total ${ks.length} meses</td><td class="num">${t.d}</td><td></td>${g?`<td class="num">${rutQ(t.m)}</td><td class="num">${t.d?rutQ(t.m/t.d):''}</td>`:''}<td></td></tr></tfoot></table></div></div>`}
 
@@ -5789,7 +5900,7 @@ function rutEnlaza(){const x=RUT.x,ir2=k=>{if(k>rutMax())return toast('Solo se p
  t.addEventListener('pointerover',e=>{if(!RUT_ARR.on)return;if(!(e.buttons&1)){rutFinArr();return}const c=e.target.closest('td.d');if(c&&c!==RUT_ARR.ult&&c.dataset.r===RUT_ARR.ult.dataset.r){RUT_ARR.ult=c;ap(c,false)}})}
 function rutBarraEv(){const ir2=k=>{if(k>rutMax())return toast('Solo se programa hasta el mes siguiente');if(k<rutMin())return;rutSalir(()=>{rutAbrir(k);rutPinta()},rutNombreMes(k).toLowerCase())};
  rutR('#mAnt').onclick=()=>ir2(rutMover(RUT.mes,-1));rutR('#mSig').onclick=()=>ir2(rutMover(RUT.mes,1));
- const rg=rutR('#rReg');if(rg)rg.onchange=()=>{try{localStorage.setItem('nx_rut_reg_'+me.id,rg.value)}catch(e){}rutPinta()};
+ const rg=rutR('#rReg');if(rg)rg.onchange=()=>{try{localStorage.setItem('nx_rut_reg_'+me.id,rg.value)}catch(e){}RUT.x.region=rg.value||null;render()};
  const bd=rutR('#bDescartar');if(bd)bd.onclick=()=>{rutDescartar();toast('Cambios descartados')};
  const bg=rutR('#bGuardar');if(bg)bg.onclick=()=>rutGuardar();
  const bc=rutR('#bCopiar');if(bc)bc.onclick=()=>{const p=RUT.rows[rutMover(RUT.mes,-1)];if(!p)return;rutCambio();RUT.x.filas=(p.filas||[]).map(r=>({l:r.l,d:{},obs:''}));rutPinta();toast('Lugares copiados: marca los días')};
@@ -5897,12 +6008,52 @@ function rutPdf(){const x=RUT.x,[y,m]=RUT.mes.split('-').map(Number),n=new Date(
  <tr><td></td>${Array.from({length:n},(_,i)=>{const dw=new Date(y,m-1,i+1).getDay();return`<td class="pd" style="background:${dw%6===0?'#fff':'#ffff00'}">${RUT_DL[dw]}</td>`}).join('')}<td class="pd"></td></tr>
  <tr><td class="pa"><b>Lugares de visita o sucursal</b></td>${Array.from({length:n},(_,i)=>`<td class="pd pa">${i+1}</td>`).join('')}<td class="pd pa">Observaciones</td></tr>
  ${x.filas.map(r=>`<tr><td>${esc(r.l.toUpperCase())}</td>${Array.from({length:n},(_,i)=>`<td ${r.d[i+1]?`style="background:${C(r.d[i+1])}"`:''}></td>`).join('')}<td>${esc(r.obs)}</td></tr>`).join('')}</table>`;
- o.innerHTML=`<div class="pbar"><b>${esc(rutArch())}.pdf</b><span style="margin-left:auto;display:flex;gap:8px"><button class="pri" id="rpDesc">Descargar PDF</button><button id="rpCer">Cerrar</button></span></div>
+ o.innerHTML=`<div class="pbar"><b>${esc(rutArch())}.pdf</b><span style="margin-left:auto;display:flex;gap:8px"><button class="pri" id="rpDesc">Descargar PDF</button><button id="rpImp">Imprimir</button><button id="rpCer">Cerrar</button></span></div>
  <div class="pscroll"><div class="hojapdf"><div class="pk">PROGRAMACIÓN DEPARTAMENTO: <span>${esc(rutDepto())}</span></div><div class="pk">MES: <span>${esc(rutNombreMes(RUT.mes).toUpperCase())}</span></div><div class="pk">SUPERVISOR: <span>${esc(String(me.name||'').toUpperCase())}${rutRegion()?' · REGIÓN '+esc(rutRegion()):''}</span></div>
  <div class="pley"><b>ASIGNACIÓN</b>${RUT_TIPOS.map(([k,tt])=>`<span><i style="background:${C(k)}"></i>${tt}</span>`).join('')}</div>
  <div class="ptit">FECHAS DE RUTA</div>${t}</div></div>`;
  o.classList.add('on');const cer=()=>{o.classList.remove('on');document.body.classList.remove('rut-imp')};document.getElementById('rpCer').onclick=cer;
- document.getElementById('rpDesc').onclick=()=>{document.body.classList.add('rut-imp');const tit=document.title;document.title=rutArch();const fin=()=>{document.title=tit;removeEventListener('afterprint',fin)};addEventListener('afterprint',fin);try{window.print()}catch(e){}setTimeout(fin,4000)}}
+ document.getElementById('rpDesc').onclick=rutPdfBajar;document.getElementById('rpImp').onclick=rutImprimir}
+/* v709 · PDF real (vectorial, carta horizontal, una página) que se descarga directo sin abrir el panel de impresoras */
+const RUT_HW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584],
+ RUT_HB=[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+function rutPdfDoc(){const x=RUT.x,[y,m]=RUT.mes.split('-').map(Number),n=new Date(y,m,0).getDate(),ws=rutSemanas(RUT.mes),st=rutStats(x),g=rutGastos();
+ const PW=792,PH=612,M=24,W=PW-2*M,o=[];let s='';
+ const lat=t=>String(t==null?'':t).normalize('NFC').replace(/…/g,'\x85').replace(/[^\x20-\xff]/g,c=>{const b=c.normalize('NFD')[0];return b&&b.charCodeAt(0)<256?b:'?'});
+ const anc=(t,b,sz)=>{let w=0;for(const c of lat(t)){const k=(c.normalize('NFD')[0]||c).charCodeAt(0);w+=k===133?1000:(b?RUT_HB:RUT_HW)[k>=32&&k<=126?k-32:16]||556}return w*sz/1000};
+ const pe=t=>lat(t).replace(/[\\()]/g,'\\$&').replace(/[\x80-\xff]/g,c=>'\\'+c.charCodeAt(0).toString(8).padStart(3,'0'));
+ const rgb=h=>[0,2,4].map(i=>(parseInt(h.substr(i,2),16)/255).toFixed(3)).join(' ');
+ const Y=v=>(PH-v).toFixed(2),f2=v=>v.toFixed(2);
+ const rect=(x0,y0,w,h,fill,borde)=>{if(fill)o.push(`${rgb(fill)} rg ${f2(x0)} ${Y(y0+h)} ${f2(w)} ${f2(h)} re f`);if(borde!==false)o.push(`0 0 0 RG 0.5 w ${f2(x0)} ${Y(y0+h)} ${f2(w)} ${f2(h)} re S`)};
+ const corta=(t,b,sz,w)=>{t=lat(t);if(anc(t,b,sz)<=w)return t;while(t&&anc(t+'…',b,sz)>w)t=t.slice(0,-1);return t+'…'};
+ const txt=(t,x0,yb,b,sz,col)=>{if(t==null||t==='')return;o.push(`${col?rgb(col):'0 0 0'} rg BT /${b?'F2':'F1'} ${sz} Tf ${f2(x0)} ${Y(yb)} Td (${pe(t)}) Tj ET`)};
+ const celda=(t,x0,y0,w,h,{fill,b,sz,al,col}={})=>{rect(x0,y0,w,h,fill);if(t==null||t==='')return;const tt=corta(t,b,sz,w-3),tw=anc(tt,b,sz);txt(tt,al==='c'?x0+(w-tw)/2:x0+1.5,y0+h/2+sz*.36,b,sz,col)};
+ /* encabezado */
+ const enc=(lb,v,yb)=>{txt(lb,M,yb,1,8.5);const x1=M+anc(lb,1,8.5)+4,vw=Math.max(anc(v,0,8.5)+24,120);txt(v,x1+4,yb,0,8.5);o.push(`0 0 0 RG 0.6 w ${f2(x1)} ${Y(yb+1.6)} m ${f2(x1+vw)} ${Y(yb+1.6)} l S`)};
+ enc('PROGRAMACIÓN DEPARTAMENTO:',rutDepto(),M+9);enc('MES:',rutNombreMes(RUT.mes).toUpperCase(),M+21);
+ enc('SUPERVISOR:',String(me.name||'').toUpperCase()+(rutRegion()?' · REGIÓN '+rutRegion():''),M+33);
+ let lx=M,ly=M+48;txt('ASIGNACIÓN',lx,ly,1,7.5);lx+=anc('ASIGNACIÓN',1,7.5)+10;
+ for(const[k,tt]of RUT_TIPOS){rect(lx,ly-6.5,18,7,RUT_XC[k]);lx+=22;txt(tt,lx,ly,0,7.5);lx+=anc(tt,0,7.5)+12}
+ /* tabla */
+ const filas=x.filas||[],nr=filas.length+(g?3:2),top=M+60,hd=Math.min(12,(PH-M-top-12)/nr),sz=Math.max(4,Math.min(6.8,hd*.6));
+ const c0=128,cL=74,cd=(W-c0-cL)/n,cx=d=>M+c0+(d-1)*cd;
+ celda('FECHAS DE RUTA',M,top,W,12,{fill:'BDD7EE',b:1,sz:7.5,al:'c'});let ry=top+12;
+ if(g){celda('MONTO ACREDITACIÓN SOLICITADO',M,ry,c0,hd,{b:1,sz});
+  for(const w of rutTramos(x,y,m,ws)){for(let d=w.ini;d<=w.fin;d++)if(w.a==null||d<w.a||d>w.b)rect(cx(d),ry,cd,hd);
+   if(w.a!=null)celda(x.montos[w.ini]?rutQ(x.montos[w.ini]):'',cx(w.a),ry,cd*(w.b-w.a+1),hd,{b:1,sz,al:'c'})}
+  celda(rutQ(st.monto),M+c0+n*cd,ry,cL,hd,{fill:'E7E6E6',b:1,sz,al:'c'});ry+=hd}
+ rect(M,ry,c0,hd);for(let d=1;d<=n;d++){const dw=new Date(y,m-1,d).getDay();celda(RUT_DL[dw],cx(d),ry,cd,hd,{fill:dw%6===0?null:'FFFF00',b:1,sz,al:'c'})}rect(M+c0+n*cd,ry,cL,hd);ry+=hd;
+ celda('LUGARES DE VISITA O SUCURSAL',M,ry,c0,hd,{fill:'BDD7EE',b:1,sz});for(let d=1;d<=n;d++)celda(d,cx(d),ry,cd,hd,{fill:'BDD7EE',b:1,sz,al:'c'});celda('OBSERVACIONES',M+c0+n*cd,ry,cL,hd,{fill:'BDD7EE',b:1,sz,al:'c'});ry+=hd;
+ for(const r of filas){celda(String(r.l||'').toUpperCase(),M,ry,c0,hd,{sz});for(let d=1;d<=n;d++)rect(cx(d),ry,cd,hd,r.d&&r.d[d]?RUT_XC[r.d[d]]:null);celda(r.obs||'',M+c0+n*cd,ry,cL,hd,{sz});ry+=hd}
+ s=o.join('\n');
+ const ob=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>`,
+  `<< /Length ${s.length} >>\nstream\n${s}\nendstream`,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+  `<< /Title (${pe(rutArch())}) /Producer (Nexa) >>`];
+ let out='%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';const off=[];ob.forEach((b,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${b}\nendobj\n`});
+ const xr=out.length;out+=`xref\n0 ${ob.length+1}\n0000000000 65535 f \n`+off.map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${ob.length+1} /Root 1 0 R /Info ${ob.length} 0 R >>\nstartxref\n${xr}\n%%EOF\n`;
+ const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;return u}
+function rutPdfBajar(){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rutPdfDoc()],{type:'application/pdf'}));a.download=rutArch()+'.pdf';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('PDF descargado')}catch(e){console.error(e);toast('No se pudo crear el PDF')}}
+function rutImprimir(){document.body.classList.add('rut-imp');const tit=document.title;document.title=rutArch();const fin=()=>{document.title=tit;removeEventListener('afterprint',fin)};addEventListener('afterprint',fin);try{window.print()}catch(e){}setTimeout(fin,4000)}
 /* botón ATRÁS del teléfono: primero cierra el PDF o la hoja abierta */
 function rutAtras(){const o=document.getElementById('rutPdf');if(o&&o.classList.contains('on')){o.classList.remove('on');document.body.classList.remove('rut-imp');return true}
  if(RUT.root&&rutR('#velo').classList.contains('on')){rutCerrar();return true}return false}

@@ -78,6 +78,10 @@ const abrirRut=async p=>{await p.evaluate(()=>go('rut'));await p.clock.runFor(80
  await p.click('#bPdf');await p.clock.runFor(100);
  T(await p.evaluate(()=>document.getElementById('rutPdf').classList.contains('on')&&/FECHAS DE RUTA/.test(document.getElementById('rutPdf').textContent)&&/MONTO/i.test(document.getElementById('rutPdf').textContent)),'vista PDF carta con el formato de la hoja');
  await shot(p,'4-pc-pdf');
+ { const [dp]=await Promise.all([p.waitForEvent('download'),p.click('#rpDesc')]);await dp.saveAs('/tmp/rut-directo.pdf');const b=fs.readFileSync('/tmp/rut-directo.pdf');
+  T(/\.pdf$/.test(dp.suggestedFilename())&&b.slice(0,5).toString()==='%PDF-'&&/%%EOF\s*$/.test(b.toString('latin1')),'«Descargar PDF» baja el archivo directo (sin panel de impresoras): '+dp.suggestedFilename());
+  if(SHOTS)fs.copyFileSync('/tmp/rut-directo.pdf',SHOTS+'/directo-'+dp.suggestedFilename());
+  T(await p.evaluate(()=>!!document.getElementById('rpImp')&&/Imprimir/.test(document.getElementById('rpImp').textContent)),'botón «Imprimir» aparte en la vista del PDF'); }
  await p.evaluate(()=>{document.body.classList.add('rut-imp')});await p.emulateMedia({media:'print'});await p.pdf({path:'/tmp/rut-prueba.pdf',format:'Letter',landscape:true,printBackground:true});await p.emulateMedia({media:'screen'});
  if(SHOTS)fs.copyFileSync('/tmp/rut-prueba.pdf',SHOTS+'/1226 RUTAS DICIEMBRE.pdf');
  await p.keyboard.press('Escape');await p.clock.runFor(50);T(await p.evaluate(()=>!document.getElementById('rutPdf').classList.contains('on')),'ESC cierra la vista del PDF');

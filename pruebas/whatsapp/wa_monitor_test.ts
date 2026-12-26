@@ -55,12 +55,22 @@ Deno.test("estado: número, plantillas y monitoreo en vivo desde Meta", async ()
   assertEquals(j.secretoApp, true); assert(!JSON.stringify(j).includes(TOKEN), "el token no sale");
 });
 
+Deno.test("historial: guarda la primera foto y solo los cambios de categoría/estado/calidad", async () => {
+  await llamar({ accion: "estado" });
+  const n0 = (await sql`select count(*)::int n from wamon.plantillas_eventos where campo = 'foto'`)[0].n; assertEquals(n0, 2, "primera vez de cada plantilla");
+  sim.plantillas[0].category = "MARKETING"; await llamar({ accion: "estado" }); sim.plantillas[0].category = "UTILITY";
+  const c = await sql`select evento from wamon.plantillas_eventos where campo = 'foto' and plantilla = 'factura_emitida' order by id desc limit 1`;
+  assertEquals(c[0].evento, "categoría UTILITY → MARKETING");
+  assertEquals((await sql`select count(*)::int n from wamon.plantillas_eventos where campo = 'foto'`)[0].n, 3, "sin cambios no guarda");
+});
+
 Deno.test("crear plantilla con PDF sube el ejemplo (OAuth) y la manda como UTILIDAD", async () => {
   assertEquals((await llamar({ accion: "crear", nombre: "Mala-Nombre" })).status, 400);
   const r = await llamar({ accion: "crear", nombre: "factura_nexa_pdf", pdf: true }); assertEquals(r.status, 200, JSON.stringify(r.json));
   const c = sim.llamadas.find((x) => x.m === "POST" && x.p.endsWith("/message_templates"))!; const j = JSON.parse(String(c.b));
   assertEquals(j.category, "UTILITY"); assertEquals(j.components[0].format, "DOCUMENT"); assertEquals(j.components[0].example.header_handle[0], "4::aGFuZGxl");
   assertEquals(j.components[1].example.body_text[0].length, 5);
+  assert(!/promo|descuento|oferta|compra|https?:/i.test(j.components[1].text + j.components[2].text), "texto de utilidad, sin promoción ni enlaces");
   assertEquals((await sql`select count(*)::int n from wamon.plantillas_eventos where campo = 'creada'`)[0].n, 1);
 });
 

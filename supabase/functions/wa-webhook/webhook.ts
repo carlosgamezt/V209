@@ -43,7 +43,7 @@ export async function manejarWebhook(req: Request, d: DepsW): Promise<Response> 
         }
       } else if (CAMPOS_PLANTILLA.includes(String(c.field))) {
         const det: Record<string, unknown> = {}; for (const k of ["reason", "new_category", "previous_category", "correct_category", "new_quality_score", "previous_quality_score", "message_template_language"]) if (v[k] != null) det[k] = corto(v[k], 120);
-        await d.filas(`insert into wamon.plantillas_eventos (campo, plantilla, evento, detalle) values ($1, $2, $3, $4::jsonb)`,
+        await d.filas(`insert into wamon.plantillas_eventos (campo, plantilla, evento, detalle) values ($1, $2, $3, $4::text::jsonb)`,
           [String(c.field).slice(0, 60), corto(v.message_template_name, 512), corto(v.event ?? v.new_category ?? v.new_quality_score, 60), JSON.stringify(det)]);
         n++;
       }
