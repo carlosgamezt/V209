@@ -51,5 +51,6 @@ run pos_fel ../pos/test_pos_fel.sh
 run pos_pantalla ../pos/test_pos_interfaz.sh
 run pos_apps node ../pos/apps_mosaico.cjs
 run aviso_actualizar node ../actualizar/prueba.cjs
+run whatsapp_monitor ../whatsapp/test_wa_monitor.sh
 run cache_movil node cache_test.cjs --root $R --out $T/c.json --cache true --movil $X --caps "$C"
 [ $fall = 0 ] && echo "SUITE INTEGRAL OK" || echo "SUITE INTEGRAL CON FALLOS"; exit $fall
