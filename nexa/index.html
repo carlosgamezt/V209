@@ -16,7 +16,7 @@ window.PA_CONFIG = {
   /* v578 · C22: verificación en dos pasos EN PAUSA (Carlos 8-dic-2026); se reemplazará por un PIN de 4 dígitos. Reactivar: 'admin'. */
   mfaUi: false
 };
-</script><title>Nexa v716</title>
+</script><title>Nexa v721</title>
 <style>
 :root{--nexa-primary:#4654F5;--nexa-secondary:#747CF5;--nexa-background:#EDEEF9;--nexa-neutral:#D0D2DC;--nexa-surface:#FFFFFF;--nexa-text:#19191D;--nexa-text-secondary:#8B8D9B;--nexa-success:#79ED91;--nexa-danger:#FF5967;--nexa-logo-background:#C1FF72;--nexa-logo-symbol:#000000;--ink:#19191D;--mut:#8B8D9B;--line:#E7E8F3;--pri:#4654F5;--soft:#E8EAFF;--ok:#16a34a;--bad:#ef233c;--warn:#f59e0b}
 *{box-sizing:border-box}button,input,select,textarea{font-family:inherit}body{margin:0;font:14px/1.5 'Plus Jakarta Sans',Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(135deg,#f9fbff,#f1f6fd);color:var(--ink);letter-spacing:-.01em}
@@ -1679,7 +1679,7 @@ html[data-tema=oscuro] .nxgh{color:#98989d}
 html[data-tema=oscuro] body.nxbar #app aside .nv.nxpfn .nxav3{background:#1c3a5e;color:#409cff}
 html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn{background:rgba(10,132,255,.18)!important;color:#409cff!important}html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn .lb{background:none!important;color:#409cff!important}
 html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn svg,html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn svg *{stroke:#409cff!important}
-</style><script id="nx-apps-js">/* v708 · POS Inventario: «Historial de ajustes» (sobrante/faltante/merma con su valor en Q, totales y motivo); ajustes guardan el costo del producto.
+</style><script id="nx-apps-js">/* v721 · mosaico «Monitor WhatsApp» (solo el creador): plantillas de Meta (categoría, estado, calidad e historial de cambios), pruebas con tiempos y webhook propio (W01). v708 · POS Inventario: «Historial de ajustes» (sobrante/faltante/merma con su valor en Q, totales y motivo); ajustes guardan el costo del producto.
    v707 · POS: botón «Duplicar» junto a Editar (copia todo menos el código); código de barras repetido → aviso con el producto actual y no deja guardar; Enter del lector en Código no guarda; números gigantes con mensaje claro.
    v706 · POS Catálogo: tarjetas Invertido en inventario, Venta esperada y Ganancia sobre lo invertido (Q y %).
    v705 · POS: botón «Abrir caja / Cerrar caja» fijo arriba en todas las pestañas; «Editar» en cada producto de Inventario; Margen en quetzales y %; columnas Disponible y Mín. / Máx. en el Catálogo.
@@ -1688,6 +1688,7 @@ html[data-tema=oscuro] body.nxapon #app aside .nv.nxapn svg,html[data-tema=oscur
 const IC={
 sg:'<svg viewBox="0 0 48 48"><rect x="10" y="8" width="28" height="34" rx="6" fill="var(--nxb2)"/><rect x="17" y="5" width="14" height="7" rx="3.5" fill="var(--nxb1)"/><path d="M17 26l5 5 9-10" fill="none" stroke="var(--nxb1)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 ht:'<svg viewBox="0 0 48 48"><rect x="5" y="22" width="38" height="13" rx="4" fill="var(--nxi2)"/><rect x="5" y="10" width="5" height="30" rx="2.5" fill="var(--nxi1)"/><circle cx="17" cy="18" r="5" fill="var(--nxi1)"/><path d="M24 22v-5a4 4 0 0 1 4-4h9a6 6 0 0 1 6 6v3z" fill="var(--nxi1)"/><rect x="38" y="33" width="5" height="7" rx="2.5" fill="var(--nxi1)"/></svg>',
+wm:'<svg viewBox="0 0 48 48"><path d="M24 5a19 19 0 0 0-16.4 28.6L5 43l9.7-2.5A19 19 0 1 0 24 5z" fill="var(--nxi2)"/><path d="M15 27h5l3-8 4 14 3-6h4" fill="none" stroke="var(--nxi1)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 fs:'<svg viewBox="0 0 48 48"><rect x="13" y="3" width="22" height="42" rx="6" fill="var(--nxi2)"/><rect x="17" y="10" width="14" height="3.5" rx="1.75" fill="var(--nxi1)"/><rect x="17" y="17" width="14" height="3.5" rx="1.75" fill="var(--nxi1)"/><rect x="17" y="24" width="9" height="3.5" rx="1.75" fill="var(--nxi1)"/><circle cx="24" cy="37" r="3" fill="var(--nxi1)"/></svg>',
 hr:'<svg viewBox="0 0 48 48"><rect x="8" y="5" width="5" height="38" rx="2.5" fill="var(--nxt1)"/><rect x="35" y="5" width="5" height="38" rx="2.5" fill="var(--nxt1)"/><rect x="11" y="10" width="26" height="6" rx="2" fill="var(--nxt2)"/><rect x="11" y="21" width="26" height="6" rx="2" fill="var(--nxt2)"/><rect x="11" y="32" width="26" height="6" rx="2" fill="var(--nxt2)"/></svg>',
 ga:'<svg viewBox="0 0 48 48"><rect x="6" y="13" width="36" height="27" rx="7" fill="var(--nxg2)"/><path d="M10 14l20-7a3 3 0 0 1 3.8 1.9L35.5 13z" fill="var(--nxg1)"/><rect x="28" y="22" width="14" height="10" rx="5" fill="var(--nxg1)"/><circle cx="33" cy="27" r="2" fill="var(--nxg2)"/></svg>',
@@ -1704,7 +1705,7 @@ function lista(){const L=[];let b=0;try{if(typeof navCount==='function')b=+navCo
  if(window.__MESA||window.__PLAT)L.push({k:'rs',n:'Restaurantes',u:'restaurante.html'});
  if(window.__PISOS||window.__PLAT)L.push({k:'pi',n:'Pisos',u:'pisos.html'});
  if(window.__POS||window.__PLAT)L.push({k:'po',n:'POS',u:'pos.html'});
- if(window.__PLAT){L.push({k:'hr',n:'Herrería',u:'herreria.html'});L.push({k:'fs',n:'FEL STG',u:'fel-stg.html'});L.push({k:'ga',n:'Gastos',u:'gastos.html',lk:1});L.push({k:'dm',n:'Demos',u:'demos.html',lk:1});L.push({k:'ac',n:'Dar acceso',u:'core.html#/acceso'});L.push({k:'co',n:'Panel CORE',u:'core.html'})}
+ if(window.__PLAT){L.push({k:'hr',n:'Herrería',u:'herreria.html'});L.push({k:'fs',n:'FEL STG',u:'fel-stg.html'});L.push({k:'wm',n:'Monitor WhatsApp',u:'whatsapp-monitor.html',lk:1});L.push({k:'ga',n:'Gastos',u:'gastos.html',lk:1});L.push({k:'dm',n:'Demos',u:'demos.html',lk:1});L.push({k:'ac',n:'Dar acceso',u:'core.html#/acceso'});L.push({k:'co',n:'Panel CORE',u:'core.html'})}
  return L}
 window.nxAppsVarias=()=>!!(window.__HOTEL||window.__MESA||window.__PISOS||window.__POS||window.__PLAT);
 const MOV=()=>matchMedia('(max-width:760px)').matches;
@@ -2439,7 +2440,7 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v713 · Nuevo plan: el borrador de un plan ya publicado desde otro equipo ya no vuelve a salir (ver Draft.pub). Sin SQL ni consultas nuevas. */
 /* v716 · Arqueos: Ctrl+P imprime la misma hoja que el botón «Imprimir / PDF definitivo»; observaciones debajo de los nombres y la hoja impresa al 90 %. */
 /* v717 · «Actualizar» lleva directo a la ÚLTIMA versión publicada (aunque haya varias seguidas) y el aviso no vuelve con la misma; aviso también en Hotel, Restaurantes, Pisos, Herrería y POS (apple/nx-actualizar.js). Sin consultas a Supabase. */
-const APP_VER='v719';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+const APP_VER='v721';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};

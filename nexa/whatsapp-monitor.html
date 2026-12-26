@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><script src="apple/tema.js?v=588"></script><script src="apple/nx-carga.js?v=674"></script><script src="apple/nx-volver.js?v=676"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#f5f5f7">
+<link rel="icon" href="icon-192.png?v=424"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Monitor de WhatsApp · Nexa</title>
+<style>
+@font-face{font-family:"InterVariable";src:url("apple/InterVariable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light;--azul:#0071E3;--azult:#0066cc;--tinta:#1d1d1f;--gris:#6e6e73;--linea:#e5e5ea;--fondo:#f5f5f7;--card:#fff;--ok:#1a7f45;--okb:#e8f6ee;--warn:#9a5b00;--warnb:#fff4e0;--bad:#d70015;--badb:#ffebee;
+  --xgl:#e1e1e6;--xgb:#d4d4d8;--xgh:#f3f4f6}
+html[data-tema="oscuro"]{color-scheme:dark;--tinta:#f5f5f7;--gris:#a1a1a6;--linea:#38383a;--fondo:#000;--card:#1c1c1e;--azult:#5daeff;--ok:#30d158;--okb:#0f2e1a;--warn:#ffb340;--warnb:#3a2a0c;--bad:#ff8179;--badb:#3d1414;--xgl:#38383a;--xgb:#48484a;--xgh:#2c2c2e}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:"InterVariable",Inter,-apple-system,"SF Pro Text",system-ui,sans-serif;background:var(--fondo);color:var(--tinta);font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased}
+.app{max-width:1040px;margin:0 auto;min-height:100vh;padding:0 16px 56px}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--fondo) 82%,transparent);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);padding:14px 4px 10px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h1{font-size:26px;font-weight:700;letter-spacing:-.02em}
+.sub{color:var(--gris);font-size:13px;margin:-4px 4px 12px}
+.card{background:var(--card);border-radius:18px;padding:16px 18px;margin-bottom:12px}
+h2{font-size:17px;font-weight:700;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.kpis .card{margin:0;padding:14px}
+.k{font-size:12px;color:var(--gris);font-weight:500}.v{font-size:22px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}.v small{font-size:13px;font-weight:500;color:var(--gris)}
+.fila{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=text],input[type=tel]{font:inherit;font-size:16px;border:1px solid var(--linea);border-radius:12px;padding:10px 12px;flex:1;min-width:160px;background:var(--card);color:var(--tinta)}
+label.chk{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
+label.chk input{width:18px;height:18px;accent-color:var(--azul)}
+.btn{border:0;border-radius:12px;font:inherit;font-weight:600;font-size:15px;padding:10px 14px;cursor:pointer;background:var(--azul);color:#fff;white-space:nowrap}
+.btn.sec{background:color-mix(in srgb,var(--azul) 12%,transparent);color:var(--azult)}
+.btn.peq{font-size:12.5px;padding:3px 9px;border-radius:9px}
+.btn.rojo{background:var(--badb);color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:default}
+.nota{font-size:13px;color:var(--gris);margin-top:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--xgh);color:var(--gris);white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.ok{background:var(--okb);color:var(--ok)}.pill.warn{background:var(--warnb);color:var(--warn)}.pill.bad{background:var(--badb);color:var(--bad)}
+.xgw{border:1px solid var(--xgb);border-radius:8px;overflow:auto;max-height:420px}
+table.xg{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+table.xg th,table.xg td{border:1px solid var(--xgl);padding:0 7px;height:22px;white-space:nowrap;text-align:left}
+table.xg th{position:sticky;top:0;background:var(--xgh);font-weight:600;z-index:1}
+table.xg td.n{text-align:right}
+table.xg tr:first-child th{border-top:0}
+.lento{color:var(--bad);font-weight:600}.rapido{color:var(--ok);font-weight:600}.medio{color:var(--warn);font-weight:600}
+.vacio{color:var(--gris);text-align:center;padding:18px 8px;font-size:14px}
+.cuerpo{font-size:14px;background:var(--fondo);border-radius:12px;padding:10px 12px;margin:10px 0;white-space:pre-wrap}
+.gate{text-align:center;padding:80px 20px}.gate h2{font-size:22px;margin-bottom:8px;display:block}.gate a{color:var(--azul)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d1d1f;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw;text-align:center}
+html[data-tema="oscuro"] .toast{background:#f5f5f7;color:#1d1d1f}
+.toast.on{opacity:1}
+@media (max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}header h1{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="app" id="app"><div class="gate"><p>Cargando…</p></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="config.js"></script><script src="supabase.js"></script>
+<script>
+/* NEXA · Monitor de WhatsApp (v721, W01, 19-dic-2026, pedido de Carlos): por qué Meta tarda ~1 min en enviar las facturas.
+   Muestra, en vivo desde Meta, el número y las plantillas (revisión, categoría, calidad, motivo de rechazo); crea plantillas nuevas de UTILIDAD; manda pruebas y mide cada paso;
+   y, con el webhook propio conectado, los tiempos reales de cada mensaje (enviado / entregado / leído) y la categoría con que Meta lo cobró. Solo el creador (lo decide el servidor).
+   Una consulta al abrir y otra al tocar «Actualizar» (más una sola, 75 s después de una prueba); sin consultas periódicas. */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),3200)};
+const gate=(t,h)=>{$('#app').innerHTML=`<div class="gate"><h2>${esc(t)}</h2><p>${h}</p></div>`};
+const hora=t=>t?new Date(t).toLocaleString('es-GT',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',second:'2-digit'}):'—';
+const CUERPO='Hola {{1}}, {{2}} certificó tu factura electrónica serie {{3}} número {{4}} por un total de {{5}}. Te la enviamos para tus registros.\n\nFactura electrónica · Nexa FEL';
+const EST={APPROVED:['ok','Aprobada'],PENDING:['warn','En revisión'],REJECTED:['bad','Rechazada'],PAUSED:['bad','Pausada'],DISABLED:['bad','Desactivada'],IN_APPEAL:['warn','En apelación'],LIMIT_EXCEEDED:['bad','Límite']};
+const CAT={UTILITY:'Utilidad',MARKETING:'Marketing',AUTHENTICATION:'Autenticación',utility:'Utilidad',marketing:'Marketing',service:'Servicio',authentication:'Autenticación',referral_conversion:'Referido'};
+const CAL={GREEN:['ok','Alta'],YELLOW:['warn','Media'],RED:['bad','Baja'],UNKNOWN:['','Sin dato']};
+let sb,D=null,tel=localStorage.getItem('nx_wam_tel')||'';
+async function fn(cuerpo){const{data:{session}}=await sb.auth.getSession();if(!session)throw new Error('Inicia sesión de nuevo.');
+  const r=await fetch(window.PA_CONFIG.url+'/functions/v1/wa-monitor',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+session.access_token,apikey:window.PA_CONFIG.key},body:JSON.stringify(cuerpo)});
+  let j={};try{j=await r.json()}catch(_){}if(!r.ok||j.ok===false){const e=new Error(j.error||('Error '+r.status));e.status=r.status;throw e}return j}
+async function boot(){const cfg=window.PA_CONFIG;if(!cfg||!window.supabase)return gate('No se pudo cargar','Revisa tu conexión y vuelve a intentar.');
+  sb=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+  const{data:{session}}=await sb.auth.getSession();if(!session)return gate('Inicia sesión en Nexa','Esta pantalla usa tu misma sesión. <a href="./">Ir a Nexa</a>');await cargar()}
+async function cargar(){try{D=await fn({accion:'estado'});pintar()}catch(e){
+  if(e.status===403)return gate('Sin acceso','Esta sección solo está disponible para el creador de Nexa. <a href="./">Volver a Nexa</a>');
+  if(e.status===404)return gate('Aún no está activado','El monitor de WhatsApp todavía no está publicado en el servidor.');
+  gate('No se pudo cargar',esc(e.message)+' <a href="javascript:location.reload()">Intentar de nuevo</a>')}}
+/* segundos entre dos instantes; base = cuando pedimos el envío */
+const seg=(a,b)=>a&&b?Math.max(0,(new Date(b)-new Date(a))/1000):null;
+const fmtS=s=>s==null?'—':s<60?`${s.toFixed(s<10?1:0)} s`:`${Math.floor(s/60)} min ${String(Math.round(s%60)).padStart(2,'0')} s`;
+const clsS=s=>s==null?'':s>30?'lento':s>10?'medio':'rapido';
+const med=a=>{a=a.filter(x=>x!=null).sort((x,y)=>x-y);return a.length?a[Math.floor((a.length-1)/2)]:null};
+function pedido(p){return p.creado_en?new Date(new Date(p.creado_en)-((p.ms_pdf||0)+(p.ms_mensaje||0))):null}
+function pintar(){const d=D,pr=d.pruebas||[],re=d.reales||[],todos=[...pr.map(p=>({b:pedido(p),e:p.est||{}})),...re.map(r=>({b:r.creado_en,e:r.est||{}}))];
+  const sEnv=med(todos.map(x=>seg(x.b,x.e.sent&&x.e.sent.t))),sEnt=med(todos.map(x=>seg(x.b,x.e.delivered&&x.e.delivered.t)));
+  const cats={};todos.forEach(x=>{const c=x.e.sent&&x.e.sent.cat;if(c)cats[c]=(cats[c]||0)+1});const catTop=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
+  const n=d.numero||{},mon=d.monitoreo||{},pl=d.plantillas||[];
+  $('#app').innerHTML=`<header><h1>Monitor de WhatsApp</h1><span data-nxv></span></header>
+  <p class="sub">Por qué tarda el envío de facturas: lo que Meta dice de cada plantilla y de cada mensaje, medido por nosotros.</p>
+  ${d.whatsapp===false?`<div class="card"><b>WhatsApp no está disponible en el servidor.</b><p class="nota">${esc(d.motivo||'')}</p></div>`:''}
+  ${(()=>{const u=pl.find(p=>p.nombre===d.plantillaActual);if(!u)return '';const mk=u.categoria==='MARKETING',ok=u.estado==='APPROVED'&&u.categoria==='UTILITY';
+    return `<div class="card" style="border:1px solid ${mk?'var(--bad)':ok?'var(--linea)':'var(--warn)'}"><h2>Plantilla en uso: ${esc(u.nombre)} <span class="pill ${mk?'bad':ok?'ok':'warn'}">${esc(CAT[u.categoria]||u.categoria)} · ${esc((EST[u.estado]||['',u.estado])[1])}</span></h2>
+     <p class="nota" style="margin:0">${mk?'Meta la tiene como <b>Marketing</b>: esos mensajes Meta los puede retener y los cobra más caros. Hay que pasar a una plantilla nueva de Utilidad.':ok?'Meta la tiene como Utilidad y aprobada.':'Revisa su estado en la tabla de abajo.'}${u.categoriaAnterior&&u.categoriaAnterior!==u.categoria?` Antes era ${esc(CAT[u.categoriaAnterior]||u.categoriaAnterior)}.`:''}</p></div>`})()}
+  <div class="kpis">
+   <div class="card"><div class="k">Meta tarda en enviar</div><div class="v ${clsS(sEnv)}">${fmtS(sEnv)}</div><div class="k">mediana, pedido → enviado</div></div>
+   <div class="card"><div class="k">Llega al teléfono</div><div class="v ${clsS(sEnt)}">${fmtS(sEnt)}</div><div class="k">mediana, pedido → entregado</div></div>
+   <div class="card"><div class="k">Meta lo cobra como</div><div class="v">${catTop?esc(CAT[catTop[0]]||catTop[0]):'—'}</div><div class="k">${catTop?`${catTop[1]} de ${todos.filter(x=>x.e.sent).length} mensajes`:'sin datos aún'}</div></div>
+   <div class="card"><div class="k">Número</div><div class="v">…${esc(n.fin||'—')}</div><div class="k">${n.calidad?`calidad ${esc((CAL[n.calidad]||['',n.calidad])[1])} · ${esc(String(n.limite||'').replace('TIER_','límite '))}`:esc(n.error||'')}</div></div>
+  </div>
+  <div class="card"><h2>Tiempos reales de Meta <span>${mon.conectado?'<span class="pill ok">Conectado</span>':'<span class="pill">Sin conectar</span>'}</span></h2>
+   ${mon.conectado?`<p class="nota" style="margin:0 0 10px">Cada mensaje del número (pruebas y facturas de todas las apps) pasa primero por Nexa, que guarda los tiempos y lo entrega igual a NEXA FEL.</p><button class="btn rojo" data-a="desconectar">Quitar</button>`
+    :!d.secretoApp?`<p class="nota" style="margin:0">Falta un paso en el servidor: ejecuta el flujo de GitHub «WhatsApp · activar el monitor de tiempos (W01)» (copia la clave de la app de Meta sin mostrarla). Luego vuelve aquí y toca Conectar.</p>`
+    :mon.otroOverride?`<p class="nota" style="margin:0">El número ya tiene otro webhook propio; no se toca.</p>`
+    :`<p class="nota" style="margin:0 0 10px">Al conectar, Meta avisa primero a Nexa (cuándo envió, entregó y leyó cada mensaje y con qué categoría lo cobró) y Nexa reenvía todo igual al webhook de NEXA FEL. Quitar lo deja como hoy.</p><button class="btn" data-a="conectar" ${mon.reenvio?'':'disabled'}>Conectar</button>${mon.reenvio?'':'<p class="nota">No se pudo leer el webhook actual de la app; por seguridad no se conecta.</p>'}`}
+  </div>
+  <div class="card"><h2>Plantillas en Meta <button class="btn sec peq" data-a="actualizar">Actualizar</button></h2>
+   <div class="fila" style="margin-bottom:10px"><input type="tel" id="tel" inputmode="tel" placeholder="Teléfono para pruebas" aria-label="Teléfono para pruebas" value="${esc(tel)}" style="max-width:240px"><span class="nota" style="margin:0">Las pruebas llegan a este número.</span></div>
+   ${pl.length?`<div class="xgw"><table class="xg"><tr><th>Plantilla</th><th>Estado</th><th>Categoría</th><th>Calidad</th><th>PDF</th><th>Motivo</th><th></th></tr>
+   ${pl.map(p=>{const e=EST[p.estado]||['',p.estado],c=CAL[p.calidad]||['',p.calidad||'—'],cambio=p.categoriaAnterior&&p.categoriaAnterior!==p.categoria;
+    return `<tr><td><b>${esc(p.nombre)}</b>${p.nombre===d.plantillaActual?' <span class="pill ok">en uso</span>':''}</td><td><span class="pill ${e[0]}">${esc(e[1])}</span></td>
+     <td class="${p.categoria==='MARKETING'?'lento':''}">${esc(CAT[p.categoria]||p.categoria)}${cambio?` <span class="lento">(antes ${esc(CAT[p.categoriaAnterior]||p.categoriaAnterior)})</span>`:''}</td>
+     <td>${p.calidad?`<span class="pill ${c[0]}">${esc(c[1])}</span>`:'—'}</td><td>${p.pdf?'Sí':'No'}</td><td>${esc(p.rechazo||'')}</td>
+     <td>${p.estado==='APPROVED'?`<button class="btn sec peq" data-probar="${esc(p.nombre)}">Probar</button>`:''}</td></tr>`}).join('')}</table></div>`:`<p class="vacio">${esc(d.errorPlantillas||'Sin plantillas')}</p>`}
+  </div>
+  <div class="card"><h2>Crear plantilla nueva</h2>
+   <div class="fila"><input type="text" id="pn" value="factura_nexa_pdf" aria-label="Nombre de la plantilla" autocapitalize="off" spellcheck="false"><label class="chk"><input type="checkbox" id="ppdf" checked> Con PDF de la factura</label><button class="btn" data-a="crear">Crear y enviar a revisión</button></div>
+   <div class="cuerpo">${esc(CUERPO)}</div>
+   <p class="nota">Categoría Utilidad, español. Meta la revisa (normalmente minutos u horas); aquí verás si la aprueba, la rechaza o le cambia la categoría. Crear la versión «sin PDF» (solo texto) sirve para comparar si el PDF es lo que retrasa.</p>
+  </div>
+  <div class="card"><h2>Pruebas</h2>${pr.length?`<div class="xgw"><table class="xg"><tr><th>Hora</th><th>Plantilla</th><th>PDF</th><th>Subir PDF</th><th>Meta aceptó</th><th>Enviado</th><th>Entregado</th><th>Leído</th><th>Cobro</th><th>Respuesta</th></tr>
+   ${pr.map(p=>{const b=pedido(p),e=p.est||{},s1=seg(b,e.sent&&e.sent.t),s2=seg(b,e.delivered&&e.delivered.t),s3=seg(b,e.read&&e.read.t);
+    return `<tr><td>${esc(hora(p.creado_en))}</td><td>${esc(p.plantilla)}</td><td>${p.con_pdf?esc((p.pdf_kb||0)+' KB'):'No'}</td><td class="n">${p.ms_pdf!=null?p.ms_pdf+' ms':'—'}</td><td class="n">${p.ms_mensaje!=null?p.ms_mensaje+' ms':'—'}</td>
+     <td class="n ${clsS(s1)}">${e.failed?'<span class="lento">Falló '+esc(e.failed.err||'')+'</span>':fmtS(s1)}</td><td class="n ${clsS(s2)}">${fmtS(s2)}</td><td class="n">${fmtS(s3)}</td><td>${esc(e.sent&&e.sent.cat?CAT[e.sent.cat]||e.sent.cat:'—')}</td><td>${esc(p.estado_envio||'')}</td></tr>`}).join('')}</table></div>`
+   :'<p class="vacio">Todavía no hay pruebas. Toca «Probar» en una plantilla aprobada.</p>'}
+   ${pr.length&&!mon.conectado?'<p class="nota">Sin conectar los tiempos reales, «Enviado» y «Entregado» quedan vacíos.</p>':''}</div>
+  <div class="card"><h2>Facturas reales</h2>${re.length?`<div class="xgw"><table class="xg"><tr><th>App</th><th>Pedido</th><th>Enviado</th><th>Entregado</th><th>Leído</th><th>Cobro</th><th>Error</th></tr>
+   ${re.map(r=>{const e=r.est||{},s1=seg(r.creado_en,e.sent&&e.sent.t),s2=seg(r.creado_en,e.delivered&&e.delivered.t),s3=seg(r.creado_en,e.read&&e.read.t);
+    return `<tr><td>${esc(r.app||'NEXA FEL / otra')}</td><td>${esc(hora(r.creado_en))}</td><td class="n ${clsS(s1)}">${r.creado_en?fmtS(s1):esc(hora(e.sent&&e.sent.t))}</td><td class="n ${clsS(s2)}">${r.creado_en?fmtS(s2):esc(hora(e.delivered&&e.delivered.t))}</td>
+     <td class="n">${r.creado_en?fmtS(s3):esc(hora(e.read&&e.read.t))}</td><td>${esc(e.sent&&e.sent.cat?CAT[e.sent.cat]||e.sent.cat:'—')}</td><td>${esc(e.failed?e.failed.err||'falló':'')}</td></tr>`}).join('')}</table></div>`
+   :`<p class="vacio">${mon.conectado?'Aún no ha salido ninguna factura desde que se conectó.':'Se llena al conectar los tiempos reales.'}</p>`}</div>
+  ${(d.avisos||[]).length?`<div class="card"><h2>Historial de plantillas</h2><div class="xgw"><table class="xg"><tr><th>Hora</th><th>Tipo</th><th>Plantilla</th><th>Qué cambió</th><th>Detalle</th></tr>
+   ${d.avisos.map(a=>`<tr><td>${esc(hora(a.recibido_en))}</td><td>${esc({foto:'Revisión',creada:'Creada',monitor:'Monitor',message_template_status_update:'Estado',template_category_update:'Categoría',message_template_quality_update:'Calidad'}[a.campo]||a.campo)}</td><td>${esc(a.plantilla||'')}</td><td class="${/MARKETING$/.test(a.evento||'')?'lento':''}">${esc(a.evento||'')}</td><td>${esc(Object.entries(a.detalle||{}).filter(([k])=>k!=='por').map(([k,v])=>k+': '+v).join(' · '))}</td></tr>`).join('')}</table></div></div>`:''}`;
+}
+async function accion(b,cuerpo,ok){b.disabled=true;const t=b.textContent;b.textContent='…';try{const j=await fn(cuerpo);toast(ok(j));await cargar()}catch(e){toast(e.message);b.disabled=false;b.textContent=t}}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a],[data-probar]');if(!b||b.disabled)return;
+  if(b.dataset.probar){tel=($('#tel').value||'').trim();if(!tel)return toast('Escribe el teléfono para la prueba');localStorage.setItem('nx_wam_tel',tel);
+    return accion(b,{accion:'probar',plantilla:b.dataset.probar,telefono:tel},j=>{setTimeout(()=>{if(!document.hidden)cargar()},75000);return `Prueba enviada: subir PDF ${j.msPdf??'—'} ms · Meta aceptó en ${j.msMensaje} ms`})}
+  const a=b.dataset.a;
+  if(a==='actualizar'){b.disabled=true;return cargar()}
+  if(a==='crear'){const nombre=($('#pn').value||'').trim().toLowerCase();if(!/^[a-z][a-z0-9_]{2,59}$/.test(nombre))return toast('Nombre: minúsculas, números y _ (3 a 60)');
+    return accion(b,{accion:'crear',nombre,pdf:$('#ppdf').checked},j=>`Plantilla «${j.nombre}» enviada a revisión (${j.estado||'PENDING'})`)}
+  if(a==='conectar')return accion(b,{accion:'conectar'},()=>'Tiempos reales conectados');
+  if(a==='desconectar')return accion(b,{accion:'desconectar'},()=>'Webhook propio quitado: todo quedó como antes')});
+document.addEventListener('change',e=>{if(e.target.id==='ppdf'){const n=$('#pn');if(/^factura_nexa_(pdf|texto)$/.test(n.value))n.value=e.target.checked?'factura_nexa_pdf':'factura_nexa_texto'}});
+boot();
+</script>
+</body>
+</html>
