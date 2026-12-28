@@ -175,9 +175,20 @@ begin
   end if;
   new.programado := (p.mes = 12 and extract(day from new.fecha) >= 21);
   if new.col_id is not null then
-    select region, codigo, nombre, puesto into c from public.pa_vac_col where id = new.col_id;
+    select region, codigo, nombre, puesto, ingreso into c from public.pa_vac_col where id = new.col_id;
     if not found or c.region <> p.region then raise exception 'Colaborador de otra región' using errcode = '42501'; end if;
     new.codigo := c.codigo; new.nombre := c.nombre; new.puesto := coalesce(new.puesto, c.puesto);
+    -- Solo se reporta desde la fecha de ingreso y hasta el último día laborado (baja validada).
+    if tg_op = 'INSERT' or new.fecha is distinct from old.fecha or new.mad_desde is distinct from old.mad_desde
+       or new.mad_hasta is distinct from old.mad_hasta or new.alm_desde is distinct from old.alm_desde or new.alm_hasta is distinct from old.alm_hasta
+       or new.noc_desde is distinct from old.noc_desde or new.noc_hasta is distinct from old.noc_hasta then
+      if c.ingreso is not null and new.fecha < c.ingreso then
+        raise exception 'El colaborador ingresó el %; no se reportan horas antes', to_char(c.ingreso, 'DD/MM/YYYY') using errcode = '22023';
+      end if;
+      if exists (select 1 from public.pa_mov m where m.col_id = new.col_id and m.tipo = 'baja' and m.estado = 'val' and m.fecha < new.fecha) then
+        raise exception 'El colaborador está de baja; no se reportan horas después de su último día' using errcode = '22023';
+      end if;
+    end if;
   end if;
   if r is not null and r <> 'admin' then
     if r = 'sucursal' then
@@ -466,6 +477,7 @@ create or replace view public.he_dias_v with (security_invoker = true) as
 select d.*,
        a.k as aus_k, a.t as aus_t,
        case
+         when fr.o is not null then fr.o
          when v.id is not null then 'Vacaciones'
          when a.id is not null then
            (case a.k when 'P' then 'Permiso' when 'OT' then 'Permiso' when 'IGSS' then 'Cita IGSS' when 'PAT' then 'Nacimiento de hijo'
@@ -475,11 +487,11 @@ select d.*,
            || case when coalesce(nullif(trim(a.j), ''), nullif(trim(a.mot), '')) is not null
                    then ': ' || left(coalesce(nullif(trim(a.mot), ''), a.j), 120) else '' end
        end as aus_obs,
-       (v.id is not null or (a.id is not null and a.t = 'd' and a.k <> 'R')) as ausente,
-       case when v.id is not null or (a.id is not null and a.t = 'd' and a.k <> 'R') then 0 else d.horas end as horas_ef,
-       case when v.id is not null or (a.id is not null and a.t = 'd' and a.k <> 'R') then 0 else d.h_mad end as h_mad_ef,
-       case when v.id is not null or (a.id is not null and a.t = 'd' and a.k <> 'R') then 0 else d.h_alm end as h_alm_ef,
-       case when v.id is not null or (a.id is not null and a.t = 'd' and a.k <> 'R') then 0 else d.h_noc end as h_noc_ef
+       (fr.o is not null or v.id is not null or (a.id is not null and a.t = 'd' and a.k <> 'R')) as ausente,
+       case when fr.o is not null or v.id is not null or (a.id is not null and a.t = 'd' and a.k <> 'R') then 0 else d.horas end as horas_ef,
+       case when fr.o is not null or v.id is not null or (a.id is not null and a.t = 'd' and a.k <> 'R') then 0 else d.h_mad end as h_mad_ef,
+       case when fr.o is not null or v.id is not null or (a.id is not null and a.t = 'd' and a.k <> 'R') then 0 else d.h_alm end as h_alm_ef,
+       case when fr.o is not null or v.id is not null or (a.id is not null and a.t = 'd' and a.k <> 'R') then 0 else d.h_noc end as h_noc_ef
 from public.he_dias d
 left join lateral (
   select x.* from public.pa_aus x
@@ -489,7 +501,13 @@ left join lateral (
 left join lateral (
   select y.id from public.pa_vac y
   where y.col_id = d.col_id and y.estado in ('pro','con') and y.goce > 0 and d.fecha between y.ini and y.fin limit 1
-) v on true;
+) v on true
+left join lateral (
+  select case when ci.ingreso is not null and d.fecha < ci.ingreso then 'Antes del ingreso'
+              when exists (select 1 from public.pa_mov m where m.col_id = d.col_id and m.tipo = 'baja' and m.estado = 'val' and m.fecha < d.fecha)
+              then 'Dado de baja' end as o
+  from public.pa_vac_col ci where ci.id = d.col_id
+) fr on true;
 
 -- ===== Resumen por colaborador (cálculo en PostgreSQL, ya sin los días ausentes) =====
 create or replace view public.he_resumen with (security_invoker = true) as

@@ -151,6 +151,11 @@ r=$(AS sup1 "update public.pa_mov set estado='val' where id=$MB returning estado
 r=$(AS sup1 "insert into public.pa_mov (tipo,region,branch,col_id,nombre,fecha,motivo) values ('baja','1','b11',$A,'x','2027-01-21','Renuncia')"); [[ "$r" == *"ya está de baja"* ]] && ok "no se da de baja dos veces"
 Q -c "delete from public.he_dias where periodo_id=$PJ and col_id=$A" >/dev/null
 r=$(AS suc11 "select public.he_llenar_almuerzo($PJ)"); [ "$(AS suc11 "select max(fecha) from public.he_dias where periodo_id=$PJ and col_id=$A")" = "2027-01-20" ] && ok "con baja el 20 de enero, el almuerzo automático llega hasta el 20" || fallo "baja almuerzo: $r"
+# solo se reportan horas desde el ingreso y hasta la baja
+r=$(AS suc11 "insert into public.he_dias (periodo_id,region,branch,col_id,codigo,nombre,fecha,noc_desde,noc_hasta) values ($PJ,'1','b11',$B,'x','x','2027-01-15','18:00','20:00')"); [[ "$r" == *"ingresó el 18/01/2027"* ]] && ok "no se reportan horas antes de la fecha de ingreso" || fallo "antes ingreso: $r"
+r=$(AS suc11 "insert into public.he_dias (periodo_id,region,branch,col_id,codigo,nombre,fecha,noc_desde,noc_hasta) values ($PJ,'1','b11',$A,'x','x','2027-01-25','18:00','20:00')"); [[ "$r" == *"está de baja"* ]] && ok "no se reportan horas después de la baja" || fallo "post baja: $r"
+r=$(AS suc11 "update public.he_dias set noc_desde='18:00',noc_hasta='20:00' where periodo_id=$PJ and col_id=$A and fecha='2027-01-19' returning horas"); [ "$r" = "2.50" ] && ok "hasta el último día laborado sí se reporta ($r h)" || fallo "pre baja: $r"
+r=$(AS suc11 "select aus_obs||'|'||horas_ef from public.he_dias_v where periodo_id=$PM and col_id=$A limit 1"); [ "$r" = "Dado de baja|0" ] && ok "días que ya existían después de la baja quedan como «Dado de baja» y no suman ($r)" || fallo "obs baja: $r"
 [ "$(AS suc21 "select count(*) from public.pa_mov")" = 0 ] && [ "$(AS vis2 "select count(*) from public.pa_mov")" = 4 ] && ok "otra sucursal no ve movimientos; visualizador ve todo"
 r=$(AS vis2 "update public.pa_mov set obs='x' returning 1"); [ -z "$r" ] || [[ "$r" == ERR* ]] && ok "el visualizador no cambia movimientos"
 # reversión
