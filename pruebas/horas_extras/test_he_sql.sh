@@ -23,7 +23,7 @@ Q -f $S/horas_extras.sql >/dev/null 2>&1 && Q -f $S/horas_extras.sql >/dev/null 
 [ "$(Q -c "select md5(string_agg(col||id||data::text, '' order by col, id)) from public.pa_docs")" = "$H0" ] && ok "no modifica pa_docs"
 [ "$(Q -c "select count(*) from pg_policies where tablename = 'pa_docs'")" = 8 ] && ok "las 8 políticas de pa_docs siguen iguales"
 [ "$(Q -c "select count(*) from pg_proc where (proname like 'he\_%' or proname like 'pa\_mov%' or proname like 'pa\_suc%') and prosecdef")" = 0 ] && ok "todas las funciones nuevas son SECURITY INVOKER"
-[ "$(Q -c "select count(*) from pg_class where relname in ('he_categorias','he_revisores','he_periodos','he_dias','he_consolidado','pa_suc_pref','pa_mov') and relrowsecurity")" = 7 ] && ok "RLS activa en las 7 tablas"
+[ "$(Q -c "select count(*) from pg_class where relname in ('he_categorias','he_revisores','he_periodos','he_dias','he_consolidado','pa_suc_pref','pa_mov','he_almuerzo') and relrowsecurity")" = 8 ] && ok "RLS activa en las 8 tablas"
 [ "$(Q -c "select count(*) from information_schema.role_table_grants where (table_name like 'he\_%' or table_name in ('pa_mov','pa_suc_pref')) and grantee in ('anon','PUBLIC')")" = 0 ] && ok "anon sin privilegios"
 [ "$(Q -c "select count(distinct table_name) from information_schema.role_table_grants where table_name in ('he_categorias','he_revisores','he_periodos','he_dias','he_consolidado','he_resumen','he_dias_v') and grantee = 'authenticated' and privilege_type = 'SELECT'")" = 7 ] && ok "GRANT de lectura explícito en las 7 (tablas y vistas)"
 [ "$(Q -c "select count(*) from information_schema.role_table_grants where table_name like 'he\_%' and grantee = 'authenticated' and privilege_type = 'DELETE'")" = 1 ] && ok "solo he_dias admite borrar (y solo en borrador)"
@@ -131,6 +131,17 @@ AS suc11 "insert into public.he_dias (periodo_id,region,branch,col_id,codigo,nom
 r=$(AS suc11 "select count(*)||'|'||max(codigo)||'|'||max(h_reportadas) from public.he_resumen where periodo_id=$PF and col_id=$N1"); [ "$r" = "1|10999|1.00" ] && ok "el resumen del mes no se parte al cambiar de código ($r)" || fallo "resumen cod: $r"
 r=$(AS sup1 "update public.pa_mov set cod_ofi='11000' where id=$M1"); [[ "$r" == *"ya fue asignado"* ]] && ok "el código oficial se escribe una sola vez" || fallo "ofi 2: $r"
 r=$(AS sup1 "update public.pa_mov set nombre='Cambiado' where id=$M1 returning nombre"); [ "$r" = "Nuevo Uno" ] && ok "validada, no se cambian sus datos"
+# horario de almuerzo por colaborador
+r=$(AS suc11 "select public.he_cambiar_almuerzo($N1,'12:00','12:30')"); [ "$r" = 2 ] && ok "la sucursal define el horario de almuerzo del colaborador y se aplica a sus 2 días del mes abierto" || fallo "cambiar alm: $r"
+[ "$(AS suc11 "select distinct alm_desde||'-'||alm_hasta from public.he_dias where col_id=$N1")" = "12:00:00-12:30:00" ] && ok "los días quedan con 12:00–12:30"
+r=$(AS suc11 "select public.he_cambiar_almuerzo($C,'12:00','12:30')"); [[ "$r" == ERR* ]] && ok "la sucursal no cambia el horario de otra sucursal" || fallo "alm otra: $r"
+r=$(AS suc11 "select public.he_cambiar_almuerzo($N1,'13:00','12:00')"); [[ "$r" == ERR* ]] && ok "rechaza un horario con hasta antes de desde"
+AS suc11 "update public.he_periodos set estado='enviado' where id=$PF" >/dev/null
+r=$(AS sup1 "select public.he_cambiar_almuerzo($N1,'13:00','14:00')"); [ "$r" = 0 ] && [ "$(AS sup1 "select distinct alm_desde from public.he_dias where col_id=$N1")" = "12:00:00" ] && ok "el supervisor cambia el horario, pero un mes ya enviado no se toca" || fallo "enviado: $r"
+AS suc11 "insert into public.he_periodos (region,branch,anio,mes) values ('1','b11',2027,3)" >/dev/null; PM=$(Q -c "select id from public.he_periodos where anio=2027 and mes=3")
+AS suc11 "select public.he_llenar_almuerzo($PM)" >/dev/null
+[ "$(AS suc11 "select distinct alm_desde||'-'||alm_hasta from public.he_dias where periodo_id=$PM and col_id=$N1")" = "13:00:00-14:00:00" ] && ok "el mes siguiente se llena solo con el horario nuevo (13:00–14:00)" || fallo "mes sig"
+[ "$(AS suc11 "select distinct alm_desde||'-'||alm_hasta from public.he_dias where periodo_id=$PM and col_id=$B")" = "13:00:00-13:30:00" ] && ok "sin horario definido queda 13:00–13:30"
 # baja
 r=$(AS suc11 "insert into public.pa_mov (tipo,region,branch,col_id,nombre,fecha,motivo) values ('baja','1','b11',$A,'x','2027-01-20','Reestructuración') returning estado||'|'||nombre"); [ "$r" = "sol|Ana Uno" ] && ok "la sucursal solicita una baja por Reestructuración ($r)" || fallo "baja: $r"
 r=$(AS suc11 "insert into public.pa_mov (tipo,region,branch,col_id,nombre,fecha,motivo) values ('baja','1','b11',$A,'x','2027-01-20','Inventado')"); [[ "$r" == ERR* ]] && ok "motivo de baja fuera de la lista se rechaza"

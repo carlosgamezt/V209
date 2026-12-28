@@ -13,7 +13,9 @@
 --   he_resumen     vista (security_invoker) con reportadas, descontadas, autorizadas y factor por colaborador.
 --   pa_suc_pref    prefijo del código temporal por sucursal (SJ → SJ1, SJ2…).
 --   pa_mov         altas y bajas: la sucursal solicita, el supervisor valida (o registra directo); código temporal 2 meses.
---   he_llenar_almuerzo(periodo): pone 13:00–13:30 de lunes a viernes a cada colaborador activo de la sucursal (sin asuetos).
+--   he_almuerzo    horario de almuerzo de cada colaborador (una vez, editable); por omisión 13:00–13:30.
+--   he_llenar_almuerzo(periodo): pone el almuerzo de cada colaborador activo de lunes a viernes (sin asuetos).
+--   he_cambiar_almuerzo(col, desde, hasta): guarda el horario y lo aplica a los meses abiertos.
 --
 -- Seguridad en el servidor:
 --   · RLS como pa_epp: la sucursal solo lo suyo; el supervisor su región (o la que tenga en «editar»); admin todo;
@@ -392,18 +394,58 @@ end $$;
 drop trigger if exists pa_mov_guard_t on public.pa_mov;
 create trigger pa_mov_guard_t before insert or update on public.pa_mov for each row execute function public.pa_mov_guard();
 
+-- ===== Horario de almuerzo de cada colaborador (se pone una vez, editable) =====
+create table if not exists public.he_almuerzo (
+  col_id      bigint primary key references public.pa_vac_col (id),
+  region      text not null,
+  branch      text not null,
+  desde       time not null default '13:00',
+  hasta       time not null default '13:30',
+  updated_por text,
+  updated_at  timestamptz not null default now(),
+  constraint he_almuerzo_chk check (hasta > desde and hasta - desde <= interval '2 hours')
+);
+create or replace function public.he_almuerzo_guard() returns trigger
+language plpgsql security invoker set search_path = public as $$
+declare c record;
+begin
+  select region, branch into c from public.pa_vac_col where id = new.col_id;
+  if not found then raise exception 'Colaborador no encontrado' using errcode = '42501'; end if;
+  new.region := c.region; new.branch := c.branch; new.updated_por := coalesce(pa_uid(), new.updated_por); new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists he_almuerzo_guard_t on public.he_almuerzo;
+create trigger he_almuerzo_guard_t before insert or update on public.he_almuerzo for each row execute function public.he_almuerzo_guard();
+-- Cambia el horario y lo aplica a los meses abiertos (borrador/devuelto): solo a los días que tenían el horario anterior
+-- (no toca días que la sucursal cambió a mano ni meses ya enviados).
+create or replace function public.he_cambiar_almuerzo(p_col bigint, p_desde time, p_hasta time)
+returns int language plpgsql security invoker set search_path = public as $$
+declare od time := '13:00'; oh time := '13:30'; n int;
+begin
+  select desde, hasta into od, oh from public.he_almuerzo where col_id = p_col;
+  if not found then od := '13:00'; oh := '13:30'; end if;
+  insert into public.he_almuerzo (col_id, region, branch, desde, hasta) values (p_col, '-', '-', p_desde, p_hasta)
+    on conflict (col_id) do update set desde = excluded.desde, hasta = excluded.hasta;
+  update public.he_dias d set alm_desde = p_desde, alm_hasta = p_hasta
+   where d.col_id = p_col and d.alm_desde = od and d.alm_hasta = oh
+     and exists (select 1 from public.he_periodos p where p.id = d.periodo_id and p.estado in ('borrador','devuelto'));
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
 -- ===== Almuerzo automático (lunes a viernes del mes, cada colaborador activo de la sucursal) =====
 -- Una sola llamada al abrir el mes (o al agregar a alguien). No pisa lo que ya existe. Respeta RLS y el disparador:
 -- solo funciona en borrador/devuelto y para la sucursal de quien llama. Desde el ingreso del colaborador.
-create or replace function public.he_llenar_almuerzo(p_periodo bigint, p_desde time default '13:00', p_hasta time default '13:30')
+create or replace function public.he_llenar_almuerzo(p_periodo bigint)
 returns int language plpgsql security invoker set search_path = public as $$
 declare p record; n int;
 begin
   select * into p from public.he_periodos where id = p_periodo;
   if not found then raise exception 'Periodo no encontrado' using errcode = '42501'; end if;
   insert into public.he_dias (periodo_id, region, branch, col_id, codigo, nombre, puesto, fecha, alm_desde, alm_hasta)
-  select p.id, p.region, p.branch, c.id, c.codigo, c.nombre, c.puesto, f::date, p_desde, p_hasta
+  select p.id, p.region, p.branch, c.id, c.codigo, c.nombre, c.puesto, f::date, coalesce(h.desde, '13:00'), coalesce(h.hasta, '13:30')
   from public.pa_vac_col c
+  left join public.he_almuerzo h on h.col_id = c.id
   cross join generate_series(make_date(p.anio, p.mes, 1), make_date(p.anio, p.mes, 1) + interval '1 month' - interval '1 day', interval '1 day') f
   where c.region = p.region and c.branch = p.branch
     and (c.activo or exists (select 1 from public.pa_mov m where m.col_id = c.id and m.tipo = 'baja' and m.estado = 'val'))
@@ -473,21 +515,24 @@ alter table public.he_dias        enable row level security;
 alter table public.he_consolidado enable row level security;
 alter table public.pa_suc_pref    enable row level security;
 alter table public.pa_mov         enable row level security;
-revoke all on public.pa_suc_pref, public.pa_mov from public, anon, authenticated;
+alter table public.he_almuerzo    enable row level security;
+revoke all on public.pa_suc_pref, public.pa_mov, public.he_almuerzo from public, anon, authenticated;
 revoke all on public.he_categorias, public.he_revisores, public.he_periodos, public.he_dias, public.he_consolidado, public.he_resumen, public.he_dias_v from public, anon, authenticated;
 
 -- Supabase (cambio del 30-oct-2026): toda tabla nueva necesita GRANT explícito en el mismo SQL.
 grant select, insert, update on public.he_categorias, public.he_revisores, public.he_periodos, public.he_consolidado to authenticated;
 grant select, insert, update, delete on public.he_dias to authenticated;
-grant select, insert, update on public.pa_suc_pref, public.pa_mov to authenticated;
-grant all on public.pa_suc_pref, public.pa_mov to service_role;
+grant select, insert, update on public.pa_suc_pref, public.pa_mov, public.he_almuerzo to authenticated;
+grant all on public.pa_suc_pref, public.pa_mov, public.he_almuerzo to service_role;
+grant execute on function public.he_cambiar_almuerzo(bigint, time, time) to authenticated, service_role;
+revoke execute on function public.he_cambiar_almuerzo(bigint, time, time) from public, anon;
 grant usage, select on sequence public.pa_mov_id_seq to authenticated, service_role;
 grant select on public.he_resumen, public.he_dias_v to authenticated;
 grant all on public.he_categorias, public.he_revisores, public.he_periodos, public.he_dias, public.he_consolidado to service_role;
 grant select on public.he_resumen, public.he_dias_v to service_role;
 grant usage, select on sequence public.he_periodos_id_seq, public.he_dias_id_seq, public.he_consolidado_id_seq to authenticated, service_role;
-grant execute on function public.he_es_revisor(), public.he_tramo(time, time), public.he_pascua(int), public.he_asueto(date), public.he_llenar_almuerzo(bigint, time, time) to authenticated, service_role;
-revoke execute on function public.he_llenar_almuerzo(bigint, time, time) from public, anon;
+grant execute on function public.he_es_revisor(), public.he_tramo(time, time), public.he_pascua(int), public.he_asueto(date), public.he_llenar_almuerzo(bigint) to authenticated, service_role;
+revoke execute on function public.he_llenar_almuerzo(bigint) from public, anon;
 
 -- quién ve (mismo alcance que pa_epp)
 create or replace function public.he_ve(p_region text, p_branch text) returns boolean
@@ -563,4 +608,11 @@ create policy pa_mov_ins on public.pa_mov for insert to authenticated with check
 drop policy if exists pa_mov_upd on public.pa_mov;
 create policy pa_mov_upd on public.pa_mov for update to authenticated using (pa_role() <> 'sucursal' and he_edita(region, branch)) with check (pa_role() <> 'sucursal' and he_edita(region, branch));
 
--- (sin DELETE en movimientos, prefijos, periodos, consolidado, categorías ni revisores: nada de eso se borra)
+drop policy if exists he_alm_sel on public.he_almuerzo;
+create policy he_alm_sel on public.he_almuerzo for select to authenticated using (he_ve(region, branch));
+drop policy if exists he_alm_ins on public.he_almuerzo;
+create policy he_alm_ins on public.he_almuerzo for insert to authenticated with check (he_edita(region, branch));
+drop policy if exists he_alm_upd on public.he_almuerzo;
+create policy he_alm_upd on public.he_almuerzo for update to authenticated using (he_edita(region, branch)) with check (he_edita(region, branch));
+
+-- (sin DELETE en movimientos, horarios, prefijos, periodos, consolidado, categorías ni revisores: nada de eso se borra)
