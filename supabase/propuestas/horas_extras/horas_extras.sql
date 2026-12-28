@@ -273,6 +273,51 @@ language sql immutable set search_path = public as $$
   end
 $$;
 
+-- ===== Asuetos generales y feriados por sucursal (siempre editables) =====
+-- region/branch vacíos = ASUETO GENERAL (todas las sucursales); con region+branch = FERIADO de esa sucursal.
+-- Se cargan los asuetos de ley de 2026 y 2027; el supervisor o el administrador los edita, agrega o desactiva (no se borran).
+create table if not exists public.he_festivos (
+  id          bigint generated always as identity primary key,
+  fecha       date not null,
+  nombre      text not null check (length(trim(nombre)) between 2 and 80),
+  medio_dia   boolean not null default false,
+  region      text,
+  branch      text,
+  activo      boolean not null default true,
+  updated_por text,
+  updated_at  timestamptz not null default now(),
+  constraint he_festivos_alcance check ((region is null and branch is null) or (region is not null and branch is not null))
+);
+create unique index if not exists he_festivos_uq on public.he_festivos (fecha, coalesce(region, ''), coalesce(branch, ''));
+create or replace function public.he_festivos_guard() returns trigger
+language plpgsql security invoker set search_path = public as $$
+declare r text := pa_role();
+begin
+  if r is not null and r <> 'admin' then
+    if r <> 'supervisor' then raise exception 'Solo el supervisor edita asuetos y feriados' using errcode = '42501'; end if;
+    if new.region is not null and not (new.region = pa_region() or pa_xmode(new.region) = 'editar') then
+      raise exception 'Sucursal de otra región' using errcode = '42501';
+    end if;
+  end if;
+  if tg_op = 'UPDATE' then new.id := old.id; new.region := old.region; new.branch := old.branch; end if;
+  new.updated_por := coalesce(pa_uid(), new.updated_por); new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists he_festivos_guard_t on public.he_festivos;
+create trigger he_festivos_guard_t before insert or update on public.he_festivos for each row execute function public.he_festivos_guard();
+insert into public.he_festivos (fecha, nombre, medio_dia)
+select f::date, he_asueto(f::date), to_char(f, 'MM-DD') in ('12-24','12-31')
+  from generate_series('2026-01-01'::date, '2027-12-31'::date, interval '1 day') f
+ where he_asueto(f::date) is not null
+on conflict do nothing;
+-- Nombre del asueto o feriado de ese día para esa sucursal (el feriado de la sucursal manda).
+create or replace function public.he_festivo(f date, p_region text, p_branch text) returns text
+language sql stable security invoker set search_path = public as $$
+  select coalesce(
+    (select 'Feriado: ' || x.nombre from public.he_festivos x where x.fecha = f and x.region = p_region and x.branch = p_branch and x.activo limit 1),
+    (select x.nombre from public.he_festivos x where x.fecha = f and x.region is null and x.activo limit 1))
+$$;
+
 -- ===== Altas, bajas y código temporal (2 meses) =====
 -- Prefijo de cada sucursal para el código temporal (San Juan = SJ → SJ1, SJ2…). Lo define el supervisor o el administrador.
 create table if not exists public.pa_suc_pref (
@@ -405,6 +450,22 @@ end $$;
 drop trigger if exists pa_mov_guard_t on public.pa_mov;
 create trigger pa_mov_guard_t before insert or update on public.pa_mov for each row execute function public.pa_mov_guard();
 
+-- Si después de llenar el mes se agrega un asueto o feriado, la pantalla de la sucursal llama esto al abrir el mes:
+-- quita el almuerzo automático de esos días (solo si sigue igual al horario del colaborador; no toca lo escrito a mano).
+create or replace function public.he_quitar_almuerzo_festivo(p_periodo bigint)
+returns int language plpgsql security invoker set search_path = public as $$
+declare n int;
+begin
+  update public.he_dias d set alm_desde = null, alm_hasta = null
+    from public.he_periodos p
+   where p.id = p_periodo and d.periodo_id = p.id and p.estado in ('borrador','devuelto')
+     and d.alm_desde is not null and he_festivo(d.fecha, d.region, d.branch) is not null
+     and (d.alm_desde, d.alm_hasta) = (select coalesce(h.desde, '13:00'), coalesce(h.hasta, '13:30')
+                                         from (select 1) z left join public.he_almuerzo h on h.col_id = d.col_id);
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
 -- ===== Horario de almuerzo de cada colaborador (se pone una vez, editable) =====
 create table if not exists public.he_almuerzo (
   col_id      bigint primary key references public.pa_vac_col (id),
@@ -462,7 +523,7 @@ begin
     and (c.activo or exists (select 1 from public.pa_mov m where m.col_id = c.id and m.tipo = 'baja' and m.estado = 'val'))
     and not exists (select 1 from public.pa_mov m where m.col_id = c.id and m.tipo = 'baja' and m.estado = 'val' and m.fecha < f::date)
     and extract(isodow from f) between 1 and 5
-    and he_asueto(f::date) is null
+    and he_festivo(f::date, p.region, p.branch) is null
     and (c.ingreso is null or c.ingreso <= f::date)
   on conflict (periodo_id, codigo, fecha) do nothing;
   get diagnostics n = row_count;
@@ -475,7 +536,7 @@ end $$;
 -- No se toca pa_aus ni pa_vac: se cruzan al leer.
 create or replace view public.he_dias_v with (security_invoker = true) as
 select d.*,
-       a.k as aus_k, a.t as aus_t,
+       a.k as aus_k, a.t as aus_t, he_festivo(d.fecha, d.region, d.branch) as festivo,
        case
          when fr.o is not null then fr.o
          when v.id is not null then 'Vacaciones'
@@ -534,14 +595,18 @@ alter table public.he_consolidado enable row level security;
 alter table public.pa_suc_pref    enable row level security;
 alter table public.pa_mov         enable row level security;
 alter table public.he_almuerzo    enable row level security;
-revoke all on public.pa_suc_pref, public.pa_mov, public.he_almuerzo from public, anon, authenticated;
+alter table public.he_festivos    enable row level security;
+revoke all on public.pa_suc_pref, public.pa_mov, public.he_almuerzo, public.he_festivos from public, anon, authenticated;
 revoke all on public.he_categorias, public.he_revisores, public.he_periodos, public.he_dias, public.he_consolidado, public.he_resumen, public.he_dias_v from public, anon, authenticated;
 
 -- Supabase (cambio del 30-oct-2026): toda tabla nueva necesita GRANT explícito en el mismo SQL.
 grant select, insert, update on public.he_categorias, public.he_revisores, public.he_periodos, public.he_consolidado to authenticated;
 grant select, insert, update, delete on public.he_dias to authenticated;
-grant select, insert, update on public.pa_suc_pref, public.pa_mov, public.he_almuerzo to authenticated;
-grant all on public.pa_suc_pref, public.pa_mov, public.he_almuerzo to service_role;
+grant select, insert, update on public.pa_suc_pref, public.pa_mov, public.he_almuerzo, public.he_festivos to authenticated;
+grant all on public.pa_suc_pref, public.pa_mov, public.he_almuerzo, public.he_festivos to service_role;
+grant execute on function public.he_festivo(date, text, text) to authenticated, service_role;
+grant execute on function public.he_quitar_almuerzo_festivo(bigint) to authenticated, service_role;
+revoke execute on function public.he_quitar_almuerzo_festivo(bigint) from public, anon;
 grant execute on function public.he_cambiar_almuerzo(bigint, time, time) to authenticated, service_role;
 revoke execute on function public.he_cambiar_almuerzo(bigint, time, time) from public, anon;
 grant usage, select on sequence public.pa_mov_id_seq to authenticated, service_role;
@@ -633,4 +698,11 @@ create policy he_alm_ins on public.he_almuerzo for insert to authenticated with 
 drop policy if exists he_alm_upd on public.he_almuerzo;
 create policy he_alm_upd on public.he_almuerzo for update to authenticated using (he_edita(region, branch)) with check (he_edita(region, branch));
 
--- (sin DELETE en movimientos, horarios, prefijos, periodos, consolidado, categorías ni revisores: nada de eso se borra)
+drop policy if exists he_fes_sel on public.he_festivos;
+create policy he_fes_sel on public.he_festivos for select to authenticated using (region is null or he_ve(region, branch));
+drop policy if exists he_fes_ins on public.he_festivos;
+create policy he_fes_ins on public.he_festivos for insert to authenticated with check (pa_role() in ('admin','supervisor') and (region is null or he_edita(region, branch)));
+drop policy if exists he_fes_upd on public.he_festivos;
+create policy he_fes_upd on public.he_festivos for update to authenticated using (pa_role() in ('admin','supervisor') and (region is null or he_edita(region, branch))) with check (pa_role() in ('admin','supervisor') and (region is null or he_edita(region, branch)));
+
+-- (sin DELETE en movimientos, horarios, asuetos, prefijos, periodos, consolidado, categorías ni revisores: nada de eso se borra)

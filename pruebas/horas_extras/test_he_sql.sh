@@ -160,6 +160,19 @@ r=$(AS suc11 "select aus_obs||'|'||horas_ef from public.he_dias_v where periodo_
 r=$(AS vis2 "update public.pa_mov set obs='x' returning 1"); [ -z "$r" ] || [[ "$r" == ERR* ]] && ok "el visualizador no cambia movimientos"
 # reversión
 ND=$(Q -c "select count(*) from public.he_dias")
+# asuetos generales y feriados por sucursal
+[ "$(Q -c "select count(*) from public.he_festivos where region is null and extract(year from fecha)=2027")" = 11 ] && ok "asuetos generales de 2027 cargados (11, con Semana Santa)" || fallo "asuetos 2027"
+r=$(AS suc11 "insert into public.he_festivos (fecha,nombre,region,branch) values ('2027-04-15','Feria','1','b11')"); [[ "$r" == ERR* ]] && ok "la sucursal no agrega feriados" || fallo "suc feriado: $r"
+r=$(AS sup1 "insert into public.he_festivos (fecha,nombre,region,branch) values ('2027-04-15','Feria patronal','1','b11') returning region"); [ "$r" = 1 ] && ok "el supervisor agrega un feriado solo para su sucursal" || fallo "sup feriado: $r"
+r=$(AS supx "insert into public.he_festivos (fecha,nombre,region,branch) values ('2027-04-16','X','1','b11')"); [[ "$r" == ERR* ]] && ok "un supervisor que solo ve la región 1 no le pone feriados" || fallo "supx: $r"
+r=$(AS sup1 "update public.he_festivos set nombre='Día del Trabajo (asueto)' where fecha='2027-05-01' and region is null returning 1"); [ "$r" = 1 ] && ok "el asueto general se puede editar" || fallo "edit asueto: $r"
+r=$(AS suc11 "update public.he_festivos set activo=false where fecha='2027-05-01' and region is null returning 1"); [ -z "$r" ] || [[ "$r" == ERR* ]] && ok "la sucursal no cambia asuetos"
+AS suc11 "insert into public.he_periodos (region,branch,anio,mes) values ('1','b11',2027,4)" >/dev/null; PA=$(Q -c "select id from public.he_periodos where anio=2027 and mes=4")
+AS suc11 "select public.he_llenar_almuerzo($PA)" >/dev/null
+[ "$(AS suc11 "select count(*) from public.he_dias where periodo_id=$PA and fecha='2027-04-15'")" = 0 ] && [ "$(AS suc11 "select count(*) from public.he_dias where periodo_id=$PA and fecha='2027-04-14'")" -gt 0 ] && ok "el día del feriado de la sucursal no se llena con almuerzo" || fallo "feriado llenar"
+[ "$(AS suc11 "select he_festivo('2027-04-15','1','b11')||' / '||coalesce(he_festivo('2027-04-15','1','b12'),'-')")" = "Feriado: Feria patronal / -" ] && ok "el feriado aplica solo a esa sucursal"
+AS sup1 "insert into public.he_festivos (fecha,nombre,region,branch) values ('2027-04-14','Feriado tarde','1','b11')" >/dev/null
+r=$(AS suc11 "select public.he_quitar_almuerzo_festivo($PA)"); [ "$r" -gt 0 ] && [ "$(AS suc11 "select count(*) from public.he_dias where periodo_id=$PA and fecha='2027-04-14' and alm_desde is not null")" = 0 ] && ok "feriado agregado después: al abrir el mes se quita el almuerzo automático de ese día ($r)" || fallo "quitar: $r"
 Q -f $S/reversion_horas_extras.sql >/dev/null 2>&1
 [ "$(Q -c "select count(*) from pg_class where relname in ('he_dias','he_periodos','he_consolidado','he_categorias','he_revisores','he_resumen')")" = 0 ] && ok "la reversión quita tablas y vista"
 [ "$(Q -c "select count(*) from public.$(Q -c "select relname from pg_class where relname like 'he_dias_respaldo_%'")")" = "$ND" ] && ok "el respaldo conserva los $ND días"
