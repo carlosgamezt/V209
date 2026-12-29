@@ -1328,13 +1328,15 @@ document.addEventListener('change',e=>{const id=e.target.id,f=e.target.form;if(e
    (los cargados y, con datos reales, una búsqueda en hot.huespedes según RLS); al elegir uno carga sus datos, incluido el NIT de facturación. */
 const HUC=()=>'id,nombre,doc_tipo,doc_num,telefono,correo,nit'+(S.real&&S.real.sinH18?'':',nit_nombre');
 const huMap=x=>({id:x.id,nombre:x.nombre,doc:x.doc_tipo||'DPI',num:x.doc_num||'',tel:x.telefono||'',correo:x.correo||'',nit:x.nit||'',nitn:x.nit_nombre||'',visitas:0});
+/* v725 · solo huéspedes de la empresa del hotel abierto: quien entra a varias empresas veía los de otra y al guardar fallaba reservas_empresa_id_huesped_id_fkey */
+const huEmp=()=>D().hoteles.find(h=>h.id===S.hotel).empresa;
 let huT=null,huSeq=0;
 function huSugerir(f){const q=f.hun.value.trim(),ql=q.toLowerCase(),box=$('#huSug',f);f.hu.value='nuevo';$('#huFicha',f).hidden=true;
   f.querySelectorAll('.hu-nuevo').forEach(x=>x.hidden=!q);if(q.length<2){box.hidden=true;box.innerHTML='';return}
   const pinta=l=>{box.innerHTML=l.slice(0,8).map(h=>`<button type="button" role="option" class="hu-op" data-huop="${h.id}"><b>${esc(h.nombre)}</b><small>${esc([h.num&&(h.doc+' '+h.num),h.tel,h.nit&&h.nit!=='CF'?'NIT '+h.nit:''].filter(Boolean).join(' · ')||'Sin más datos')}</small></button>`).join('')+`<button type="button" role="option" class="hu-op hu-op-nuevo" data-huop="nuevo">＋ Huésped nuevo: <b>${esc(q)}</b></button>`;box.hidden=false};
   const loc=D().huespedes.filter(h=>!h.soloNombre&&(h.nombre+' '+h.num+' '+h.tel).toLowerCase().includes(ql));pinta(loc);
   if(S.demo||!S.sb||!puede('reservas'))return;clearTimeout(huT);const seq=++huSeq;
-  huT=setTimeout(async()=>{const t=q.replace(/[,()*%\\]/g,' ').trim();if(t.length<2)return;const{data,error}=await S.sb.schema('hot').from('huespedes').select(HUC()).or(`nombre.ilike.*${t}*,doc_num.ilike.*${t}*,telefono.ilike.*${t}*`).order('nombre').limit(8);
+  huT=setTimeout(async()=>{const t=q.replace(/[,()*%\\]/g,' ').trim();if(t.length<2)return;const{data,error}=await S.sb.schema('hot').from('huespedes').select(HUC()).eq('empresa_id',huEmp()).or(`nombre.ilike.*${t}*,doc_num.ilike.*${t}*,telefono.ilike.*${t}*`).order('nombre').limit(8);
     if(error||seq!==huSeq||!f.isConnected)return;const l=[...loc];data.map(huMap).forEach(h=>{if(!l.some(x=>x.id===h.id))l.push(h)});pinta(l);box._srv=data.map(huMap)},250)}
 function huElegir(f,id){const box=$('#huSug',f);box.hidden=true;const ts=$('#telSug',f);if(ts)ts.hidden=true;if(id==='nuevo'){f.hu.value='nuevo';f.querySelectorAll('.hu-nuevo').forEach(x=>x.hidden=false);f.hud.focus();return}
   let h=D().huespedes.find(x=>String(x.id)===String(id));const srv=[...(box._srv||[]),...((ts&&ts._srv)||[])];if(!h&&srv.length){h=srv.find(x=>String(x.id)===String(id));if(h)D().huespedes.push(h)}if(!h)return;
@@ -1344,7 +1346,7 @@ function huElegir(f,id){const box=$('#huSug',f);box.hidden=true;const ts=$('#tel
 let telT=null;function huSugerirTel(f){const box=$('#telSug',f);if(!box||f.dataset.edit)return;const q=f.hut.value.replace(/[^0-9]/g,'');if(q.length<4||f.hu.value!=='nuevo'){box.hidden=true;return}
   const pinta=l=>{box.innerHTML=l.slice(0,6).map(h=>`<button type="button" role="option" class="hu-op" data-huop="${h.id}"><b>${esc(h.nombre)}</b><small>${esc([h.tel,h.num&&(h.doc+' '+h.num)].filter(Boolean).join(' · '))}</small></button>`).join('');box.hidden=!l.length};
   const loc=D().huespedes.filter(h=>!h.soloNombre&&String(h.tel||'').replace(/[^0-9]/g,'').includes(q));pinta(loc);if(S.demo||!S.sb||!puede('reservas'))return;clearTimeout(telT);
-  telT=setTimeout(async()=>{const{data,error}=await S.sb.schema('hot').from('huespedes').select(HUC()).or(q.length>4?`telefono.ilike.*${q}*,telefono.ilike."*${q.slice(0,4)} ${q.slice(4)}*"`:`telefono.ilike.*${q}*`).order('nombre').limit(6);if(error||!f.isConnected||f.hut.value.replace(/[^0-9]/g,'')!==q)return;const l=[...loc];data.map(huMap).forEach(h=>{if(!l.some(x=>x.id===h.id))l.push(h)});box._srv=data.map(huMap);pinta(l)},300)}
+  telT=setTimeout(async()=>{const{data,error}=await S.sb.schema('hot').from('huespedes').select(HUC()).eq('empresa_id',huEmp()).or(q.length>4?`telefono.ilike.*${q}*,telefono.ilike."*${q.slice(0,4)} ${q.slice(4)}*"`:`telefono.ilike.*${q}*`).order('nombre').limit(6);if(error||!f.isConnected||f.hut.value.replace(/[^0-9]/g,'')!==q)return;const l=[...loc];data.map(huMap).forEach(h=>{if(!l.some(x=>x.id===h.id))l.push(h)});box._srv=data.map(huMap);pinta(l)},300)}
 document.addEventListener('input',e=>{const f=e.target.form;if(f&&f.id==='fRes'&&e.target.name==='hut')huSugerirTel(f)});
 document.addEventListener('click',e=>{const b=document.querySelector('#telSug:not([hidden])');if(b&&!e.target.closest('.hu-tel'))b.hidden=true});
 /* ---- */

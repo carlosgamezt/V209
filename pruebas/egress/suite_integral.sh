@@ -43,6 +43,7 @@ run creador_funcion deno run -A ../creador/core_accesos_nuevo_test.ts
 run creador_restaurantes ../creador/test_creador_interfaz.sh
 run creador_grupos_interfaz ../creador/test_grupos_interfaz.sh
 run creador_pisos ../creador/test_creador_pisos.sh
+run hotel_huesped_empresa node ../hotel/interfaz/huesped_empresa.cjs
 run creador_hotel node ../creador/interfaz/hotel.cjs
 run pos_sql ../pos/test_pos_p00_p02.sh
 run pos_auto ../pos/test_pos_auto.sh
