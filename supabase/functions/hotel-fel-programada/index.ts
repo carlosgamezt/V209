@@ -1,6 +1,7 @@
 // NEXA Hotel · Edge Function «hotel-fel-programada» (verify_jwt = false; v663, H26): la despierta SOLO la tarea pg_cron «hotel-fel-programada» cuando hay facturas programadas listas.
 // Autenticación: cabecera x-cron-secret comprobada en la base (public.nexa_cron_check, igual que recordatorios-de-nexa); la función no lee ni registra el secreto.
 // Certifica con el mismo código y los mismos secretos de hotel-fel (Digifact TEST y WhatsApp «Nexa FEL»); quién certifica y qué lo decide PostgreSQL (hot.fel_programada_contexto).
+// v727: el PDF que manda por WhatsApp sale con el «Formato de factura» de la empresa (hotel-fel/handler.ts).
 import postgres from "npm:postgres@3.4.5";
 import type { Deps } from "../hotel-fel/handler.ts";
 import { canalDesdeEntorno, type Canal } from "../hotel-fel/entorno.ts";
