@@ -8,3 +8,25 @@ html[data-tema=oscuro] .rp-ocu.r-en_casa{opacity:1!important;background:#0a4f99!
 html[data-tema=oscuro] .cal-bnum{opacity:1!important}
 html[data-tema=oscuro] .cal-d.hoy small,html[data-tema=oscuro] .rp-d.hoy small{color:#fff}
 html[data-tema=oscuro] .chip-f.on{background:#f5f5f7!important;border-color:#f5f5f7!important;color:#1c1c1e!important}
+/* v727 · editor «Formato de factura» (nx-formato-factura.js): las miniaturas del papel siguen en blanco */
+html[data-tema=oscuro] .nxff{background:#1c1c1e;color:#f5f5f7}
+html[data-tema=oscuro] .nxff-cab,html[data-tema=oscuro] .nxff-pie{border-color:#38383a}
+html[data-tema=oscuro] .nxff-mut,html[data-tema=oscuro] .nxff-res,html[data-tema=oscuro] .nxff-op small{color:#a7a7a9}
+html[data-tema=oscuro] .nxff-op,html[data-tema=oscuro] .nxff-seg button{background:#2c2c2e;border-color:#48484a;color:#f5f5f7}
+html[data-tema=oscuro] .nxff-op[aria-checked=true]{border-color:#0a84ff}
+html[data-tema=oscuro] .nxff-seg button[aria-checked=true]{background:#0071e3;border-color:#0071e3;color:#fff}
+html[data-tema=oscuro] .nxff-nom em{background:#48484a;color:#f5f5f7}
+html[data-tema=oscuro] .nxff-op[aria-checked=true] .nxff-nom em{background:#0071e3;color:#fff}
+html[data-tema=oscuro] .nxff-col{border-color:#1c1c1e;outline-color:#636366}
+html[data-tema=oscuro] .nxff-col[aria-checked=true]{outline-color:#f5f5f7}
+html[data-tema=oscuro] .nxff-x{color:#f5f5f7}
+html[data-tema=oscuro] .nxff-err{color:#ff8179}
+html[data-tema=oscuro] .nxff-btn:not(.sec){background:#0071e3;border-color:#0071e3;color:#fff}
+html[data-tema=oscuro] .nxff-col{border-radius:50%}
+/* las muestras de color son las de la factura: no se traducen a oscuro */
+html[data-tema=oscuro] .nxff-col[data-v="#0071E3"]{background:#0071E3!important}
+html[data-tema=oscuro] .nxff-col[data-v="#1D1D1F"]{background:#1D1D1F!important}
+html[data-tema=oscuro] .nxff-col[data-v="#1E7F4F"]{background:#1E7F4F!important}
+html[data-tema=oscuro] .nxff-col[data-v="#C8102E"]{background:#C8102E!important}
+html[data-tema=oscuro] .nxff-col[data-v="#6E3FC9"]{background:#6E3FC9!important}
+html[data-tema=oscuro] .nxff-col[data-v="#B35C00"]{background:#B35C00!important}

@@ -259,6 +259,27 @@ Deno.test("v640 · WhatsApp: envío manual y automático al certificar, registro
   r = await llamar("dueno@t.co", { accion: "whatsapp", reserva: R4, parte: 1, telefono: "40112233" }, DW);
   assertEquals([r.status, r.json.enviados], [429, 5], "máximo 5 envíos por factura");
 });
+Deno.test("v727 · Formato de factura: el estilo guardado en hot.config sale al imprimir y por WhatsApp; sin formato o con uno dañado, la factura de siempre", async () => {
+  const R4 = reservas[3], pdfs: string[] = [];
+  const texto = (u: Uint8Array) => { let s = ""; for (const c of u) s += String.fromCharCode(c); return s; };
+  const DW: Deps = { ...D, whatsapp: () => ({ async enviar(m: { pdf: { contenido: Uint8Array } }) { pdfs.push(texto(m.pdf.contenido)); return { estado: "aceptado" as const, mensajeId: "wamid.F" + pdfs.length }; } }) as never };
+  const baja = async (tipo: string) => { const r = await llamar("recep@t.co", { accion: "descargar", reserva: R4, parte: 1, tipo }); assertEquals(r.status, 200, JSON.stringify(r.json)); return atob(r.json.base64); };
+  const hoja = (t: string) => (/\/MediaBox\s*\[\s*0 0 ([\d.]+)/.exec(t) ?? [])[1];
+  const fijar = (f: unknown) => sql`insert into hot.config (empresa_id, datos) select empresa_id, jsonb_build_object('hora_checkin', '15:00', 'formato_factura', ${sql.json(f as never)}::jsonb) from hot.reservas where id = ${R4} on conflict (empresa_id) do update set datos = excluded.datos`;
+  await sql`update hot.config set datos = datos - 'formato_factura'`;
+  const siempre = await baja("carta");
+  await fijar({ carta: "C", ticket: "3", color: "#1E7F4F", papel: "mediacarta", envio: "ticket" });
+  const banda = await baja("carta"), media = await baja("mediacarta"), ticket = await baja("ticket");
+  assert(banda !== siempre && banda.includes("PRUEBAS"), "la carta cambia de estilo y conserva el rótulo de PRUEBAS");
+  assert(media.startsWith("%PDF") && media.includes("PRUEBAS") && media !== banda, "media carta");
+  let r = await llamar("dueno@t.co", { accion: "whatsapp", reserva: R4, parte: 4, telefono: "40112233" }, DW);
+  assertEquals(r.status, 200, JSON.stringify(r.json)); assertEquals(hoja(pdfs[0]), hoja(ticket), "por WhatsApp va el ticket que eligió la empresa"); assert(hoja(ticket) !== hoja(banda));
+  await fijar({ carta: "C", envio: "carta" });
+  r = await llamar("dueno@t.co", { accion: "whatsapp", reserva: R4, parte: 4, telefono: "40112233" }, DW);
+  assertEquals([r.status, hoja(pdfs[1])], [200, hoja(banda)], "o la carta");
+  await fijar("dañado"); assertEquals((await baja("carta")).length, siempre.length, "un formato dañado no impide la factura");
+  await sql`update hot.config set datos = datos - 'formato_factura'`; assertEquals((await baja("carta")).length, siempre.length, "sin formato, la de siempre");
+});
 Deno.test("v661 · no show: la noche retenida del anticipo se factura como hospedaje; una cancelada no se factura", async () => {
   const rec = { tipoId: "CF" };
   const [ns] = await sql.begin(async (tx) => { await tx`select t.como('dueno@t.co')`;
