@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Cobro y factura en Hotel: antes y después</title>
+<meta name="claude:search" content="Prototipo de NEXA Hotel que compara la ventana de cobro y factura de hoy (v731) con una propuesta. Se tocan las dos pantallas en vivo, en teléfono o PC, en claro u oscuro, y se prueban tres casos: todo bien, Digifact tarda y Digifact rechaza. Datos ficticios.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:InterVariable;src:url("apple/InterVariable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#f5f5f7,#000);--ink:light-dark(#1d1d1f,#f5f5f7);--sub:light-dark(#6e6e73,#a1a1a6);--card:light-dark(#fff,#1c1c1e);--line:light-dark(#d2d2d7,#38383a);--field:light-dark(#e8e8ed,#2c2c2e);--on:light-dark(#fff,#636366);--blue:light-dark(#0066cc,#5daeff);--ok:light-dark(#1f7a35,#30d158)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 InterVariable,Inter,system-ui,sans-serif;letter-spacing:-.011em;overflow-x:clip}
+main{max-width:1120px;margin:auto;padding:28px 16px 56px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.08;letter-spacing:-.03em;margin:0 0 8px}h2{font-size:22px;letter-spacing:-.02em;margin:44px 0 12px}
+p{margin:0;max-width:68ch}.sub{color:var(--sub)}
+.barra{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px 0 18px}
+.seg{display:flex;background:var(--field);border-radius:12px;padding:3px;margin:0;border:0}
+.seg button,#rep{font:inherit;font-size:14px;font-weight:600;color:var(--ink);min-height:44px;border:0;border-radius:10px;background:none;padding:0 14px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--on);box-shadow:0 1px 3px rgba(0,0,0,.16)}
+#rep{background:#0071e3;color:#fff;border-radius:12px;padding:0 20px;font-size:15px}#rep:active{transform:scale(.97)}
+button:focus-visible{outline:2px solid #0071e3;outline-offset:2px}
+#cual{display:none;margin-bottom:12px}#cual button{flex:1}
+.uno #cual{display:flex}
+#esc{display:grid;grid-template-columns:1fr 1fr;gap:24px;justify-items:center}
+.uno #esc{grid-template-columns:minmax(0,1fr)}.uno .lado{grid-area:1/1;width:100%}.uno .lado.fuera{visibility:hidden;pointer-events:none}
+.lado{width:100%;max-width:410px}.pc .lado{max-width:none}
+.tit{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 4px 8px}.tit b{font-size:17px}.tit span{font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums;text-align:right}.tit span.ya{color:var(--ok);font-weight:600}
+.marco{position:relative;border-radius:28px;box-shadow:0 0 0 1px var(--line),0 12px 40px rgba(0,0,0,.1);background:var(--card)}.pc .marco{border-radius:14px}
+.marco>div{position:absolute;inset:0;overflow:hidden;clip-path:inset(0 round 28px)}.pc .marco>div{clip-path:inset(0 round 14px)}
+iframe{border:0;display:block;transform-origin:0 0;position:absolute;left:0;top:0}
+.cam{list-style:none;margin:0;padding:0;background:var(--card);border-radius:18px;box-shadow:0 0 0 1px var(--line)}
+.cam li{display:grid;grid-template-columns:1.1fr 1.3fr 1.6fr;gap:6px 20px;padding:16px 18px;border-top:1px solid var(--line)}.cam li:first-child{border:0}
+.cam span{color:var(--sub);font-size:15px}.cam em{font-style:normal;font-size:15px}
+.cam i{font-style:normal;font-weight:600}.fin{display:grid;gap:10px;color:var(--sub);font-size:15px}
+@media(max-width:760px){.cam li{grid-template-columns:1fr}.barra{gap:8px}.barra .seg{width:100%}.barra .seg:nth-of-type(n+2){width:calc(50% - 4px)}.barra .seg button{flex:1;padding:0 6px}#rep{width:100%}}
+</style></head><body><main>
+<h1>Cobro y factura en Hotel</h1>
+<p class="sub">Toca «Reproducir» o usa las pantallas tú mismo: son la app real con huéspedes ficticios. No cobra, no factura y no envía nada.</p>
+<div class="barra">
+<button id="rep" type="button">Reproducir</button>
+<div class="seg" data-g="caso" role="group" aria-label="Qué pasa con la factura"><button data-v="bien" aria-pressed="true">Todo bien</button><button data-v="tarda" aria-pressed="false">Digifact tarda</button><button data-v="rechaza" aria-pressed="false">La rechaza</button></div>
+<div class="seg" data-g="vista" role="group" aria-label="Dispositivo"><button data-v="cel" aria-pressed="true">Teléfono</button><button data-v="pc" aria-pressed="false">PC</button></div>
+<div class="seg" data-g="tema" role="group" aria-label="Tema de la app"><button data-v="claro" aria-pressed="true">Claro</button><button data-v="oscuro" aria-pressed="false">Oscuro</button></div>
+</div>
+<div class="seg" id="cual" data-g="lado" role="group" aria-label="Versión"><button data-v="antes" aria-pressed="false">Antes</button><button data-v="despues" aria-pressed="true">Después</button></div>
+<div id="esc">
+<section class="lado" id="antes"><div class="tit"><b>Antes · v731</b><span></span></div><div class="marco"><div><iframe title="Antes: cobro en la versión 731" src="antes.html"></iframe></div></div></section>
+<section class="lado" id="despues"><div class="tit"><b>Después · propuesta</b><span></span></div><div class="marco"><div><iframe title="Después: cobro propuesto" src="despues.html"></iframe></div></div></section>
+</div>
+<h2>Los cinco cambios</h2>
+<ol class="cam">
+<li><i>La hoja sube desde abajo</i><span>Antes: ventana al centro con dos recuadros.</span><em>En el teléfono sube, y se baja con el dedo. El monto va grande y las cinco formas de pago en una fila.</em></li>
+<li><i>El botón dice lo que hará</i><span>Antes: «Registrar cobro», y se apaga sin explicar.</span><em>«Cobrar Q 1,090.00». Si el monto no cuadra: «Te pasas por Q 10.00». Al tocarlo: «Guardando cobro…».</em></li>
+<li><i>Un solo resultado</i><span>Antes: se cierra todo y luego aparece otra ventana.</span><em>La misma hoja pasa a «Cobrado» y marca cobro, factura y WhatsApp. Ticket y carta quedan a la mano.</em></li>
+<li><i>No hay que esperar a Digifact</i><span>Antes: la ventana queda bloqueada mientras certifica.</span><em>Toca «Listo» y atiende al siguiente. Un aviso abajo dice cuándo está lista la factura o si la rechazaron.</em></li>
+<li><i>La fila cobrada se recoge</i><span>Antes: la lista cambia de golpe.</span><em>El huésped se marca «Cobrado ✓», sale de la lista y su pago aparece resaltado en «Últimos cobros».</em></li>
+</ol>
+<h2>Para tener en cuenta</h2>
+<div class="fin"><p>Los segundos son simulados e iguales en los dos lados: 0.6 s para guardar y 3.2 s para certificar. El tiempo real depende de Digifact y del internet.</p>
+<p>No cambian los cálculos, la regla de la SAT, los permisos ni las consultas a Supabase. Las animaciones duran menos de medio segundo y se reducen si el teléfono lo pide.</p>
+<p>Las ideas salen de guías de Open UI sobre Family, Fold y Swiggy. No se copió código, imágenes ni íconos.</p></div>
+</main>
+<script>{
+const $=i=>document.getElementById(i),est={caso:'bien',vista:'cel',tema:'claro',lado:'despues'},L=['antes','despues'],listo={},cola={};
+const fr=l=>$(l).querySelector('iframe'),di=(l,m)=>fr(l).contentWindow.postMessage(m,'*'),angosto=matchMedia('(max-width:760px)');
+function mide(){const uno=est.vista==='pc'||angosto.matches;document.body.classList.toggle('uno',uno);document.body.classList.toggle('pc',est.vista==='pc');const[w,h]=est.vista==='pc'?[1240,780]:[390,800];
+  for(const l of L){$(l).classList.toggle('fuera',uno&&est.lado!==l);const m=$(l).querySelector('.marco'),k=m.clientWidth/w,f=fr(l);f.style.width=w+'px';f.style.height=h+'px';f.style.transform=`scale(${k})`;m.style.height=h*k+'px';f.style.borderRadius=(est.vista==='pc'?14:28)/k+'px'}}
+let sigue=false;/* en el teléfono se ve primero el antes y luego el después */
+const ver=l=>{est.lado=l;document.querySelectorAll('#cual button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===l));mide()};
+const rot=(l,t,c='')=>{const s=$(l).querySelector('.tit span');s.textContent=t;s.className=c};
+function carga(l,play){listo[l]=false;cola[l]=play;rot(l,'');fr(l).src=l+'.html'}
+document.addEventListener('click',e=>{const b=e.target.closest('.seg button');if(b){sigue=false;const g=b.parentElement.dataset.g;est[g]=b.dataset.v;b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));mide();
+  if(g==='tema'||g==='caso')L.forEach(l=>listo[l]&&di(l,{[g]:est[g]}));if(g==='caso'||g==='vista')L.forEach(l=>carga(l,false))}
+  if(e.target.id==='rep'){if(document.body.classList.contains('uno')){ver('antes');sigue=true;carga('antes',true);$('cual').scrollIntoView({behavior:'smooth',block:'start'})}else L.forEach(l=>carga(l,true))}});
+addEventListener('message',e=>{const l=L.find(l=>fr(l).contentWindow===e.source),m=e.data||{};if(!l)return;
+  if(m.nx==='listo'){listo[l]=true;di(l,{caso:est.caso,tema:est.tema});if(cola[l]){cola[l]=false;di(l,{play:1})}}
+  if(m.nx==='fin'&&l==='antes'&&sigue){sigue=false;setTimeout(()=>{ver('despues');carga('despues',true)},900)}
+  if(m.nx==='libre')rot(l,`Libre para seguir en ${(m.ms/1000).toFixed(1)} s`,l==='despues'?'ya':'')});
+new ResizeObserver(mide).observe($('esc'));angosto.addEventListener('change',mide);mide();
+}</script></body></html>
