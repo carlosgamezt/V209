@@ -115,7 +115,7 @@ function pintar(){const d=D,pr=d.pruebas||[],re=d.reales||[],todos=[...pr.map(p=
     return `<tr><td><b>${esc(p.nombre)}</b>${p.nombre===d.plantillaActual?' <span class="pill ok">en uso</span>':''}</td><td><span class="pill ${e[0]}">${esc(e[1])}</span></td>
      <td class="${p.categoria==='MARKETING'?'lento':''}">${esc(CAT[p.categoria]||p.categoria)}${cambio?` <span class="lento">(antes ${esc(CAT[p.categoriaAnterior]||p.categoriaAnterior)})</span>`:''}</td>
      <td>${p.calidad?`<span class="pill ${c[0]}">${esc(c[1])}</span>`:'—'}</td><td>${p.pdf?'Sí':'No'}</td><td>${esc(p.rechazo||'')}</td>
-     <td>${p.estado==='APPROVED'?`<button class="btn sec peq" data-probar="${esc(p.nombre)}">Probar</button>`:''}</td></tr>`}).join('')}</table></div>`:`<p class="vacio">${esc(d.errorPlantillas||'Sin plantillas')}</p>`}
+     <td>${p.estado==='APPROVED'&&p.nombre!=='hello_world'?`<button class="btn sec peq" data-probar="${esc(p.nombre)}">Probar</button>`:''}</td></tr>`}).join('')}</table></div>`:`<p class="vacio">${esc(d.errorPlantillas||'Sin plantillas')}</p>`}
   </div>
   <div class="card"><h2>Crear plantilla nueva</h2>
    <div class="fila"><input type="text" id="pn" value="factura_nexa_pdf" aria-label="Nombre de la plantilla" autocapitalize="off" spellcheck="false"><label class="chk"><input type="checkbox" id="ppdf" checked> Con PDF de la factura</label><button class="btn" data-a="crear">Crear y enviar a revisión</button></div>
