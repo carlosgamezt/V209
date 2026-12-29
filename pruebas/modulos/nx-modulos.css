@@ -1,38 +1,40 @@
 /* PROTOTIPO · Sistegua en módulos. Solo presentación (misma pantalla y mosaicos de Apps v575/v603). */
-/* pantalla de módulos */
+/* pantalla Módulos v2: cada módulo con sus opciones a la vista */
 #nxap.nxmodh .nxtop .nxmapps{all:unset;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px 0 10px;border-radius:18px;background:#fff;border:1px solid #e5e5ea;font:600 14px/1 Inter,system-ui,sans-serif;color:#1d1d1f;cursor:pointer;margin-right:8px}
 #nxap.nxmodh .nxtop .nxmapps svg{width:18px;height:18px;fill:none;stroke:#0071e3;stroke-width:1.9}
-#nxap.nxmodh .nxmod .nxmn{font-size:15px;font-weight:600;color:#1d1d1f}
-#nxap.nxmodh .nxmod .nxms{display:block;font-size:12.5px;color:#6e6e73;margin-top:-6px;line-height:1.25}
-#nxap.nxmodh .nxmod.nxpronto .nxic{background:transparent;box-shadow:inset 0 0 0 1.5px #c7c7cc;border:0}
-#nxap.nxmodh .nxmod.nxpronto .nxic>svg{opacity:.55}
-#nxap.nxmodh .nxmod.nxpronto .nxmn{color:#6e6e73}
-#nxap.nxmodh .nxmod.nxpronto .nxms{color:#c93400;font-weight:600}
-@media (min-width:761px){
- #nxap.nxmodh .nxgrid.nxmg{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:26px 22px}
- #nxap.nxmodh .nxic{max-width:120px;border-radius:28px}
- #nxap.nxmodh .nxic>svg{width:64px;height:64px}
-}
-@media (max-width:760px){
- #nxap.nxmodh h1{font-size:30px;margin:14px auto 2px;padding:0 18px}
- #nxap.nxmodh .nxhi{padding:0 18px;margin-bottom:18px}
- #nxap.nxmodh .nxgh{padding:0 18px;margin:22px auto 12px}
- #nxap.nxmodh .nxmod .nxmn{font-size:12.5px;font-weight:500}
- #nxap.nxmodh .nxmod .nxms{display:none}
- #nxap.nxmodh .nxmod.nxpronto .nxmn::after{content:"Pronto";display:block;font-size:10.5px;color:#c93400;font-weight:600;margin-top:2px}
- #nxap.nxmodh .nxtop .nxmapps{height:34px;font-size:13px}
-}
-/* menú lateral (PC): «‹ Módulos» y el nombre del módulo encima de sus opciones */
-html:root body #app aside .nxmodh2{padding:2px 4px 8px;margin:0 0 6px;border-bottom:1px solid #e5e5ea}
-html:root body #app aside .nxmodb{all:unset;display:inline-flex;align-items:center;gap:2px;font:600 13.5px/1 Inter,system-ui,sans-serif;color:#0066cc;cursor:pointer;padding:6px 6px 6px 2px;border-radius:8px}
-html:root body #app aside .nxmodb:hover{background:rgba(0,113,227,.08)}
-html:root body #app aside .nxmodb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-html:root body #app aside .nxmodt{display:flex;align-items:center;gap:9px;padding:8px 6px 2px}
-html:root body #app aside .nxmodt .nxmi2 svg{width:30px;height:30px;display:block}
-html:root body #app aside .nxmodt b{font-size:16px;font-weight:700;letter-spacing:-.015em;color:#1d1d1f;line-height:1.15}
+#nxap.nxmodh .nxgh{margin:22px auto 10px}#nxap.nxmodh .nxgh:first-of-type{margin-top:18px}
+#nxap.nxmodh .nxmls{max-width:1180px;margin:0 auto;padding:0 26px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;align-items:start}
+#nxap.nxmodh .nxml{background:#fff;border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 1px rgba(0,0,0,.05);overflow:hidden}
+#nxap.nxmodh .nxml.cur{box-shadow:0 0 0 2px #0071e3}
+#nxap.nxmodh .nxmlh{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;cursor:pointer;min-height:48px}
+#nxap.nxmodh .nxmlh .nxmi2 svg{width:32px;height:32px;display:block}
+#nxap.nxmodh .nxmlh b{flex:1;font-size:15.5px;font-weight:600;color:#1d1d1f}
+#nxap.nxmodh .nxmlh small{font-size:12px;color:#c93400;font-weight:600}
+#nxap.nxmodh .nxch2{color:#aeaeb2;font-size:20px;line-height:1}
+#nxap.nxmodh .nxmlo{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 12px 54px}
+#nxap.nxmodh .nxmlo button{all:unset;cursor:pointer;padding:7px 12px;border-radius:999px;background:#f2f2f7;font:500 13.5px/1.2 Inter,system-ui,sans-serif;color:#1d1d1f;min-height:20px}
+#nxap.nxmodh .nxmlo button:hover{background:#e8f1fc;color:#0066cc}
+#nxap.nxmodh .nxmlo button.on{background:#0071e3;color:#fff}
+#nxap.nxmodh .nxml.nxpronto .nxmlh b{color:#8e8e93}#nxap.nxmodh .nxml.nxpronto .nxmi2{opacity:.55}
+#nxap.nxmodh button:focus-visible{outline:2px solid #0071e3;outline-offset:2px}
+@media (max-width:760px){#nxap.nxmodh .nxmls{padding:0 12px;grid-template-columns:1fr;gap:8px}#nxap.nxmodh .nxgh{padding:0 18px}#nxap.nxmodh .nxmlo button{padding:9px 13px;font-size:14px}#nxap.nxmodh .nxtop .nxmapps{height:34px;font-size:13px}}
+/* v2 · menú lateral (PC): todos los módulos a la vista; el actual abierto con sus opciones */
+html:root body #app aside .nxmods{font:600 11.5px/1 Inter,system-ui,sans-serif;color:#86868b;text-transform:uppercase;letter-spacing:.03em;padding:14px 12px 6px}
+html:root body #app aside .nxmods:first-of-type{padding-top:4px}
+html:root body #app aside .nxmodg{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:9px;width:100%;padding:6px 10px;border-radius:10px;cursor:pointer;font:500 14px/1.2 Inter,system-ui,sans-serif;color:#1d1d1f}
+html:root body #app aside .nxmodg:hover{background:rgba(0,0,0,.045)}
+html:root body #app aside .nxmodg .nxmi2 svg{width:26px;height:26px;display:block}
+html:root body #app aside .nxmodg .lb2{flex:1}
+html:root body #app aside .nxmodg .nxcv{width:15px;height:15px;fill:none;stroke:#aeaeb2;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+html:root body #app aside .nxmodg.act{font-weight:700;cursor:default}html:root body #app aside .nxmodg.act:hover{background:none}
+html:root body #app aside .nxmodg small{font-size:11px;color:#c93400;font-weight:600}
+html:root body #app aside .nxmodg.nxpronto{color:#8e8e93}html:root body #app aside .nxmodg.nxpronto .nxmi2{opacity:.55}
+html:root body #app aside .nxbd2,#nxap .nxbd2{font-style:normal;background:#ff3b30;color:#fff;font:700 11px/18px Inter,system-ui,sans-serif;min-width:18px;height:18px;border-radius:9px;padding:0 5px;text-align:center}
+html:root body #app aside .nv.nxmsub{margin-left:22px!important;width:calc(100% - 22px)!important;padding-top:7px!important;padding-bottom:7px!important}
 html:root body #app aside .nv.nxmodn{display:none!important}
 @media (max-width:760px){
- html:root body #app aside .nxmodh2{display:none!important}
+ html:root body #app aside .nxmodg,html:root body #app aside .nxmods{display:none!important}
+ html:root body #app aside .nv.nxmsub{margin-left:0!important;width:auto!important}
  html:root body #app aside .nv.nxmodn{display:flex!important}
  html:root body.nxmodon #app aside .nv.nxapn{display:none!important}
  html:root body.nxmodsel #app aside .nv.act:not(.nxmodn){background:transparent!important;color:inherit!important;box-shadow:none!important}
@@ -43,18 +45,18 @@ html:root body #app aside .nv.nxmodn{display:none!important}
  html:root body.nxmodsel #app aside .nv.nxmodn svg,html:root body.nxmodsel #app aside .nv.nxmodn svg *{stroke:#0071e3!important}
  html:root body.nxmodsel #app aside{z-index:99995!important}
 }
-/* oscuro (texto de color más claro; fondos por tono) */
+/* oscuro */
 @media screen{html[data-tema=oscuro] #nxap.nxmodh .nxtop .nxmapps{background:#1c1c1e;border-color:#38383a;color:#f5f5f7}
 html[data-tema=oscuro] #nxap.nxmodh .nxtop .nxmapps svg{stroke:#5daeff}
-html[data-tema=oscuro] #nxap.nxmodh .nxmod .nxmn{color:#f5f5f7}
-html[data-tema=oscuro] #nxap.nxmodh .nxapp.cur .nxic{box-shadow:0 0 0 2.5px #5daeff}
-html[data-tema=oscuro] #nxap.nxmodh .nxmod .nxms{color:#98989d}
-html[data-tema=oscuro] #nxap.nxmodh .nxmod.nxpronto .nxms,html[data-tema=oscuro] #nxap.nxmodh .nxmod.nxpronto .nxmn::after{color:#ff9f0a}
-html[data-tema=oscuro] #nxap.nxmodh .nxmod.nxpronto .nxic{box-shadow:inset 0 0 0 1.5px #48484a}
-html[data-tema=oscuro] #nxap.nxmodh .nxmod.nxpronto .nxmn{color:#98989d}
-html[data-tema=oscuro] body #app aside .nxmodh2{border-color:#38383a}
-html[data-tema=oscuro] body #app aside .nxmodb{color:#5daeff}
-html[data-tema=oscuro] body #app aside .nxmodt b{color:#f5f5f7}
+html[data-tema=oscuro] #nxap.nxmodh .nxml{background:#1c1c1e;box-shadow:0 0 0 1px #38383a}
+html[data-tema=oscuro] #nxap.nxmodh .nxml.cur{box-shadow:0 0 0 2px #5daeff}
+html[data-tema=oscuro] #nxap.nxmodh .nxmlh b{color:#f5f5f7}
+html[data-tema=oscuro] #nxap.nxmodh .nxmlo button{background:#2c2c2e;color:#f5f5f7}
+html[data-tema=oscuro] #nxap.nxmodh .nxmlo button:hover{background:#0a2a4a;color:#5daeff}
+html[data-tema=oscuro] #nxap.nxmodh .nxmlo button.on{background:#0071e3;color:#fff}
+html[data-tema=oscuro] #nxap.nxmodh .nxmlh small,html[data-tema=oscuro] body #app aside .nxmodg small{color:#ff9f0a}
+html[data-tema=oscuro] body #app aside .nxmodg{color:#f5f5f7}html[data-tema=oscuro] body #app aside .nxmodg:hover{background:rgba(255,255,255,.06)}
+html[data-tema=oscuro] body #app aside .nxmodg.nxpronto{color:#98989d}html[data-tema=oscuro] body #app aside .nxmods{color:#98989d}
 html[data-tema=oscuro] body.nxmodsel #app aside .nv.nxmodn,html[data-tema=oscuro] body.nxmodsel #app aside .nv.nxmodn .lb{color:#5daeff!important}
 html[data-tema=oscuro] body.nxmodsel #app aside .nv.nxmodn svg,html[data-tema=oscuro] body.nxmodsel #app aside .nv.nxmodn svg *{stroke:#5daeff!important}}
 @media (prefers-reduced-motion:reduce){#nxap.nxmodh *{animation:none!important;transition:none!important}}
