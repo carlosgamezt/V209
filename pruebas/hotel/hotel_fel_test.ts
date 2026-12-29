@@ -280,6 +280,26 @@ Deno.test("v727 · Formato de factura: el estilo guardado en hot.config sale al 
   await fijar("dañado"); assertEquals((await baja("carta")).length, siempre.length, "un formato dañado no impide la factura");
   await sql`update hot.config set datos = datos - 'formato_factura'`; assertEquals((await baja("carta")).length, siempre.length, "sin formato, la de siempre");
 });
+const LOGO_PRUEBA = "/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAUACgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFgEBAQEAAAAAAAAAAAAAAAAAAAQG/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AngEzZgAAAAAAAAAP/9k=";   // JPEG rojo de 40×20
+Deno.test("v729 · logotipo subido por la empresa: sale en carta, media carta y ticket en vez del fijo; «sin logotipo» lo quita y uno dañado no impide la factura", async () => {
+  const R4 = reservas[3]; const jpeg = LOGO_PRUEBA;
+  const baja = async (tipo: string) => { const r = await llamar("recep@t.co", { accion: "descargar", reserva: R4, parte: 1, tipo }); assertEquals(r.status, 200, JSON.stringify(r.json)); return atob(r.json.base64); };
+  const fijar = (x: unknown) => sql`insert into hot.config (empresa_id, datos) select empresa_id, ${sql.json(x as never)}::jsonb from hot.reservas where id = ${R4} on conflict (empresa_id) do update set datos = excluded.datos`;
+  await fijar({}); const antes = await baja("carta"); assert(!antes.includes(atob(jpeg)), "sin subir nada, el logo de siempre");
+  await fijar({ logo_factura: { jpeg, w: 999, h: 1 } });
+  assert((await baja("carta")).includes(atob(jpeg)), "sale el logo subido aunque no haya elegido estilo"); assert(/Width 40 \/Height 20/.test(await baja("carta")), "con las medidas reales del archivo, no las declaradas");
+  for (const carta of ["A", "C", "D", "H", "K"]) { await fijar({ formato_factura: { carta, ticket: "2" }, logo_factura: { jpeg } }); for (const t of ["carta", "mediacarta", "ticket", "ticket58"]) assert((await baja(t)).includes(atob(jpeg)), `logo en ${t} estilo ${carta}`); }
+  await fijar({ formato_factura: { sinLogo: true }, logo_factura: { jpeg } }); assert(!(await baja("carta")).includes(atob(jpeg)), "«no poner el logotipo» manda");
+  for (const malo of [{ jpeg: "/9j/%%%" }, { jpeg: "iVBORw0KGgo=" }, { jpeg: "/9j/" + "A".repeat(200_001) }, "x", { jpeg: 5 }]) { await fijar({ logo_factura: malo }); assertEquals((await baja("carta")).length, antes.length, "uno dañado se ignora"); }
+  // logotipo de Villa Huehuet: solo esa empresa, sin tocar otros ajustes y sin pisar uno ya subido
+  const villa = await Deno.readTextFile(new URL("../../supabase/auto/hotel_logo_villa_huehuet.sql", import.meta.url)), logoGuardado = async () => (await sql`select datos->'logo_factura'->>'jpeg' as j, datos->>'hora_checkin' as h, datos->'formato_factura'->>'carta' as f from hot.config where empresa_id = (select empresa_id from hot.reservas where id = ${R4})`)[0];
+  await fijar({ hora_checkin: "15:00" }); await sql.unsafe(villa); { const o = await logoGuardado(); assertEquals([o.j, o.f], [null, null], "otro hotel no cambia"); }
+  await sql.begin(async (tx) => { const [h] = await tx`select h.id, h.nombre from hot.hoteles h join hot.reservas r on r.hotel_id = h.id where r.id = ${R4}`; await tx`alter table hot.hoteles disable trigger user`; await tx`update hot.hoteles set nombre = 'Hotel Villa Huehuet' where id = ${h.id}`; await tx.unsafe(villa); await tx.unsafe(villa); await tx`update hot.hoteles set nombre = ${h.nombre} where id = ${h.id}`; await tx`alter table hot.hoteles enable trigger user`; });
+  const g = await logoGuardado(); assert(g.j.length > 10000 && g.h === "15:00" && g.f === "H", "Villa Huehuet queda con su logo y sus ajustes"); assert((await baja("carta")).includes(atob(g.j)), "y sale en su factura");
+  const dir = Deno.env.get("MUESTRAS"); if (dir) for (const [n, f] of [["siempre", null], ["H", { carta: "H" }], ["C", { carta: "C", color: "#1D1D1F" }]] as const) { await fijar({ logo_factura: { jpeg: g.j }, ...(f ? { formato_factura: f } : {}) }); for (const t of ["carta", "ticket"]) await Deno.writeFile(`${dir}/${n}-${t}.pdf`, Uint8Array.from(await baja(t), (c) => c.charCodeAt(0))); }
+  await fijar({ logo_factura: { jpeg } }); 
+  await fijar({});
+});
 Deno.test("v661 · no show: la noche retenida del anticipo se factura como hospedaje; una cancelada no se factura", async () => {
   const rec = { tipoId: "CF" };
   const [ns] = await sql.begin(async (tx) => { await tx`select t.como('dueno@t.co')`;

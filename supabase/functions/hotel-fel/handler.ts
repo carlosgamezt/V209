@@ -5,7 +5,7 @@ import { AUTORIZACION_CICLO, CONFIRMACION_TEST, ErrorFelGt, ServicioFelGt, type 
 import type { ReceptorGt } from "./_fel/nuc_gt.ts";
 import { ErrorDigifact } from "./_fel/digifact_gt.ts";
 import { ivaIncluidoPdf, normalizarFormato, pdfDemo, type FormatoFactura, type FormatoPdf } from "./pdf_hotel.ts";
-import { logoDe } from "./marcas.ts";
+import { logoDe, logoSubido, type LogoPdf } from "./marcas.ts";
 import { AlmacenHotel, type Filas } from "./almacen.ts";
 import type { Canal } from "./entorno.ts";
 import type { Whatsapp } from "./whatsapp.ts";
@@ -131,16 +131,20 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps, prog
   const habilitado = "cliente" in canal && (canal.empresas.includes(ctx.empresa_id) || await enLista());
   const wa = d.whatsapp ? d.whatsapp() : { motivo: "WhatsApp no está habilitado en el servidor." };
   // impresión en hoja carta o ticket térmico (80/58 mm), igual que NEXA FEL: la genera NEXA con los datos GUARDADOS de la factura certificada (rótulo «PRUEBAS»)
-  let formatoMemo: Promise<Partial<FormatoFactura> | undefined> | null = null;
-  const formatoEmpresa = () => formatoMemo ??= (async (): Promise<Partial<FormatoFactura> | undefined> => {   // v727 · Gestión › Configuración › Formato de factura (hot.config.datos.formato_factura); sin él, el diseño de siempre. Un error al leerlo nunca impide la factura
-    try { const f = (await d.filas<{ f: unknown }>("select datos->'formato_factura' as f from hot.config where empresa_id = $1::uuid", [ctx.empresa_id]))[0]?.f; return f && typeof f === "object" ? normalizarFormato(f) : undefined; } catch { return undefined; }
+  // v727/v729 · Gestión › Configuración › Formato de factura: estilo (hot.config.datos.formato_factura) y logotipo que subió la empresa (logo_factura); sin ellos, el diseño y el logo de siempre. Un error al leerlos nunca impide la factura
+  let formatoMemo: Promise<{ estilo?: Partial<FormatoFactura>; logo?: LogoPdf }> | null = null;
+  const formatoEmpresa = () => formatoMemo ??= (async () => {
+    try {
+      const r = (await d.filas<{ f: unknown; l: unknown }>("select datos->'formato_factura' as f, datos->'logo_factura' as l from hot.config where empresa_id = $1::uuid", [ctx.empresa_id]))[0], logo = logoSubido(r?.l);
+      return { ...(r?.f && typeof r.f === "object" ? { estilo: normalizarFormato(r.f) } : {}), ...(logo ? { logo } : {}) };
+    } catch { return {}; }
   })();
   const pdfDe = async (doc: DocFila, fmt: FormatoPdf): Promise<Uint8Array> => {
     const em = (canal as Canal).emisor.emisor;
     const netos = doc.lineas.map((l) => centavos(l.cantidad, l.precioUnitario, l.descuento));
     const nombres = (await d.filas<{ hotel: string; empresa: string }>("select h.nombre as hotel, coalesce(e.nombre_comercial, '') || ' ' || coalesce(e.razon_social, '') as empresa from hot.hoteles h left join core.empresas e on e.id = h.empresa_id where h.id = $1::bigint", [ctx.hotel_id]))[0];
-    const logo = logoDe(nombres?.hotel ?? "", nombres?.empresa ?? "", em.establecimiento.nombre ?? "");
-    const estilo = await formatoEmpresa();
+    const { estilo, logo: subido } = await formatoEmpresa();
+    const logo = subido ?? logoDe(nombres?.hotel ?? "", nombres?.empresa ?? "", em.establecimiento.nombre ?? "");
     return pdfDemo({ ...(logo ? { logo } : {}), ...(estilo ? { estilo } : {}), formato: fmt, modo: "prueba", empresa: em.establecimiento.nombre || em.nombre, nit: em.nit, receptor: doc.receptor.nombre, receptorId: doc.receptor.tipoId === "CF" ? "CF" : `${doc.receptor.tipoId} ${doc.receptor.id}`,
       fecha: String(doc.fecha_certificacion ?? "").slice(0, 10).split("-").reverse().join("/") || "—", numeroBorrador: ctx.codigo || "—", estado: "Certificado en PRUEBAS (Digifact TEST)", serie: doc.serie, numero: doc.numero, autorizacion: doc.autorizacion,
       lineas: doc.lineas.map((l, i) => ({ descripcion: l.descripcion, cantidad: l.cantidad, precio: l.precioUnitario, neto: netos[i] })), subtotal: doc.total, descuento: "0", base: doc.total, iva: ivaIncluidoPdf(netos), total: doc.total });
@@ -154,7 +158,7 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps, prog
       const rec = await d.filas<{ n: string }>("select count(*)::text as n from hot.fel_envios where documento_id = $1::uuid and creado_en > now() - interval '1 minute'", [doc.id]);
       if (Number(rec[0]?.n ?? 0) >= 3) return { ok: false, status: 429, error: "Espera un minuto antes de volver a enviar." };
       const em = (canal as Canal).emisor.emisor;
-      const r = await wa.enviar({ telefono: tel, pdf: { nombre: `FACTURA-PRUEBAS-${doc.serie}-${doc.numero}.pdf`, contenido: await pdfDe(doc, (await formatoEmpresa())?.envio === "ticket" ? "ticket" : "carta") },
+      const r = await wa.enviar({ telefono: tel, pdf: { nombre: `FACTURA-PRUEBAS-${doc.serie}-${doc.numero}.pdf`, contenido: await pdfDe(doc, (await formatoEmpresa()).estilo?.envio === "ticket" ? "ticket" : "carta") },
         parametros: [doc.receptor.nombre, em.establecimiento.nombre || em.nombre, String(doc.serie), String(doc.numero), `Q${doc.total}`], leyenda: `Factura de pruebas ${doc.serie}-${doc.numero} por Q${doc.total}` });
       await d.filas("insert into hot.fel_envios (empresa_id, reserva_id, documento_id, telefono, estado, codigo, mensaje_id, automatico, actor_id) values ($1::uuid, $2::bigint, $3::uuid, $4::text, $5::text, $6::text, $7::text, $8::boolean, $9::uuid)",
         [ctx.empresa_id, reserva, doc.id, tel, r.estado, "codigo" in r ? r.codigo : null, "mensajeId" in r ? r.mensajeId : null, automatico, ctx.actor]);
