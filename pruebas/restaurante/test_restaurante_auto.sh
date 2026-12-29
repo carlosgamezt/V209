@@ -112,4 +112,13 @@ S -d nexa -At -f $F11 >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | h
 [ "$(Q -At -c "select count(*) from core.empresas where nombre_comercial in ('La Casa del Marisco','Restaurante Mayor')")" = 2 ] && [ "$(Q -At -c "select count(*) from res.productos p join core.empresas e on e.id = p.empresa_id where e.nombre_comercial = 'La Casa del Marisco'")" = 250 ] || fallo "repetir R11 duplicó"
 [ "$(Q -At -c "select count(*) from res.productos p join core.empresas e on e.id = p.empresa_id where e.nombre_comercial = 'Los Fratelli'")" = 1 ] || fallo "R11 tocó Los Fratelli"
 ok "R11: La Casa del Marisco actual pasa a Restaurante Mayor (mismo id, sin logo) y se crea una La Casa del Marisco nueva desde cero (solo el creador, 250 productos, mesas, logo, factura de pruebas); repetir no duplica"
+# --- R13: restaurante nuevo con factura de pruebas y WhatsApp; los existentes no cambian ---
+F13=$A/restaurante_r13_factura_por_defecto.sql; ANTES=$(Q -At -c "select md5(string_agg(empresa_id::text || datos::text, '|' order by empresa_id)) || (select count(*) from res.fel_habilitadas) from res.config")
+S -d nexa -At -f $F13 >/dev/null 2>$D/err.txt && S -d nexa -At -f $F13 >/dev/null 2>$D/err.txt || { grep -v NOTICE $D/err.txt | head -4; fallo "no se instala o no se repite R13"; }
+VIEJO=$(Q -At -c "select empresa_id from res.config where empresa_id not in (select empresa_id from res.fel_habilitadas) limit 1"); [ -z "$VIEJO" ] || Q -At -c "select res.provisionar_empresa('$VIEJO')" >/dev/null
+[ "$(Q -At -c "select md5(string_agg(empresa_id::text || datos::text, '|' order by empresa_id)) || (select count(*) from res.fel_habilitadas) from res.config")" = "$ANTES" ] || fallo "R13 cambió un restaurante existente"
+N13=77777777-7777-7777-7777-777777777777; Q -At -c "select res.provisionar_empresa('$N13')" >/dev/null
+[ "$(Q -At -c "select (datos->>'whatsapp') || '|' || (datos->>'propina') || '|' || (select count(*) from res.fel_habilitadas where empresa_id = '$N13') from res.config where empresa_id = '$N13'")" = "true|10|1" ] || fallo "R13: el restaurante nuevo debía nacer con factura y WhatsApp"
+S -d nexa -f restaurante/migraciones/R13_reversion.sql >/dev/null 2>$D/err.txt || fallo "reversión R13"
+ok "R13: un restaurante nuevo nace con factura de pruebas y WhatsApp automático; los existentes no cambian; repetible y reversible"
 echo "NEXA MESA AUTO OK"

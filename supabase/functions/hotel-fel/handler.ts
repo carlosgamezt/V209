@@ -47,7 +47,8 @@ function servicioDe(canal: Canal, d: Deps): ServicioFelGt {
   let s = servicios.get(canal);
   if (!s) {
     s = new ServicioFelGt({
-      clienteDe: (e) => (canal.empresas.includes(e) ? canal.cliente : null), emisorDe: (e) => (canal.empresas.includes(e) ? canal.emisor : null),
+      // la empresa ya se comprobó («habilitado») antes de llegar aquí: HOTEL_FEL_EMPRESA o hot.fel_habilitadas (H27)
+      clienteDe: () => canal.cliente, emisorDe: () => canal.emisor,
       almacen: new AlmacenHotel(d.filas),
       // HOTEL_FEL_TEST=habilitado ES la publicación del ciclo de pruebas autorizado por Carlos (como «CICLO-TEST» en FEL); apagarlo retira la autorización
       autorizaPrueba: () => AUTORIZACION_CICLO,
@@ -125,7 +126,9 @@ export async function manejar(auth: string | null, cuerpo: string, d: Deps, prog
   const leerDoc = async (parte: number | null = parteP) => { const ds = await leerDocs(); return (parte === null ? ds[ds.length - 1] : ds.find((x) => Number(x.parte ?? 1) === parte)) ?? null; };
   const facturadoCent = (ds: DocFila[]) => ds.filter((x) => x.enviado).reduce((a, x) => a + aCent(x.total), 0);
   const canal = await d.canal();
-  const habilitado = "cliente" in canal && canal.empresas.includes(ctx.empresa_id);
+  // H27: toda empresa con Hotel tiene la factura de PRUEBAS (hot.fel_habilitadas, se llena al activar el módulo); sin H27 aún, solo las de HOTEL_FEL_EMPRESA
+  const enLista = async () => { try { return (await d.filas("select 1 from hot.fel_habilitadas where empresa_id = $1::uuid", [ctx.empresa_id])).length > 0; } catch { return false; } };
+  const habilitado = "cliente" in canal && (canal.empresas.includes(ctx.empresa_id) || await enLista());
   const wa = d.whatsapp ? d.whatsapp() : { motivo: "WhatsApp no está habilitado en el servidor." };
   // impresión en hoja carta o ticket térmico (80/58 mm), igual que NEXA FEL: la genera NEXA con los datos GUARDADOS de la factura certificada (rótulo «PRUEBAS»)
   const pdfDe = async (doc: DocFila, fmt: FormatoPdf): Promise<Uint8Array> => {
