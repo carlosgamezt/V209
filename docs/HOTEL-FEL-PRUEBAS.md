@@ -11,7 +11,7 @@ Pedido de Carlos (3-dic-2026): usar en Hotel la misma API de Digifact que ya usa
 
 ## Límites conocidos
 - Emisor = el NIT de pruebas de Digifact que ya usa FEL (los datos del emisor salen de `FEL_DIGIFACT_TEST_EMISOR`), no el nombre de Hotel Del Río.
-- Solo IVA 12 % incluido (política de FEL). El impuesto de turismo (INGUAT 10 %) no está en el motor de FEL todavía.
+- Hospedaje: IVA 12 % y TURISMO HOSPEDAJE 10 % incluidos en el precio (v731; porcentaje en Gestión → Configuración). Consumos: solo IVA. NEXA FEL (la app aparte) todavía no certifica turismo.
 - Las credenciales de TEST se comparten con FEL (excepción a «no compartir claves entre proyectos», aceptada solo para pruebas; producción irá por NEXA FEL).
 - Los secretos de funciones de Supabase son de todo el proyecto (cualquier función de CORE podría leerlos).
 

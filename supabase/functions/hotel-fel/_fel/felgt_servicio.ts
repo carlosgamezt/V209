@@ -39,7 +39,7 @@ export interface DocumentoFel {
   origen?: FacturaGt["origen"]; motivoAjuste?: string; tipoRecibo?: string;
   /** Fecha de emisión ELEGIDA para el documento (AAAA-MM-DD, columna fecha_emision_prevista). Es la que viaja en Header.IssuedDateTime; la fecha de certificación la asigna el certificador. Ausente = hoy (documentos de antes de existir el selector). */
   fechaEmisionPrevista?: string;
-  lineas: { tipo: "Bien" | "Servicio"; descripcion: string; cantidad: string; precioUnitario: string; descuento: string; unidad?: string }[];
+  lineas: { tipo: "Bien" | "Servicio"; descripcion: string; cantidad: string; precioUnitario: string; descuento: string; unidad?: string; /** v731 · porcentaje de TURISMO HOSPEDAJE ya incluido en el precio de la línea («10»). Ausente = solo IVA. */ turismo?: string }[];
 }
 
 export type EstadoOpGt = "preparada" | "enviando" | "certificada" | "rechazada" | "desconocida" | "no_enviada";
@@ -215,6 +215,14 @@ export function ivaIncluidoGeneral(total: bigint, emisor: EmisorGt): ItemGt["imp
   if (emisor.afiliacionIva !== "GEN") throw new ErrorFelGt("VALIDACION", `Afiliación IVA «${emisor.afiliacionIva}» sin política de impuestos habilitada (solo GEN, pendiente de validación fiscal)`, [{ campo: "emisor.afiliacionIva", mensaje: "no soportada todavía" }]);
   const monto = (total * 12n + 56n) / 112n;
   return [{ codigoUnidadGravable: 1, nombre: "IVA", gravable: deMicro(total - monto), monto: deMicro(monto) }];
+}
+
+/** v731 · Hospedaje con IVA 12 % y TURISMO HOSPEDAJE incluidos en el precio que paga el huésped. El precio que se certifica lleva IVA pero NO turismo (así lo publica la SAT): el turismo se suma aparte
+ *  y el total de la línea queda EXACTAMENTE igual al cobrado. base = total / (1 + 12 % + turismo %). Importes en millonésimas. */
+export function desgloseTurismo(cantidad: bigint, precio: bigint, descuento: bigint, pct: bigint) {
+  const sin = (v: bigint) => (v * 112n * ESC + (112n * ESC + pct) / 2n) / (112n * ESC + pct);   // quita el turismo del precio con impuestos incluidos
+  const total = prod(cantidad, precio) - descuento, precioUnitario = sin(precio), desc = sin(descuento), conIva = prod(cantidad, precioUnitario) - desc, iva = (conIva * 12n + 56n) / 112n;
+  return { precioUnitario, descuento: desc, gravable: conIva - iva, iva, turismo: total - conIva, total };
 }
 
 /** GT no tiene horario de verano: UTC−6 fijo. */
@@ -784,6 +792,13 @@ export class ServicioFelGt {
       if (p === 0n) throw new ErrorFelGt("VALIDACION", `Línea ${i + 1}: el precio Q0.00 solo se acepta en la demostración simulada; no es válido para certificar`, [{ campo: `lineas[${i}].precioUnitario`, mensaje: "precio cero no admitido al certificar" }]);   // decisión de DEMO: no se extiende a la certificación real
       const total = prod(q, p) - dsc;
       if (total < 0n) throw new ErrorFelGt("VALIDACION", `Línea ${i + 1}: el descuento supera el importe`, [{ campo: `lineas[${i}].descuento`, mensaje: "supera el importe de la línea" }]);
+      if (l.turismo) {
+        const pct = aMicro(l.turismo); if (pct === null || pct <= 0n || pct > 50n * ESC) throw new ErrorFelGt("VALIDACION", `Línea ${i + 1}: porcentaje de turismo no válido`, [{ campo: `lineas[${i}].turismo`, mensaje: "mayor que 0 y hasta 50" }]);
+        politica(total, emisor);   // misma exigencia de afiliación (solo GEN)
+        const t = desgloseTurismo(q, p, dsc, pct), gravable = deMicro(t.gravable);
+        return { tipo: l.tipo, descripcion: l.descripcion, cantidad: l.cantidad, ...(l.unidad ? { unidad: l.unidad } : {}), precioUnitario: deMicro(t.precioUnitario), descuento: deMicro(t.descuento), totalItem: deMicro(t.total),
+          impuestos: [{ codigoUnidadGravable: 1, nombre: "IVA" as const, gravable, monto: deMicro(t.iva) }, { codigoUnidadGravable: 1, nombre: "TURISMO HOSPEDAJE" as const, gravable, monto: deMicro(t.turismo) }] };
+      }
       return { tipo: l.tipo, descripcion: l.descripcion, cantidad: l.cantidad, ...(l.unidad ? { unidad: l.unidad } : {}), precioUnitario: l.precioUnitario, descuento: l.descuento || "0", impuestos: politica(total, emisor), totalItem: deMicro(total) };
     });
     const tipo = (doc.tipoDte ?? "FACT") as FacturaGt["tipoDoc"];

@@ -21,7 +21,8 @@ export interface EmisorGt {
 }
 export interface ReceptorGt { tipoId: "NIT" | "CUI" | "CF"; id: string; nombre: string; direccion?: DireccionGt;
   /** Correo al que DIGIFACT envía la factura al certificar (nodo Buyer.Contact.EmailList). Solo si la persona lo pidió para ese documento; sin él el NUC es idéntico al de siempre. */ correo?: string }
-export interface ImpuestoItemGt { codigoUnidadGravable: number; nombre: "IVA"; gravable: string; monto: string }
+/** «TURISMO HOSPEDAJE» (v731, Hotel): impuesto que SUMA al total del ítem (no va incluido en el precio, a diferencia del IVA). */
+export interface ImpuestoItemGt { codigoUnidadGravable: number; nombre: "IVA" | "TURISMO HOSPEDAJE"; gravable: string; monto: string }
 export interface ItemGt {
   tipo: "Bien" | "Servicio"; descripcion: string; cantidad: string; unidad?: string; precioUnitario: string; descuento?: string;
   impuestos: ImpuestoItemGt[]; totalItem: string;
@@ -119,19 +120,21 @@ export function validarFactura(f: FacturaGt): ErrorNuc[] {
     }
     it.impuestos.forEach((x, k) => {
       const ci = `${c}.impuestos[${k}]`;
-      if (x.nombre !== "IVA") e.push({ campo: `${ci}.nombre`, mensaje: "solo IVA está habilitado por ahora" });
+      if (x.nombre !== "IVA" && x.nombre !== "TURISMO HOSPEDAJE") e.push({ campo: `${ci}.nombre`, mensaje: "solo IVA y TURISMO HOSPEDAJE están habilitados por ahora" });
       if (!Number.isInteger(x.codigoUnidadGravable) || x.codigoUnidadGravable < 1) e.push({ campo: `${ci}.codigoUnidadGravable`, mensaje: "entero positivo" });
       const g = aMicro(x.gravable), m = aMicro(x.monto);
       if (g === null) e.push({ campo: `${ci}.gravable`, mensaje: "decimal, hasta 6 decimales" });
       if (m === null) e.push({ campo: `${ci}.monto`, mensaje: "decimal, hasta 6 decimales" });
-      if (g !== null && m !== null && t !== null && x.nombre === "IVA" && g + m !== t && g + m !== t + 1n && g + m + 1n !== t) e.push({ campo: `${ci}`, mensaje: "monto gravable + IVA no suma el total del ítem (tolerancia: 1 millonésima)" });
+      const ti = t === null ? null : t - it.impuestos.filter((y) => y.nombre !== "IVA").reduce((a, y) => a + (aMicro(y.monto) ?? 0n), 0n);   // el IVA se comprueba sin los impuestos que suman aparte
+      if (g !== null && m !== null && ti !== null && x.nombre === "IVA" && g + m !== ti && g + m !== ti + 1n && g + m + 1n !== ti) e.push({ campo: `${ci}`, mensaje: "monto gravable + IVA no suma el total del ítem (tolerancia: 1 millonésima)" });
     });
   });
   return e;
 }
 /** El total de la factura es la suma de los totales de ítem (E031). Se calcula aquí solo como suma, nunca con reglas fiscales. */
 export function totalFactura(f: FacturaGt): string { return deMicro(f.items.reduce((a, it) => a + (aMicro(it.totalItem) ?? 0n), 0n)); }
-export function totalIva(f: FacturaGt): string { return deMicro(f.items.reduce((a, it) => a + it.impuestos.filter((x) => x.nombre === "IVA").reduce((b, x) => b + (aMicro(x.monto) ?? 0n), 0n), 0n)); }
+export function totalIva(f: FacturaGt): string { return totalImpuesto(f, "IVA"); }
+export function totalImpuesto(f: FacturaGt, nombre: ImpuestoItemGt["nombre"]): string { return deMicro(f.items.reduce((a, it) => a + it.impuestos.filter((x) => x.nombre === nombre).reduce((b, x) => b + (aMicro(x.monto) ?? 0n), 0n), 0n)); }
 
 const dir = (d: DireccionGt, paisObligatorio: boolean) => ({ Address: d.direccion, City: d.codigoPostal, District: d.municipio, State: d.departamento, ...(paisObligatorio || d.pais ? { Country: d.pais ?? "GT" } : {}) });
 const seisDec = (v: string) => deMicro(aMicro(v) ?? 0n);
@@ -179,7 +182,7 @@ export function construirNuc(f: FacturaGt): Record<string, unknown> {
       Taxes: { Tax: it.impuestos.map((x) => ({ Code: String(x.codigoUnidadGravable), Description: x.nombre, TaxableAmount: seisDec(x.gravable), Amount: seisDec(x.monto) })) },
       Totals: { TotalItem: seisDec(it.totalItem) },
     })),
-    Totals: { TotalTaxes: { TotalTax: [{ Description: "IVA", Amount: totalIva(f) }] }, GrandTotal: { InvoiceTotal: totalFactura(f) } },
+    Totals: { TotalTaxes: { TotalTax: [{ Description: "IVA", Amount: totalIva(f) }, ...(f.items.some((it) => it.impuestos.some((x) => x.nombre === "TURISMO HOSPEDAJE")) ? [{ Description: "TURISMO HOSPEDAJE", Amount: totalImpuesto(f, "TURISMO HOSPEDAJE") }] : [])] }, GrandTotal: { InvoiceTotal: totalFactura(f) } },
     // «AdditionalDocumentInfo» es OBLIGATORIO siempre (la API lo exige aunque el PDF no lo diga): Adenda mínima cuyo «Code» es nuestra referencia interna.
     AdditionalDocumentInfo: { AdditionalInfo: [...complementos(f), { Code: f.referenciaInterna, Type: "ADENDA", AditionalInfo: [{ Name: "VALIDAR_REFERENCIA_INTERNA", Data: null, Value: f.validarReferenciaInterna ? "VALIDAR" : "NO_VALIDAR" }, ...(f.tipoDoc === "RECI" ? [{ Name: "Tipo", Data: null, Value: f.tipoRecibo! }] : [])] }] },
   };

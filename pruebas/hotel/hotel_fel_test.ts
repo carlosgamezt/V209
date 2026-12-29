@@ -16,14 +16,14 @@ const H1 = Number((await sql`select id from hot.hoteles order by id limit 1`)[0]
 const reservas = (await sql`select id::int from hot.reservas order by id`).map((r) => Number(r.id));
 
 // ---------- Digifact TEST simulado (mismas rutas y formas que usa el cliente de FEL)
-const sim = { nuc: 0, formato: "", getdoc: 0, login: 0, caido: false, certificados: new Map<string, { aut: string; serie: string; numero: string }>(), pendientes: new Map<string, { aut: string; serie: string; numero: string }>() };
+const sim = { ultimo: null as any, rechazaTurismo: false, nuc: 0, formato: "", getdoc: 0, login: 0, caido: false, certificados: new Map<string, { aut: string; serie: string; numero: string }>(), pendientes: new Map<string, { aut: string; serie: string; numero: string }>() };
 const b64 = (s: string) => btoa(s);
 const fetchFalso: typeof fetch = async (input, init) => {
   const u = new URL(String(input)); const body = init?.body ? String(init.body) : "";
   const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
   if (u.pathname.endsWith("/login/get_token")) { sim.login++; const j = JSON.parse(body); if (j.Password !== CLAVE) return json({ message: "no" }, 401); return json({ token: "eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4In0.firma" }); }
   if (u.pathname.endsWith("/v2/transform/nuc_json")) {
-    sim.nuc++; sim.formato = u.searchParams.get("FORMAT") ?? ""; const nuc = JSON.parse(body); const ref = String(JSON.stringify(nuc).match(/[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0] ?? "");
+    sim.nuc++; sim.formato = u.searchParams.get("FORMAT") ?? ""; const nuc = JSON.parse(body); sim.ultimo = nuc; if (sim.rechazaTurismo && body.includes("TURISMO HOSPEDAJE")) return json({ code: 2, message: "Impuesto no permitido para el emisor" }, 400); const ref = String(JSON.stringify(nuc).match(/[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0] ?? "");
     const aut = crypto.randomUUID().toUpperCase(), serie = "A1B2C3D4", numero = String(1000 + sim.nuc);
     if (sim.caido) { sim.pendientes.set(ref.toUpperCase(), { aut, serie, numero }); return new Response("caído", { status: 503 }); }   // Digifact SÍ lo certificó, pero la respuesta se perdió
     sim.certificados.set(ref.toUpperCase(), { aut, serie, numero });
@@ -316,11 +316,76 @@ Deno.test("v661 · no show: la noche retenida del anticipo se factura como hospe
   r = await llamar("caja@t.co", { accion: "emitir", reserva: cn.id, receptor: rec, todoPagado: true, confirmacion: "CERTIFICAR-TEST" });
   assertEquals(r.status, 409, "una reservación cancelada no se factura");
 });
+// ---------- v731 · TURISMO HOSPEDAJE en el hospedaje (Carlos, 29-dic-2026: «para que se vea real la prueba»)
+const estadia = async (dia: number, noches: number, total: number, consumos: [string, number][], pagado: number) => {
+  let id = 0;
+  await sql.begin(async (tx) => { await tx`select t.como('dueno@t.co')`;
+    id = (await tx`insert into hot.reservas (empresa_id, hotel_id, huesped_id, habitacion_id, primera_noche, ultima_noche, adultos, total_hospedaje, estado) select empresa_id, hotel_id, huesped_id, habitacion_id, current_date + ${dia}::int, current_date + ${dia + noches - 1}::int, 1, ${total}, 'confirmada' from hot.reservas where id = ${R1} returning id::int`)[0].id;
+  });
+  await sql.begin(async (tx) => { await tx`alter table hot.reservas disable trigger user`; await tx`update hot.reservas set estado = 'en_casa' where id = ${id}`; await tx`alter table hot.reservas enable trigger user`; });
+  await sql.begin(async (tx) => { await tx`select t.como('dueno@t.co')`;
+    for (const [c, m] of consumos) await tx`insert into hot.consumos (empresa_id, reserva_id, concepto, monto) select empresa_id, id, ${c}, ${m} from hot.reservas where id = ${id}`;
+    if (pagado) await tx`insert into hot.movimientos (empresa_id, hotel_id, caja_id, reserva_id, tipo, metodo, monto, concepto) select empresa_id, hotel_id, (select id from hot.cajas where cerrada_en is null limit 1), id, 'pago', 'Efectivo', ${pagado}, 'Pago' from hot.reservas where id = ${id}`; });
+  return id;
+};
+const emitirT = (id: number, x: Record<string, unknown> = {}) => llamar("dueno@t.co", { accion: "emitir", reserva: id, receptor: { tipoId: "CF" }, confirmacion: "CERTIFICAR-TEST", ...x });
+const taxes = (i: number) => sim.ultimo.Items[i].Taxes.Tax.map((x: any) => `${x.Code}|${x.Description}|${x.TaxableAmount}|${x.Amount}`);
+const textoPdf = async (id: number, tipo: string, parte = 1) => atob((await llamar("dueno@t.co", { accion: "descargar", reserva: id, parte, tipo })).json.base64);
+T("v731 · hospedaje con IVA y turismo: mismas cifras que una factura real de Q500, total exacto y consumos solo con IVA", async () => {
+  const id = await estadia(200, 2, 500, [["Restaurante", 112]], 612);
+  const r = await emitirT(id); assertEquals([r.status, r.json.operacion?.estado, r.json.documento?.total], [200, "certificada", "612.00"], JSON.stringify(r.json));
+  const [a, b] = sim.ultimo.Items;
+  assertEquals([a.Qty, a.Price, a.Totals.TotalItem], ["1.000000", "459.016393", "500.000000"]);
+  assertEquals(taxes(0), ["1|IVA|409.836065|49.180328", "1|TURISMO HOSPEDAJE|409.836065|40.983607"]);
+  assertEquals([b.Price, b.Totals.TotalItem, ...taxes(1)], ["112.000000", "112.000000", "1|IVA|100.000000|12.000000"], "el consumo no lleva turismo");
+  assertEquals(sim.ultimo.Totals, { TotalTaxes: { TotalTax: [{ Description: "IVA", Amount: "61.180328" }, { Description: "TURISMO HOSPEDAJE", Amount: "40.983607" }] }, GrandTotal: { InvoiceTotal: "612.000000" } });
+  for (const t of ["carta", "ticket", "ticket58"]) { const p = await textoPdf(id, t); for (const x of ["459.02", "500.00", "61.18", "40.98", "612.00", "509.84"]) assert(p.includes(x), `${t}: falta ${x}`); assert(/Turismo hospedaje/i.test(p), t); }
+  const dir = Deno.env.get("MUESTRAS");
+  if (dir) {
+    const jpeg = (await Deno.readTextFile(new URL("../../supabase/auto/hotel_logo_villa_huehuet.sql", import.meta.url))).match(/\/9j\/[A-Za-z0-9+/=]+/)![0];
+    for (const [n, x] of [["simple", {}], ["H", { logo_factura: { jpeg }, formato_factura: { carta: "H", ticket: "1" } }]] as const) {
+      await sql`insert into hot.config (empresa_id, datos) values (${e1}::uuid, ${sql.json(x as never)}::jsonb) on conflict (empresa_id) do update set datos = excluded.datos`;
+      for (const t of ["carta", "mediacarta", "ticket"]) await Deno.writeFile(`${dir}/turismo-${n}-${t}.pdf`, Uint8Array.from(await textoPdf(id, t), (c) => c.charCodeAt(0)));
+    }
+    await sql`update hot.config set datos = '{}'::jsonb where empresa_id = ${e1}::uuid`;
+  }
+});
+T("v731 · pagos por partes: el turismo cubre el hospedaje completo y nunca más que eso; los consumos van aparte", async () => {
+  const id = await estadia(210, 2, 500, [["Lavandería", 100]], 250);
+  let r = await emitirT(id, { todoPagado: true, concepto: "Hospedaje 1 noche" }); assertEquals(r.json.documento?.total, "250.00"); assertEquals([sim.ultimo.Items.length, taxes(0).length], [1, 2]);
+  r = await emitirT(id); assertEquals([r.json.operacion?.estado, r.json.documento?.total], ["certificada", "350.00"], JSON.stringify(r.json));
+  assertEquals(sim.ultimo.Items.map((i: any) => [i.Description.split(" · ")[0], i.Totals.TotalItem, i.Taxes.Tax.length]), [["Hospedaje pendiente", "250.000000", 2], ["Consumos de la estadía", "100.000000", 1]]);
+  await sql.begin(async (tx) => { await tx`select t.como('dueno@t.co')`; await tx`insert into hot.consumos (empresa_id, reserva_id, concepto, monto) select empresa_id, id, 'Bar', 50 from hot.reservas where id = ${id}`; });
+  r = await emitirT(id); assertEquals([r.json.documento?.total, taxes(0).length], ["50.00", 1], "ya facturado el hospedaje, lo demás no lleva turismo");
+});
+T("v731 · revisar y certificar (dos pasos) acepta la marca de turismo; con turismo 0 % el envío es el de siempre", async () => {
+  let id = await estadia(220, 1, 366, [], 0);
+  const p = await llamar("dueno@t.co", { accion: "preparar", reserva: id, receptor: { tipoId: "CF" } }); const o = p.json.preparacion;
+  const c = await llamar("dueno@t.co", { accion: "certificar", reserva: id, operacionId: o.operacionId, referencia: o.referencia, huellaEmisor: o.huellaEmisor, confirmacion: "CERTIFICAR-TEST" });
+  assertEquals([c.status, c.json.operacion?.estado], [200, "certificada"], JSON.stringify(c.json)); assertEquals(taxes(0), ["1|IVA|300.000000|36.000000", "1|TURISMO HOSPEDAJE|300.000000|30.000000"]);
+  await sql.begin(async (tx) => { await tx`select t.como('dueno@t.co')`; await tx`insert into hot.politicas (empresa_id, hotel_id, turismo) select empresa_id, id, 0 from hot.hoteles where id = ${H1} on conflict (hotel_id) do update set turismo = 0`; });
+  id = await estadia(230, 1, 480, [], 0); await emitirT(id);
+  assertEquals([sim.ultimo.Items[0].Price, ...taxes(0)], ["480.000000", "1|IVA|428.571429|51.428571"]); assertEquals(sim.ultimo.Totals.TotalTaxes.TotalTax.length, 1); assert(!/Turismo/i.test(await textoPdf(id, "carta")));
+  await sql`update hot.politicas set turismo = 10 where hotel_id = ${H1}`;
+});
+T("v731 · si el certificador rechaza el turismo: un solo intento más, solo con IVA, con aviso; y en dos pasos se vuelve a revisar", async () => {
+  sim.rechazaTurismo = true; let n = sim.nuc;
+  try {
+    let id = await estadia(240, 1, 500, [], 0); const r = await emitirT(id);
+    assertEquals([r.json.operacion?.estado, r.json.documento?.total, sim.nuc - n, taxes(0).length], ["certificada", "500.00", 2, 1], JSON.stringify(r.json));
+    assert(/solo con IVA.*Impuesto no permitido/.test(r.json.avisoTurismo)); assert(!/Turismo/i.test(await textoPdf(id, "carta")), "lo impreso es lo certificado");
+    assertEquals((await sql`select detalle->>'soloIva' as s from hot.fel_bitacora where evento = 'hotel.turismo_rechazado'`).map((x) => x.s), ["true"]);
+    id = await estadia(250, 1, 500, [], 0); const dos = async () => { const p = (await llamar("dueno@t.co", { accion: "preparar", reserva: id, receptor: { tipoId: "CF" } })).json.preparacion; return await llamar("dueno@t.co", { accion: "certificar", reserva: id, operacionId: p.operacionId, referencia: p.referencia, huellaEmisor: p.huellaEmisor, confirmacion: "CERTIFICAR-TEST" }); };
+    assertEquals((await dos()).json.operacion?.estado, "rechazada"); assertEquals((await dos()).json.operacion?.estado, "certificada");
+    // caído (resultado incierto): nunca se reenvía
+    id = await estadia(260, 1, 500, [], 0); sim.rechazaTurismo = false; sim.caido = true; n = sim.nuc; const x = await emitirT(id); assertEquals([x.json.operacion?.estado, sim.nuc - n], ["desconocida", 1]);
+  } finally { sim.rechazaTurismo = false; sim.caido = false; }
+});
 T("la bitácora queda escrita y ninguna respuesta ni registro contiene la contraseña", async () => {
   const n = await sql`select count(*)::int as n, bool_or(detalle::text like ${"%" + CLAVE + "%"}) as fuga from hot.fel_bitacora`;
   assert(n[0].n >= 6); assertEquals(n[0].fuga, false); assert(!todas.includes(CLAVE));
   const ops = await sql`select estado, count(*)::int n from hot.fel_operaciones group by 1 order by 1`;
-  assertEquals(ops.filter((o) => o.estado === "certificada").reduce((a, o) => a + o.n, 0), 8);   // 3 de las reservas de una factura + 3 de la estadía que paga por noches (H20) + 1 del no show (v661) + 1 con WhatsApp (v640)
+  assertEquals(ops.filter((o) => o.estado === "certificada").reduce((a, o) => a + o.n, 0), 16);   // 8 de v731 (turismo) + 3 de las reservas de una factura + 3 de la estadía que paga por noches (H20) + 1 del no show (v661) + 1 con WhatsApp (v640)
   await sql.end();
 });
 

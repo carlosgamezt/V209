@@ -2,6 +2,7 @@
 // Autenticación: cabecera x-cron-secret comprobada en la base (public.nexa_cron_check, igual que recordatorios-de-nexa); la función no lee ni registra el secreto.
 // Certifica con el mismo código y los mismos secretos de hotel-fel (Digifact TEST y WhatsApp «Nexa FEL»); quién certifica y qué lo decide PostgreSQL (hot.fel_programada_contexto).
 // v727/v729: el PDF que manda por WhatsApp sale con el «Formato de factura» y el logotipo de la empresa (hotel-fel/handler.ts).
+// v731: el hospedaje se certifica con IVA y TURISMO HOSPEDAJE (hotel-fel/turismo.ts).
 import postgres from "npm:postgres@3.4.5";
 import type { Deps } from "../hotel-fel/handler.ts";
 import { canalDesdeEntorno, type Canal } from "../hotel-fel/entorno.ts";
