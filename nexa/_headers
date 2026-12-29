@@ -54,3 +54,6 @@
 
 /whatsapp-monitor.html
   Cache-Control: no-cache
+
+/velocidad.html
+  Cache-Control: no-cache
