@@ -10,6 +10,7 @@ h=cambia(h,'<script src="config.js"></script><script src="supabase.js"></script>
 h=cambia(h,"if(!history.pushState||!window.__NXB)return;","return;")       # sin historial: es un marco dentro de otra página
 h=cambia(h,"async function verNexa(cb){","async function verNexa(cb){return;")  # sin version.json
 h=cambia(h,"${facWaOn()&&!S.demo?`<div class=\"fac-wa-c\">","${facWaOn()?`<div class=\"fac-wa-c\">") # en producción sí sale
+h=cambia(h,'<script src="apple/tema.js',"<script>try{localStorage.length}catch(_){const m={};Object.defineProperty(window,'localStorage',{value:{getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]}}})}</script>"+'<script src="apple/tema.js') # el visor puede no dejar guardar
 h=re.sub(r'<link rel="(icon|apple-touch-icon)"[^>]*>','',h)
 for n in('antes','despues'):
     x=h.replace('</body>','<link rel="stylesheet" href="comun.css"><script src="comun.js"></script>'+('<link rel="stylesheet" href="despues.css">' if n=='despues' else '')+f'<script src="{n}.js"></script></body>')

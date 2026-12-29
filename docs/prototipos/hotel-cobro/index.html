@@ -62,7 +62,7 @@ iframe{border:0;display:block;transform-origin:0 0;position:absolute;left:0;top:
 const $=i=>document.getElementById(i),est={caso:'bien',vista:'cel',tema:'claro',lado:'despues'},L=['antes','despues'],listo={},cola={};
 const fr=l=>$(l).querySelector('iframe'),di=(l,m)=>fr(l).contentWindow.postMessage(m,'*'),angosto=matchMedia('(max-width:760px)');
 function mide(){const uno=est.vista==='pc'||angosto.matches;document.body.classList.toggle('uno',uno);document.body.classList.toggle('pc',est.vista==='pc');const[w,h]=est.vista==='pc'?[1240,780]:[390,800];
-  for(const l of L){$(l).classList.toggle('fuera',uno&&est.lado!==l);const m=$(l).querySelector('.marco'),k=m.clientWidth/w,f=fr(l);f.style.width=w+'px';f.style.height=h+'px';f.style.transform=`scale(${k})`;m.style.height=h*k+'px'}}
+  for(const l of L){$(l).classList.toggle('fuera',uno&&est.lado!==l);const m=$(l).querySelector('.marco'),k=m.clientWidth/w,f=fr(l);f.style.width=w+'px';f.style.height=h+'px';f.style.transform=`scale(${k})`;m.style.height=h*k+'px';f.style.borderRadius=(est.vista==='pc'?14:28)/k+'px'}}
 let sigue=false;/* en el teléfono se ve primero el antes y luego el después */
 const ver=l=>{est.lado=l;document.querySelectorAll('#cual button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===l));mide()};
 const rot=(l,t,c='')=>{const s=$(l).querySelector('.tit span');s.textContent=t;s.className=c};
