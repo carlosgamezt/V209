@@ -13,7 +13,7 @@ export interface DatosPdf { empresa: string; nit: string; receptor: string; rece
   formato?: FormatoPdf; modo?: ModoPdf; impuestos?: string; total?: string;
   /** Hotel: logo en el encabezado (JPEG, tamaño en píxeles para la proporción). */ logo?: { jpeg: Uint8Array; w: number; h: number };
   /** Formato de factura de la empresa (Ajustes › Formato de factura, guardado en config.datos.formato_factura). Con él, un documento certificado sale con el estilo elegido (pdf_estilos.ts); sin él, el diseño de siempre. */ estilo?: Partial<FormatoFactura>;
-  /** Solo vista de demostración o prueba: IVA 12 % INCLUIDO en el precio (estimado, misma política que el documento enviado a Digifact). Si falta, se indica que los impuestos están pendientes. */ iva?: { gravable: string; iva: string; total: string };
+  /** Solo vista de demostración o prueba: IVA 12 % INCLUIDO en el precio (estimado, misma política que el documento enviado a Digifact). Si falta, se indica que los impuestos están pendientes. */ iva?: { gravable: string; iva: string; total: string; /** v731 · TURISMO HOSPEDAJE certificado (solo Hotel) */ turismo?: string };
   /** Marca de anulación: «anulado» (hecho confirmado, definitivo) o «solicitada» (pendiente de conciliar). `fechaAnulacion` ya viene formateada dd/mm/aaaa. */
   anulacion?: "anulado" | "solicitada"; fechaAnulacion?: string;
   /** Tipo de documento (catálogo central). Sin él se rotula «Factura» como siempre. `enPruebas`: el tipo se puede elaborar y ver, pero NO se certifica todavía. */
@@ -154,7 +154,7 @@ function carta(d: DatosPdf, modo: ModoPdf, sim: boolean, dim: { w: number; h: nu
   t += 8; c.push(L(40, 555, t - 12));
   c.push(T(380, t + 4, "Subtotal", 10), TD(555, t + 4, q(d.subtotal), 10), T(380, t + 20, "Descuentos", 10), TD(555, t + 20, q(d.descuento), 10));
   if (oficial) c.push(T(380, t + 38, "Impuestos", 10), TD(555, t + 38, q(d.impuestos ?? "0"), 10), T(380, t + 56, "Total", 11, true), TD(555, t + 56, q(d.total!), 11, true));
-  else if (d.iva) c.push(T(380, t + 38, "Base gravable", 10), TD(555, t + 38, q(d.iva.gravable), 10), T(380, t + 54, "IVA 12 % (incluido)", 10), TD(555, t + 54, q(d.iva.iva), 10), T(380, t + 72, "TOTAL", 11, true), TD(555, t + 72, q(d.iva.total), 11, true), T(48, t + 92, modo === "prueba" ? "Importes de una factura certificada en el ambiente de PRUEBAS." : "IVA 12 % incluido en el precio (estimado). El importe definitivo lo fija el certificador.", 8.5, false, 0.35), T(48, t + 104, modo === "prueba" ? "Este documento NO tiene valor fiscal." : "Este documento NO es una factura ni un DTE.", 8.5, false, 0.35));
+  else if (d.iva) c.push(T(380, t + 38, "Base gravable", 10), TD(555, t + 38, q(d.iva.gravable), 10), T(380, t + 54, "IVA 12 % (incluido)", 10), TD(555, t + 54, q(d.iva.iva), 10), ...(d.iva.turismo ? [T(380, t + 70, "Turismo hospedaje", 10), TD(555, t + 70, q(d.iva.turismo), 10)] : []), T(380, t + (d.iva.turismo ? 88 : 72), "TOTAL", 11, true), TD(555, t + (d.iva.turismo ? 88 : 72), q(d.iva.total), 11, true), T(48, t + 92, modo === "prueba" ? "Importes de una factura certificada en el ambiente de PRUEBAS." : "IVA 12 % incluido en el precio (estimado). El importe definitivo lo fija el certificador.", 8.5, false, 0.35), T(48, t + 104, modo === "prueba" ? "Este documento NO tiene valor fiscal." : "Este documento NO es una factura ni un DTE.", 8.5, false, 0.35));
   else c.push(T(380, t + 38, "Base imponible", 11, true), TD(555, t + 38, q(d.base), 11, true), T(48, t + 64, "Impuestos y total: pendientes (régimen fiscal sin verificar). Este documento NO es una factura ni un DTE.", 8.5, false, 0.35));
   const textoPie = modo === "simulado" ? "Generado por NEXA Hotel en modo demostración. Sin firma electrónica, sin autorización de SAT, sin certificador. No lo uses como comprobante." : "Representación generada por NEXA Hotel de un documento certificado en el ambiente de PRUEBAS. Sin valor fiscal. El PDF original del certificador se descarga desde el panel de Digifact.";
   const pie: Cmd[] = oficial ? [] : envolver(textoPie, 100).map((x, k) => (h: number) => T(48, h - 64 + k * 11, x, 8, false, 0.45)(h));
@@ -195,7 +195,7 @@ function ticket(d: DatosPdf, modo: ModoPdf, sim: boolean, W: number): Uint8Array
   t += 0; c.push(L(M, X2, t, 0.6)); t += 10;
   const fila = (et: string, v: string, neg = false) => { c.push(T(M, t + 9, et, neg ? 9 : 8, neg), TD(X2, t + 9, v, neg ? 9 : 8, neg)); t += neg ? 15 : 12; };
   fila("Subtotal", q(d.subtotal)); fila("Descuentos", q(d.descuento));
-  if (oficial) { fila("Impuestos", q(d.impuestos ?? "0")); fila("Total", q(d.total!), true); } else if (d.iva) { fila("Base gravable", q(d.iva.gravable)); fila("IVA 12 % (incluido)", q(d.iva.iva)); fila("TOTAL", q(d.iva.total), true); } else fila("Base imponible", q(d.base), true);
+  if (oficial) { fila("Impuestos", q(d.impuestos ?? "0")); fila("Total", q(d.total!), true); } else if (d.iva) { fila("Base gravable", q(d.iva.gravable)); fila("IVA 12 % (incluido)", q(d.iva.iva)); if (d.iva.turismo) fila("Turismo hospedaje", q(d.iva.turismo)); fila("TOTAL", q(d.iva.total), true); } else fila("Base imponible", q(d.base), true);
   t += 4;
   if (!oficial) { lineas(d.iva ? (modo === "prueba" ? "Importes de una factura certificada en el ambiente de PRUEBAS." : "IVA 12 % incluido en el precio (estimado). El importe definitivo lo fija el certificador.") : "Impuestos y total: pendientes (régimen fiscal sin verificar).", S(50), 7, false, 0.35, 9); lineas("NO es una factura ni un DTE.", S(50), 7, false, 0.35, 9); t += 2;
     lineas(modo === "simulado" ? "Generado por NEXA Hotel en modo demostración. Sin firma electrónica, sin autorización de SAT, sin certificador. No lo uses como comprobante." : "Representación generada por NEXA de un documento certificado en PRUEBAS. Sin valor fiscal. El PDF original está en el panel de Digifact.", S(54), 6.5, false, 0.45, 8);
@@ -220,10 +220,10 @@ export function ivaIncluidoPdf(netos: string[]): { gravable: string; iva: string
 
 /** Documento certificado en PRUEBAS con el estilo de la empresa: los mismos importes de siempre (IVA 12 % incluido, por línea) pasados al motor de estilos de NEXA FEL. */
 function conEstilo(d: DatosPdf, f: FormatoPdf): Uint8Array {
-  const iva = d.iva ?? ivaIncluidoPdf(d.lineas.map((l) => l.neto)), fecha = (d.fecha || "").split("/").reverse().join("-");
+  const iva: NonNullable<DatosPdf["iva"]> = d.iva ?? ivaIncluidoPdf(d.lineas.map((l) => l.neto)), fecha = (d.fecha || "").split("/").reverse().join("-");
   return pdfEstilo({ empresa: d.empresa, nit: d.nit, receptor: d.receptor, receptorId: d.receptorId, fecha: d.fecha, numeroBorrador: d.numeroBorrador, estado: d.estado, serie: d.serie, numero: d.numero, autorizacion: d.autorizacion,
     lineas: d.lineas, subtotal: d.subtotal, descuento: d.descuento, base: d.base, formato: f, modo: "prueba", estilo: d.estilo ?? {}, ...(d.logo ? { logo: d.logo.jpeg } : {}),
-    fiscal: { impuestos: [{ nombre: "IVA", monto: iva.iva }], total: iva.total, frases: [] },
+    fiscal: { impuestos: [{ nombre: "IVA", monto: iva.iva }, ...(iva.turismo ? [{ nombre: "TURISMO HOSPEDAJE", monto: iva.turismo }] : [])], total: iva.total, frases: [] },
     xml: { comercial: d.empresa, establecimiento: "1", direccion: "", receptorDireccion: "", fechaEmision: /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : "", moneda: "GTQ" },
     certificador: { nombre: "Digifact (ambiente de PRUEBAS)", nit: "", fecha: "" },
     ...(d.anulacion ? { anulacion: d.anulacion, fechaAnulacion: d.fechaAnulacion } : {}), ...(d.tipo ? { tipo: d.tipo } : {}) });
