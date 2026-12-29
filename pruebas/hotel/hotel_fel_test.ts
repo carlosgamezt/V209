@@ -65,7 +65,14 @@ T("estado: habilitado para la empresa de pruebas, con la cuenta de la reserva", 
   const r = anota(await llamar("dueno@t.co", { accion: "estado", reserva: R1 })) as { status: number; json: any };
   assertEquals(r.status, 200); assert(r.json.habilitado); assertEquals(r.json.documento, null); assertEquals(r.json.reserva.lineas.length, 2); assertEquals(Number(r.json.reserva.cargos), 1525);
 });
-T("otra empresa: no habilitado (las credenciales de TEST son de UNA empresa)", async () => {
+T("H27: al activar Hotel la empresa queda con factura aunque no esté en HOTEL_FEL_EMPRESA, y consulta clientes", async () => {
+  assertEquals(Number((await sql`select count(*) from hot.fel_habilitadas where empresa_id = ${e1}::uuid`)[0].count), 1);
+  const d = deps(crypto.randomUUID());
+  assert((await llamar("dueno@t.co", { accion: "estado", reserva: R1 }, d)).json.habilitado);
+  assertEquals((await llamar("caja@t.co", { accion: "nit", reserva: R1, nit: "1234567" }, d)).json.nombre, "CLIENTE DE PRUEBA, S.A.");
+  await sql`delete from hot.fel_habilitadas where empresa_id = ${e1}::uuid`;   // las pruebas siguientes comprueban la lista de HOTEL_FEL_EMPRESA
+});
+T("otra empresa: no habilitado (ni en HOTEL_FEL_EMPRESA ni en hot.fel_habilitadas)", async () => {
   const r = await llamar("dueno@t.co", { accion: "estado", reserva: R1 }, deps(crypto.randomUUID()));
   assertEquals(r.status, 200); assertEquals(r.json.habilitado, false);
   assertEquals((await llamar("dueno@t.co", { accion: "preparar", reserva: R1, receptor: { tipoId: "CF" } }, deps(crypto.randomUUID()))).status, 409);
