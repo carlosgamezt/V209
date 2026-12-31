@@ -1,0 +1,10 @@
+const _en=entrar;entrar=function(){_en();S.cuenta=D.cuentas.find(c=>c.etiqueta==='M2').id;S.cat='Platos fuertes';go('comanda');
+  const n=document.querySelector('.aviso');avisa('listo')};
+addEventListener('message',e=>{if(e.data&&e.data.que==='anular'){if(LADO==='despues'){document.body.classList.add('ped');render()}else{const l=document.querySelector('[data-void]');l&&l.scrollIntoView({block:'center'})}}});
+const dd=LADO==='despues';
+GUION.agregar=async()=>{di('Agrega 3 pepianes y unas hilachas');for(let i=0;i<3;i++)await toca('.prods [data-add]','Pepián');await toca('.prods [data-add]','Hilachas');
+  if(dd){di('Era uno menos: se corrige ahí mismo');await toca('.prods [data-menos]');di('El pedido se abre abajo');if(vis('[data-pedo]'))await toca('[data-pedo]');di('Quita las hilachas por error…');const l=D.lineas.find(x=>x.cuenta_id===S.cuenta&&x.estado==='nuevo'&&x.nombre==='Hilachas');await toca(`[data-del="${l.id}"]`);await espera(500);di('…y las recupera con un toque');await toca('[data-deshacer]')}
+  else{di('Para corregir hay que bajar al pedido');const L=n=>D.lineas.find(x=>x.cuenta_id===S.cuenta&&x.estado==='nuevo'&&x.nombre===n);await toca(`[data-qm="${L('Pepián de pollo').id}"]`);di('Quita las hilachas por error…');await toca(`[data-del="${L('Hilachas').id}"]`);await espera(500);di('…y hay que volver a subir a buscarlas');await toca('.prods [data-add]','Hilachas')}};
+GUION.anular=async()=>{const l=D.lineas.find(x=>x.cuenta_id===S.cuenta&&x.nombre==='Churrasco chapín');
+  if(dd){if(vis('[data-pedo]')&&!document.body.classList.contains('ped'))await toca('[data-pedo]');di('Toca Anular');await toca(`[data-void="${l.id}"]`);di('Elige el motivo');await toca('.g-mot button','Error del mesero');di('Suelta antes: no pasa nada');await confirma(.45);await espera(500);di('Completa el gesto: anulado');await confirma()}
+  else{di('Toca Anular');await toca(`[data-void="${l.id}"]`);await espera(700);di('Un toque más y se anula, con el motivo que venía puesto');await toca('[data-vok]')}};

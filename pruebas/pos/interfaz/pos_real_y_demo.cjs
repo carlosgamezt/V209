@@ -97,7 +97,9 @@ const srv=iniciar();const BD=(t,u='dueno@t.co')=>{const r=srv.consulta(u,t);if(r
   await p.click('.rangos [data-act=miClave]');await p.fill('#fClave [name=c1]','1234');await p.fill('#fClave [name=c2]','1234');await p.click('#fClave [type=submit]');await p.waitForTimeout(300);ok((await p.textContent('#dErr')).includes('repetidos o seguidos'),'la clave 1234 se rechaza por fácil');
   await p.fill('#fClave [name=c1]','2580');await p.fill('#fClave [name=c2]','2580');await p.click('#fClave [type=submit]');await p.waitForTimeout(400);
   ok(BD("select json_build_array((select count(*) from pos.claves))")[0]===1,'clave de autorización del encargado guardada (cifrada)');
-  await p.click('tr[data-venta]:has-text("Consumidor final")');await p.click('dialog [data-act=anular]');await p.fill('#fAnular [name=m]','Prueba de anulación');await p.click('#fAnular [type=submit]');await p.waitForTimeout(500);
+  await p.click('tr[data-venta]:has-text("Consumidor final")');await p.click('dialog [data-act=anular]');ok(await p.getAttribute('#fAnular [data-gesto]','aria-disabled')==='true','v737: anular pide el motivo antes de dejar confirmar');await p.fill('#fAnular [name=m]','Prueba de anulación');
+  await p.locator('#fAnular [data-gesto]').click();await p.waitForTimeout(300);ok(await p.isVisible('#fAnular')&&BD("select json_build_array((select count(*) from pos.ventas where estado='anulada'))")[0]===0,'v737: un toque corto no anula');
+  await p.locator('#fAnular [data-gesto]').click({delay:1250});await p.waitForTimeout(500);
   ok(BD("select json_build_array((select count(*) from pos.ventas where estado='anulada'))")[0]===1,'venta anulada con motivo desde la pantalla');
   await p.click('#bell');await p.waitForTimeout(300);ok(await p.locator('.notif .ni').count()>=1,'la campana muestra avisos (inventario bajo el mínimo)');await p.click('.notif [data-leido] >> nth=0');await p.waitForTimeout(300);
   ok(BD("select json_build_array((select count(*) from pos.avisos_leidos))")[0]===1,'marcar un aviso como leído queda guardado por persona');

@@ -1,0 +1,3 @@
+/* v737 · el fondo de las ventanas de Restaurantes salía gris claro en oscuro */
+html[data-tema=oscuro] .ov{background:rgba(0,0,0,.6)!important}
+html[data-tema=oscuro] .ped-f{background:rgba(0,0,0,.6)!important}

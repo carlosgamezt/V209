@@ -215,6 +215,16 @@ body.cpt .res .it{padding:7px 12px}
 @media(max-width:820px){body.cpt main{padding-top:10px}body.cpt .top{margin-bottom:6px;gap:6px}body.cpt .top [data-nxv]:not(:empty){margin-bottom:2px}body.cpt .top h1{font-size:17px}body.cpt .top .sub{font-size:12px}body.cpt .top{flex-wrap:nowrap}body.cpt .top select{max-width:34vw;padding:6px 26px 6px 8px;font-size:14px}body.cpt .bell{width:38px;height:38px}body.cpt .turno .btn{padding:6px 10px}.scanst>span:not(:first-child){display:none}}
 @media(min-width:821px){.ayuda-btn{display:none}}
 </style>
+<style>
+/* v737 · lista de búsqueda con − n + que se queda abierta (los colores --nxg-* vienen de apple/nx-gesto.js) */
+.res .it{grid-template-columns:minmax(0,1fr) auto auto;padding:4px 10px 4px 0!important;cursor:default}
+.res .toda{border:0;background:none;text-align:left;padding:7px 0 7px 12px;min-height:52px;color:inherit;font:inherit}.res .toda:active{transform:none!important}
+.res .nxp{min-width:40px}.res .nxp.con{min-width:112px}
+.res .cie{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 6px 4px 14px;font-size:13px;color:var(--nxg-tx2)}.res .cie button{min-height:44px;padding:0 12px;border:0;background:none;color:var(--nxg-azul)!important;font-weight:600;font-size:15px}
+.cnt button{width:42px;height:42px}
+@media(max-width:820px){.nxt{bottom:150px}
+ dialog:has(.nxg){width:100vw;max-width:100vw;margin:auto 0 0;border-radius:22px 22px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}}
+</style>
 <link rel="stylesheet" href="apple/nexa-apple-fijo.css?v=1">
 </head><body>
 <div class="app" id="app" hidden>
@@ -234,7 +244,7 @@ body.cpt .res .it{padding:7px 12px}
 <div id="capa"></div>
 <dialog id="dlg"></dialog>
 <div id="imp" aria-hidden="true"></div>
-<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=704"></script><script src="apple/nx-volver.js?v=717"></script><script src="apple/nx-actualizar.js?v=717"></script><script src="apple/nx-tel.js?v=663"></script>
+<script src="config.js"></script><script src="supabase.js"></script><script src="apple/nx-empresas.js?v=704"></script><script src="apple/nx-volver.js?v=717"></script><script src="apple/nx-actualizar.js?v=717"></script><script src="apple/nx-gesto.js?v=737"></script><script src="apple/nx-tel.js?v=663"></script>
 <script>
 /* NEXA POS · interfaz del módulo local de CORE (esquema pos: P00 catálogo e inventario, P01 ventas y crédito, P02 avisos). Misma sesión de NEXA.
    Toda la autorización la hace el servidor (RLS, disparadores y funciones SECURITY INVOKER); la pantalla solo refleja los permisos del rol.
@@ -612,7 +622,12 @@ function formDevolver(v,d){abrir(`<form id="fDevolver" data-id="${v.id}"><h2>Dev
   <div class="rest" style="background:var(--prib)" id="devTot"><span>Se devuelve</span><span class="money">${Q(0)}</span></div>
   <div class="row"><label><span class="lab">Se devuelve en</span><select name="metodo">${MET.map(m=>`<option>${m}</option>`).join('')}</select></label></div>
   <span class="lab">Motivo</span><input name="m" maxlength="200" required placeholder="Ej.: producto dañado">${claveCampo()}${pie('Registrar devolución')}</form>`)}
-function formAnular(v){abrir(`<form id="fAnular" data-id="${v.id}"><h2>Anular ${esc(v.numero)}</h2><p class="gl">La venta queda anulada (no se borra) y el inventario regresa.${puede('ventas.anular')?'':' Necesita la clave del encargado.'}</p><span class="lab">Motivo</span><input name="m" maxlength="200" required placeholder="Ej.: se cobró dos veces">${claveCampo()}${pie('Anular venta')}</form>`);const s=dlg.querySelector('#fAnular [type=submit]');if(s)s.className='btn mal'}
+function formAnular(v){abrir(`<form id="fAnular" data-id="${v.id}"><h2>Anular ${esc(v.numero)}</h2><p class="gl">La venta queda anulada (no se borra) y el inventario regresa.${puede('ventas.anular')?'':' Necesita la clave del encargado.'}</p><span class="lab">Motivo</span><input name="m" maxlength="200" required placeholder="O escribe otro motivo" style="margin-top:10px">${claveCampo()}<p class="err" id="dErr" role="alert"></p></form>`);
+  /* v737 · motivo a un toque y se confirma manteniendo presionado (Enter no envía) */
+  const f=$('#fAnular'),m=f.querySelector('[name=m]'),h=document.createElement('div');m.insertAdjacentHTML('beforebegin',NXG.chips(['Se cobró dos veces','Producto equivocado','El cliente se arrepintió']));f.append(h);
+  const g=f.gesto=NXG.gesto(h,{verbo:'anular la venta',hecho:'Anulando…',falta:()=>m.value.trim().length<3?'Elige o escribe el motivo':f.checkValidity()?'':'Falta la clave del encargado',ok:()=>{if(f.isConnected&&dlg.open)f.requestSubmit()}});
+  h.insertAdjacentHTML('beforeend','<button type="button" class="nxg-sale" data-act="cerrar">No anular</button>');const marca=()=>{NXG.marca(f,m.value);g.base()};
+  f.addEventListener('input',marca);f.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')e.preventDefault()});f.querySelector('.nxg-mot').onclick=e=>{const b=e.target.closest('button');if(b){m.value=b.textContent;marca()}}}
 let CNT={};
 function formConteo(){CNT={};abrir(`<form id="fConteo"><h2>Conteo físico</h2><p class="gl">Escribe lo que contaste en el estante. Solo se ajustan los productos que llenes; la diferencia queda en el kárdex con el motivo.</p><input id="cntQ" type="search" placeholder="Buscar producto o código" aria-label="Buscar"><div class="scroll" style="max-height:46vh;margin-top:8px"><table><thead><tr><th>Producto</th><th>Sistema</th><th>Contado</th></tr></thead><tbody id="cntT">${filasConteo('')}</tbody></table></div>
   <span class="lab">Motivo</span><input name="m" maxlength="200" required value="Conteo físico ${fC(HOY)}">${pie('Ajustar inventario')}</form>`)}
@@ -631,9 +646,16 @@ function codigoDe(txt){let t=arreglaLector(String(txt||'').trim());if(!t)return'
   if(/^https?:\/\//i.test(t)){try{const u=new URL(t),q=u.searchParams;t=q.get('c')||q.get('codigo')||q.get('sku')||q.get('gtin')||u.pathname.split('/').filter(Boolean).pop()||t}catch(_){}}
   return t.replace(/^(NEXA|POS|SKU)[:\-]/i,'').trim()}
 function buscar(q){q=q.trim().toLowerCase();if(!q)return[];const w=q.split(/\s+/);return D().productos.filter(p=>p.activo&&w.every(x=>p.nombre.toLowerCase().includes(x)||p.codigo.toLowerCase().includes(x))).slice(0,12)}
-function pintaResultados(){const r=$('#res');if(!r)return;const m=S.q.match(/^\s*\d+(?:[.,]\d+)?\s*\*\s*(.*)$/),q=m?m[1]:S.q;if(!q.trim()||q.trim().length<2){r.innerHTML='';return}
-  const L=buscar(q);S.sel=Math.min(S.sel,Math.max(L.length-1,0));
-  r.innerHTML=`<div class="res" role="listbox">${L.map((p,i)=>{const e=exDe(p.id);return `<button class="it${i===S.sel?' sel':''}" data-add="${p.id}" data-limpiar="1" role="option"><span><b>${esc(p.nombre)}</b><div class="gl">${esc(p.codigo)} · ${(()=>{const c=S.cart.find(x=>x.id===p.id),r=r2(e.existencia-(c?c.q:0));return r+(c?' quedan (ya hay '+c.q+' en la venta)':' en existencia')+(e.minimo>0&&r<=e.minimo?' · bajo mínimo':'')})()}</div></span><span class="money" style="font-weight:600">${Q(p.precio)}</span><span class="tag t-pri">Agregar</span></button>`}).join('')||`<div class="vacio">Sin coincidencias para «${esc(q)}».${puede('catalogo.gestionar')?' <a href="#" data-act="crearCodigo" style="color:var(--pri)">Crear producto</a>':''}</div>`}</div>`}
+/* v737 · la lista se queda abierta con − n + en cada producto; lo próximo que se escriba o escanee reemplaza la búsqueda */
+let antesP={};
+function pintaResultados(){const r=$('#res');if(!r)return;const m=S.q.match(/^\s*\d+(?:[.,]\d+)?\s*\*\s*(.*)$/),q=m?m[1]:S.q;if(!q.trim()||q.trim().length<2){r.innerHTML='';antesP={};return}
+  const L=buscar(q),ah={};S.sel=Math.min(S.sel,Math.max(L.length-1,0));
+  r.innerHTML=`<div class="res">${L.map((p,i)=>{const c=S.cart.find(x=>x.id===p.id),n=c?c.q:0,e=exDe(p.id),hay=r2(e.existencia-n);ah[p.id]=n;return `<div class="it${i===S.sel?' sel':''}" data-p="${p.id}"><button type="button" class="toda" data-add="${p.id}"><b>${esc(p.nombre)}</b><div class="gl"${hay<0?' style="color:var(--bad)"':''}>${esc(p.codigo)} · ${n?'Quedan':'Hay'} ${hay}${e.minimo>0&&hay<=e.minimo?' · bajo mínimo':''}</div></button><span class="money" style="font-weight:600">${Q(p.precio)}</span>${NXG.paso(n,`data-dec="${p.id}"`,`data-add="${p.id}"`,esc(p.nombre))}</div>`}).join('')||`<div class="vacio">Sin coincidencias para «${esc(q)}».${puede('catalogo.gestionar')?' <a href="#" data-act="crearCodigo" style="color:var(--pri)">Crear producto</a>':''}</div>`}${L.length?'<div class="cie"><span>Puedes agregar varios</span><button type="button" data-act="cierraRes">Listo</button></div>':''}</div>`;
+  for(const id in ah)if(id in antesP)NXG.pasoAnima(r.querySelector(`[data-p="${id}"] .nxp`),antesP[id],ah[id]);antesP=ah}
+const marcaQ=()=>{const i=$('#q');if(i&&document.activeElement===i&&S.q&&S.qLista)i.select()};
+/* quitar de la venta y poder deshacerlo: «Deshacer» devuelve solo lo quitado, sin pisar lo que se haya agregado después */
+function quitaVenta(ls,txt,fila){NXG.recoge(fila,()=>{const ids=ls.map(l=>l.id),orden=S.cart.map(l=>l.id);S.cart=S.cart.filter(l=>!ids.includes(l.id));if(ids.includes(S.ult))S.ult=null;render();
+  NXG.tira(txt,()=>{ls.forEach(l=>{const y=S.cart.find(x=>x.id===l.id);if(y)y.q=r2(y.q+l.q);else{const pos=orden.slice(0,orden.indexOf(l.id)).filter(id=>S.cart.some(x=>x.id===id)).pop();S.cart.splice(pos===undefined?0:S.cart.findIndex(x=>x.id===pos)+1,0,l)}});render()})})}
 let audio=null;function pitido(bien){try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=bien?1320:330;g.gain.value=.06;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+(bien?.08:.25))}catch(_){}}
 function agregar(id,q){q=r2(q||1);const l=S.cart.find(x=>x.id===id);if(l){l.q=r2(l.q+q);S.cart=S.cart.filter(x=>x!==l).concat(l)}else S.cart.push({id,q});S.ult=id}
 function escanear(txt){const m=String(txt).match(/^\s*(\d+(?:[.,]\d+)?)\s*\*\s*(.*)$/),cant=m?Number(m[1].replace(',','.')):1,raw=m?m[2]:txt,cod=codigoDe(raw);if(!cod)return false;
@@ -691,7 +713,7 @@ async function finCobro(f){const b=f.querySelector('[type=submit]');b.disabled=t
   try{const j=await API().vender({p_tienda:S.tienda,p_lineas:S.cart.map(l=>({producto_id:l.id,cantidad:l.q,descuento:l.d||0})),p_pagos:pagosJSON(),p_cliente:S.cli,p_plazo:resto>0?Number(($('#plz')||{}).value)||null:null,p_nota:null});
     const cl=S.cli?D().clientes.find(x=>x.id===S.cli):null,lineas=S.cart.map(l=>({descripcion:prod(l.id).nombre,cantidad:l.q,descuento:l.d||0,subtotal:subDe(l)}));
     S.ultTicket={venta_id:j.venta_id,numero:j.numero,fecha:new Date().toISOString(),nombre:cl?cl.nombre:(nom||'Consumidor final'),nit:cl?cl.nit:nit,lineas,pagos:pagosJSON(),total:Number(j.total),cambio:Number(j.cambio),a_credito:Number(j.a_credito),tel:(cl&&cl.telefono)||''};
-    aplicarVenta(j);S.cart=[];S.cli=null;S.fnit='';S.fnom='';S.ffac=false;S.ffacAuto=null;cerrar();render();
+    aplicarVenta(j);S.cart=[];S.q='';S.qLista=false;NXG.cierraTira();S.cli=null;S.fnit='';S.fnom='';S.ffac=false;S.ffacAuto=null;cerrar();render();
     abrir(`<h2>Venta ${esc(j.numero)} registrada</h2><div class="tot big"><span>Total</span><span class="money">${Q(j.total)}</span></div>${Number(j.cambio)>0?`<div class="rest vuelto" style="background:var(--okb)"><span>Cambio</span><span class="money">${Q(j.cambio)}</span></div>`:''}${Number(j.a_credito)>0?`<div class="rest" style="background:var(--prib)"><span>${esc(j.credito)} a crédito · vence ${fC(j.vence)}</span><span class="money">${Q(j.a_credito)}</span></div>`:''}${j.aviso?`<p class="gl" style="color:var(--warn)">${esc(j.aviso)} (quedó anotado).</p>`:''}
       <div id="felbox" data-v="${j.venta_id}"></div><div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn" data-act="imprimir">Imprimir ${fac?'ticket':'recibo'}</button>${!fac&&felOn()?`<button class="btn" data-act="felEmitir" data-v="${j.venta_id}" data-nit="${esc(nit)}" data-nom="${esc(nom)}">Emitir factura</button>`:''}<button class="btn pri" data-act="cerrar">Nueva venta</button></div>`);
     if(fac)felEmitir(j.venta_id,receptorDe(nit,nom))}
@@ -752,9 +774,11 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tab
   const d=el.dataset;if(el.tagName==='A')e.preventDefault();
   if(el.id==='bell'){if(!$('#capa').innerHTML)await traer('av');return verAvisos()}
   if(d.tab){S.tab=d.tab;S.q='';$('#capa').innerHTML='';render();$('main').scrollTop=0;const t=S.tab;await refrescar();if(S.tab===t)render();return}
-  if(d.add){agregar(Number(d.add),1);if(d.limpiar){S.q='';S.sel=0;pitido(true)}render();return}
-  if(d.dec){const l=S.cart.find(x=>x.id===Number(d.dec));if(l){l.q=r2(l.q-1);if(l.q<=0)S.cart=S.cart.filter(x=>x!==l)}render();return}
-  if(d.quitar){S.cart=S.cart.filter(x=>x.id!==Number(d.quitar));render();return}
+  /* v737 · con + la línea ya no salta de lugar (el segundo toque caía en otro producto); al tocar en la lista, la búsqueda sigue abierta */
+  if(d.add){const id=Number(d.add),l=S.cart.find(x=>x.id===id),enLista=!!el.closest('#res');if(l){l.q=r2(l.q+1);S.ult=id}else agregar(id,1);if(enLista){S.qLista=true;pitido(true)}render();enfocar();return marcaQ()}
+  if(d.dec){const id=Number(d.dec),l=S.cart.find(x=>x.id===id),enLista=!!el.closest('#res');if(!l)return;if(enLista)S.qLista=true;if(l.q<=1&&!enLista)return quitaVenta([{...l}],`${prod(id).nombre} quitado`,el.closest('.ln'));
+    l.q=r2(l.q-1);if(l.q<=0)S.cart=S.cart.filter(x=>x!==l);render();enfocar();return marcaQ()}
+  if(d.quitar){const l=S.cart.find(x=>x.id===Number(d.quitar));return l&&quitaVenta([{...l}],`${prod(l.id).nombre} quitado`,el.closest('.ln'))}
   if(d.invf){S.invF=d.invf;render();return}
   if(d.cob){$('#pCob').value=d.cob;document.querySelectorAll('[data-cob]').forEach(b=>b.classList.toggle('on',b===el));return}
   if(d.px){PAY.splice(Number(d.px),1);return dlg.querySelector('#fAbono')?pintaAbono():(ajustarPrimera(),pintaCobro())}
@@ -783,7 +807,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tab
     case'ayuda':return toast('Escribe 3* antes de escanear para sumar 3. Enter con la búsqueda vacía abre el cobro.');
     case'abrirCaja':return abrir(vistaAbrir());
     case'cierre':return cierre();
-    case'espera':{if(!S.cart.length)return;const L=esperas();L.push({t:new Date().toISOString(),cart:S.cart,total:total()});guardaEsperas(L);S.cart=[];S.ult=null;render();return toast('Venta en espera. Tócala arriba para seguir.')}
+    case'espera':{if(!S.cart.length)return;const L=esperas();L.push({t:new Date().toISOString(),cart:S.cart,total:total()});guardaEsperas(L);S.cart=[];S.ult=null;S.q='';S.qLista=false;NXG.cierraTira();render();return toast('Venta en espera. Tócala arriba para seguir.')}
     case'imprimir':{if(!d.v)return S.ultTicket&&imprimir(S.ultTicket);const x=S.detV;if(!x)return;const v=x.v,f=FELB[v.id]&&FELB[v.id].k==='ok'?FELB[v.id].doc:null;return imprimir({numero:v.numero,fecha:v.creado_en,nombre:v.nombre_cliente,nit:v.nit,lineas:x.d.lineas,pagos:x.d.pagos,total:v.total,cambio:v.cambio,a_credito:v.a_credito,fel:f})}
     case'felEmitir':{const id=Number(d.v);if(!$('#felbox'))return;$('#felbox').dataset.v=id;el.remove();return felEmitir(id,d.nit!=null?receptorDe(d.nit,d.nom):null)}
     case'felPdf':{el.disabled=true;try{pdfAbrir(await API().fel({accion:'descargar',venta:Number(d.v),tipo:d.k}))}catch(x){toast(msgErr(x))}el.disabled=false;return}
@@ -794,7 +818,8 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tab
     case'conteo':return formConteo();
     case'cerrar':return cerrar();
     case'cobrar':return S.cart.length?cobrar():null;
-    case'vaciar':S.cart=[];S.ult=null;return render();
+    case'cierraRes':S.q='';S.sel=0;S.qLista=false;render();return enfocar();
+    case'vaciar':return S.cart.length?quitaVenta(S.cart.map(l=>({...l})),`Venta vaciada: ${S.cart.length} ${S.cart.length===1?'producto':'productos'}`):null;
     case'camara':return camara();
     case'simular':return escanear(d.cod);
     case'teclado':S.tecl=!S.tecl;render();return $('#q').focus();
@@ -814,7 +839,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-tab
   }});
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(t.name==='codigo'&&t.closest('#fProducto')){avisoDup();return}
-  if(t.id==='q'){S.q=t.value;S.sel=0;$('#avScan').innerHTML='';return pintaResultados()}
+  if(t.id==='q'){S.q=t.value;S.sel=0;S.qLista=false;$('#avScan').innerHTML='';return pintaResultados()}
   if(t.id==='iq'){S.iq=t.value;$('#invTabla').innerHTML=tablaInv();return}
   if(t.id==='q2'){S.q=t.value;const p=t.selectionStart;render();const n=$('#q2');n.focus();try{n.setSelectionRange(p,p)}catch(_){}return}
   if(d.pv!==undefined){const i=Number(d.pv);PAY[i].v=t.value;if(i===0)PAY[0].auto=false;if(dlg.querySelector('#fCobro')){if(i>0)ajustarPrimera();return pintaCobro()}return null}
@@ -838,12 +863,12 @@ document.addEventListener('change',async e=>{const t=e.target,d=t.dataset;
   if(t.id==='rDesde'||t.id==='rHasta'){const a=$('#rDesde').value,b=$('#rHasta').value;if(!a||!b||b<a||dif(a,b)>366)return toast('Elige un rango de hasta un año (desde antes que hasta).');S.rango={k:'',a,b};render();await traer('rep');if(S.tab==='ventas')render();return}});
 document.addEventListener('keydown',e=>{const t=e.target;
   if(t.id==='q'){const L=()=>[...document.querySelectorAll('#res .it')];
-    if(e.key==='Enter'){e.preventDefault();if(!S.q.trim()){if(S.cart.length)cobrar();return}escanear(S.q);return}
+    if(e.key==='Enter'){e.preventDefault();if(!S.q.trim()||S.qLista){S.qLista=false;if(S.q){S.q='';render();enfocar()}if(S.cart.length)cobrar();return}escanear(S.q);return}
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){const n=L().length;if(!n)return;e.preventDefault();S.sel=(S.sel+(e.key==='ArrowDown'?1:-1)+n)%n;pintaResultados();return}
     if(e.key==='Escape'){S.q='';t.value='';pintaResultados();return}return}
   /* el lector escribe aunque el foco esté en otro lado: lo llevamos a la caja de escaneo */
-  if(S.tab==='vender'&&!dlg.open&&e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!t.closest('input,select,textarea')){const q=$('#q');if(q)q.focus()}});
-document.addEventListener('focusin',e=>{if(e.target.id==='q'){const b=$('#scanBox');if(b)b.classList.remove('fuera');const s=$('#scanEst');if(s&&/En pausa/.test(s.textContent))s.textContent='Lector listo'}});
+  if(S.tab==='vender'&&!dlg.open&&e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!t.closest('input,select,textarea')){const q=$('#q');if(q){q.focus();marcaQ()}}});
+document.addEventListener('focusin',e=>{if(e.target.id==='q'){setTimeout(marcaQ);const b=$('#scanBox');if(b)b.classList.remove('fuera');const s=$('#scanEst');if(s&&/En pausa/.test(s.textContent))s.textContent='Lector listo'}});
 document.addEventListener('focusout',e=>{if(e.target.id==='q')setTimeout(()=>{if(document.activeElement&&document.activeElement.id==='q')return;const b=$('#scanBox');if(b)b.classList.add('fuera');const s=$('#scanEst');if(s)s.textContent='En pausa: toca la caja para seguir escaneando'},0)});
 document.addEventListener('submit',async e=>{const f=e.target;e.preventDefault();const b=f.querySelector('[type=submit]')||f.querySelector('button:not([type=button])');
   const run=async(fn,ok)=>{if(b)b.disabled=true;try{await fn();if(ok)toast(ok);return true}catch(x){if(b)b.disabled=false;dErr(x);if(f.id==='fAjustes')$('#ajErr').textContent=msgErr(x);return false}};
@@ -851,7 +876,7 @@ document.addEventListener('submit',async e=>{const f=e.target;e.preventDefault()
   if(f.id==='fCobro')return finCobro(f);
   if(f.id==='fAbono'){if(await run(()=>API().abonar(S.abono,pagosJSON()).then(j=>{S.ultAbono=j}))){const cc=D().creditos.find(x=>x.id===S.abono);if(cc){cc.saldo=Number(S.ultAbono.saldo);cc.estado=S.ultAbono.estado}cerrar();render();toast(`Abono ${S.ultAbono.recibo||''} de ${Q(S.ultAbono.monto)} registrado. Saldo ${Q(S.ultAbono.saldo)}.`)}return}
   const conClave=async(fn,ok)=>run(async()=>{const j=await fn();if(j&&j.ok===false)throw new Error(j.error)},ok);
-  if(f.id==='fAnular'){if(await conClave(()=>API().anularConClave(Number(f.dataset.id),String(F.get('m')||'').trim(),String(F.get('clave')||'')),'Venta anulada; el inventario se devolvió.')){cerrar();olvidar('inv','cr','rep');await traer('vs',true);render()}return}
+  if(f.id==='fAnular'){if(await conClave(()=>API().anularConClave(Number(f.dataset.id),String(F.get('m')||'').trim(),String(F.get('clave')||'')),'Venta anulada; el inventario se devolvió.')){cerrar();olvidar('inv','cr','rep');await traer('vs',true);render()}else if(f.gesto)f.gesto.arma();return}
   if(f.id==='fDevolver'){const ls=[...f.querySelectorAll('[data-dl]')].map(i=>({linea_id:Number(i.dataset.dl),cantidad:r2(String(i.value).replace(',','.'))})).filter(x=>x.cantidad>0);if(!ls.length)return dErr('POS_: escribe cuántos devuelve de al menos un producto');
     if(await conClave(()=>API().devolver(Number(f.dataset.id),ls,String(F.get('m')||'').trim(),String(F.get('clave')||''),F.get('metodo')),'Devolución registrada; el inventario regresó.')){cerrar();olvidar('inv','rep');await traer('vs',true);render()}return}
   if(f.id==='fTurno'){const fo=numOrNull(F.get('fondo'));if(!(fo>=0))return dErr('POS_: escribe el fondo (0 si no hay)');if(await run(async()=>{D().turno=await API().abrirTurno(S.tienda,fo);(S.cache||(S.cache={}))['tr:'+S.tienda]=Date.now()},'Caja abierta. ¡Buenas ventas!')){cerrar();olvidar('tu');render()}return}

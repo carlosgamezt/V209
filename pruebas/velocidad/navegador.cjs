@@ -20,7 +20,7 @@ const vel=p=>p.evaluate(()=>{const o=JSON.parse(localStorage.getItem('nx_vel')||
   /* 1. sucursal en celular */
   let p=await abrir(b,port,SUC,true);let d=await vel(p);
   ok(d&&Object.keys(d.m).some(k=>k.startsWith('abrir|c|')),'sucursal en celular: anota «Abrir la app» ('+(d?Object.keys(d.m).join(', '):'nada')+')');
-  ok(d&&d.v==='v735','guarda la versión v735');
+  {const V=/APP_VER='(v\d+)'/.exec(require('fs').readFileSync(require('path').join(__dirname,'../../nexa/index.html'),'utf8'))[1];ok(d&&d.v===V,'guarda la versión '+V)}
   await p.evaluate(()=>navTo('plans'));await p.waitForTimeout(600);
   await p.evaluate(()=>{const x=db.plans[0];if(x)open_(x.id)});await p.waitForTimeout(600);d=await vel(p);
   ok(d&&Object.keys(d.m).some(k=>k.startsWith('plans|'))&&Object.keys(d.m).some(k=>k.startsWith('plan|')),'anota Planes y Detalle del plan');

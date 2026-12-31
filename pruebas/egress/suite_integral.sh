@@ -18,6 +18,7 @@ run guardado_parcial node parcial_test.cjs --root $R --out $T/p.json $X --caps "
 run informe_enviado node informe_enviado_test.cjs --root $R
 run evidencias_region node evidencias_region_test.cjs --root $R
 run arqueo_ctrlp node arqueo_ctrlp_test.cjs
+run gesto_mantener node ../gesto/gesto_test.cjs
 run region_selector node ../rutas/region_test.cjs
 run borrador_publicado node ../sistegua/borrador_test.cjs
 run nuevo_plan node ../sistegua/nuevo_plan_test.cjs
