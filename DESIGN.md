@@ -186,6 +186,7 @@ Modelo: Historial de Restaurantes v623 (`table.xg`).
 
 - Fondo oscurecido `rgba(0,0,0,.4)`; hoja `--nx-tarjeta`, radio 20, ancho 620 px (amplia 820), padding 20, sombra `0 20px 60px rgba(0,0,0,.3)`.
 - **Hoja de cobro (v733, Hotel):** en teléfono sale desde abajo (radio 22 arriba, asa, se baja con el dedo) y en PC al centro (460 px). El botón final dice la acción exacta («Cobrar Q X») o qué falta. El resultado aparece en la misma hoja con pasos, y lo que tarda sigue en segundo plano con un aviso en píldora abajo; los errores no se van solos. Clases `.c2`, `.c2-pil` de `apple/hotel.css`.
+- **Quitar y eliminar (v737, `apple/nx-gesto.js`):** lo recuperable se quita de una vez y sale «Deshacer» 6 s (`NXG.tira`); lo irreversible (anular, eliminar) pide motivo sin ninguno elegido y **mantener presionado 1 s** (`NXG.gesto`, o `NXG.hoja` con la ventana completa). Nunca `confirm()`/`prompt()` del navegador para eliminar. Cantidades: − n + en el mismo lugar del ＋ (`NXG.paso`).
 - Encabezado: título 20 px + cerrar. Pie pegado abajo con botones que se reparten el ancho.
 - Aviso (toast): píldora negra `#1d1d1f` con letra blanca 14 px 600, abajo al centro (encima de la barra inferior); en oscuro se invierte.
 
