@@ -502,10 +502,22 @@ const REAL={
   return m.length+c.length+l.length+k.length+p.length+g.length>0},
 /* Realtime (estándar §6 «sin sondeo si hay Realtime»): un canal con una suscripción por tabla, filtrada por empresa; la RLS decide qué filas llegan a cada quien.
     Si el canal cae: una sola resincronización incremental al volver y, mientras tanto, respaldo cada 30 s solo con la pestaña visible. */
- escuchar(){if(this.ch)return;const kds=puede('cocina.operar')||puede('barra.operar'),ver=puede('salon.ver')||puede('comanda.tomar')||puede('caja.cobrar');
+ escuchar(){if(this.ch)return;if(D.config&&D.config.tiempo_real==='broadcast')return this.escucharB();const kds=puede('cocina.operar')||puede('barra.operar'),ver=puede('salon.ver')||puede('comanda.tomar')||puede('caja.cobrar');
   const tablas=['lineas','comandas','productos'].concat(ver?['mesas','cuentas']:[]);let ch=S.sb.channel('mesa-'+S.emp);
   tablas.forEach(t=>{ch=ch.on('postgres_changes',{event:'*',schema:'res',table:t,filter:'empresa_id=eq.'+S.emp},ev=>this.evento(t,ev))});
   this.ch=ch.subscribe(st=>{if(st==='SUBSCRIBED'){const caido=RT.caido;RT.ok=true;RT.caido=false;if(caido)resync()}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){RT.ok=false;RT.caido=true}})},
+ /* C4 · Broadcast desde la base (interruptor por restaurante: config.datos.tiempo_real = 'broadcast'). Un canal privado por público
+    (carta, mesas, sala, comandas, cocina, barra); la base solo avisa cuando algo cambia y la regla del canal decide quién lo recibe.
+    El aviso trae la fila como hoy Postgres Changes: se aplica igual (evento). Sin la revisión constante del registro de cambios en el servidor. */
+ escucharB(){const P=puede,e=S.emp,tops=[];
+  if(P('salon.ver')||P('comanda.tomar')||P('cocina.operar')||P('barra.operar')||P('caja.cobrar')||P('carta.gestionar'))tops.push('carta');
+  if(P('salon.ver')||P('comanda.tomar')||P('caja.cobrar')||P('carta.gestionar'))tops.push('mesas');
+  if(P('salon.ver')||P('comanda.tomar')||P('caja.cobrar')||P('reportes.ver'))tops.push('sala');
+  if(P('salon.ver')||P('comanda.tomar'))tops.push('comandas');if(P('cocina.operar'))tops.push('cocina');if(P('barra.operar'))tops.push('barra');
+  const vivos=new Set(),grupo={multi:[]};this.ch=grupo;
+  const fijar=async()=>{try{const r=await S.sb.auth.getSession();const t=r&&r.data&&r.data.session&&r.data.session.access_token;if(t&&S.sb.realtime&&S.sb.realtime.setAuth)await S.sb.realtime.setAuth(t)}catch(_){}};
+  fijar().then(()=>{if(this.ch!==grupo)return;tops.forEach(k=>{const ch=S.sb.channel('res:'+e+':'+k,{config:{private:true}}).on('broadcast',{event:'cambio'},m=>{const p=m&&m.payload;if(!p||!p.t)return;this.evento(p.t,p.e==='DELETE'?{eventType:'DELETE',old:p.r||{}}:{eventType:p.e,new:p.r||{}})});
+   grupo.multi.push(ch);ch.subscribe(st=>{if(this.ch!==grupo)return;if(st==='SUBSCRIBED'){vivos.add(k);if(vivos.size===tops.length){const caido=RT.caido;RT.ok=true;RT.caido=false;if(caido)resync()}}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){vivos.delete(k);RT.ok=false;RT.caido=true}})})})},
  evento(t,ev){const arr={lineas:D.lineas,comandas:D.comandas,productos:D.productos,mesas:D.mesas,cuentas:D.cuentas}[t];if(!arr)return;
   if(ev.eventType==='DELETE'){const id=ev.old&&ev.old.id;const i=arr.findIndex(x=>x.id===id);if(i>=0)arr.splice(i,1)}
   else{const r=num(ev.new||{});this.merge(arr,[r],t==='cuentas'?x=>x.estado==='cerrada':t==='mesas'?x=>!x.activa:null);this.marca(t,[r]);
@@ -1524,7 +1536,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList&&
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.sel){S.sel[t.dataset.sel]=t.checked;render()}});
 setInterval(()=>{document.querySelectorAll('[data-at]').forEach(el=>{el.textContent=clock(el.dataset.at)})},1000);
 /* Sin sondeo mientras Realtime funciona. Respaldo SOLO si el canal está caído: incremental, cada 30 s y nunca con la pestaña oculta. */
-const RT={ok:false,caido:false};let syncing=false,ultimo=Date.now(),tPinta=0,tPagos=0;
+const RT={ok:false,caido:false};if(window.__MESA_PRUEBA)window.__MESA_PRUEBA={get A(){return A},get D(){return D},RT};/* solo pruebas locales: sin la marca no hace nada */let syncing=false,ultimo=Date.now(),tPinta=0,tPagos=0;
 function pintarPronto(){clearTimeout(tPinta);tPinta=setTimeout(renderSuave,250)}
 function pagosPronto(){clearTimeout(tPagos);tPagos=setTimeout(async()=>{try{if(await A.sync())renderSuave()}catch(_){}},800)}
 async function resync(){if(S.demo||syncing)return;syncing=true;ultimo=Date.now();try{if(await A.sync())renderSuave()}catch(_){}finally{syncing=false}}
@@ -1534,7 +1546,7 @@ setInterval(()=>{if(S.v==='cocina'||S.v==='barra')renderSuave()},30000);
 /* Al volver (desbloquear el teléfono, volver a la app, recuperar internet): UNA resincronización incremental (solo lo cambiado) y, si estuvo oculta más de 15 s
    o el canal cayó, se rehace el canal de Realtime con la sesión renovada. Los teléfonos cortan la conexión al bloquearse; así nada se queda sin llegar. Sin sondeo extra. */
 let ocultoDesde=0,tDesp=0;
-function reconectar(){try{if(A.ch)S.sb.removeChannel(A.ch)}catch(_){}A.ch=null;RT.ok=false;RT.caido=true;try{A.escuchar()}catch(_){}}
+function reconectar(){try{if(A.ch)(A.ch.multi||[A.ch]).forEach(c=>S.sb.removeChannel(c))}catch(_){}A.ch=null;RT.ok=false;RT.caido=true;try{A.escuchar()}catch(_){}}
 function despertar(motivo){if(S.demo||!S.v||!S.sb)return;const largo=!!ocultoDesde&&Date.now()-ocultoDesde>15000;ocultoDesde=0;clearTimeout(tDesp);
   tDesp=setTimeout(async()=>{if(largo||!RT.ok||motivo==='online'){try{const r=await S.sb.auth.getSession();const t=r&&r.data&&r.data.session&&r.data.session.access_token;if(t&&S.sb.realtime&&S.sb.realtime.setAuth)S.sb.realtime.setAuth(t)}catch(_){}reconectar()}resync()},150)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)ocultoDesde=Date.now();else despertar('visible')});

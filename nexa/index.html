@@ -18,7 +18,7 @@ window.PA_CONFIG = {
   /* v735 · medición silenciosa de velocidad por pantalla y rol (una escritura al día por usuario). Apagar: false. */
   velocidad: true
 };
-</script><title>Nexa v737</title>
+</script><title>Nexa v738</title>
 <style>
 :root{--nexa-primary:#4654F5;--nexa-secondary:#747CF5;--nexa-background:#EDEEF9;--nexa-neutral:#D0D2DC;--nexa-surface:#FFFFFF;--nexa-text:#19191D;--nexa-text-secondary:#8B8D9B;--nexa-success:#79ED91;--nexa-danger:#FF5967;--nexa-logo-background:#C1FF72;--nexa-logo-symbol:#000000;--ink:#19191D;--mut:#8B8D9B;--line:#E7E8F3;--pri:#4654F5;--soft:#E8EAFF;--ok:#16a34a;--bad:#ef233c;--warn:#f59e0b}
 *{box-sizing:border-box}button,input,select,textarea{font-family:inherit}body{margin:0;font:14px/1.5 'Plus Jakarta Sans',Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(135deg,#f9fbff,#f1f6fd);color:var(--ink);letter-spacing:-.01em}
@@ -2444,7 +2444,8 @@ const CAT={"regions": {"1": {"supervisor": "Jose Boc", "aliases": ["Jose Boc", "
 /* v716 · Arqueos: Ctrl+P imprime la misma hoja que el botón «Imprimir / PDF definitivo»; observaciones debajo de los nombres y la hoja impresa al 90 %. */
 /* v717 · «Actualizar» lleva directo a la ÚLTIMA versión publicada (aunque haya varias seguidas) y el aviso no vuelve con la misma; aviso también en Hotel, Restaurantes, Pisos, Herrería y POS (apple/nx-actualizar.js). Sin consultas a Supabase. */
 /* v737 · Mantener presionado para eliminar (apple/nx-gesto.js): anular platos, cobros, facturas y ventas, y eliminar arqueos; − n + en la tarjeta de Restaurantes y en la búsqueda de POS; «Deshacer» al quitar algo recuperable. Sin SQL ni consultas nuevas. */
-const APP_VER='v737';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
+/* v738 · C4: avisos en vivo por Broadcast (canales privados por región y por usuario) solo si meta cfg.tiempoReal='broadcast'; si no, Postgres Changes como antes */
+const APP_VER='v738';const VER_LBL=v=>String(v);document.title='Nexa '+VER_LBL(APP_VER);
 const comLabel=()=>((db&&db.cfg&&db.cfg.comLabel)||'').trim()||'Comodín';
 const comNameRe=l=>new RegExp('^'+l.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'( de |\\s\\d+ de )');
 const ROLES_DEF={admin:'Administrador',supervisor:'Supervisor',get comodin(){return comLabel()},inventarios:'Inventarios',visualizador:'Visualizador',analista:'Analista de operaciones',gerencia:'Gerencia',sucursal:'Sucursal'};
@@ -2548,7 +2549,7 @@ const Supa={on:false,sb:null,snap:new Map(),q:Promise.resolve(),profile:null,pro
   window.__idle=0;this.profile=p;await this.probeLite();db=await this.loadAll();const u=db.users.find(x=>x.id===p.user_id);if(!u)throw new Error('Tu usuario no existe en la app. Avisa al administrador.');
   me=u;if(p.role==='admin'||p.role==='supervisor')await this.loadProfiles();try{await loadDls()}catch(e){}this.listen();CHG=!!p.must_change;if(this._needFull){this._needFull=false;this.refresh(true,true)}},
  async loadProfiles(){const{data}=await this.sb.from('pa_profiles').select('*').order('user_id');this.profiles=data||[]},
- cleanup(){try{if(PCache.on()&&(!PCache.keep()||(window.__lo&&!window.__idle)))PCache.wipe();else PCache.flush()}catch(e){}this.tok=null;if(this.rt){clearTimeout(this.rt.tm);this.rt=null}if(this.ch){try{this.sb.removeChannel(this.ch)}catch(e){}this.ch=null}this.snap.clear();this.profile=null;this.profiles=[];CRED=[];CHG=false;RM=null},
+ cleanup(){try{if(PCache.on()&&(!PCache.keep()||(window.__lo&&!window.__idle)))PCache.wipe();else PCache.flush()}catch(e){}this.tok=null;if(this.rt){clearTimeout(this.rt.tm);this.rt=null}if(this.ch){try{(this.ch.multi||[this.ch]).forEach(c=>this.sb.removeChannel(c))}catch(e){}this.ch=null}this.snap.clear();this.profile=null;this.profiles=[];CRED=[];CHG=false;RM=null},
  save(d){if(!d)return;const next=new Map(),ch=[];this.rows(d).forEach(r=>{const k=r.col+'|'+r.id,j=JSON.stringify(r.data);next.set(k,j);const old=this.snap.get(k);if(old!==j)ch.push({r,isNew:old===undefined,old})});
   const del=[];this.snap.forEach((_,k)=>{if(!next.has(k)){const i=k.indexOf('|');del.push({col:k.slice(0,i),id:k.slice(i+1)})}});
   this.snap=next;if(!ch.length&&!del.length)return;PCache.touch();const hk=ch.map(x=>x.r.col+'|'+x.r.id).concat(del.map(x=>x.col+'|'+x.id));this.hold=this.hold||new Map();hk.forEach(k=>{const h=this.hold.get(k)||{n:0,until:0};h.n++;this.hold.set(k,h)});const rel=()=>hk.forEach(k=>{const h=this.hold.get(k);if(h){h.n--;if(h.n<=0)h.until=Date.now()+4000}});
@@ -2577,13 +2578,23 @@ const{data,error}=await this.sb.from('pa_docs').update({data:x.r.data,updated_at
   }catch(e){}finally{this.rbusy=0;this.rlt=Date.now();PCache.touch()}},
  async resync(){try{const d=await this.loadAll(true);db=d;if(me)me=db.users.find(u=>u.id===me.id)||me;render()}catch(e){}},
  listen(){if(this.ch)return;const tok={};this.tok=tok;this.rt=this.rt||{ok:false,dropped:false,tries:0};
+  if(db&&db.cfg&&db.cfg.tiempoReal==='broadcast'&&me&&me.id)return this.listenB(tok);
   this.ch=this.sb.channel('pa-docs').on('postgres_changes',{event:'*',schema:'public',table:'pa_docs'},p=>this.onChange(p)).subscribe(st=>{if(this.tok===tok)this.rtStatus(st)})},
+ /* C4 · Broadcast desde la base (interruptor: meta cfg.tiempoReal = 'broadcast'). El aviso NO trae el plan: solo colección, id y fecha;
+    onChange lo pide con la sesión (la regla de pa_docs decide). Canales privados por alcance: general, mis avisos y planes de mi región (o todas). */
+ listenB(tok){const r=me.role,acc=(((db.cfg&&db.cfg.access)||{})[me.id])||{},tops=['pa:general','pa:u:'+me.id];
+  if(['admin','visualizador','analista','gerencia','inventarios'].includes(r)||(r==='supervisor'&&acc.all!=null))tops.push('pa:plans:todas');
+  else{if(me.region!=null&&me.region!=='')tops.push('pa:plans:'+me.region);if(r==='supervisor')Object.keys(acc.reg||{}).forEach(k=>{if(acc.reg[k]!=null&&String(k)!==String(me.region))tops.push('pa:plans:'+k)})}
+  const grupo={multi:[]},vivos=new Set();this.ch=grupo;
+  const fijar=async()=>{try{const x=await this.sb.auth.getSession();const t=x&&x.data&&x.data.session&&x.data.session.access_token;if(t&&this.sb.realtime&&this.sb.realtime.setAuth)await this.sb.realtime.setAuth(t)}catch(e){}};
+  fijar().then(()=>{if(this.ch!==grupo||this.tok!==tok)return;tops.forEach(k=>{const ch=this.sb.channel(k,{config:{private:true}}).on('broadcast',{event:'cambio'},m=>{const p=m&&m.payload;if(!p||!p.r)return;this.onChange(p.e==='DELETE'?{eventType:'DELETE',old:p.r}:{eventType:p.e,new:p.r})});
+   grupo.multi.push(ch);ch.subscribe(st=>{if(this.tok!==tok)return;if(st==='SUBSCRIBED'){vivos.add(k);if(vivos.size===tops.length)this.rtStatus(st)}else{vivos.delete(k);this.rtStatus(st)}})})})},
  /* v513 · Realtime con recuperación: si se cae, sube el sondeo de respaldo (cada 60 s, incremental); si no vuelve en 45 s se recrea el canal; al volver se hace UNA sincronización completa (también detecta borrados) */
  rtStatus(st){const r=this.rt;if(!r)return;if(st==='SUBSCRIBED'){const was=r.dropped;r.ok=true;r.dropped=false;r.tries=0;clearTimeout(r.tm);if(was&&me&&db)this.refresh(true,true)}
-  else if(st==='CLOSED'||st==='CHANNEL_ERROR'||st==='TIMED_OUT'){if(r.dropped)return;r.ok=false;r.dropped=true;clearTimeout(r.tm);r.tm=setTimeout(()=>{if(!r.ok&&this.ch&&me){this.tok=null;try{this.sb.removeChannel(this.ch)}catch(e){}this.ch=null;r.tries++;this.listen()}},Math.min(45000*(r.tries+1),300000))}},
+  else if(st==='CLOSED'||st==='CHANNEL_ERROR'||st==='TIMED_OUT'){if(r.dropped)return;r.ok=false;r.dropped=true;clearTimeout(r.tm);r.tm=setTimeout(()=>{if(!r.ok&&this.ch&&me){this.tok=null;try{(this.ch.multi||[this.ch]).forEach(c=>this.sb.removeChannel(c))}catch(e){}this.ch=null;r.tries++;this.listen()}},Math.min(45000*(r.tries+1),300000))}},
  async onChange(p){try{const t=p.eventType,row=t==='DELETE'?p.old:p.new;if(!row||!row.col||row.id==null)return;const key=row.col+'|'+row.id;
   if(t==='DELETE'){if(this.ua)this.ua.delete(key);this.snap.delete(key);this.apply(row.col,String(row.id),undefined);return}
-  const hh=this.hold&&this.hold.get(key);if(t!=='DELETE'&&hh&&(hh.n>0||Date.now()<hh.until))return;let data=row.data;if(data===undefined){const s0=this.snap.get(key);const r=await this.sb.from(this.tbl()).select('data').eq('col',row.col).eq('id',row.id).maybeSingle();data=r.data&&r.data.data;
+  const hh=this.hold&&this.hold.get(key);if(t!=='DELETE'&&hh&&(hh.n>0||Date.now()<hh.until))return;let data=row.data;if(data===undefined){const s0=this.snap.get(key);const r=await this.sb.from(this.tbl()).select('data').eq('col',row.col).eq('id',row.id).maybeSingle();if(r.error)return;/* C4: sin fila = ya no existe o no le corresponde: si la tenía, se quita; si no, nada */if(!r.data){const h3=this.hold&&this.hold.get(key);if(!(h3&&(h3.n>0||Date.now()<h3.until))&&this.snap.get(key)===s0&&this.snap.has(key)){if(this.ua)this.ua.delete(key);this.snap.delete(key);this.apply(row.col,String(row.id),undefined)}return}data=r.data.data;
    /* v650: mientras llegaba esta copia pudo haber un cambio local (aprobar, «Enviado por correo»…); si lo hubo, no se pisa con la copia vieja (la siguiente sincronización trae la versión correcta) */
    const h2=this.hold&&this.hold.get(key);if((h2&&(h2.n>0||Date.now()<h2.until))||this.snap.get(key)!==s0)return}
   if(data===undefined)return;if(row.updated_at&&this.ua){this.ua.set(key,row.updated_at);this.bump(row.updated_at)}const j=JSON.stringify(data);if(this.snap.get(key)===j)return;this.snap.set(key,j);this.apply(row.col,String(row.id),data)}catch(e){}},

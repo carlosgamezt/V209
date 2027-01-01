@@ -61,5 +61,7 @@ run velocidad_medicion node ../velocidad/navegador.cjs
 run velocidad_app node ../velocidad/app_test.cjs
 run cache_movil node cache_test.cjs --root $R --out $T/c.json --cache true --movil $X --caps "$C"
 run consumo_c4_sql ./test_consumo_c4.sh
+run consumo_c4_planes node broadcast_planes.cjs
+run consumo_c4_restaurantes ./test_broadcast_restaurante.sh
 run restaurante_interfaz ../restaurante/test_restaurante_interfaz.sh
 [ $fall = 0 ] && echo "SUITE INTEGRAL OK" || echo "SUITE INTEGRAL CON FALLOS"; exit $fall
